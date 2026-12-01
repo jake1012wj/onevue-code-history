@@ -98,3 +98,5 @@
 - Repairs target correct Select selected-value node, normalize all Popconfirm regexes, click modal's own close control, and use keyboard Enter on visible context menu item.
 - New CI run `46627860735` pending. Local exact-SHA build/tsc/Playwright NOT_RUN. No acceptance PASS.
 - Mainline file tree was restored to the exact prior `a86fb1c8...` tree by revert commit `b03d7a0...`; corrected tests/docs are on the PR branch only.
+
+- Follow-up run `46627860735` on exact HEAD `ded32023865cfe49fd5eb1dcac3b273c4dbe4c5f`: Typecheck/Build SUCCESS; AI Dev and AI Studio authenticated E2E QUEUED. Overall acceptance pending. 16 proposal tests preserved and static check finds no over-escaped confirmation locators.
