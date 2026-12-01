@@ -90,3 +90,11 @@
 - Current HEAD `90787f017d0cbdc417903ae72498c7131a103e3a`, 23 ahead / 0 behind main `a86fb1c8...`.
 - New run `46623581583`: Typecheck/Build SUCCESS; AI Studio/video E2E IN_PROGRESS; AI Dev isolation E2E QUEUED. The 16-case race suite is not yet executed on this repair SHA.
 - Previous run `46620192414` remains historical FAIL 5/16 passed, 11/16 failed; fixes are recorded. Local exact-SHA checks NOT_RUN.
+
+## Frontend #298 exact-source CI repair — 2026-12-01
+- #298 exact source fix commit `83aae5a614b604b87c0e456f122bafbdcf8f18e4`; mainline merge refresh `ded32023865cfe49fd5eb1dcac3b273c4dbe4c5f`.
+- Current main `b03d7a08393583d77b8f626a3d2086a31627cdd4`; compare 26 ahead / 0 behind; mergeable; Draft.
+- CI `46623581583`: Typecheck/Build and AI Studio/video E2E PASS; AI Dev isolation FAIL; proposal suite 9/16 pass. Seven failures identified as duplicate global selected-value locators, five over-escaped Popconfirm regexes, workspace modal close locator, and unstable dropdown pointer action.
+- Repairs target correct Select selected-value node, normalize all Popconfirm regexes, click modal's own close control, and use keyboard Enter on visible context menu item.
+- New CI run `46627860735` pending. Local exact-SHA build/tsc/Playwright NOT_RUN. No acceptance PASS.
+- Mainline file tree was restored to the exact prior `a86fb1c8...` tree by revert commit `b03d7a0...`; corrected tests/docs are on the PR branch only.
