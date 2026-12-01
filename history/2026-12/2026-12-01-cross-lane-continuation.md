@@ -19,3 +19,10 @@
 - Frontend #303 run `46610987304`: Typecheck and build job succeeded (including Typecheck, changed-file ESLint and Build); authenticated AI Studio/video and AI Dev isolation E2E jobs are still QUEUED. No full CI or local acceptance PASS. Comment `7306105694`.
 - Backend #1088 current-main source has sound-looking race guards: PLANNING is committed before inference; completePlanning CAS checks expected version/status; pause/cancel lock task row FOR UPDATE and validate version; failPlanning uses expected-version transition; event inserts are transactional. This is positive source review, not proof; missing deterministic concurrent HTTP/provider-barrier test remains. Comment `7306106627`.
 - No branch refresh or local Runner acceptance occurred.
+
+## Frontend #298 mainline conflict repair — 2026-12-01
+- Integrated main `a86fb1c8bda6bc570e9f154d8d5148baefc2bd66` and previous PR head `9e159a6aea3f1d4914699093d79541b1c430e486` into two-parent merge commit `346be2789b818907a62bd5781b1037cdbe4769bf`.
+- Kept #303 task lifecycle 409-safe behavior and #298 proposal request-generation / approval history / audit / grant rehydration logic.
+- API changes merged without overlapping hunks; all 16 active proposal-race E2E cases retained.
+- Compare is ahead 19 / behind 0; PR reports mergeable. CI `46613932977`: Typecheck succeeded, Build in progress at observation. Local exact-head checks NOT_RUN; acceptance pending, no PASS.
+- PR comment: `7306356327`.
