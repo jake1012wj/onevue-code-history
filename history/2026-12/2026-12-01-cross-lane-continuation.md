@@ -56,3 +56,10 @@
 - Frontend #298 latest HEAD `07f6ac42338c45866e0ea788de69ece0e11618eb`; prior CI `46617325248` passed task lifecycle tests (5 passed, 1 skipped) after UI enablement fix but failed one unrelated menu popup E2E (19 passed, 1 failed, 1 skipped). Proposal suite skipped by default step dependency; workflow now uses `if: always()` for proposal suite. CI `46620192414`: Typecheck/Build success, AI Studio E2E in progress, AI Dev job queued. Local exact-SHA checks NOT_RUN.
 - Backend #1091 latest HEAD `2b1c51a6c27662017bdb66ee7b247709fd9413bd`; added real LoadImage + ImageUpscaleWithModel consumer/edge and provider mocks after previous no-consumer graph failed closed; corrected misplaced cleanup after testCompile failure. CI `46620790879` queued; no PASS.
 - Backend #1088/#1087/#1084 local full unit/IT PASS remains exact-SHA, but raw Maven logs and runner identity are absent from committed evidence packages.
+
+
+## Frontend #298 mainline conflict resolution — 2026-12-01 18:00 +0800
+- Current HEAD `07f6ac42338c45866e0ea788de69ece0e11618eb` is based on main `a86fb1c8bda6bc570e9f154d8d5148baefc2bd66`: compare 23 ahead / 0 behind. Do not act on the superseded `9e159a6a` SHA or force-push over the new branch.
+- Static source audit confirms proposal approval history and audit are additive to mainline TEST_EXECUTION audit; granular proposal request IDs are present and the shared `proposalRequestId` is absent. Mainline task context, task lifecycle version-conflict retry and workflow validation protections remain.
+- 16-case proposal/request race suite is wired into authenticated CI. Run `46620192414`: Typecheck/Build SUCCESS, AI Studio/video E2E SUCCESS, AI Dev menu/config/lifecycle step completed, proposal-race step IN_PROGRESS at last poll.
+- Local exact-SHA tests remain NOT_RUN; no overall PASS until the dedicated proposal-race job completes and local evidence is attached.
