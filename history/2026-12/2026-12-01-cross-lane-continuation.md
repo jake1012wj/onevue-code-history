@@ -51,3 +51,8 @@
 - Frontend #298 exact head `968e49fdb4f29805b97adc5933c95fc64b78185e`. Prior CI `46615732335` had Build and AI Studio E2E pass but 3 AI Dev task lifecycle E2E failures because Pause/Cancel buttons were disabled during PLANNING. Removed only that disable guard; duplicate-submit protection retained. New CI `46617325248` in progress; proposal race suite must execute.
 - #1088 local full unit 1693/0 + full IT exit 0 PASS; #1087 and #1084 each 1697/0 + full IT exit 0 PASS. Raw Maven logs and runner identity are absent from committed evidence packages and remain provenance gaps. #1089 tracks stronger concurrent HTTP/provider barrier proof.
 - #1090 corrects stale #1080 docs; AI Studio #982 live provider upload/readback NOT_RUN, cleanup BLOCKED; AI Dev #975 Runner/evidence adapters remain unimplemented.
+
+## Current run continuation — 2026-12-01
+- Frontend #298 latest HEAD `07f6ac42338c45866e0ea788de69ece0e11618eb`; prior CI `46617325248` passed task lifecycle tests (5 passed, 1 skipped) after UI enablement fix but failed one unrelated menu popup E2E (19 passed, 1 failed, 1 skipped). Proposal suite skipped by default step dependency; workflow now uses `if: always()` for proposal suite. CI `46620192414`: Typecheck/Build success, AI Studio E2E in progress, AI Dev job queued. Local exact-SHA checks NOT_RUN.
+- Backend #1091 latest HEAD `2b1c51a6c27662017bdb66ee7b247709fd9413bd`; added real LoadImage + ImageUpscaleWithModel consumer/edge and provider mocks after previous no-consumer graph failed closed; corrected misplaced cleanup after testCompile failure. CI `46620790879` queued; no PASS.
+- Backend #1088/#1087/#1084 local full unit/IT PASS remains exact-SHA, but raw Maven logs and runner identity are absent from committed evidence packages.
