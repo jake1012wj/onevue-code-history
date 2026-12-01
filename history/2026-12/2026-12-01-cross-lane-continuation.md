@@ -77,3 +77,10 @@
 - #1091's disposable PostgreSQL run `46621650006` executed the gated test but failed before provider submission: `ComfyUiWorkflowCompiler` still had the compatibility validator without `WorkflowNodeSpecRegistry`; the test only supplied the registry-backed validator to the dispatcher.
 - The source file blob is already on Backend main `cf70e53f...`; #1091 is closed unmerged as historical. New Draft PR #1093 at exact HEAD `60756dfb9a38acc21dcc51a236a4dcfa45a73b80` creates one shared registry-backed validator and injects it into both compiler and dispatcher.
 - New exact-head CI and local disposable-Postgres acceptance NOT_RUN; require provider latch entry and third-connection revocation commit while provider remains blocked.
+
+
+## Backend PR merge state refresh — 2026-12-01
+- #1088 merged `89fed9535182f038b53f48571676ad84c6b4933c`; exact branch local full unit 1693/0 + full IT exit 0 PASS. Raw logs/runner identity remain provenance gaps; true concurrent HTTP/provider-barrier proof remains issue #1089.
+- #1087 merged `d6d770c7e78e35cf2f152c7f2900f2af48e72cc8`; exact branch local full unit 1697/0 + full IT exit 0 PASS. Mainline GlobalExceptionHandler allowlist/redaction tests complement controller mapping tests. Raw log provenance gap remains.
+- #1084 merged `5e505dc6fd3d1f557f69729b3d0dbb07972de80d`; exact branch local full unit 1697/0 + full IT exit 0 PASS; static 14-key parity across three bundles. Generated Maven classpath bundle verification remains NOT_RUN; disposable CI fixture failure tracked by #1093.
+- #1086 merged `67f33fa43d8cb7d597f572f818cb1bdb719e08cd` (docs only). Preserve outstanding acceptance boundaries rather than marking every lane complete.
