@@ -26,3 +26,10 @@
 - API changes merged without overlapping hunks; all 16 active proposal-race E2E cases retained.
 - Compare is ahead 19 / behind 0; PR reports mergeable. CI `46613932977`: Typecheck succeeded, Build in progress at observation. Local exact-head checks NOT_RUN; acceptance pending, no PASS.
 - PR comment: `7306356327`.
+
+## #298 CI feedback repair — 2026-12-01
+- CI `46613932977` found TS2451 duplicate top-level declarations after conflict merge; Typecheck step passed but Build failed.
+- Removed duplicate context/planning/action refs, duplicate state and duplicate invalidation callback/call.
+- New exact HEAD `1d190ee5bbbbf780f8f3d485494f68879c720a9b`; static duplicate declaration scan clean.
+- CI `46614442018` in progress; local build/tsc/Playwright NOT_RUN.
+- PR comment `7306421875`.
