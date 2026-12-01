@@ -33,3 +33,10 @@
 - New exact HEAD `1d190ee5bbbbf780f8f3d485494f68879c720a9b`; static duplicate declaration scan clean.
 - CI `46614442018` in progress; local build/tsc/Playwright NOT_RUN.
 - PR comment `7306421875`.
+
+## Cross-lane refresh after PR merges — 2026-12-01
+- Backend main `67f33fa43d8cb7d597f572f818cb1bdb719e08cd`; #1088/#1087/#1086 merged. #1088 tests still do not prove held-provider concurrent HTTP interleaving; issue #1089 created. #1087 controller failure tests complement existing GlobalExceptionHandler allowlist/envelope/redaction unit tests.
+- #1086 docs had stale "#1080 not merged" text; follow-up docs PR #1090 created at `9ec7ec0b4a06e8e1a0ce63b4c947ce4c7614daa4`.
+- #1084 branch refreshed to `b4886e2dcb1e362f1171534d94ea7b923e9ee593`, ahead 7 / behind 0; all 14 keys exactly once in default/en_US/zh_CN source bundles; Maven generated bundle verification NOT_RUN; CI `46614885754` pending.
+- Frontend #298 exact HEAD `1d190ee5bbbbf780f8f3d485494f68879c720a9b`; CI Build/Typecheck succeeded, AI Studio E2E in progress, AI Dev isolation E2E queued. Local 16-case Playwright NOT_RUN.
+- Comments #1088 `7306535162`, #1087 `7306536134`, #298 `7306421875`.
