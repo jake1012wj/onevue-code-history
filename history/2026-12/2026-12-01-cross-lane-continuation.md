@@ -1,0 +1,7 @@
+# 2026-12-01 — cross-lane continuation
+
+- Frontend #303 is now merged: head `63262c9c0c187dc872376a58650552272a87f6d9`, merge/main SHA `a86fb1c8bda6bc570e9f154d8d5148baefc2bd66`. PR description says local build/tsc/Playwright NOT_RUN. PR workflow `46610987304` was in progress, dependency install underway; CI is not local acceptance. Follow-up comment `7305944767` requires exact merged-main local checks and separate backend integration gate.
+- Frontend #298 actual current head is `9e159a6aea3f1d4914699093d79541b1c430e486`. Its exact spec contains 16 test cases. Prior 14-case count referred to old SHA `ed20ba7...`, not current head. Current main `a86fb1c8...`; branch 18 ahead / 57 behind, diverged. Comment `7305944008` corrects count and requests baseline refresh + new exact-SHA acceptance.
+- Backend main advanced to `48338348e0de4233b52adbb563788ce4458e58cb`. #1088 6/6 diverged; #1087 1/8; #1084 6/8; #1086 1/8. All need current-main refresh and fresh acceptance. Comments #1088 `7305945673`, #1087 `7305946693`, #1084 `7305947607`, #1086 `7305948449`.
+- No local Runner in this session; local tests NOT_RUN. No branch rewritten or unaccepted PR merged here.
+- Ops details: `docs/acceptance/CROSS_LANE_CONTINUATION_20261201.md`.
