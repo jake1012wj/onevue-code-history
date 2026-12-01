@@ -84,3 +84,9 @@
 - #1087 merged `d6d770c7e78e35cf2f152c7f2900f2af48e72cc8`; exact branch local full unit 1697/0 + full IT exit 0 PASS. Mainline GlobalExceptionHandler allowlist/redaction tests complement controller mapping tests. Raw log provenance gap remains.
 - #1084 merged `5e505dc6fd3d1f557f69729b3d0dbb07972de80d`; exact branch local full unit 1697/0 + full IT exit 0 PASS; static 14-key parity across three bundles. Generated Maven classpath bundle verification remains NOT_RUN; disposable CI fixture failure tracked by #1093.
 - #1086 merged `67f33fa43d8cb7d597f572f818cb1bdb719e08cd` (docs only). Preserve outstanding acceptance boundaries rather than marking every lane complete.
+
+
+## Frontend #298 repaired exact-head CI — 2026-12-01
+- Current HEAD `90787f017d0cbdc417903ae72498c7131a103e3a`, 23 ahead / 0 behind main `a86fb1c8...`.
+- New run `46623581583`: Typecheck/Build SUCCESS; AI Studio/video E2E IN_PROGRESS; AI Dev isolation E2E QUEUED. The 16-case race suite is not yet executed on this repair SHA.
+- Previous run `46620192414` remains historical FAIL 5/16 passed, 11/16 failed; fixes are recorded. Local exact-SHA checks NOT_RUN.
