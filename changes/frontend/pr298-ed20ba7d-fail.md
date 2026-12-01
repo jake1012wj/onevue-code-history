@@ -20,3 +20,8 @@
 - Previous tracked HEAD: `ed20ba7d8d8312f49b455a43f62ecf8ac17c39be`; history diverged, so old evidence is stale.
 - Latest test commit widens route interceptors for approval-grant/audit URLs with query parameters and uses whitespace-tolerant Chinese confirmation locators.
 - 14 Playwright cases. Exact-SHA batch run, logs and traces NOT_RUN; status remains FAIL pending fresh evidence.
+
+
+## Exact-SHA acceptance state correction for Frontend #298
+
+Current PR HEAD is `1a3388f3accb5d3ae6b251108d66a2d3955b991c`. The previously documented ~300.6-second Playwright failures belong to older HEAD `ed20ba7d...` and are stale. No current-HEAD runtime evidence exists; therefore #298 current status is **NOT_RUN**, not FAIL. Historical failure remains recorded only as prior-commit context. Ops acceptance table and both PR descriptions were corrected to reflect the exact-SHA state model.
