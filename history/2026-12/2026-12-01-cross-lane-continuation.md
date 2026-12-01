@@ -40,3 +40,8 @@
 - #1084 branch refreshed to `b4886e2dcb1e362f1171534d94ea7b923e9ee593`, ahead 7 / behind 0; all 14 keys exactly once in default/en_US/zh_CN source bundles; Maven generated bundle verification NOT_RUN; CI `46614885754` pending.
 - Frontend #298 exact HEAD `1d190ee5bbbbf780f8f3d485494f68879c720a9b`; CI Build/Typecheck succeeded, AI Studio E2E in progress, AI Dev isolation E2E queued. Local 16-case Playwright NOT_RUN.
 - Comments #1088 `7306535162`, #1087 `7306536134`, #298 `7306421875`.
+
+## Latest exact-SHA CI observation — 2026-12-01
+- Frontend #298 exact HEAD `e2111774898aec70b3211222ec875fd1ae887999`, ahead 21 / behind 0. CI `46615732335` in progress; proposal race suite has been added but no result yet. Prior run `46614442018` Build and AI Studio E2E passed, AI Dev job was cancelled by newer push. Local exact-SHA checks NOT_RUN.
+- Backend #1084 HEAD `b4886e2dcb1e362f1171534d94ea7b923e9ee593`; source bundles each contain all 14 keys exactly once; unit tests CI success, PostgreSQL job queued, Maven generated bundle inspection NOT_RUN.
+- Issue #1089 tracks true task race tests; PR #1090 corrects #1080 doc history; AI Studio #982 remains open for live ComfyUI acceptance (comment `7306565982`).
