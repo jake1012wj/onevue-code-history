@@ -73,3 +73,10 @@
 - 根因：手工写 result.json 缺少 runner/head/identity/checks 字段。
 - 固定修复：只用本地 Runner 生成；手工证据必须含 `schema_version/runner.kind/head_sha/identity_stable/remote_ci_used/checks_*`。
 - 出现：早期 ops 证据。
+
+## 11. restore 在 HTTP LAN 下卡 loading
+
+- 现象：点击恢复后按钮一直 loading，无 toast；E2E 超时。
+- 根因：`crypto.subtle` 在非安全上下文不存在，旧代码只抛错/等待；测试环境为 LAN HTTP。
+- 固定修复：`src/utils/sha256Hex.ts` 纯 JS fallback；`crypto.subtle` 缺失时同步计算。
+- 验证：21 项 version-race E2E PASS，frontend main merge PASS。
