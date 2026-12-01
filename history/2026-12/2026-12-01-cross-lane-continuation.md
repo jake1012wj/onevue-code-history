@@ -106,3 +106,11 @@
 - #1088 merged at `89fed9535182f038b53f48571676ad84c6b4933c`; #1087 merged at `d6d770c7e78e35cf2f152c7f2900f2af48e72cc8`.
 - No PR-triggered workflow runs were returned for either merge commit. Their PR descriptions still record local Maven/PostgreSQL acceptance as NOT_RUN; merge status is not acceptance PASS.
 - #1088's sequential IT is not a substitute for deterministic concurrent authenticated HTTP/provider-barrier coverage.
+
+## Backend merged PR reconciliation — 2026-12-01
+- Backend main `cf70e53f89c653657d4f4e8632c653776d490aa1`.
+- #1084 merged `5e505dc6fd3d1f557f69729b3d0dbb07972de80d`; current-main default/en_US/zh_CN bundles each contain the expected 14 keys (static parity only). Maven generated resource/runtime validation NOT_RUN.
+- #1086 docs-only SecretRef contract merged `67f33fa43d8cb7d597f572f818cb1bdb719e08cd`; platform owner review remains separate.
+- #1087 merged `d6d770c7e78e35cf2f152c7f2900f2af48e72cc8`; Maven/JUnit acceptance NOT_RUN.
+- #1088 merged `89fed9535182f038b53f48571676ad84c6b4933c`; Maven/PostgreSQL acceptance NOT_RUN; true concurrent authenticated HTTP/provider barrier coverage still missing.
+- Merged state is not PASS.
