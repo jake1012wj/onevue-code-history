@@ -100,3 +100,9 @@
 - Mainline file tree was restored to the exact prior `a86fb1c8...` tree by revert commit `b03d7a0...`; corrected tests/docs are on the PR branch only.
 
 - Follow-up run `46627860735` on exact HEAD `ded32023865cfe49fd5eb1dcac3b273c4dbe4c5f`: Typecheck/Build SUCCESS; AI Dev and AI Studio authenticated E2E QUEUED. Overall acceptance pending. 16 proposal tests preserved and static check finds no over-escaped confirmation locators.
+
+## Backend PR state refresh — 2026-12-01
+- Backend main: `cf70e53f89c653657d4f4e8632c653776d490aa1`.
+- #1088 merged at `89fed9535182f038b53f48571676ad84c6b4933c`; #1087 merged at `d6d770c7e78e35cf2f152c7f2900f2af48e72cc8`.
+- No PR-triggered workflow runs were returned for either merge commit. Their PR descriptions still record local Maven/PostgreSQL acceptance as NOT_RUN; merge status is not acceptance PASS.
+- #1088's sequential IT is not a substitute for deterministic concurrent authenticated HTTP/provider-barrier coverage.
