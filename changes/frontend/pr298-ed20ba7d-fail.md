@@ -1,0 +1,14 @@
+# Frontend PR #298 — exact-HEAD proposal race acceptance failure
+
+- Repository: `jake1012wj/onevue-admin`
+- PR: #298, open
+- Exact HEAD: `ed20ba7d8d8312f49b455a43f62ecf8ac17c39be`
+- Local Runner status: FAIL, 2/3 checks.
+- Passed: `npm run build` (exit 0), `npx tsc --noEmit` (exit 0).
+- Failed: `npx playwright test e2e/ai-dev-proposal-request-race.spec.ts` (exit 1, approximately 300.6 seconds).
+- Evidence result: Ops `docs/acceptance/evidence/20261201-jake1012wj-onevue-admin-fix-ai-dev-proposal-race-mainline-v2-20261201-ed20ba7d8d83-030024011789/result.json`.
+- Evidence commands: Ops `.../commands.log`.
+- Missing artifact: referenced `logs/proposal-race-e2e.log` is not present in the committed Ops tree; the failure's test title, stack, browser console and trace cannot be verified from the checked-in artifacts.
+- Diagnosis: NOT ESTABLISHED. Do not claim a specific test locator or application bug without raw failure output.
+- Required next action: rerun exact SHA, capture Playwright list + per-test output, retain-on-failure trace, browser console and failed network requests; store raw stdout/stderr and trace paths under the evidence directory. Then repair all confirmed failures together.
+- PR body updated with this failure and evidence gap. No fix or PASS is claimed.
