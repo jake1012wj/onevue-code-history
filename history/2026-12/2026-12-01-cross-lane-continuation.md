@@ -63,3 +63,11 @@
 - Static source audit confirms proposal approval history and audit are additive to mainline TEST_EXECUTION audit; granular proposal request IDs are present and the shared `proposalRequestId` is absent. Mainline task context, task lifecycle version-conflict retry and workflow validation protections remain.
 - 16-case proposal/request race suite is wired into authenticated CI. Run `46620192414`: Typecheck/Build SUCCESS, AI Studio/video E2E SUCCESS, AI Dev menu/config/lifecycle step completed, proposal-race step IN_PROGRESS at last poll.
 - Local exact-SHA tests remain NOT_RUN; no overall PASS until the dedicated proposal-race job completes and local evidence is attached.
+
+
+## Frontend #298 proposal-race E2E failure and repair — 2026-12-01
+- Exact PR head under test: `07f6ac42338c45866e0ea788de69ece0e11618eb`; CI merge checkout `6d26697df09a42645b33c59580ec55fcf4327662`.
+- All 16 tests executed: 5 passed, 11 failed. Build/Typecheck and AI Studio/video E2E passed; AI Dev navigation/config/MCP/task lifecycle suite 20 passed / 1 skipped.
+- Raw logs + artifact `15472572755` established test defects (wrong URL segment indices after `/api/ai-dev/v1`, brittle Escape/confirm locators, project switch attempted behind modal) and one product defect (empty history page erased a successful grant mutation response).
+- Repair pushed as `90787f017d0cbdc417903ae72498c7131a103e3a`: segment-based route parsing, preserve mutation response when history page is empty, explicit modal Close, tolerant confirm locator, and close workspace modal before switching project while submission is held.
+- 16 cases retained. New exact-head CI result and local Runner build/tsc/ESLint/Playwright remain pending; do not mark PASS.
