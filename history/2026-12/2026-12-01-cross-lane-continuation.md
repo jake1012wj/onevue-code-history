@@ -5,3 +5,12 @@
 - Backend main advanced to `48338348e0de4233b52adbb563788ce4458e58cb`. #1088 6/6 diverged; #1087 1/8; #1084 6/8; #1086 1/8. All need current-main refresh and fresh acceptance. Comments #1088 `7305945673`, #1087 `7305946693`, #1084 `7305947607`, #1086 `7305948449`.
 - No local Runner in this session; local tests NOT_RUN. No branch rewritten or unaccepted PR merged here.
 - Ops details: `docs/acceptance/CROSS_LANE_CONTINUATION_20261201.md`.
+
+## Exact-source audit refresh — 2026-12-01
+- Corrected Frontend #303 workflow state: run `46610987304` was QUEUED at latest observation (not in progress); no jobs/results establish PASS. No workflow run returned for merged main SHA. Local merged-main checks remain NOT_RUN.
+- Frontend #298 exact head `9e159a6aea3f1d4914699093d79541b1c430e486` has 16 E2E tests, but its repair note still contains historical 13/15 counts and old SHA `823cb94...`; branch is 18/57 diverged and overlaps #303's merged workbench API/page. Comment `7306032557`.
+- Backend #1088 Postgres IT is sequential service calls, not concurrent HTTP/provider-barrier testing; controller tests mock services and assert flat status. Required real authenticated HTTP + inference barrier + DB/event assertions. Comment `7306033508`.
+- Backend #1087 tests stop at ResponseStatusException status/reason and do not verify production GlobalExceptionHandler envelope/redaction. Comment `7306034300`.
+- #1084 has 14 static matching translation keys but generated bundle verification is NOT_RUN. Comment `7306043516`.
+- #1086 docs still describe #1080 as Draft/unmerged; correct since #1080 merged. Comment `7306044390`.
+- Current mainline/branch comparisons reconfirmed; no remote rebase/force-push performed and local Runner absent.
