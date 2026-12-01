@@ -114,3 +114,9 @@
 - #1087 merged `d6d770c7e78e35cf2f152c7f2900f2af48e72cc8`; Maven/JUnit acceptance NOT_RUN.
 - #1088 merged `89fed9535182f038b53f48571676ad84c6b4933c`; Maven/PostgreSQL acceptance NOT_RUN; true concurrent authenticated HTTP/provider barrier coverage still missing.
 - Merged state is not PASS.
+
+## Frontend #298 third repair pass — 2026-12-01
+- Run `46627860735`: AI Dev menu/navigation step failed; proposal suite 11/16 passed, five locator/modal issues remain.
+- Current PR head `22381d1faf688dcf537e9221a2e2acedfe8ebc7b`, main `b03d7a08393583d77b8f626a3d2086a31627cdd4`, 27 ahead / 0 behind, mergeable.
+- Suite restored to 16 active tests, no fixme/skip. Workspace pending-submit test active again; Popconfirm, Select, REVOKED, and menu locators adjusted from exact CI evidence.
+- Run `46629339506` in progress; superseded runs cancelled; acceptance not yet PASS.
