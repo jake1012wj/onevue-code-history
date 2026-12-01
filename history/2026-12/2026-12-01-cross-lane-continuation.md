@@ -71,3 +71,9 @@
 - Raw logs + artifact `15472572755` established test defects (wrong URL segment indices after `/api/ai-dev/v1`, brittle Escape/confirm locators, project switch attempted behind modal) and one product defect (empty history page erased a successful grant mutation response).
 - Repair pushed as `90787f017d0cbdc417903ae72498c7131a103e3a`: segment-based route parsing, preserve mutation response when history page is empty, explicit modal Close, tolerant confirm locator, and close workspace modal before switching project while submission is held.
 - 16 cases retained. New exact-head CI result and local Runner build/tsc/ESLint/Playwright remain pending; do not mark PASS.
+
+
+## Backend #1093 provider-boundary fixture repair — 2026-12-01
+- #1091's disposable PostgreSQL run `46621650006` executed the gated test but failed before provider submission: `ComfyUiWorkflowCompiler` still had the compatibility validator without `WorkflowNodeSpecRegistry`; the test only supplied the registry-backed validator to the dispatcher.
+- The source file blob is already on Backend main `cf70e53f...`; #1091 is closed unmerged as historical. New Draft PR #1093 at exact HEAD `60756dfb9a38acc21dcc51a236a4dcfa45a73b80` creates one shared registry-backed validator and injects it into both compiler and dispatcher.
+- New exact-head CI and local disposable-Postgres acceptance NOT_RUN; require provider latch entry and third-connection revocation commit while provider remains blocked.
