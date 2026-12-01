@@ -1,0 +1,9 @@
+# 2026-12-01 — cross-lane execution refresh
+
+- Frontend #303 remains at exact HEAD `0d5d921f3d326e7f7d42d066ecac16d9d6e81e4b` on base `cd3286b0b1596cc2836aa438055eeb59aa90f935`; six route-stub Playwright cases. Workflow `46608636102` queued; local build/tsc/Playwright NOT_RUN.
+- Backend #1088 remains at exact HEAD `4880a239e6514ec0b007e596b742acd7ee7193d5` on base `bf5b3c293be6b6eae9c8c88e93ec76f5c3f9d306`; Controller-bound WebTestClient mapping tests and sequential PostgreSQL Service IT exist, but no concurrent HTTP requests with provider barrier. Workflow `46608872684` pending; local Maven/PostgreSQL NOT_RUN. Review comment `7305666759` requires real concurrency, both orderings, late complete/fail and DB/event verification.
+- Frontend #298 remains at `b86d3511b58a8d2b49e5f5db567d9e98697c8d67`. Live compare against main `cd3286b0b1596cc2836aa438055eeb59aa90f935`: diverged 16 ahead / 37 behind, merge base `9b8de41499d46edee4307d586511337f960de9a4`. Must rebuild on current main, reconcile workbench API/page with #303, preserve 16 intended cases, and rerun exact-SHA local acceptance. Comment `7305720349`.
+- AI Studio #1087 remains based on `abf8b701f5c316cf107702b298512a5d4e4c10ea`, behind current backend main `bf5b3c293be6b6eae9c8c88e93ec76f5c3f9d306`; tests do not assert public GlobalExceptionHandler envelope/msgCode; #1085 closed unmerged. Comment `7305721260` requests rebase, full envelope assertions and URL/token redaction.
+- AI Studio #1084 runtime bundle generation verification NOT_RUN; #1086 docs-only awaiting platform owner review; #982 live ComfyUI upload/readback and workflow acceptance separate/NOT_RUN.
+- No local Runner was available, no local tests were run, and no PRs were merged. Queued/pending GitHub workflows are not acceptance PASS.
+- Detailed report: `docs/acceptance/CROSS_LANE_REFRESH_20261201.md`.
