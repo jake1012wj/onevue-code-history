@@ -12,3 +12,11 @@
 - Diagnosis: NOT ESTABLISHED. Do not claim a specific test locator or application bug without raw failure output.
 - Required next action: rerun exact SHA, capture Playwright list + per-test output, retain-on-failure trace, browser console and failed network requests; store raw stdout/stderr and trace paths under the evidence directory. Then repair all confirmed failures together.
 - PR body updated with this failure and evidence gap. No fix or PASS is claimed.
+
+
+## Latest exact HEAD refresh
+
+- Current HEAD: `1a3388f3accb5d3ae6b251108d66a2d3955b991c`.
+- Previous tracked HEAD: `ed20ba7d8d8312f49b455a43f62ecf8ac17c39be`; history diverged, so old evidence is stale.
+- Latest test commit widens route interceptors for approval-grant/audit URLs with query parameters and uses whitespace-tolerant Chinese confirmation locators.
+- 14 Playwright cases. Exact-SHA batch run, logs and traces NOT_RUN; status remains FAIL pending fresh evidence.
