@@ -1,0 +1,18 @@
+# OneVue code history knowledge base
+
+记录 OneVue 后端、前端、Ops 的**代码修改历史**，重点沉淀重复出现的问题、根因、修复方式和验证证据。
+
+## 目录
+
+- `history/YYYY-MM/YYYY-MM-DD.md`：按日期追加的修改流水
+- `changes/<repo>/<pr>-<sha8>.md`：单个变更的详细记录（diff 摘要、文件、验证）
+- `knowledge/repeated-issues.md`：重复问题知识库（最重要）
+- `templates/change-record.md`：新变更模板
+- `scripts/append-change.sh`：快速创建当日记录
+
+## 强制规则
+
+1. 每次代码修改（backend/frontend/ops）都要新增一条记录。
+2. 同一问题第二次出现时，必须更新 `knowledge/repeated-issues.md`，写清根因与固定修复方式。
+3. 记录必须包含：仓库、分支、精确 HEAD、PR、修改文件、问题、修复、验证命令/结果、证据链接。
+4. 只记录事实，不写“应该/可能”；未验证标 `NOT VERIFIED`。
