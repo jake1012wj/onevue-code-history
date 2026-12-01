@@ -1,0 +1,5 @@
+# 2026-12-01 — AI Studio and AI Dev development continuation
+
+- AI Studio issue #982 refreshed: automated contract/database results exist (controller 26/26, provider upload contract 10/10, authority IT 3/3, file tenant IT 58/58) but no live authenticated ComfyUI upload/readback, I2I/Inpaint/IP-Adapter inference or provider-side cleanup acceptance. Cleanup is BLOCKED because no ComfyUI input-volume ownership/janitor is defined; do not use OneVue file-data volume for provider cleanup. Comment `7305982586`.
+- AI Dev stages: V225 TEST_DESIGN #1003, V226 deterministic ACCEPTANCE_ANALYSIS #1004, V227 append-only CODE_REVIEW evidence ledger #1006 are merged. Their PR bodies leave Maven/DB/API/local inference/Runner acceptance NOT_RUN. Next development is trusted TEST_DESIGN/Runner evidence adapters and approved, constrained TEST_EXECUTION Runner wired only to server-loaded exact-SHA evidence. Model CODE_REVIEW remains ADVISORY. Comment on issue #975: `7305983504`.
+- Ops detail: `docs/acceptance/AI_STUDIO_AI_DEV_LANE_CONTINUATION_20261201.md`.
