@@ -14,3 +14,8 @@
 - #1084 has 14 static matching translation keys but generated bundle verification is NOT_RUN. Comment `7306043516`.
 - #1086 docs still describe #1080 as Draft/unmerged; correct since #1080 merged. Comment `7306044390`.
 - Current mainline/branch comparisons reconfirmed; no remote rebase/force-push performed and local Runner absent.
+
+## Follow-up source and workflow audit — 2026-12-01
+- Frontend #303 run `46610987304`: Typecheck and build job succeeded (including Typecheck, changed-file ESLint and Build); authenticated AI Studio/video and AI Dev isolation E2E jobs are still QUEUED. No full CI or local acceptance PASS. Comment `7306105694`.
+- Backend #1088 current-main source has sound-looking race guards: PLANNING is committed before inference; completePlanning CAS checks expected version/status; pause/cancel lock task row FOR UPDATE and validate version; failPlanning uses expected-version transition; event inserts are transactional. This is positive source review, not proof; missing deterministic concurrent HTTP/provider-barrier test remains. Comment `7306106627`.
+- No branch refresh or local Runner acceptance occurred.
