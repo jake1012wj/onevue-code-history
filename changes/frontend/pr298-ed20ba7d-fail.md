@@ -34,3 +34,6 @@ Current PR HEAD is `1a3388f3accb5d3ae6b251108d66a2d3955b991c`. The previously do
 - The task-session selector now invalidates the planning request generation synchronously before updating the selected session.
 - Added a 15th E2E case: hold Session One's plan response, switch to Session Two, release the old response, and assert the stale preview/content never appears.
 - Current branch HEAD: `823cb94c62adfe8f370bb90152491a2edeeb2d5f`. All 15 cases remain NOT_RUN until exact-SHA local Runner execution.
+
+
+Final exact-SHA synchronization: Frontend #298 current HEAD `b86d3511b58a8d2b49e5f5db567d9e98697c8d67` (15 E2E cases; NOT_RUN), Ops PR #60 current HEAD `3cc180cd4bf4271271e102d5447093c4a5c7d67c`. The final #298 commit after test/code changes only updates its repair documentation; Ops manifest, unit assertion and report all point to `b86d3511b58a8d2b49e5f5db567d9e98697c8d67`. No runtime test result is claimed.
