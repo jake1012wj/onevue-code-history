@@ -45,3 +45,9 @@
 - Frontend #298 exact HEAD `e2111774898aec70b3211222ec875fd1ae887999`, ahead 21 / behind 0. CI `46615732335` in progress; proposal race suite has been added but no result yet. Prior run `46614442018` Build and AI Studio E2E passed, AI Dev job was cancelled by newer push. Local exact-SHA checks NOT_RUN.
 - Backend #1084 HEAD `b4886e2dcb1e362f1171534d94ea7b923e9ee593`; source bundles each contain all 14 keys exactly once; unit tests CI success, PostgreSQL job queued, Maven generated bundle inspection NOT_RUN.
 - Issue #1089 tracks true task race tests; PR #1090 corrects #1080 doc history; AI Studio #982 remains open for live ComfyUI acceptance (comment `7306565982`).
+
+## Latest failure-driven repairs — 2026-12-01
+- Backend #1084 local exact-head full unit 1697/0 + full IT exit 0 PASS, but remote disposable CI run `46614885754` found a gated `ExecutionLedgerIT` fixture mismatch: provider mock path UltraSharp vs test graph provider-boundary. Follow-up PR #1091 exact head `363d13b09da603542ccab56ea7bc6fd3d4ce1729`, CI `46616968375`; require gated test execution, not skip.
+- Frontend #298 exact head `968e49fdb4f29805b97adc5933c95fc64b78185e`. Prior CI `46615732335` had Build and AI Studio E2E pass but 3 AI Dev task lifecycle E2E failures because Pause/Cancel buttons were disabled during PLANNING. Removed only that disable guard; duplicate-submit protection retained. New CI `46617325248` in progress; proposal race suite must execute.
+- #1088 local full unit 1693/0 + full IT exit 0 PASS; #1087 and #1084 each 1697/0 + full IT exit 0 PASS. Raw Maven logs and runner identity are absent from committed evidence packages and remain provenance gaps. #1089 tracks stronger concurrent HTTP/provider barrier proof.
+- #1090 corrects stale #1080 docs; AI Studio #982 live provider upload/readback NOT_RUN, cleanup BLOCKED; AI Dev #975 Runner/evidence adapters remain unimplemented.
