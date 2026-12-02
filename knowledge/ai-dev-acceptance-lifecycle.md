@@ -143,3 +143,11 @@ Do not rerun unrelated grant lifecycle or TEST_DESIGN coverage tests unless thei
 - Backend PR #1109 current exact head `107d73c9abdd3a746908beda06e0e9eae41f3a7d`, base `28f67171ea85813d03dd497fef2a39912846a969`, Draft; workflow run #46780641673 pending. Local focused JUnit/full Maven NOT_RUN.
 - Backend #1108 is confirmed merged: merge commit `b7a78bb774ac5ca5cc4279c835fb6571f3029d23`; latest Backend main `28f67171ea85813d03dd497fef2a39912846a969` is two commits ahead of that merge.
 - Ops PR #71 proves the parser and signed per-test outcome baseline; it does not prove the follow-up all-skipped guard or the Backend verifier. Keep #72 and #1109 separate and Draft until their own exact-head acceptance.
+
+
+
+### Ops PR #72 exact-head CI acceptance
+
+- Exact head: `571d1c3e7a76c9ed06ad9c869a70f33d3ed77dd5`; base main: `723fb6ee4dcd2ebe644a5b5726c99ae2498e89ed`.
+- GitHub Actions run `46780787909`: all three jobs PASS — Python unit tests, Python compile, JSON schema validation. Unit log: **208 tests / OK**; new all-skipped, mixed PASS+SKIPPED, and any-FAIL status tests all PASS.
+- Local focused Ops acceptance: NOT_RUN. Linux bubblewrap paired Backend acceptance: NOT_RUN. PR remains Draft pending exact local evidence and Backend verifier pairing.
