@@ -141,3 +141,13 @@ Backend PR #1125: https://github.com/jake1012wj/onevue-webflux/pull/1125
 - Current PR #1125 HEAD `f153ddb055e110fb990205a754f0e679673f18ce`; exact-head workflow run `46823481998` is PENDING with no jobs exposed yet.
 - Earlier run `46823383551` belongs to superseded head `7fa558efa3faca18b6a09a94d3250b5e50acf359` and must not be used as acceptance evidence for current HEAD.
 - Source wiring is in place for DEVELOPER, REVIEWER and TESTER, but acceptance remains NOT_VERIFIED pending exact-head CI and local Maven/PostgreSQL.
+
+
+## 2026-12-02 — Current main refresh and task-time config drift integration coverage
+
+- Backend PR #1123 merged to main at merge commit `de3b417f3c0dcc1f92b2ee755cb98b4a94264ad3`.
+- PR #1124 was transplanted onto current main to remove the stale/diverged base. New base `de3b417f3c0dcc1f92b2ee755cb98b4a94264ad3`, current HEAD `8ff3d5869ddd7ebff8f2906a0d29bca5af533db3`. GitHub reports mergeable=true; exact-head run `46824666327` PENDING.
+- PR #1125 was rebased as a clean one-commit delta on the refreshed #1124 head. Base `8ff3d5869ddd7ebff8f2906a0d29bca5af533db3`, current HEAD `8262eec676c7e559786cad067c3983e321b2295c`; GitHub reports mergeable=true; exact-head run `46824708424` PENDING.
+- Added `TaskAgentProfileSnapshotDriftPostgresIT`: creates a task with DEVELOPER profile v4, updates the live profile to v5, creates a second task, and asserts the first task snapshot retains old route/prompt/version while the second captures the new values.
+- Local Maven/PostgreSQL remains NOT_RUN. Integration test source is added but is not accepted until the exact-head PostgreSQL job executes.
+- Historical #1125 run references to `f153ddb0` and #1124 references to `c1b77529` are superseded; only current exact HEADs above are valid acceptance targets.
