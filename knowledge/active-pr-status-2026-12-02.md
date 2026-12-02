@@ -25,8 +25,8 @@ Point-in-time snapshot refreshed from GitHub PR metadata and main...head compari
 
 ## Documentation / Agent rules PR
 
-- Code-history PR #1: head `f1704df79edc79fc6bf4bc8cab4e904187bcfb7d`; main `004cb1c559c2d5a1dbff12f87d423c1be5a1940c`.
-- Compare: diverged, 40 ahead / 9 behind, merge base `bc0ebe5b37970a69b310e10a7b77937a6856282c`. Draft, open, mergeable=false.
+- Code-history PR #1: current head `9ce7a7a7f1b7d830cdfab43ef1dfb4f715d357`; main `004cb1c559c2d5a1dbff12f87d423c1be5a1940c`.
+- Compare at this snapshot: `diverged`, 43 ahead / 9 behind, merge base `bc0ebe5b37970a69b310e10a7b77937a6856282c`. Draft, open, mergeable=false.
 - No safe dedicated rebase/update-branch action is exposed by the available GitHub connector tools. Do not synthesize a one-parent merge or force-move the branch as a substitute for real reconciliation.
 - Markdown lint/link validation and local documentation acceptance NOT_RUN. Backend parent-level AGENTS and referenced agent-v2 rules still require full reconciliation; stricter existing rules must be preserved.
 
