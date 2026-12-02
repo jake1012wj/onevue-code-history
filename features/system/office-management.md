@@ -28,3 +28,7 @@
 
 ## 待核实
 菜单层级/ID、路由/组件、字段 DTO、树排序、父子循环校验、关联员工删除约束、分页及 API 权限码。
+
+## Route source reconciliation
+- Backend menu path: `/system/office`; component: `system/OfficePage`; permission: `system:office:list`.
+- React route key `offices` maps to `OfficePage`.
