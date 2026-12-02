@@ -253,3 +253,13 @@ Agent 不得：
 - Selective retry of the initially failed AI Dev job passed. Navigation/configuration/MCP grant suite: **21 passed, 2 skipped**. Proposal/request race suite: **15 passed, 1 skipped**. The prior single login-response timeout did not reproduce; classify as transient E2E login/session setup flake, retain its record, and do not alter product behavior or skip the test.
 - AI Studio/video mainline suite passed, including image-editor round-trip, Wan scheduler/precision, video live-refresh recovery and RUNNING-state retry. Skipped cases remain skipped, not passed.
 - Backend main run `46817591431`, SHA `cdd70b76b479f7baaa9253fc6cd134cf62542264`, moved from PENDING to QUEUED and still has no jobs at this observation. Main backend validation remains NOT_VERIFIED.
+
+
+## 2026-12-02 — Backend CI acceptance receipt suite wiring gap
+
+- Source audit found that Backend main `.github/workflows/backend-ci.yml` did not invoke either `AcceptanceAnalysisReceiptPostgresIT` or `AcceptanceAnalysisReceiptServicePostgresIT`. The latter contains signed Runner PASS/FAIL service-level coverage added in PR #1120. Existing broad PostgreSQL CI success therefore did not cover these two classes.
+- Opened Draft PR #1121: https://github.com/jake1012wj/onevue-webflux/pull/1121
+- Branch `test/ai-dev-acceptance-receipt-postgres-ci-20261202`, exact HEAD `7ad0bb2066a09d9c369ae648aecabbade9af86cd`, base `cdd70b76b479f7baaa9253fc6cd134cf62542264`.
+- Adds a dedicated backend PostgreSQL CI step to execute both receipt integration-test classes using the existing disposable PostgreSQL fixture and integration tag override.
+- Local Maven/PostgreSQL NOT_RUN. Exact-head PR CI not yet visible at this observation. Keep Draft; do not merge until the new step itself passes.
+- Backend main run `46817591431` on SHA `cdd70b76b479f7baaa9253fc6cd134cf62542264`: PostgreSQL job's migrations, Flyway, auth/tenant, AI Studio, AI Dev snapshot lease/parent admission, AI Redis and file object staging steps completed successfully. It did not execute the receipt service tests because the workflow step was absent. Unit and alert jobs were still queued at the last observation.
