@@ -74,3 +74,10 @@
 - AI Dev pagination/scroll: Frontend #311 HEAD `f7a5c055c9aa64fed2c2e0693792306f9d36e77a`; Draft/mergeable; local typecheck/build/ESLint/Playwright NOT_RUN.
 - AI Dev reviewer selector persistence: Backend #1116 HEAD `842785c61e6f012ae4108efdf9710b004bc8b603`; Draft/mergeable, base `bcde1ca57c94334cb9d7278a689bb96657036809`; Backend main is now `d41e9b9f6969b7b848151b3d5d6d7b8c396df554`, so the branch is behind 5 commits and has diverged. Update/reconcile its base before exact-head acceptance.
 - Backend #1114 verifier repair is merged at `d41e9b9f6969b7b848151b3d5d6d7b8c396df554`; local focused JUnit/full Maven evidence remains outstanding from the PR record.
+
+
+## 9. Code-history PR baseline gate
+
+- PR #1 documentation branch is `docs/full-menu-functional-catalog-20261202`, observed head `7ca94943e7c456f19dc38b79098912eb08c323d7`.
+- The latest compare against code-history main reports 36 commits ahead / 9 behind, diverged from merge base `bc0ebe5b37970a69b310e10a7b77937a6856282c`; main is now `004cb1c559c2d5a1dbff12f87d423c1be5a1940c`.
+- Do not merge this PR on the stale base. Reconcile latest main first, resolve README/catalog/history conflicts, then re-run directory and link checks. Local Markdown acceptance remains NOT_RUN.
