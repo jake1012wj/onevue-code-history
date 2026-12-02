@@ -1,0 +1,23 @@
+# AI Studio：AI 资产库
+
+- feature_key: `ai-studio.asset-library`
+- module: `ai-studio`（现有 `onevue-ai`）
+- status: PARTIAL (rename requirement documented; implementation and all asset types require source verification)
+- menu_key / route / component: UNKNOWN
+- prior label: 图片资产库
+- target label: AI资产库
+
+## 目标与边界
+统一管理 AI 创作过程中产生和使用的资产；资产库属于 AI Studio 媒体创作，不是 AI Dev 的代码仓库或工作区文件浏览器。
+
+## 功能要求
+- 导航显示名称统一为“AI资产库”，同步中文/英文 i18n。
+- 资产类型、来源、所属创作任务/版本、预览、元数据、生命周期和权限必须明确。
+- 保留现有资产数据/API 兼容；菜单重命名不能误删资产记录。
+- 图片/视频等资产是否均支持，按实际实现逐项登记，不得仅凭菜单名推断。
+
+## 验收
+导航/i18n、资产列表、筛选分页、预览、关联任务/版本、租户隔离、权限拒绝和历史资产兼容。
+
+## 待核实
+菜单 ID、路由、组件、API、资产表/对象存储契约、资产类型范围及当前实现覆盖率。
