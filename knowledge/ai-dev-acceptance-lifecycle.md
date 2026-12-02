@@ -407,3 +407,19 @@ Do not rerun unrelated grant lifecycle or TEST_DESIGN coverage tests unless thei
 - Exact HEAD `f15093372b1429eb3a9d81f4b4f08d232a0f0985`; workflow `46799811775` completed SUCCESS.
 - Unit suite: 1,737 tests, 0 failures/errors, 5 skipped. PostgreSQL integration: 384 tests, 0 failures/errors/skipped; BUILD SUCCESS. Alert adapter security smoke SUCCESS.
 - This validates the Java source compile repair and workflow suites for the exact SHA. Local acceptance-runner report remains NOT_RUN; keep Draft pending local exact-SHA acceptance.
+
+## 2026-12-02 — receipt implementation and service-level acceptance gap
+
+This section supersedes earlier statements that receipt persistence was still outstanding: Backend PR #1113 has integrated the V248 receipt service/controller/migration and criterion evaluator orchestration into main. The feature is implemented in source, but is not locally accepted.
+
+- Current backend main at this review: `127081064b505cfb0ca0e8c8b794d17c42ca80ba`.
+- `AcceptanceAnalysisReceiptService` runs transactionally, requires tenant + authenticated actor, verifies task ownership through `TaskService.findTask`, loads task/design/evidence through tenant/task joins, recomputes the persisted plan digest, validates accepted TEST_DESIGN coverage, re-verifies the signed Runner report against server-derived task/project/workspace/target SHA/profile, evaluates mapped test IDs and writes deterministic receipt payload + digest.
+- V248 receipt table enforces composite tenant/task/design/evidence foreign keys, unique idempotency key `(tenant_id, task_id, design_id, test_execution_evidence_id, evaluator_version)`, digest/length/verdict checks, and append-only UPDATE/DELETE/TRUNCATE triggers.
+- Source-tree audit found no `AcceptanceAnalysisReceiptServiceTest` and no receipt-specific PostgreSQL IT. Existing resolver/evaluator/verifier tests do not exercise the transaction + SQL idempotency/trigger contract. This is a concrete coverage gap, not a confirmed production defect.
+- Next implementation slice: add `AcceptanceAnalysisReceiptPostgresIT` using the established dedicated `ONEVUE_IT_DB_URL` fixture pattern. Cover first insert, same-input retry, changed-payload conflict, cross-tenant NOT_FOUND, immutable UPDATE/DELETE/TRUNCATE, and concurrent same-input requests. Add service boundary tests for invalid IDs, missing tenant/actor, non-READY task, incomplete design mapping and invalid report binding where practical.
+- Before writing the fixture, reuse the existing TEST_EXECUTION evidence/grant integration fixture and trusted runner registration/signature helpers; do not create a second HMAC implementation or fake a VerifiedEnvelope.
+- Local focused JUnit, full Maven, PostgreSQL IT, Flyway fresh/upgrade and API feature-gate acceptance are NOT_RUN. Keep the feature gate disabled until local evidence exists.
+
+### Current branch base drift
+- Backend PR #1118 exact head `0db3562c00426f9cceef1ebc928631c314999646` is DIVERGED from backend main `127081064b505cfb0ca0e8c8b794d17c42ca80ba` (1 ahead / 1 behind); CI #7056 SUCCESS is stale-base exact-head evidence only. Rebase/update before merge consideration.
+- Frontend PR #311 exact head `a4bd1434d2643ccfedb7dca071a04958c05fe17a` is DIVERGED from frontend main `6af49a4ee449c7ec9f8480e9f5204689755bb666` (5 ahead / 14 behind); CI #2216 SUCCESS is stale-base exact-head evidence only. Rebase/update before merge consideration.
