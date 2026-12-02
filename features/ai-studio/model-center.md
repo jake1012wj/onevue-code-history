@@ -31,3 +31,8 @@ Ollama Provider、模型库存储、平台模型供应商/凭证解析；本地 
 - Both currently use `ai:studio:model:inventory:read`.
 - Therefore the desired “统一入口、避免重复菜单” is **not yet implemented in the database menu structure**. This contract must not state they are already merged. A future change must decide whether Ollama operations become a tab/section inside model center or remain distinct by explicit product rationale; update migration, React route, i18n and permission tests together.
 - Exact evidence: Backend main `bcde1ca57c94334cb9d7278a689bb96657036809`, migration `V188__ai_studio_navigation_menu.sql`; React main `d977bf2677a0001c0ceed829c1afa9d32caebda9`.
+
+## 2026-12-02 consolidation implementation
+- Frontend PR #310 branch `feat/ai-studio-navigation-consolidation`, latest HEAD `eb90e1f225d41b2a1874b0a7e51857b8e63e7a00`: the old standalone Ollama route/component/path now normalizes to `aiStudioModels`; duplicate static sidebar item removed. The unified page already contains Ollama list/pull/delete/running/lifecycle/operations controls.
+- Backend PR #1117 companion V249 hides `/ai/studio/ollama` while retaining its row/grant for audit/rollback and renames the asset menu.
+- PRs remain Draft. Exact repaired-head workflow and local build/E2E NOT_RUN at this update. Do not mark consolidation complete until paired exact-head acceptance passes.
