@@ -249,3 +249,9 @@ This is a cross-page configuration capability, not an additional menu route:
 - The capability contract records tenant-scoped Provider CRUD, OpenAI-compatible/Ollama/Gemini/Anthropic runtime adapters, stage route snapshots, and the remaining Vault production lifecycle gates.
 - Do not increment the 17/17 AI page route coverage count: this is a supporting capability contract, not a new page.
 - Feature contract inventory count increases from 79 to 80; AI Dev contracts increase from 11 to 12.
+
+
+## 2026-12-02 — Agent Profile task snapshot slice
+
+- New task runtime snapshots now include versioned effective Agent Profile metadata under `agentProfiles` (PR #1124, exact HEAD `bcdd8805f2e53195417054cb2c0ecab4fd1c30b3`).
+- This is configuration capture, not yet runtime role-specific routing. Catalog claims for role-specific model selection remain NOT_VERIFIED until execution stages consume the snapshot and regression tests pass.
