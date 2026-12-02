@@ -263,3 +263,12 @@ Do not rerun unrelated grant lifecycle or TEST_DESIGN coverage tests unless thei
 - Exact head `30a9cec9c0481fcc3dc8c7e5e0a997ecba621964`, workflow #46788524326: **208/208 Python tests PASS**, Python compile PASS, JSON Schema PASS. The test harness regression includes a project test registering an atexit callback that attempts to overwrite the report; the genuine TestResult payload remains intact because the wrapper fsyncs and exits via os._exit.
 - Local Ops acceptance / py_compile and real Linux bubblewrap acceptance remain NOT_RUN. PR #74 remains Draft.
 - Frontend #308 mainline merge exact head `74ceaa54f127b0889bd5ad7f41d0236b1995b440`: typecheck/build PASS; authenticated AI Dev and AI Studio/video E2E jobs still queued at last poll. Dedicated TEST_DESIGN E2E is included in the AI Dev job but not yet accepted.
+
+
+
+### Frontend #308 final mainline acceptance — PASS
+
+- Merge commit `f2d2386c965d60951a5b33b82f49e9b074126733`; main workflow #46787779123 completed SUCCESS.
+- Typecheck/build PASS. Authenticated AI Dev E2E: 20 passed / 2 skipped (includes `e2e/ai-dev-test-design-review.spec.ts` at test 11/22) plus follow-up suite 15 passed / 1 skipped. Authenticated AI Studio/video E2E: 51 passed / 6 skipped. Zero failures.
+- Ops evidence: `docs/acceptance/evidence/20261202-frontend-main-test-design-308-f2d2386/`; index `docs/acceptance/RUNNER_ACCEPTANCE_INDEX.md` updated.
+- Scope excludes real ComfyUI provider staging/consumption, Backend #1111 full Maven acceptance, and live Runner bubblewrap dispatch.
