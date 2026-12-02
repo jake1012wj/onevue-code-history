@@ -21,3 +21,9 @@ Ollama 可用/不可用、模型列表、pull 生命周期、取消/失败恢复
 
 ## 待核实
 真实 API/字段、拉取进度、删除策略、配置来源和当前 local Ollama acceptance。
+
+## Consolidation status
+- This standalone menu is being retired in paired PRs Frontend #310 + Backend #1117.
+- The existing unified Model Center already contains Ollama inventory, pull/delete, running status, lifecycle sync and operations history. The standalone `AiStudioOllamaPage` route is mapped as a legacy alias to Model Center; the database menu row is hidden, not deleted.
+- Keep this document as a sub-feature contract for Ollama operations, not as a separate active navigation page. The Modelfile details panel in the old page still needs an explicit parity decision before that component is deleted.
+- Exact branch acceptance remains pending; do not claim merged.
