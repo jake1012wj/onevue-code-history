@@ -50,3 +50,11 @@
 ## 5. 维护规则
 
 新增 AI Dev 页面/表格时必须更新本规范和对应 feature contract；不能只在已有八个页面上修复一次。AI Studio 媒体页面有自己的页面/表格契约，不自动继承本规范。
+
+
+## 2026-12-02 implementation audit
+- Frontend source audit: `AiDevWorkbenchPage.tsx` has 15 tables; 14 already used pagination, one TEST_DESIGN selected test-case table used `pagination={false}`.
+- Fixed the remaining table to use `AI_DEV_TABLE_PAGINATION` (10/20/50/100 + total).
+- `AiDevConfigurationPage.tsx` has 4 paginated tables and is nested in the scrollable Agents section; `AiDevOverviewPage` and `AiDevDeliveryPage` already have explicit vertical scroll roots.
+- Frontend PR #311: `feat/ai-dev-workbench-pagination-scroll`, exact HEAD `bffeccbce5b5b51d9781370ff51560bc59557fc7`, 3 ahead / 0 behind main. E2E adds pagination assertion to TEST_DESIGN detail and iterates all 8 canonical routes to verify vertical scrolling.
+- Local frontend build/ESLint/Playwright NOT_RUN; no exact-head workflow run observed yet. Keep Draft.
