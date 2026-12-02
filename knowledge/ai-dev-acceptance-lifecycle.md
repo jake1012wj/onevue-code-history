@@ -224,3 +224,17 @@ Do not rerun unrelated grant lifecycle or TEST_DESIGN coverage tests unless thei
 
 - Frontend PR #308 added the dedicated Playwright spec to the authenticated AI Dev CI lane. Review found the new spec initially gated on `E2E_AI_DEV_API_FLOW=1`, which the workflow does not set; removed that gate so the test runs whenever E2E credentials are configured. Explicitly typed the fixture's empty selector array to avoid TypeScript `never[]` inference.
 - Current frontend exact head `1f20de54210a086ca40eba6bd66be7d6851f2672`; the previous run #46786757047 is still executing on superseded SHA `ac0712cee3c307f9252f26420a6c02526a99801f`. New exact-head run required; no targeted E2E PASS claimed yet.
+
+
+
+### Mainline state correction — Ops trusted Runner harness is now active
+
+- PR #73 itself remains closed with GitHub merged=false, but the repository owner subsequently advanced its feature commits directly onto Ops main. Current Ops main 747ccb7c5d87344a49a0480f4e843e0ebd65b820 descends through eec10dad → 233e84e5 → 42da789f → f58a1022 → 0e4a4ba7 → 4ec75bdc → e592df9f → bba88d72; source commits are now in main despite the closed PR record.
+- Current Ops main ai_dev_test_runner.py contains unittest_wrapper_source(), runs parse_structured_test_results(result_payload), and does NOT parse unittest "Ran N tests" or "... ok" stdout for evidence. The trusted TestResult harness is therefore active in Ops main. The old parse_test_case_results helper may remain as dead code but is not used by execute().
+- Exact code SHA bba88d720987eee6686f3880c5b3160df184d665: local bash scripts/local-acceptance.sh 208/208 PASS (exit 0) and exact-SHA CI #46783552470 208 tests PASS + Python compile + JSON schema PASS. Backend main acceptance summary also records Ops #73 208/208 PASS and main integration at bba88d72. Commits after bba88d72 through current Ops main are docs-only; source/test blobs unchanged.
+- Real Linux bubblewrap execution with registered workspace still NOT_RUN; no claim of live end-to-end runner dispatch. This is a remaining runtime gate, not a blocker to unrelated AI Dev development.
+
+### Backend #1111 mainline integration
+
+- Backend PR #1111 is merged at main commit 55411cad538ee3fe8e80d4f4edba9b8194837fb9, whose second parent is feature head 4b1903d8fddb7f6be6e3b531a347fa7149ad3952 and first parent is 460138479e752039c4b2aad9632f3c0b20b5e2bc.
+- This integrates the deterministic criterion-level evaluator into Backend main. Workflow run #46787264829 on the merge commit was cancelled; previous #46786063760 targeted superseded feature head and remained pending. No exact local Maven/JUnit or deployment acceptance artifact for #1111 has been confirmed. Record as CODE_INTEGRATED / ACCEPTANCE_NOT_CONFIRMED, not PASS.
