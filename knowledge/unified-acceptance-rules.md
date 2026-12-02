@@ -362,3 +362,11 @@ Agent 不得：
 - PR #1123 merged at `de3b417f3c0dcc1f92b2ee755cb98b4a94264ad3`.
 - PR #1124 is CLOSED with API merged=false; however current mainline `03d2e5376d7ef7549ea4993255a1ffc4e274858d` contains the Planner task-snapshot implementation (verified from source). Do not report PR #1124 as merged; use the current main source baseline and keep this PR metadata discrepancy visible.
 - Backend #1125/#1126 local Maven/PostgreSQL NOT_RUN; frontend local acceptance NOT_RUN. No PR merge is authorized by pending/in-progress CI alone.
+
+
+## 2026-12-02 — Corrected role migration and current status
+
+- Backend #1126 exact HEAD `16a6e8affcb355d91ff3d060c05115ed4e19a185`: V250 (not V249) adds REQUIREMENTS_ANALYST; FlywayMigrationIT asserts the database check constraint contains the new role. Exact-head CI run `46826763274` PENDING.
+- Frontend #313 exact HEAD `fdc1e0ebe4f6c04aaf751cef0782eed766921955`: run `46825441938` all three jobs PASS (Typecheck/build, AI Dev isolation E2E, AI Studio/video E2E). Local acceptance NOT_RUN.
+- Backend #1125 exact HEAD `fa681914a372c439770875860c276b27778424c3`, run `46825918001` PENDING. Both backend PRs remain Draft.
+- Overall Agent Profile orchestration remains IN_PROGRESS, not PASS; local Maven/PostgreSQL NOT_RUN.
