@@ -37,3 +37,13 @@
 - New branch HEAD `7d96e7aae229bd07cc9e89f5664d30482009fef8`; 8 ahead / 0 behind current Ops main.
 - Exact-head workflow `46800567341` SUCCESS: Python compile PASS, 215/215 unit tests PASS, JSON Schema PASS.
 - Local Ops acceptance and live ComfyUI workflow consumption remain NOT_RUN. The workflow validates mocked contract behavior only; it does not establish a live Provider PASS.
+
+
+## 2026-12-02 — Ops workflow smoke exact-tree reconciliation
+
+- Ops PR #76 was closed by the repository workflow (GitHub reports `closed`, `merged_at=null`); do not describe the PR metadata as a formal merge.
+- The three PR #76 changed files are present on Ops `main` with the exact same blob SHAs as PR head `5933884b67dc2a65deb05e8aa877123c6f5d05d1`: smoke script `180cc823fff92c85c026317d56f655342e28e4a5`, tests `af03cfc29ee3eec98d1dad7a572344c85f47ddbe`, documentation `3a250c216118eaf89fc3fdbbdf989f880f7449b2`.
+- Exact-head CI run `46798258591` / #980: Python compile PASS, JSON Schema PASS, 215/215 tests PASS. Classify as CI_SUPPLEMENTAL PASS only. Local Ops acceptance on this exact SHA remains NOT_RUN.
+- The workflow lane accepts an operator-supplied ComfyUI API-format graph, binds the exact uploaded filename into `LoadImage.inputs.image`, submits `POST /prompt`, polls `GET /history/{prompt_id}`, and validates output-image readback. Without a supplied graph, the result must remain `workflow_consumption=NOT_RUN`.
+- Live ComfyUI execution remains NOT_RUN. Tenant-authenticated OneVue staging, real I2I/Inpaint/IP-Adapter production graph round-trip, and provider-side cleanup remain separate gates. Cleanup remains BLOCKED pending an explicit provider input-directory ownership and supported janitor/delete contract.
+- Do not rerun the stable 215-test mock suite unless its script/tests/schema dependencies change; next targeted acceptance is live-provider execution with a supplied URL, fixture, API workflow and recorded ComfyUI build/custom nodes.
