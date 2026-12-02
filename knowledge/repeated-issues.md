@@ -158,3 +158,11 @@
 - 暂定分类：集成环境认证请求/后端可用性超时；尚未证明为产品缺陷。先重跑失败 job；若可复现，再抓取 Playwright trace / proxy/backend 日志并定位登录 API 请求。禁止直接延长超时或在测试中吞掉登录失败。
 - 验收：相同 exact SHA 重跑结果；若复现，检查 request 是否发出、HTTP 状态/响应、代理链路及认证服务日志；修复后只重跑受影响 AI Studio E2E suite。
 - 出现：Frontend main `d689ffa9e9715030f80ac878710caa039997a121`, Actions run `46811756506`, failed job `143224079770`; 单 job rerun 已请求，待结果。
+
+
+## 20. AI Studio missing input asset E2E expects an obsolete generic error code
+
+- 现象：Frontend main `d689ffa9e9715030f80ac878710caa039997a121` 的 AI Studio image editor E2E 收到 HTTP 400，`msgCode=AI_STUDIO_INPUT_ASSET_UNAVAILABLE`，但断言仍要求 `AI_STUDIO_MODEL_DEPENDENCY_NOT_READY`。
+- 测试目标是验证缺失输入资产被拒绝、提示用户且不创建 execution。当前响应码更具体地描述输入资产不可用；历史本地验收中的泛化 model dependency code 属于旧接口行为。
+- 修复：将断言更新为专用 `AI_STUDIO_INPUT_ASSET_UNAVAILABLE`，不删除 HTTP 400、toast 和 no-execution 断言。不要通过放宽为任意错误码掩盖行为变化。
+- 出现：Frontend workflow `46811756506` attempt 2，AI Studio batch 9 passed / 1 skipped / 1 failed；Frontend PR #312 exact HEAD `00937e7164b7fba4351555230e833460f3b95ab8`，CI `46814690570` pending/in progress。
