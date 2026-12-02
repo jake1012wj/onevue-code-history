@@ -166,3 +166,11 @@
 - 测试目标是验证缺失输入资产被拒绝、提示用户且不创建 execution。当前响应码更具体地描述输入资产不可用；历史本地验收中的泛化 model dependency code 属于旧接口行为。
 - 修复：将断言更新为专用 `AI_STUDIO_INPUT_ASSET_UNAVAILABLE`，不删除 HTTP 400、toast 和 no-execution 断言。不要通过放宽为任意错误码掩盖行为变化。
 - 出现：Frontend workflow `46811756506` attempt 2，AI Studio batch 9 passed / 1 skipped / 1 failed；Frontend PR #312 exact HEAD `00937e7164b7fba4351555230e833460f3b95ab8`，CI `46814690570` pending/in progress。
+
+
+## 21. ComfyUI single-input placeholder guard must validate original graph location
+
+- The previous post-substitution check could accept an invalid graph if LoadImage.inputs.image already equalled the generated filename and the only placeholder occurred in SaveImage.filename_prefix or LoadImage.mask.
+- Fix by counting placeholder occurrences in the original graph and requiring exactly one occurrence at exactly one LoadImage.inputs.image before replacement.
+- Regression cases: literal LoadImage filename + placeholder in SaveImage; literal LoadImage filename + placeholder in LoadImage.mask.
+- Ops PR #79 exact HEAD `6458331b6db86c46f837821be4b887416bed622a`; CI `46814973342` Python tests/compile/JSON Schema PASS; local/live ComfyUI NOT_RUN.
