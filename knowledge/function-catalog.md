@@ -277,3 +277,11 @@ This is a cross-page configuration capability, not an additional menu route:
 - #1124 current HEAD `8ff3d5869ddd7ebff8f2906a0d29bca5af533db3`: PLANNER frozen profile execution wired; exact-head CI pending.
 - #1125 current HEAD `8262eec676c7e559786cad067c3983e321b2295c`: DEVELOPER, REVIEWER, TESTER frozen profile execution wired; task-time profile drift PostgreSQL integration test added; exact-head CI pending.
 - Overall Agent Profile orchestration remains IN_PROGRESS, not PASS. Local acceptance NOT_RUN. REQUIREMENT_ANALYSIS and TEST_EXECUTION role ownership still require a canonical contract.
+
+
+## 2026-12-02 — Requirements Analyst role capability
+
+- Dedicated role `REQUIREMENTS_ANALYST` added in backend PR #1126 and frontend PR #313. It maps to REQUIREMENT_ANALYSIS; PLANNER remains plan design, DEVELOPER code implementation, REVIEWER code review, TESTER test design.
+- TEST_EXECUTION is performed by the external Runner/worker dispatch subsystem and is not an LLM Agent role.
+- Backend #1126 exact HEAD `8f854987e88e137841d39f2a708c6d0a65638917`, CI PENDING. Frontend #313 exact HEAD `fdc1e0ebe4f6c04aaf751cef0782eed766921955`, Typecheck/build and AI Dev isolation E2E PASS; AI Studio/video E2E still IN_PROGRESS.
+- Overall Agent role configuration remains IN_PROGRESS, not PASS. Local acceptance NOT_RUN.
