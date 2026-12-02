@@ -90,7 +90,7 @@ AI Studio 使用独立 feature_key；只有真正共享的基础组件/路由/�
 
 ## 6. 本轮登记的当前证据状态（2026-12-02）
 
-- Backend PR #1119：`backend.postgres-transaction` 覆盖 receipt 唯一性、租户/任务复合 FK、append-only、幂等重放、计划冲突、跨租户拒绝和并发收敛。分支已无强推地合入当前 main 基线：HEAD `0473d83bd29da6c3f9697e9121e0b117481b727a`，base `dfd7080842b6926f0599fe4404913d88863ce77d`，7 ahead / 0 behind；PR diff 仍仅两份 PostgreSQL IT 文件（478 additions）。新增 HMAC-valid 服务级 PASS/FAIL 两例，复用已接受 TEST_DESIGN selector 并绑定 tenant/task/project/workspace/target SHA/profile/grant/request；原无效签名用例仍覆盖 fail-closed NOT_RUN。旧 Actions run `46812124331` 属于 HEAD `19aadff3...`，对新 HEAD 已 STALE；新 HEAD 尚无 CI run。本地 Maven/JUnit/PostgreSQL 为 NOT_RUN。
+- Backend PR #1119：`backend.postgres-transaction` 覆盖 receipt 唯一性、租户/任务复合 FK、append-only、幂等重放、计划冲突、跨租户拒绝和并发收敛。当前 HEAD `d87c7e3f4ea3776c3466715d8415e569674bbb2f`，base `dfd7080842b6926f0599fe4404913d88863ce77d`，8 ahead / 0 behind；PR diff 仍仅两份 PostgreSQL IT 文件（479 additions）。服务级 HMAC-valid PASS/FAIL 两例已补充，并修正测试 fixture 的 `Map` import 和 HMAC domain separator 必须使用真实换行的缺陷。精确 HEAD backend-ci #7068 / run `46813065376` 为 pending，jobs 尚未生成；此前 #7067 对旧 HEAD `0473d83...` 已 STALE。本地 Maven/JUnit/PostgreSQL 为 NOT_RUN，PR 保持 Draft。
 - Backend PR #1118：已合并，merge commit `172c8be249ae4a6a53d9e31c98a95f1c596930d3`。其 selector 边界测试进入 main；backend acceptance 汇总记录 exact HEAD `1c4c0374` unit 1741/0、IT PASS，归档为 `backend.compile-unit` + `backend.postgres-transaction` 已验收，不再重复运行。
 - Frontend PR #311：已合并，merge commit `d689ffa9e9715030f80ac878710caa039997a121`。工作台最后一个未分页表格已补齐，并增加 8 个 canonical AI Dev 页面滚动断言；主线验收汇总记录 exact HEAD `fea338fc` build/tsc + workbench E2E PASS，`e2e-react` PASS；`frontend.component-contract` 与 `frontend.e2e-feature` 已 PASS；`frontend.type-build-lint` 中 build/tsc 已 PASS，但 ESLint 未在该摘要中列出，整个 suite 保持 PARTIAL/NOT_VERIFIED。后续只补 ESLint，不重复运行已通过的 build/tsc 与 E2E。
 - Ops PR #76 workflow-consumption smoke：精确 head `5933884b67dc2a65deb05e8aa877123c6f5d05d1` 的 CI run `46798258591` 为 215/215 Python tests + compile + JSON Schema PASS；三个变更文件 blob 已核对与 Ops main 相同。PR 元数据为 closed 且 merged_at=null，不能表述为正式 merge；本地 Ops acceptance 和 live ComfyUI workflow execution 均 NOT_RUN。后续不重复运行稳定 215-test mock suite，只补真实 provider/workflow lane。
@@ -115,3 +115,8 @@ Agent 不得：
 ## 8. 维护
 
 当新增公共 suite、改变复验边界或发现重复验收根因时，更新本文件和 `knowledge/repeated-issues.md`。每次验收只在本文件登记目录/规则变化；具体运行证据仍放在对应仓库的 `docs/acceptance/evidence/<date>-<suite>-<sha>/`，功能汇总更新在对应 feature history，避免重复复制日志。
+
+
+### 2026-12-02 后续批次补充
+- `frontend.type-build-lint`：Frontend main exact SHA `d689ffa9e9715030f80ac878710caa039997a121` 的 check run `46811756506` 中 Typecheck and build PASS；Authenticated AI Development Workbench isolation E2E PASS；AI Studio/video E2E 当时 IN_PROGRESS。该 workflow 未提供 ESLint check，故只需补 `npm run lint`，不得把 build PASS 当作 lint PASS，也不得重复 build/tsc。
+- #1119 最新提交 `d87c7e3f4ea3776c3466715d8415e569674bbb2f` 的 backend-ci #7068 pending。源码审查发现并修复两项测试 fixture 问题：缺少 `java.util.Map` import，以及 HMAC domain separator 使用了字面 `\\n` 而非 verifier 规定的换行字节。修复提交已推送，仍等待精确 HEAD CI 和本地 focused PostgreSQL IT。
