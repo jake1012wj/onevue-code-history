@@ -95,3 +95,12 @@ This section supersedes earlier point-in-time statements above where they confli
 - The test intentionally uses an invalid/unauthenticated report fixture so these cases exercise the service's fail-closed NOT_RUN receipt persistence path. HMAC-valid PASS/FAIL behavior remains covered by verifier/evaluator suites and must also be validated in a dedicated end-to-end receipt acceptance scenario.
 - V248 migration is located in `onevue-system/src/main/resources/db/migration/V248__ai_dev_acceptance_analysis_receipts.sql`, not under the `onevue-ai-dev` module. The ITs connect to an already migrated disposable `onevue_it` database.
 - CI workflow runs for the new exact HEAD have not yet appeared. Local focused JUnit/Maven/PostgreSQL remains NOT_RUN. PR remains Draft.
+
+
+## Latest cross-branch refresh — 2026-12-02 12:34 +0800
+
+- Backend PR #1119: HEAD `79cb1821e5efc9b9bea003583a7a1fd1c1043e76`, 2 ahead / 0 behind backend main `127081064b505cfb0ca0e8c8b794d17c42ca80ba`; backend-ci run #7059 is PENDING for this exact SHA. Local Maven/JUnit/PostgreSQL remains NOT_RUN.
+- Backend PR #1118: still Draft at `0db3562c00426f9cceef1ebc928631c314999646`; current compare is 1 ahead / 1 behind (merge base `2ac56e9f8fb5c9aeaf975cd8d13b7485f939f94d`, current main `127081064b505cfb0ca0e8c8b794d17c42ca80ba`). Its prior CI success is stale-base evidence; update branch before acceptance/merge.
+- Frontend PR #311: still Draft at `a4bd1434d2643ccfedb7dca071a04958c05fe17a`; current compare is 5 ahead / 14 behind (merge base `d977bf2677a0001c0ceed829c1afa9d32caebda9`, current main `6af49a4ee449c7ec9f8480e9f5204689755bb666`). Prior exact-head CI success is stale-base evidence; update branch before acceptance/merge. Local typecheck/build/ESLint/Playwright NOT_RUN.
+- Code History PR #1: current head `f483b501044f36f0fed0ca55a06df0648a55cf8c`; main `004cb1c559c2d5a1dbff12f87d423c1be5a1940c`; compare remains diverged, 60 ahead / 9 behind, mergeable=false. No safe rebase operation exposed; preserve branch and do not force-update.
+- This refresh supersedes previous #1119 workflow-pending note with run #7059, and confirms the stale-base state for #1118/#311.
