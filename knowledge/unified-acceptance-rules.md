@@ -191,3 +191,12 @@ Agent 不得：
 - Ops PR #79 is CLOSED / NOT MERGED. Do not describe it as merged.
 - Both code files from #79 (`scripts/acceptance/comfyui_input_image_provider_smoke.py`, `tests/test_comfyui_input_image_provider_smoke.py`) have identical Git blob SHAs on Ops main and the PR branch. Thus code is present in main independently of PR merge status.
 - Exact CI for code HEAD `6458331b6db86c46f837821be4b887416bed622a`, run `46814973342`: Python unit tests PASS, Python compile PASS, JSON Schema PASS. Local acceptance 223/223 PASS. Real ComfyUI provider workflow consumption remains NOT_RUN.
+
+
+## 2026-12-02 — 并行验收状态续记（PR #312 / #1120）
+
+- Frontend PR #312 exact HEAD `81f0899ffdf853729a3ab89fff76cac6bf7c2c50`, run `46815623373`: Typecheck/build PASS；AI Dev Workbench isolation E2E PASS；video last-frame continuation E2E PASS；quick T2I/I2I sampler E2E PASS；authenticated AI Studio/video main suite PASS。Image-editor upload round-trip 当前 IN_PROGRESS；Wan scheduler/precision、video live-refresh recovery、RUNNING 状态失败重试尚未开始/未完成，故整个 AI Studio/video job 仍 IN_PROGRESS。
+- Frontend PR #312 local Playwright NOT_RUN；专用 `AI_STUDIO_INPUT_ASSET_UNAVAILABLE` 仍 NOT_VERIFIED，因为当前共享 fixture 先触发模型依赖 preflight。
+- Backend PR #1120 exact HEAD `f3b1255d8d2d14cb84ddda084b7824eff5df8a21`, run `46814564857`: Unit tests IN_PROGRESS；Alert adapter security smoke QUEUED；PostgreSQL integration tests QUEUED。Local Maven/JUnit/PostgreSQL 与真实 Linux Runner 联调 NOT_RUN。
+- 不重跑已通过的 AI Dev isolation、Typecheck/build、Ops PR #79 223/223 本地 suite；仅在当前精确 HEAD 上继续未完成/失败的 suite。
+- 两个 PR 保持 Draft，不满足合并门槛；不得将部分 E2E PASS 扩大表述为完整模块 PASS。
