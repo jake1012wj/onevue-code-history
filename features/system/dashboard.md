@@ -32,3 +32,7 @@
 
 ## 待核实
 菜单 ID/层级、路由、组件、统计 API 完整列表、指标计算口径、时间范围筛选、图表交互。
+
+## Route source reconciliation
+- React route key: `dashboard`; component: `Dashboard`.
+- Database menu path and menu permission still need runtime/source verification.
