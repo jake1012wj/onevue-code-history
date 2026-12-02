@@ -27,3 +27,8 @@
 - React `navI18n.ts` accepts both `图片资产库` and `AI资产库` as aliases for the same i18n key. This is compatibility only; it does not prove the DB menu has been renamed.
 - Target state remains `AI资产库`. Update the database menu row and zh/en i18n consistently, retaining the same path/component and asset data.
 - Evidence: Backend main `bcde1ca57c94334cb9d7278a689bb96657036809`, V188; React main `d977bf2677a0001c0ceed829c1afa9d32caebda9`, `navI18n.ts`.
+
+## Rename implementation status
+- Backend PR #1117 adds V249 to rename the existing `/ai/studio/assets` row to `AI资产库` without changing path/component/permission or asset data.
+- Frontend menu E2E in PR #310 asserts the renamed Chinese label and English `AI Asset Library`.
+- PRs remain Draft; current main still seeds the old label until the paired migration is merged and applied.
