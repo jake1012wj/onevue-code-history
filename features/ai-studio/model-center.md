@@ -49,3 +49,8 @@ Ollama Provider、模型库存储、平台模型供应商/凭证解析；本地 
 - Backend PR #1117 latest observed exact HEAD: `15729aa19101e4eb9a99e3e9d3833f4775e24b42` (Draft), migration V249.
 - Intended menu behavior: one Model Center entry owns model inventory and Ollama operations; the old Ollama menu row is hidden but retained for audit/rollback, and legacy hash bookmarks normalize to the Model Center.
 - Exact-head local frontend build/ESLint/Playwright and backend Flyway/PostgreSQL acceptance are NOT_RUN. These PRs must be accepted and merged as one coordinated cross-repository change. Until then the source mainline still has two menu entries and this contract remains PARTIAL.
+
+
+### Latest exact PR status refresh — 2026-12-02
+- Frontend #310 current HEAD `ba8bd8826457d8403b330bdffbb64539c2394977`; Backend #1117 current HEAD `15729aa19101e4eb9a99e3e9d3833f4775e24b42`. Both are Draft, mergeable, and must be accepted/merged as a coordinated pair.
+- Frontend #310 local build/ESLint/Playwright and Backend #1117 local Flyway/PostgreSQL acceptance remain NOT_RUN. Do not use mergeability as acceptance evidence.
