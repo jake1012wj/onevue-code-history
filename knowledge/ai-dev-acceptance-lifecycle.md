@@ -211,3 +211,9 @@ Do not rerun unrelated grant lifecycle or TEST_DESIGN coverage tests unless thei
 
 - Exact head `44cc2905a445b00e9f1e776b6d708b7bdc000ec9`, workflow run `46785708752`: TypeScript typecheck PASS, changed-file ESLint PASS, frontend build PASS, authenticated AI Dev Workbench isolation E2E PASS. Authenticated AI Studio/video E2E remains in progress at last poll. Dedicated E2E for the new TEST_DESIGN review modal / selector payload NOT_RUN. PR remains Draft.
 - Backend #1111 current exact head `161177090b3941f6fc3ccbc7f56dec65c1e971fb`, base current main `3e7e7699e1aa071b08ada2e1634f5e8521f2e47c`; workflow run #46786063760 pending with no job records at last poll. Focused JUnit/full Maven NOT_RUN.
+
+
+
+### Frontend targeted TEST_DESIGN reviewer-flow E2E added
+
+- Frontend PR #308 latest head `ac0712cee3c307f9252f26420a6c02526a99801f`; adds `e2e/ai-dev-test-design-review.spec.ts` and includes it in the authenticated AI Dev CI lane. Test mocks a READY task and exercises generate -> view -> reviewer JSON mapping -> ACCEPTED request, asserting exact TC-to-unittest payload and rendering. Workflow #46786757047 pending at last poll; earlier run #46785708752 at superseded head had typecheck/build/ESLint and AI Dev isolation E2E PASS. Dedicated test not yet accepted until new exact-head run completes.
