@@ -64,3 +64,13 @@
 - Ops PR #78 最新 HEAD `29449706aa2c353ac4a2418821fd55300b4437f9`。先前代码 HEAD `859b853...` CI `46813672511` 三项 PASS；随后仅更新验收文档，最新 HEAD run `46813838060` 三项检查 in_progress。
 - Backend #1119 仍为 HEAD `d87c7e3...`，run `46813065376` pending，无 jobs。
 - 本地 Ops/Linux bubblewrap、Backend/PostgreSQL 均 NOT_RUN。文档更新导致新 SHA 时，必须重新登记新 SHA CI；后续尽量先完成代码/文档改动，再统一检查，减少无意义 CI 重跑。
+
+
+### Frontend AI Studio E2E failure record — 2026-12-02
+
+- Frontend main exact SHA `d689ffa9e9715030f80ac878710caa039997a121`, workflow run `46811756506`.
+- Typecheck/build PASS; AI Dev Workbench isolation E2E PASS; AI Studio/video E2E FAIL (16 passed, 5 skipped, 1 failed in the Wan precision/scheduler batch).
+- The failing test was `e2e/ai-studio-quick-video-base-precision.spec.ts:126` and failed in shared `beforeEach` at `page.waitForResponse('/auth/session/login')` after 120 seconds; no assertion in the precision behavior was reached. The test's login button click occurred, but the expected login response was not observed.
+- Other AI Studio suites in the same job passed, including quick T2I/I2I sampler, image-editor round-trip and the video retry recovery case. The AI Dev E2E job passed.
+- Classification: E2E login/session transport timeout, suspected transient integration/backend availability; not yet proven to be product regression. Failed job `143224079770` was re-run alone to distinguish transient from reproducible failure. Await retry evidence; do not mark AI Studio suite PASS.
+- ESLint evidence is partial: only changed quick-sampler files were linted in the workflow. Broad `npm run lint` remains NOT_RUN.
