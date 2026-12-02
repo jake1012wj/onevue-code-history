@@ -74,3 +74,10 @@ A focused source trace found a concrete orchestration gap to fix before claiming
 - This means the configured PLANNER profile can contribute live prompt guidance, while its modelRoute field does not select the actual model. It also means the role prompt can change after task creation unless separately copied elsewhere.
 
 Status: confirmed source-level mismatch, not yet fixed. Do not advertise Agent profile modelRoute as an effective per-role model selector. Next implementation slice: define one canonical role-to-stage binding; snapshot profile ID/version, role, prompt digest and resolved provider route (no secret material) at task creation; make planning consume that immutable binding; add tests proving profile version/model route are honored and cannot drift after task creation. Apply the same explicit mapping to DEVELOPER, REVIEWER and TESTER stages before claiming full orchestration.
+
+
+## 2026-12-02 — Runtime role/model mismatch audit recorded
+
+- Confirmed `TaskPlanningService` reads the PLANNER Agent profile but only consumes its system prompt; actual model selection comes from the task's PLAN_DESIGN stage route.
+- Agent profile modelRoute is currently not effective in that path, and task runtime snapshots do not include a versioned Agent profile binding.
+- Recorded the required follow-up: canonical role-to-stage mapping, immutable profile ID/version/prompt digest and resolved route provenance in task snapshot, then apply to Planner/Developer/Reviewer/Tester with tests. No source fix claimed yet.
