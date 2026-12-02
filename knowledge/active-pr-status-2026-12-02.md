@@ -59,3 +59,11 @@ Do not promote a feature to accepted until its required local acceptance suites 
 - Frontend PR #310 exact HEAD `678e8a4f02a2e8c9cdd666c301c87286f2963556`: workflow run #2215 queued at latest observation.
 - Frontend PR #311 exact HEAD `a4bd1434d2643ccfedb7dca071a04958c05fe17a`: workflow run #2216 queued at latest observation.
 - Queued CI is pending, not PASS. No local acceptance evidence was produced in this session.
+
+
+## Backend PR #1118 CI update (2026-12-02)
+
+- Exact PR head `0db3562c00426f9cceef1ebc928631c314999646`: backend-ci run #7056 completed SUCCESS.
+- Compare against current backend main: diverged, 1 ahead / 1 behind. Main advanced after branch creation; update/rebase branch before considering merge or using CI as current-base evidence.
+- CI SUCCESS is exact-head GitHub CI evidence only. Local focused JUnit/Maven/PostgreSQL acceptance remains NOT_RUN.
+- PR remains Draft and mergeable=false until the branch is reconciled with main.
