@@ -206,3 +206,8 @@ AI Assistant `/ai/assistant` remains separate from AI Studio and AI Dev and requ
 ## 10. AI Assistant page
 - `/ai/assistant` → `ai/AiAssistantPage` → `ai-assistant.chat` → `features/ai-assistant/chat.md`.
 - V188 places AI Assistant under the `/ai` root; it is distinct from the AI Studio group and independent AI Dev root.
+
+
+## 11. System / content / file / BPM seed inventory
+- Detailed menu names, paths, React route mappings, group hierarchy, known permissions and hidden/merged legacy entries are catalogued in `knowledge/system-menu-seed-inventory.md`.
+- This is source-seed evidence, not a live DB snapshot. Active runtime menu rows and role grants remain to be checked against the development database.
