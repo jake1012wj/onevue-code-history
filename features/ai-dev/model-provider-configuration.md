@@ -70,3 +70,10 @@ The mainline source audit confirms the following controls are implemented (sourc
 - Tests exist for mixed DNS rejection, resolved-address pinning, loopback policy, tenant-context requirement, platform-admin rejection, exact secret version and missing resolver.
 
 Remaining boundary: the above is not evidence of a production Vault tenant identity/token broker, ACL policy, audit trail, secret provisioning/rotation/revocation, or live DNS rebinding/egress integration acceptance. These remain explicit NOT_VERIFIED gates. Do not claim full SSRF or Vault production acceptance from unit source alone.
+
+
+## 2026-12-02 — Resolver-boundary path traversal hardening
+
+- Backend PR #1123 now rejects both leading traversal and nested path segments equal to `.` or `..` at the final Platform Secret SPI resolver boundary.
+- Exact current HEAD `55f8fb93d018b44fc3cc4932d6d7a149eeb305cd`; run `46820307770` pending.
+- Local Maven NOT_RUN. Do not claim this hardening accepted until exact-head unit CI passes.
