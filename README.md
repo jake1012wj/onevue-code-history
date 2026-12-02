@@ -7,6 +7,7 @@
 - `history/YYYY-MM/YYYY-MM-DD.md`：按日期追加的修改流水
 - `changes/<repo>/<pr>-<sha8>.md`：单个变更的详细记录（diff 摘要、文件、验证）
 - `knowledge/repeated-issues.md`：重复问题知识库（最重要）
+- `knowledge/ai-dev-acceptance-lifecycle.md`：AI Dev 验收需求目录、TEST_DESIGN 人工审核、ACCEPTANCE_ANALYSIS 的统一功能历史与复验边界
 - `templates/change-record.md`：新变更模板
 - `scripts/append-change.sh`：快速创建当日记录
 
