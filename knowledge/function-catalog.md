@@ -127,3 +127,15 @@ These are initial functional contracts, not final route/permission verification.
 | `ai-dev.acceptance.analysis-orchestration` | `features/ai-dev/acceptance-analysis.md` | Requirement-level PASS/FAIL/NOT_RUN immutable receipt |
 
 AI module documents distinguish confirmed implementation, partial work and unknown menu exposure. A workflow capability is not automatically a sidebar menu; each `menu_key` and route must be verified from actual frontend/runtime sources.
+
+
+## 9. Additional AI workbench and media capabilities (2026-12-02)
+
+| feature_key | Contract | Status boundary |
+|---|---|---|
+| `ai-dev.project-workspace` | `features/ai-dev/project-workspace.md` | Project and controlled workspace; module exists, full UI/menu not verified |
+| `ai-dev.session-management` | `features/ai-dev/session-management.md` | Project-bound development sessions; UI/menu not verified |
+| `ai-dev.agent-orchestration` | `features/ai-dev/agent-orchestration.md` | Configurable role models, MCP/plugins/vector DB; planned/partial until source is checked |
+| `ai-studio.media-generation` | `features/ai-studio/media-generation.md` | Image/video/ComfyUI creative workflows; real provider consumption has separate gate |
+
+The contracts above document product capabilities and boundaries. They are not evidence that each capability currently has a standalone sidebar menu. The final menu count must be generated from the actual React route registry + backend runtime menu source and then reconciled against these feature contracts.
