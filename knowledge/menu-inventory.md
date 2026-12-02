@@ -201,3 +201,8 @@ All 16 AI Studio / AI Dev canonical page routes have individual functional contr
 | AI Dev | `/ai-dev/delivery` | `ai-dev.code-delivery` | `features/ai-dev/code-delivery.md` |
 
 AI Assistant `/ai/assistant` remains separate from AI Studio and AI Dev and requires its own feature contract. Root and folder nodes are documented as navigation containers rather than duplicate functional pages.
+
+
+## 10. AI Assistant page
+- `/ai/assistant` → `ai/AiAssistantPage` → `ai-assistant.chat` → `features/ai-assistant/chat.md`.
+- V188 places AI Assistant under the `/ai` root; it is distinct from the AI Studio group and independent AI Dev root.
