@@ -105,3 +105,18 @@ Backend PR #1124: https://github.com/jake1012wj/onevue-webflux/pull/1124
 - Exact PR HEAD `c1b77529a84b11fac7a01a55b502ff45f094b1f5`. Latest workflow observed before final HEAD was pending on prior commit; exact-head CI must pass before acceptance. Local Maven NOT_RUN.
 - Legacy package-private constructors remain only for existing unit test compatibility; production Spring wiring uses the snapshot-backed constructor.
 - Remaining: config-drift integration test, then wire DEVELOPER/REVIEWER/TESTER and ensure every stage uses its role snapshot.
+
+
+## 2026-12-02 — Role execution audit after Planner wiring
+
+Source baseline: backend PR #1124 exact HEAD `c1b77529a84b11fac7a01a55b502ff45f094b1f5`.
+
+- `TaskPlanningService`: production path reads PLANNER prompt and modelRoute from the immutable task snapshot. This is the only audited role execution path currently consuming `agentProfiles`.
+- `TaskImplementationProposalService`: already reads the task runtime snapshot, but its `CODE_IMPLEMENTATION` route is still built from `stageRoutes.CODE_IMPLEMENTATION`; DEVELOPER profile prompt/modelRoute are not consumed.
+- `TaskCodeReviewService`: resolves `CODE_REVIEW` directly through `StageModelRouteService.resolveForTask`; REVIEWER profile snapshot is not read.
+- `TaskTestDesignService`: resolves `TEST_DESIGN` directly through `StageModelRouteService.resolveForTask`; TESTER profile snapshot is not read.
+- `TaskStageAnalysisService`: resolves `REQUIREMENT_ANALYSIS` directly from stage route. Whether this belongs to PLANNER or a distinct requirements-analysis role must be made explicit in the canonical mapping before wiring.
+- Therefore current verified execution coverage is PLANNER only; DEVELOPER, REVIEWER and TESTER remain NOT_IMPLEMENTED at execution boundary. Merely capturing profile data is not proof of role-specific model selection.
+- Next implementation slice: shared snapshot-backed role binding resolver, then wire DEVELOPER/CODE_IMPLEMENTATION, REVIEWER/CODE_REVIEW and TESTER/TEST_DESIGN. Preserve stage generation parameters and stage version; only role model route overrides stage model route. Add frozen-prompt/model-route tests for each role and task-creation config-drift integration coverage. Keep TEST_EXECUTION separate until an actual inference service is identified.
+
+No source changes to those three services are claimed in this audit.
