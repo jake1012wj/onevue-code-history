@@ -235,3 +235,7 @@ Navigation cross-reference:
 - AI page coverage: AI Assistant 1 + AI Studio 8 + AI Dev 8 = 17/17 user-facing AI pages have individual contracts.
 
 **Important limitation:** 79 feature files and route mapping do not prove the live database contains the same active menu rows or role grants. Runtime `onevue_menu`, `onevue_role_menu`, hidden/deleted/status/scope fields and per-tenant menus still require a read-only DB reconciliation before the overall menu inventory can be marked COMPLETE.
+
+
+## 15. AI Dev shared UI contract
+All eight AI Dev pages must follow `knowledge/ai-dev-ui-acceptance.md`: every Table (including nested TEST_DESIGN cases) has pagination; every page content root is vertically scrollable with a constrained height/min-height; long detail blocks use bounded internal scroll. This is a cross-page requirement, not optional per page.
