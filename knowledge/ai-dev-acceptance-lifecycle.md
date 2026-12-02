@@ -204,3 +204,10 @@ Do not rerun unrelated grant lifecycle or TEST_DESIGN coverage tests unless thei
 - Backend PR #1110 was closed by owner without GitHub merge flag, but its feature head `91c0d4618737acd9f2029a94ce9aacd686b1c923` is the **second parent** of main merge commit `3e7e7699e1aa071b08ada2e1634f5e8521f2e47c` (first parent `28911150b566580897327e4839b8864cabaeb0d2`). Main and branch blobs match for the TEST_DESIGN selector service, resolver, controller, DTO and tests. Thus code is in main despite PR API `merged=false`. No exact-head CI/local acceptance evidence was confirmed; treat code as integrated but not accepted until tests run.
 - Backend #1111 evaluator refreshed to current main using real two-parent merge commit `161177090b3941f6fc3ccbc7f56dec65c1e971fb`, current base `3e7e7699e1aa071b08ada2e1634f5e8521f2e47c`. Prior workflow #46783324208 targets superseded head `73524f31...`; exact-head run pending/not yet observed. Local JUnit/full Maven NOT_RUN.
 - Frontend #308 now targets a backend API that is present in main. Frontend main `531dc78e6705a449031f2a870346cf33f6ba0e5b`; PR head `44cc2905a445b00e9f1e776b6d708b7bdc000ec9`; workflow #46785708752 pending and prior #46785473247 on superseded head. TypeScript/ESLint/build/Playwright not yet accepted.
+
+
+
+### Latest Frontend #308 exact-head acceptance progress
+
+- Exact head `44cc2905a445b00e9f1e776b6d708b7bdc000ec9`, workflow run `46785708752`: TypeScript typecheck PASS, changed-file ESLint PASS, frontend build PASS, authenticated AI Dev Workbench isolation E2E PASS. Authenticated AI Studio/video E2E remains in progress at last poll. Dedicated E2E for the new TEST_DESIGN review modal / selector payload NOT_RUN. PR remains Draft.
+- Backend #1111 current exact head `161177090b3941f6fc3ccbc7f56dec65c1e971fb`, base current main `3e7e7699e1aa071b08ada2e1634f5e8521f2e47c`; workflow run #46786063760 pending with no job records at last poll. Focused JUnit/full Maven NOT_RUN.
