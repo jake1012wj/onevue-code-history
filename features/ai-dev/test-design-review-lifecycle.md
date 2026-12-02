@@ -32,5 +32,5 @@
 ## 2026-12-02 Backend selector API integration
 - Frontend PR #308 is merged to main at `f2d2386c965d60951a5b33b82f49e9b074126733`; its accepted TEST_DESIGN review UI sends `executionSelectors: Record<TC-ID,string[]>` as reviewer-controlled mapping.
 - Backend PR #1116 accepts and persists that field atomically with ACCEPTED review, clears model-proposed selectors before applying human mapping, rejects unknown/duplicate/malformed selectors and oversized mappings, and includes PostgreSQL transaction coverage.
-- Latest observed Backend #1116 exact HEAD: `842785c61e6f012ae4108efdf9710b004bc8b603`; base `bcde1ca57c94334cb9d7278a689bb96657036809`; Draft. The branch is behind later mainline changes (including verifier repair #1114) and must be rebased before final exact-head acceptance.
+- Backend #1116 is merged at `2459b703bf0eeff6c4a3a3b8ad9a1d38e331dec4`; the earlier Draft/behind-base state is historical and no longer describes the active integration state.
 - Focused JUnit, full Maven and PostgreSQL transactional review acceptance: NOT_RUN. Do not infer that frontend-sent selector data is persisted until this backend PR is accepted.
