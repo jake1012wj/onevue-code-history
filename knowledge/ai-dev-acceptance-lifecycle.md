@@ -320,3 +320,27 @@ Do not rerun unrelated grant lifecycle or TEST_DESIGN coverage tests unless thei
 - A subsequent authorization hardening changed the receipt POST authority from `ai:dev:task:read` to `ai:dev:task:write`, then the branch was refreshed with a real two-parent merge of latest main `9f6a4c74a10829e4229ade539394c604eb22c661`.
 - Current exact PR #1113 head: `19e7c63b8442efd09d6bf05f32a0b48c2ded535a`; base `9f6a4c74a10829e4229ade539394c604eb22c661`; run `46790737066` pending with no job records at last poll. The prior PASS is valid for source SHA `d441c62...`, not a substitute for exact current head acceptance.
 - Local focused JUnit/full Maven and local PostgreSQL receipt idempotency tests: NOT_RUN. Keep Draft and feature gate disabled until current-head CI + local acceptance.
+
+
+
+## 2026-12-02 — signed TEST_EXECUTION verifier repair and reviewer selector API
+
+### Backend PR #1114 — verifier canonicalization / truncated evidence
+- PR: https://github.com/jake1012wj/onevue-webflux/pull/1114
+- Current exact head: `73bb25722b7882c3320154b433338d1cd7cd1e1f`; base `bcde1ca57c94334cb9d7278a689bb96657036809`; true two-parent main refresh; Draft.
+- Superseded exact-head run `46794494635` failed before source compilation: verifier line 105 contained a literal escaped newline, producing five Java syntax errors. It did not exercise verifier behavior. Fixed source formatting and refreshed branch to latest main; new exact-head run `46797210334` pending.
+- Verifier now explicitly uses `ORDER_MAP_ENTRIES_BY_KEYS` for HMAC canonical JSON and rejects overall PASS if `outputTruncated=true`. Regression test covers truncated PASS.
+- Earlier Backend PR #1109 final merged head is `047d0475875f41e33e95bb8fb070a6fa125448bb`; merge commit `2bab5672e73a3e81a41282549645aed0cf09596c`. Run `46780641673` tested superseded pre-merge SHA `107d73c9...` and failed; it is stale evidence, not the merged-head acceptance result. Repository-recorded local evidence at final #1109 head remains separate and must not be overwritten by that stale run.
+
+### Backend PR #1116 — Frontend/Backend TEST_DESIGN selector contract
+- PR: https://github.com/jake1012wj/onevue-webflux/pull/1116
+- Current exact head: `3abcd20feda19d93ba84c7f1f05df9f203d9ae04`; base `bcde1ca57c94334cb9d7278a689bb96657036809`; Draft; exact-head run `46797384801` pending.
+- Root cause: Frontend PR #308 is already merged at `f2d2386c965d60951a5b33b82f49e9b074126733` and sends `executionSelectors: Record<TC-ID,string[]>`, but Backend ReviewRequest previously accepted only `decision`. The controller called the three-argument service, silently ignoring the UI's human-reviewed mapping.
+- PR #1116 adds the map to ReviewRequest, forwards it through TaskController, persists selectors in `analysis_json` in the same transaction as the review decision, and clears all model-proposed selectors before persisting human input. It rejects unknown TC IDs, malformed/duplicate/global duplicate selectors and bounded-size violations. Empty mappings intentionally leave the design non-execution-ready; the existing receipt service returns NOT_RUN until every case is mapped.
+- Added service and controller contract tests. Exact-head CI/local focused JUnit/full Maven/PostgreSQL review acceptance: NOT_RUN/pending.
+- Existing V248 `AcceptanceAnalysisReceiptService` and `AcceptanceEvidenceEvaluator.evaluateRunnerTestCases` already provide criterion-level evaluation and immutable idempotent receipt persistence. Do not build a second evaluator. PR #1115 duplicate matcher was closed as superseded by this existing implementation.
+
+### Reuse key
+- `ai-dev.test-execution.signed-testcase-results-v2`
+- `ai-dev.test-design.reviewer-execution-selector-api-v1`
+- Re-run only verifier tests when canonicalization/HMAC/report invariants change; rerun TEST_DESIGN service/controller/receipt/PostgreSQL tests when selector persistence or JSON mapping contract changes. Live Runner bubblewrap remains a separate gate.
