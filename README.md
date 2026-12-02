@@ -4,6 +4,18 @@
 
 ## 目录
 
+## 分类知识体系
+
+- `agents/`：所有开发/验收/审查 Agent 的统一规则，包含 operating rules、workflow、roles、security、verification、handoff。
+- `features/`：产品功能规格，定义系统应该实现什么。
+- `code/`：架构、后端、前端、数据库、集成和实现模式，解释代码为什么这样设计。
+- `changes/<repo>/`：每个 PR/代码变更的精确 SHA 记录。
+- `history/YYYY-MM/`：按日期记录项目演进。
+- `knowledge/`：跨模块功能目录、重复问题和统一门禁。
+- `onevue-ops/docs/acceptance/`：本地验收原始证据的唯一权威存放处；code-history 只引用并归档结论。
+
+Agent 开始任何开发任务前必须读取 `agents/README.md` 及对应规则；功能修改必须同时查阅 `features/`、`code/`、`changes/` 和 `history/` 中的相关依据。
+
 - `knowledge/function-catalog.md`：**全系统功能目录与功能契约权威文档**；所有菜单必须登记稳定 feature_key，并链接详细功能契约。
 - `knowledge/functional-change-gate.md`：**所有新功能/功能修改的强制门禁**；开发前先查规格，开发中同步更新，验收后绑定精确 SHA 和证据。
 - `knowledge/menu-inventory.md`：正式 React 路由和 AI Studio/AI Dev 数据库导航盘点；当前已核实 83 个 route keys（78 canonical + 5 legacy aliases），运行时数据库菜单/角色授权仍待核对。
