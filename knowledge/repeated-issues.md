@@ -182,3 +182,10 @@
 - The existing main assertion and exact-head observed response agree. The shared E2E model/provider is not ready, so preflight returns before dedicated asset validation.
 - Corrected PR #312 to assert the exact preflight code, preserving no-execution and user-visible error assertions.
 - Dedicated missing-asset validation remains NOT_VERIFIED until tested with a ready provider/model fixture.
+
+
+## 2026-12-02 — AI Studio missing-asset issue #20 correction
+
+- 更早条目 #20 中“将断言更新为 `AI_STUDIO_INPUT_ASSET_UNAVAILABLE`”的结论已被精确 CI 结果推翻，不再作为当前修复指引。
+- Frontend PR #312 exact HEAD `81f0899ffdf853729a3ab89fff76cac6bf7c2c50` 的共享 fixture 实际先触发 `AI_STUDIO_MODEL_DEPENDENCY_NOT_READY`；因此该 fixture 只能验收依赖 preflight 的错误提示和 no-execution，不证明缺失资产专用分支。
+- 固定策略：分开维护两类测试：provider/model 未就绪时断言依赖 preflight；provider/model ready 时再独立构造缺失输入资产，断言 `AI_STUDIO_INPUT_ASSET_UNAVAILABLE`。禁止混用两种前置条件或放宽成任意错误码。
