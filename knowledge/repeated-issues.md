@@ -149,3 +149,12 @@
 - 固定修复：在提交 `POST /prompt` 前，要求 placeholder 总出现次数恰好为 1，且恰好对应一个 `LoadImage.inputs.image`。否则 fail closed。
 - 验收：重复 LoadImage placeholder、合法 LoadImage + 非法 SaveImage 字段、无 placeholder、正确单节点绑定；再独立执行 live ComfyUI workflow。
 - 出现：Ops PR #78，head `859b853304415776b26c901dae1ace1d2c73567f`，CI `46813672511` 运行中；本地/Live NOT_RUN。
+
+
+## 19. AI Studio E2E shared login hook timed out before feature assertion
+
+- 现象：AI Studio Wan precision E2E 在 `beforeEach` 等待 `POST /auth/session/login` 响应 120 秒超时；测试体没有执行到精度行为断言。
+- 已知事实：同一 job 的其他 AI Studio suites（quick T2I/I2I、image editor round-trip、Wan scheduler 其余用例、video retry）有 16 项通过、5 项 skip；AI Dev isolation E2E 通过。失败点是登录响应等待，不是明确的精度断言失败。
+- 暂定分类：集成环境认证请求/后端可用性超时；尚未证明为产品缺陷。先重跑失败 job；若可复现，再抓取 Playwright trace / proxy/backend 日志并定位登录 API 请求。禁止直接延长超时或在测试中吞掉登录失败。
+- 验收：相同 exact SHA 重跑结果；若复现，检查 request 是否发出、HTTP 状态/响应、代理链路及认证服务日志；修复后只重跑受影响 AI Studio E2E suite。
+- 出现：Frontend main `d689ffa9e9715030f80ac878710caa039997a121`, Actions run `46811756506`, failed job `143224079770`; 单 job rerun 已请求，待结果。
