@@ -27,15 +27,17 @@ This file is the canonical feature-level history. PR-specific notes link here; t
 
 - Repository: `jake1012wj/onevue-webflux`
 - PR: #1106, branch `feat/ai-dev-test-design-review-lifecycle-refresh-ced93d9`
-- Current exact HEAD: `4dc187eae0f01aa5a6eb599724508e499ae4b179`
+- Final PR HEAD: `1b5345ea3ba2495deb656d4bfd0d2f85e72b592e`
 - Base: `6eae1b78b80d7199e0c605bbbab5395a0250fb96`
-- Compare: 9 ahead / 0 behind; 5 product files; GitHub mergeability `clean`; Draft/unmerged.
-- Product files: `TaskController.java`, `TaskTestDesignDtos.java`, `TaskTestDesignService.java`, `TaskControllerLifecycleContractTest.java`, `V247__ai_dev_test_design_review_audit.sql`.
+- Merge commit / new main: `68c5b5745369998e435baf094c4de8bf35b558ff`
+- State: MERGED at 2026-12-02T00:08:53Z. PR merge occurred after the earlier refresh at head `4dc187e...`; do not use that intermediate head as final PR HEAD.
+- Compare of merge commit to pre-merge main: 6 commits ahead / 0 behind; 5 product files: TaskController, DTO, service, lifecycle contract test, V247 migration.
 - Contract: only READY task with persisted immutable plan; decision bound to exact plan SHA; authenticated reviewer identity/time; ACCEPTED/REJECTED; idempotent same decision; reject conflicting decision / second accepted design; serialize competing review through task row lock.
-- Exact-head verification: zero GitHub check-runs and no workflow run for current HEAD at time recorded. Previous workflow run `46775165071` belongs to superseded HEAD `91cd4260...` and is stale for current HEAD. Local Maven/JUnit/PostgreSQL/Flyway = NOT_RUN.
-- Migration risk: V247 adds nullable `reviewed_by`/`reviewed_at`, then CHECK requires both for all existing TEST_DESIGN rows whose status is ACCEPTED or REJECTED. If legacy rows exist with those statuses and null audit fields, Flyway migration fails. Preflight actual data before migration; do not fabricate historical reviewer identity/timestamp. V223/V225 show the shared ledger and TEST_DESIGN stage extension; no legacy distribution query has been executed in this session.
-- Required verification, only when code is changed or current exact-SHA acceptance is requested: (a) focused lifecycle contract tests; (b) full AI Dev module tests; (c) Flyway against empty schema; (d) Flyway against representative legacy rows including pending/accepted/rejected; (e) authenticated tenant isolation; (f) stale plan, idempotency, conflicting decision and concurrent acceptance.
-- Reuse rule: the previous-head CI is historical only. Since current head changed by baseline merge, do not rerun every unrelated suite; run current exact-head focused/full impacted tests once CI or local runner is available. No current PASS is claimed.
+- Exact final-head workflow run: `46776297049`, pending at latest observation. Earlier run `46775165071` belongs to superseded head and is stale. Pending is not PASS.
+- Local Maven/JUnit/PostgreSQL/Flyway: NOT_RUN.
+- Migration risk: V247 adds nullable `reviewed_by`/`reviewed_at`, then CHECK requires both for all existing TEST_DESIGN rows whose status is ACCEPTED or REJECTED. If legacy rows exist with those statuses and null audit fields, migration may fail. No legacy distribution query or Flyway preflight was executed in this session; record this as an unresolved post-merge migration verification risk, not as a confirmed failure. Do not fabricate historical reviewer identity/timestamp.
+- Required post-merge verification: exact merged-main focused lifecycle tests; full AI Dev module tests; Flyway on empty schema and representative legacy pending/accepted/rejected rows; authenticated tenant isolation; stale plan, idempotency, conflicting decision and concurrent acceptance.
+- Reuse rule: current merge does not imply local acceptance. Existing CI pending cannot be reused as PASS. Future unrelated code changes may reuse these feature facts, but any change to lifecycle service/controller/schema/authz/concurrency requires TARGETED or FULL checks as applicable.
 
 ## 3. ACCEPTANCE_ANALYSIS orchestration — next implementation slice
 
