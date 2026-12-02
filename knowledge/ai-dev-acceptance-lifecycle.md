@@ -491,3 +491,11 @@ A fresh source audit against backend main `dfd7080842b6926f0599fe4404913d88863ce
 - Backend PR #1120 已 MERGED，merge commit `184082a12ed48e1d3e64693a320b101ace0b4494`，含服务级 PostgreSQL 签名 PASS/FAIL 报告测试。
 - 旧 PR run `46814564857` 尚未全部结束；merge push run `46816321792` 为 CANCELLED。文档提交触发的 Backend main run `46816529810`（HEAD `9354594452a573792f81aa8e0fe6f2225ac30143`）处于 PENDING 且无 jobs。
 - 当前不能把 PR merge 解释为 PostgreSQL IT 通过。Local Maven/PostgreSQL 和真实 Linux Runner dispatch 仍 NOT_RUN；等待 main workflow 与本地证据。
+
+
+### 2026-12-02 — PostgreSQL CI integration suite completed
+
+- Backend workflow run `46814564857` completed SUCCESS across all 3 jobs: Unit tests, Alert adapter security smoke, PostgreSQL integration tests.
+- PostgreSQL suite's AI Dev snapshot lease and parent admission IT passed, as did the broader PostgreSQL suite including AI Studio and file object lifecycle.
+- This workflow checked HEAD `f3b1255d8d2d14cb84ddda084b7824eff5df8a21`, not the final PR head `4c3b2c008af42b051ef58284187a4ce58f5de417`; final merge/main SHA checks remain pending.
+- Local Maven/PostgreSQL and real Linux Runner dispatch remain NOT_RUN.
