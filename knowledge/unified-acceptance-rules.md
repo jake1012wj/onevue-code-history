@@ -128,3 +128,11 @@ Agent 不得：
 - Ops PR #78（AI Studio ComfyUI input binding）：exact HEAD `859b853304415776b26c901dae1ace1d2c73567f`，CI run `46813672511` 的 Python unit tests 与 compile IN_PROGRESS，JSON Schema QUEUED。新增唯一 placeholder / 唯一 LoadImage 输入约束；本地及真实 ComfyUI workflow 仍 NOT_RUN。
 - Backend PR #1119：exact HEAD `d87c7e3f4ea3776c3466715d8415e569674bbb2f`，backend-ci #7068 / run `46813065376` 仍 pending，无 jobs；本地 PostgreSQL IT NOT_RUN。
 - 三条 lane 并行推进，不能用 Ops CI PASS 替代本地 Linux bubblewrap，也不能用 Mock suite 替代 live ComfyUI。
+
+
+### 精确 HEAD 再刷新（2026-12-02 13:00 +0800）
+
+- Ops PR #77 最新 HEAD `d83295376a140bb45a03c48e694cc1472c41b787`。先前代码 HEAD `e8f6640...` CI `46813583556` 全部 PASS；随后仅更新验收文档，触发最新 HEAD run `46813830991`，当前 pending。不得把前一个 SHA 的 CI 写成最新 HEAD PASS。
+- Ops PR #78 最新 HEAD `29449706aa2c353ac4a2418821fd55300b4437f9`。先前代码 HEAD `859b853...` CI `46813672511` 三项 PASS；随后仅更新验收文档，最新 HEAD run `46813838060` 三项检查 in_progress。
+- Backend #1119 仍为 HEAD `d87c7e3...`，run `46813065376` pending，无 jobs。
+- 本地 Ops/Linux bubblewrap、Backend/PostgreSQL 均 NOT_RUN。文档更新导致新 SHA 时，必须重新登记新 SHA CI；后续尽量先完成代码/文档改动，再统一检查，减少无意义 CI 重跑。
