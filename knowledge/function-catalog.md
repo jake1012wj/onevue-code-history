@@ -255,3 +255,11 @@ This is a cross-page configuration capability, not an additional menu route:
 
 - New task runtime snapshots now include versioned effective Agent Profile metadata under `agentProfiles` (PR #1124, exact HEAD `bcdd8805f2e53195417054cb2c0ecab4fd1c30b3`).
 - This is configuration capture, not yet runtime role-specific routing. Catalog claims for role-specific model selection remain NOT_VERIFIED until execution stages consume the snapshot and regression tests pass.
+
+
+## 2026-12-02 — Agent Profile execution contract status correction
+
+- PR #1124 now has a production PLANNER execution path consuming frozen task-time prompt and modelRoute (exact backend HEAD `c1b77529a84b11fac7a01a55b502ff45f094b1f5`). This advances beyond metadata-only capture, but does not establish full role orchestration.
+- Effective coverage: PLANNER = IN_PROGRESS / source wired, CI NOT_VERIFIED, local acceptance NOT_RUN.
+- DEVELOPER, REVIEWER and TESTER remain NOT_IMPLEMENTED at execution boundary; their services still consume stage routes directly despite profile snapshots being present.
+- Do not describe the capability as complete or mark the model-provider/Agent Profile selection contract PASS until each role consumes its frozen profile and role-specific regression + task-creation config-drift integration tests pass.
