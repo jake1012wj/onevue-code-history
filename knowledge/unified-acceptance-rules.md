@@ -90,9 +90,9 @@ AI Studio 使用独立 feature_key；只有真正共享的基础组件/路由/�
 
 ## 6. 本轮登记的当前证据状态（2026-12-02）
 
-- Backend PR #1119：`backend.postgres-transaction` 覆盖 receipt 唯一性、租户/任务复合 FK、append-only、幂等重放、计划冲突、跨租户拒绝和并发收敛。分支已无强推地合入当前 main 基线：HEAD `19aadff3a6fb864dfbc4fdbfb4de1cd4a44488be`，base `dfd7080842b6926f0599fe4404913d88863ce77d`，5 ahead / 0 behind；PR diff 仍仅两份 PostgreSQL IT 文件。旧 Actions run `46811508747` 属于旧 HEAD `ca0126a1d559298aa46d04895a41c932c9de6961`，不能复用；新 HEAD 尚无 CI run。本地 Maven/JUnit/PostgreSQL 为 NOT_RUN。服务级用例使用未认证报告验证 fail-closed NOT_RUN 持久化，不覆盖 HMAC-valid PASS/FAIL。
-- Backend PR #1118：已合并，merge commit `172c8be249ae4a6a53d9e31c98a95f1c596930d3`。其 selector 边界测试进入 main；focused JUnit 本地验收仍需在统一 backend acceptance 批次中补证，不能以合并状态视为 PASS。
-- Frontend PR #311：已合并，merge commit `d689ffa9e9715030f80ac878710caa039997a121`。工作台最后一个未分页表格已补齐，并增加 8 个 canonical AI Dev 页面滚动断言；本地 typecheck/build/ESLint/Playwright 仍 NOT_RUN，登记为 frontend mainline acceptance debt。
+- Backend PR #1119：`backend.postgres-transaction` 覆盖 receipt 唯一性、租户/任务复合 FK、append-only、幂等重放、计划冲突、跨租户拒绝和并发收敛。分支已无强推地合入当前 main 基线：HEAD `19aadff3a6fb864dfbc4fdbfb4de1cd4a44488be`，base `dfd7080842b6926f0599fe4404913d88863ce77d`，5 ahead / 0 behind；PR diff 仍仅两份 PostgreSQL IT 文件。旧 Actions run `46811508747` 属于旧 HEAD `ca0126a1d559298aa46d04895a41c932c9de6961`，不能复用；新 HEAD 的 backend-ci run `46812124331`（#7065）当前 QUEUED。本地 Maven/JUnit/PostgreSQL 为 NOT_RUN。服务级用例使用未认证报告验证 fail-closed NOT_RUN 持久化，不覆盖 HMAC-valid PASS/FAIL。
+- Backend PR #1118：已合并，merge commit `172c8be249ae4a6a53d9e31c98a95f1c596930d3`。其 selector 边界测试进入 main；backend acceptance 汇总记录 exact HEAD `1c4c0374` unit 1741/0、IT PASS，归档为 `backend.compile-unit` + `backend.postgres-transaction` 已验收，不再重复运行。
+- Frontend PR #311：已合并，merge commit `d689ffa9e9715030f80ac878710caa039997a121`。工作台最后一个未分页表格已补齐，并增加 8 个 canonical AI Dev 页面滚动断言；主线验收汇总记录 exact HEAD `fea338fc` build/tsc + workbench E2E PASS，`e2e-react` PASS；按 `frontend.type-build-lint`、`frontend.component-contract`、`frontend.e2e-feature` 归档为已验收，不再重复运行相同稳定套件。ESLint 单独结果未在该摘要中列出，保持 NOT_VERIFIED，后续只补该差项。
 - 以上状态是登记快照，不是永久状态；每次续作必须刷新精确 SHA 和运行结果。
 
 ## 7. Agent 必须遵守的执行规则
