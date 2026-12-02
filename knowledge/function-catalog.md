@@ -208,3 +208,30 @@ AI menu contract status: all 16 canonical AI page routes now have individual fea
 | `/ai-dev/delivery` | `ai-dev.code-delivery` | `features/ai-dev/code-delivery.md` |
 
 AI page coverage: 17/17 user-facing AI page routes now have individual contracts (AI Assistant 1 + AI Studio 8 + AI Dev 8). Root/folder navigation nodes are documented separately and are not counted as functional pages.
+
+
+## 14. Current coverage snapshot (verified from repository tree)
+
+At code-history main `78960a341185d5811ecbc69486a944eaff1b3453`, the repository contains **79 feature contract files**:
+
+| Module | Contracts |
+|---|---:|
+| system | 30 |
+| AI Dev | 11 |
+| AI Studio | 9 |
+| BPM | 11 |
+| CMS | 6 |
+| file | 4 |
+| message | 2 |
+| mobile | 2 |
+| security | 2 |
+| AI Assistant | 1 |
+| auth | 1 |
+| **Total** | **79** |
+
+Navigation cross-reference:
+- `knowledge/menu-inventory.md`: all 78 canonical React route keys, 5 legacy aliases, route/component mapping and feature links.
+- `knowledge/system-menu-seed-inventory.md`: system/content/file/BPM/mobile seed menu names, paths, groups, known permission codes and hidden/merged legacy nodes.
+- AI page coverage: AI Assistant 1 + AI Studio 8 + AI Dev 8 = 17/17 user-facing AI pages have individual contracts.
+
+**Important limitation:** 79 feature files and route mapping do not prove the live database contains the same active menu rows or role grants. Runtime `onevue_menu`, `onevue_role_menu`, hidden/deleted/status/scope fields and per-tenant menus still require a read-only DB reconciliation before the overall menu inventory can be marked COMPLETE.
