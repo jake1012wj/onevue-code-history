@@ -432,3 +432,14 @@ The earlier section 3 described the next implementation slice. That slice is now
 - Review of PR #1119 exact source found two fixture defects before accepting CI: missing `java.util.Map` import and HMAC domain separator containing literal backslash+n instead of the verifier's LF byte. Both were corrected in commit `d87c7e3f4ea3776c3466715d8415e569674bbb2f`.
 - Current base remains `dfd7080842b6926f0599fe4404913d88863ce77d`, 8 ahead / 0 behind. Backend CI #7068 / run `46813065376` is pending; no jobs listed yet. Earlier CI #7067 on `0473d83...` is stale. Local focused Maven/JUnit/PostgreSQL remains NOT_RUN.
 - Required next checks: compile the two IT classes; verify HMAC PASS and FAIL through service; execute PostgreSQL receipt constraints, replay, conflict, tenant isolation and concurrency tests on disposable migrated `onevue_it`. Keep PR Draft until exact-head CI and local acceptance both meet required gates.
+
+
+## 2026-12-02 — Backend TEST_EXECUTION dispatch source audit
+
+A fresh source audit against backend main `dfd7080842b6926f0599fe4404913d88863ce77d` refines the Runner status:
+
+- Backend already contains `AiDevTestExecutionDispatchController`, `AiDevTestExecutionDispatchService`, `AiDevTestExecutionProcessTransport`, grant issuer/lifecycle and signed result verifier. The dispatch endpoint is `POST /ai-dev/v1/test-execution/grants/{grantId}/dispatch`, protected by `ai:dev:test-execution:grant:dispatch`.
+- Controller/service/configuration are gated by all three deployment properties: `onevue.ai-dev.test-execution.dispatch.enabled`, `onevue.ai-dev.test-execution.grants.enabled`, and `onevue.ai-dev.test-execution.trust.enabled`. The transport is Linux-only, accepts a deployment-owned absolute executable command (rejects shell wrappers), bounded stdin/stdout/stderr, and passes only the explicit TEST_EXECUTION environment variables.
+- Ops main contains `ai_dev_test_runner.py`, fixed `python-unittest` profile, one-use SQLite grant replay protection, clean exact-HEAD disposable workspace binding, bubblewrap isolation and signed result HMAC. Its V1 acceptance document still marks real Linux bubblewrap exit-0/exit-nonzero and process-tree/resource-limit behavior NOT_RUN.
+- Therefore the backend/ops protocol is source-integrated, but deployment enablement and real cross-repository dispatch remain NOT_VERIFIED. Existing `AiDevTestExecutionProcessTransportTest` covers Linux transport argument/env/timeout/response handling; it is not an actual bubblewrap end-to-end acceptance.
+- Next targeted suite: `backend.compile-unit` + `backend.postgres-transaction` for dispatch/grant/evidence state changes if source changes; `cross.runner-signature` for request/grant/result canonical bytes and bindings; `ops.runner-sandbox` for real bubblewrap. Reuse unrelated acceptance receipt storage tests unless receipt schema/service changes.
