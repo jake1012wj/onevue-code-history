@@ -141,3 +141,12 @@
 - AI Studio/video job：Wan scheduler 17 passed / 5 skipped；video live-refresh recovery 1 passed；FAILED segment retry while execution RUNNING 1 passed；image-editor round-trip PASS。Skipped 仍是 SKIPPED。
 - Merge commit 的 main push run `46816504830` 当时 QUEUED，待主干 run 结束后再登记主干状态。
 - Dedicated `AI_STUDIO_INPUT_ASSET_UNAVAILABLE` ready-provider fixture 仍 NOT_VERIFIED；本 PR 的 shared fixture 验证的是模型依赖 preflight。
+
+
+## 2026-12-02 — Ready-provider missing input asset coverage
+
+- Backend PR #1122: https://github.com/jake1012wj/onevue-webflux/pull/1122
+- Exact HEAD `5fad8697909cbac70f8e0657fd94ed4c67ce0618`, base `cdd70b76b479f7baaa9253fc6cd134cf62542264`.
+- Adds a focused ComfyUI dependency service test with provider enabled/reachable, checkpoint present in live object_info, and a tenant-scoped LoadImage asset that returns authoritative not-found. It asserts the final report contains a missing `INPUT_ASSET` dependency and blocks execution independently of model dependency failure.
+- This does not introduce a new public error code: the existing execution submit path reports blocked dependencies as `AI_STUDIO_MODEL_DEPENDENCY_NOT_READY` with the detailed report.
+- Exact-head workflow run `46819223197` is QUEUED. Local Maven NOT_RUN. Keep Draft until unit CI passes and local evidence is recorded.
