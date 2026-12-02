@@ -443,3 +443,11 @@ A fresh source audit against backend main `dfd7080842b6926f0599fe4404913d88863ce
 - Ops main contains `ai_dev_test_runner.py`, fixed `python-unittest` profile, one-use SQLite grant replay protection, clean exact-HEAD disposable workspace binding, bubblewrap isolation and signed result HMAC. Its V1 acceptance document still marks real Linux bubblewrap exit-0/exit-nonzero and process-tree/resource-limit behavior NOT_RUN.
 - Therefore the backend/ops protocol is source-integrated, but deployment enablement and real cross-repository dispatch remain NOT_VERIFIED. Existing `AiDevTestExecutionProcessTransportTest` covers Linux transport argument/env/timeout/response handling; it is not an actual bubblewrap end-to-end acceptance.
 - Next targeted suite: `backend.compile-unit` + `backend.postgres-transaction` for dispatch/grant/evidence state changes if source changes; `cross.runner-signature` for request/grant/result canonical bytes and bindings; `ops.runner-sandbox` for real bubblewrap. Reuse unrelated acceptance receipt storage tests unless receipt schema/service changes.
+
+
+## 2026-12-02 — Runner signed Grant boundary batch
+
+- Ops PR #77: https://github.com/jake1012wj/onevue-ops/pull/77
+- Exact HEAD `e8f6640fbebabf8a78a326b3db149b00a56e7916`; current Ops main base `7132b2cdd77e0baae39e1928a652a14efe04f4d1`, 4 ahead / 0 behind.
+- Four new tests cover validly signed workspace mismatch, profile mismatch, expired grant, and request issued outside allowed future clock skew. All assert no grant consumption and no sandbox invocation.
+- CI run `46813583556`: Python unit tests PASS, Python compile PASS, JSON Schema PASS. Local Python/Linux acceptance and real bubblewrap remain NOT_RUN; keep Draft.
