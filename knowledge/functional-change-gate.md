@@ -59,3 +59,10 @@
 - 运行时 `onevue_menu`、`onevue_role_menu`、租户覆盖/隐藏/停用状态仍需只读数据库核对；在此之前总菜单清单状态保持 IN_PROGRESS。
 - AI Studio 导航合并：Frontend #310 + Backend #1117 配对 Draft；当前最新 HEAD 分别为 `0b42d89f39239577e524e78acff5d783384c65ef`、`15729aa19101e4eb9a99e3e9d3833f4775e24b42`。本地验收 NOT_RUN，不得标记完成或单边合并。
 - AI Dev 八页面分页/滚动：Frontend #311 Draft，HEAD `bffeccbce5b5b51d9781370ff51560bc59557fc7`；TypeScript/build 的远端观察为 PASS，AI Dev/AI Studio E2E 仍排队/未完成，本地验收 NOT_RUN。
+
+
+## 7. Agent 执行规则
+
+所有开发 Agent、验收 Agent、审查 Agent 和文档 Agent 必须遵守 `agents/README.md`，并按任务读取 `operating-rules.md`、`workflow.md`、`roles.md`、`security.md`、`verification.md` 和 `handoff.md`。产品功能规格、Agent 行为规则、代码实现知识和变更历史分别存放于 `features/`、`agents/`、`code/`、`changes/` 与 `history/`，禁止混写。
+
+规则冲突时，安全约束取更严格者；仓库已有的专有约束不得因统一规则而丢失。Agent 规则变更必须更新版本、影响范围和历史记录。
