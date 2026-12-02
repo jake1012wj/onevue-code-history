@@ -2,19 +2,19 @@
 
 Point-in-time snapshot refreshed from GitHub PR metadata and main...head comparisons. Refresh before every subsequent action.
 
-## AI Studio paired navigation change
+## AI Studio navigation consolidation
 
-- Frontend PR #310: head `ba8bd8826457d8403b330bdffbb64539c2394977`; main `d977bf2677a0001c0ceed829c1afa9d32caebda9`; compare `ahead`, 12 ahead / 0 behind. Draft, open, mergeable=true.
-- Backend PR #1117: head `15729aa19101e4eb9a99e3e9d3833f4775e24b42`; main `2459b703bf0eeff6c4a3a3b8ad9a1d38e331dec4`; compare `diverged`, 4 ahead / 19 behind, merge base `bcde1ca57c94334cb9d7278a689bb96657036809`. Draft, open; PR metadata currently reports mergeable=true.
-- These are one coordinated change: frontend legacy hash/component/nav consolidation + backend V249 menu hide/asset rename.
-- Important: GitHub's mergeable=true is not evidence that the branch is fresh. Backend #1117 must be rebased/reconciled against current main and reviewed before merge.
-- Acceptance: local frontend build/ESLint/Playwright and local Flyway/PostgreSQL acceptance NOT_RUN. Do not merge either side alone.
+- Frontend PR #310: current branch head after E2E coverage repair is `678e8a4f02a2e8c9cdd666c301c87286f2963556`; main `d977bf2677a0001c0ceed829c1afa9d32caebda9`; compare `ahead`, 13 ahead / 0 behind. Draft/open; latest metadata must be refreshed before merge.
+- This turn restored explicit E2E assertions for the hidden-but-retained `/ai/studio/ollama` row, absence from user navigation, preserved model permission, and Chinese/English AI Asset Library labels. Source update commit: `678e8a4f02a2e8c9cdd666c301c87286f2963556`.
+- Backend PR #1117 is CLOSED and NOT MERGED (closed at 2026-12-02T04:00:05Z). Its branch head is `99d56439fdde65becb506af594be5ac145777fa3`; current backend main is `2ac56e9f8fb5c9aeaf975cd8d13b7485f939f94d`; compare says branch is behind by 1, ahead by 0, with no file diff. This means the branch's commit ancestry is already contained in main, but the closed PR itself was not merged. Verify the migration file and runtime DB state from the actual main tree before claiming the menu change is deployed.
+- Frontend/backend navigation behavior remains a coordinated contract. Do not infer database runtime acceptance from commit ancestry.
 
 ## AI Dev pagination and scrolling
 
-- Frontend PR #311: head `f7a5c055c9aa64fed2c2e0693792306f9d36e77a`; main `d977bf2677a0001c0ceed829c1afa9d32caebda9`; compare `ahead`, 4 ahead / 0 behind. Draft, open, mergeable=true.
-- Scope: final unpaginated TEST_DESIGN detail table now uses shared pagination; E2E covers pagination and vertical scroll on eight canonical AI Dev routes.
-- Acceptance: exact-head typecheck/build/ESLint/Playwright and local acceptance NOT_RUN in this session. Keep Draft until exact-head evidence is recorded.
+- Frontend PR #311: current branch head after E2E coverage repair is `a4bd1434d2643ccfedb7dca071a04958c05fe17a`; main `d977bf2677a0001c0ceed829c1afa9d32caebda9`; compare `ahead`, 5 ahead / 0 behind. Draft/open.
+- This turn replaced six generic `.p-6` selectors with the shared `.admin-content` viewport assertion, checking actual scroll owner overflow and dimensions. Source update commit: `a4bd1434d2643ccfedb7dca071a04958c05fe17a`.
+- Existing AI Dev test covers four populated configuration tables advancing to row 11 and real `.admin-content` scrollTop movement. The added eight-route check now targets the shared viewport instead of an arbitrary inner wrapper.
+- Exact-head typecheck/build/ESLint/Playwright remain NOT_RUN in this session. Keep Draft until local evidence exists.
 
 ## AI Dev reviewer selector API
 
