@@ -23,3 +23,11 @@ Ollama Provider、模型库存储、平台模型供应商/凭证解析；本地 
 
 ## 待核实
 真实菜单 ID/层级、路由/组件、接口/表结构、具体支持的操作、当前部署开关及精确验收证据。
+ 
+## Source reconciliation — current menu state
+- V188 defines two separate sibling menu nodes under `/ai/studio`:
+  - `统一模型中心` at `/ai/studio/models`, component `AiStudioModelCenterPage`.
+  - `Ollama 模型管理` at `/ai/studio/ollama`, component `AiStudioOllamaPage`.
+- Both currently use `ai:studio:model:inventory:read`.
+- Therefore the desired “统一入口、避免重复菜单” is **not yet implemented in the database menu structure**. This contract must not state they are already merged. A future change must decide whether Ollama operations become a tab/section inside model center or remain distinct by explicit product rationale; update migration, React route, i18n and permission tests together.
+- Exact evidence: Backend main `bcde1ca57c94334cb9d7278a689bb96657036809`, migration `V188__ai_studio_navigation_menu.sql`; React main `d977bf2677a0001c0ceed829c1afa9d32caebda9`.
