@@ -263,3 +263,10 @@ Agent 不得：
 - Adds a dedicated backend PostgreSQL CI step to execute both receipt integration-test classes using the existing disposable PostgreSQL fixture and integration tag override.
 - Local Maven/PostgreSQL NOT_RUN. Exact-head PR CI not yet visible at this observation. Keep Draft; do not merge until the new step itself passes.
 - Backend main run `46817591431` on SHA `cdd70b76b479f7baaa9253fc6cd134cf62542264`: PostgreSQL job's migrations, Flyway, auth/tenant, AI Studio, AI Dev snapshot lease/parent admission, AI Redis and file object staging steps completed successfully. It did not execute the receipt service tests because the workflow step was absent. Unit and alert jobs were still queued at the last observation.
+
+
+### 2026-12-02 — Parallel Backend follow-up PRs
+
+- PR #1121 exact HEAD `7ad0bb2066a09d9c369ae648aecabbade9af86cd`: Unit tests PASS; PostgreSQL job IN_PROGRESS; receipt-specific step pending.
+- PR #1122 exact HEAD `5fad8697909cbac70f8e0657fd94ed4c67ce0618`: ready-provider missing input-asset service test; run `46819223197` QUEUED.
+- Both remain Draft; local Maven/PostgreSQL NOT_RUN. No merge until exact-head CI and local acceptance gates pass.
