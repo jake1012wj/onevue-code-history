@@ -296,3 +296,11 @@ Do not rerun unrelated grant lifecycle or TEST_DESIGN coverage tests unless thei
 - Backend PR #1111 merged at `55411cad538ee3fe8e80d4f4edba9b8194837fb9`, exact feature head `4b1903d8fddb7f6be6e3b531a347fa7149ad3952`. Ops evidence `docs/acceptance/evidence/20261202-backend-pr1111-4b1903d8/`: full unit 1735/0, full IT exit 0. Verdict PASS.
 - Backend PR #1112 is a duplicate stale-base evaluator PR; keep Draft / superseded, do not merge. The evaluator source from #1111 is already on main.
 - Ops PR #73 was closed unmerged, but its trusted `unittest.TextTestResult` harness source is present in Ops main (the diff from PR #73 head to current main changes docs/evidence only, no Runner/test source). PR #73 code SHA `bba88d720987eee6686f3880c5b3160df184d665` local evidence: 208/208 PASS; exact SHA CI 208 PASS. Real Linux bubblewrap against a live registered workspace remains NOT_RUN.
+
+
+
+### Ops PR #74 exact refreshed-head CI — PASS
+
+- Refreshed exact head `726bdd4516f1a443e8d5a58bac6d07030f655017`, base Ops main `d701d71b627eb46d9dffe34ad774412309d03eed`, true two-parent merge, 4 ahead / 0 behind.
+- Workflow #46789369975 PASS: 208/208 Python tests, Python compile PASS, JSON Schema PASS. Atexit tampering regression remains included.
+- Local Ops acceptance and real bubblewrap registered-workspace acceptance remain NOT_RUN; PR #74 stays Draft.
