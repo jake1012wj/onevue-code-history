@@ -66,3 +66,11 @@
 所有开发 Agent、验收 Agent、审查 Agent 和文档 Agent 必须遵守 `agents/README.md`，并按任务读取 `operating-rules.md`、`workflow.md`、`roles.md`、`security.md`、`verification.md` 和 `handoff.md`。产品功能规格、Agent 行为规则、代码实现知识和变更历史分别存放于 `features/`、`agents/`、`code/`、`changes/` 与 `history/`，禁止混写。
 
 规则冲突时，安全约束取更严格者；仓库已有的专有约束不得因统一规则而丢失。Agent 规则变更必须更新版本、影响范围和历史记录。
+
+
+## 8. Latest active implementation queue (2026-12-02 refresh)
+
+- AI Studio navigation pair: Frontend #310 HEAD `ba8bd8826457d8403b330bdffbb64539c2394977`; Backend #1117 HEAD `15729aa19101e4eb9a99e3e9d3833f4775e24b42`. Both Draft/mergeable; paired local acceptance NOT_RUN.
+- AI Dev pagination/scroll: Frontend #311 HEAD `f7a5c055c9aa64fed2c2e0693792306f9d36e77a`; Draft/mergeable; local typecheck/build/ESLint/Playwright NOT_RUN.
+- AI Dev reviewer selector persistence: Backend #1116 HEAD `842785c61e6f012ae4108efdf9710b004bc8b603`; Draft/mergeable, base `bcde1ca57c94334cb9d7278a689bb96657036809`; Backend main is now `d41e9b9f6969b7b848151b3d5d6d7b8c396df554`, so the branch is behind 5 commits and has diverged. Update/reconcile its base before exact-head acceptance.
+- Backend #1114 verifier repair is merged at `d41e9b9f6969b7b848151b3d5d6d7b8c396df554`; local focused JUnit/full Maven evidence remains outstanding from the PR record.
