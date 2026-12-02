@@ -63,3 +63,12 @@
 | Local exact-head Maven/JUnit/PostgreSQL | NOT_RUN |
 
 不得因 PR 合并或远端 CI 成功将本功能标记为 LOCAL_ACCEPTED。
+
+## 2026-12-02 — PostgreSQL invariant test slice opened
+
+- Backend PR #1119: https://github.com/jake1012wj/onevue-webflux/pull/1119
+- Branch: `test/ai-dev-acceptance-receipt-postgres-20261202`
+- Exact head: `5ce89cbe15d0e2bff3508fe2b72315518dd12c03`; base main `127081064b505cfb0ca0e8c8b794d17c42ca80ba`; created directly from current main (0 base drift at creation).
+- Added `AcceptanceAnalysisReceiptPostgresIT` covering V248 unique idempotency key, composite tenant/task FK rejection, and database append-only UPDATE/DELETE/TRUNCATE triggers using isolated fixtures and the existing `ONEVUE_IT_DB_URL` convention.
+- This is deliberately the first DB-contract slice only. It does NOT call `AcceptanceAnalysisReceiptService`; it does not yet prove same-input service retry, changed-input conflict, service-level tenant authorization, or concurrent request behavior. Those remain outstanding.
+- Source was cross-checked against V223/V225/V227/V248 and existing PostgreSQL IT fixture patterns. CI run not yet returned; local focused JUnit/Maven/PostgreSQL remains NOT_RUN. PR remains Draft.
