@@ -514,3 +514,11 @@ A fresh source audit against backend main `dfd7080842b6926f0599fe4404913d88863ce
 - Backend main run `46817591431` completed SUCCESS for its existing unit, security smoke and PostgreSQL suites. It still did not execute the receipt service tests because the CI step was missing.
 - PR #1121 adds the missing CI step for both receipt PostgreSQL classes. Exact-head run `46818618370`: Unit tests PASS; PostgreSQL integration job IN_PROGRESS; Alert adapter security smoke QUEUED. Receipt-specific test step has not yet been observed.
 - Local PostgreSQL remains NOT_RUN. Keep service-level signed PASS/FAIL acceptance NOT_VERIFIED until the new step completes.
+
+
+## 2026-12-02 — Signed receipt PostgreSQL service acceptance exact-head PASS
+
+- PR #1121 run `46818618370`, exact HEAD `7ad0bb2066a09d9c369ae648aecabbade9af86cd`: all three jobs SUCCESS.
+- Receipt PostgreSQL classes executed and passed: 3 tests in `AcceptanceAnalysisReceiptPostgresIT`, 6 tests in `AcceptanceAnalysisReceiptServicePostgresIT`; zero failures/errors/skips.
+- PR #1121 remains Draft pending local Maven/PostgreSQL evidence. Real Runner dispatch E2E is still NOT_RUN.
+- Follow-ups: PR #1122 (AI Studio ready-provider missing asset) and PR #1123 (AI Dev Secret reference boundary validation) have queued exact-head workflows; no outcomes claimed yet.
