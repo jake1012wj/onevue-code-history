@@ -56,3 +56,17 @@ Provider records include provider key, adapter type, base URL, API path, default
 ## Operational rule
 
 A code file or test file on main is source presence only. Mark PASS only when a recorded run is bound to the exact source SHA and the relevant suite completed successfully. Local Maven/PostgreSQL/Vault/live-provider checks remain NOT_RUN until local evidence is committed.
+
+
+## 2026-12-02 — Provider egress and Secret boundary source audit
+
+The mainline source audit confirms the following controls are implemented (source-level verification only; exact-head CI and runtime acceptance still required):
+
+- `ProviderAddressResolverGroup` validates the complete DNS answer set, not only the first address. Empty or mixed public/private answers fail closed.
+- The validated `InetAddress` values are returned as resolved socket addresses, pinning the connection to the addresses that passed validation and avoiding a second hostname lookup.
+- Proxy-side DNS resolution is intentionally not enabled by the provider transport.
+- `ProviderHttpClientFactory` separates the public-provider resolver from the explicit Ollama loopback allowance. Loopback is rejected for public providers and only allowed on the Ollama path.
+- `PlatformAiDevSecretResolver` requires authenticated tenant context, rejects platform-admin context, fixes the purpose to `AI_DEV_MODEL_PROVIDER`, resolves an exact secret version and fails closed when the platform Secret SPI is absent.
+- Tests exist for mixed DNS rejection, resolved-address pinning, loopback policy, tenant-context requirement, platform-admin rejection, exact secret version and missing resolver.
+
+Remaining boundary: the above is not evidence of a production Vault tenant identity/token broker, ACL policy, audit trail, secret provisioning/rotation/revocation, or live DNS rebinding/egress integration acceptance. These remain explicit NOT_VERIFIED gates. Do not claim full SSRF or Vault production acceptance from unit source alone.
