@@ -499,3 +499,11 @@ A fresh source audit against backend main `dfd7080842b6926f0599fe4404913d88863ce
 - PostgreSQL suite's AI Dev snapshot lease and parent admission IT passed, as did the broader PostgreSQL suite including AI Studio and file object lifecycle.
 - This workflow checked HEAD `f3b1255d8d2d14cb84ddda084b7824eff5df8a21`, not the final PR head `4c3b2c008af42b051ef58284187a4ce58f5de417`; final merge/main SHA checks remain pending.
 - Local Maven/PostgreSQL and real Linux Runner dispatch remain NOT_RUN.
+
+
+## 2026-12-02 — Receipt PostgreSQL test suite wired into backend CI
+
+- Verified that `.github/workflows/backend-ci.yml` omitted both `AcceptanceAnalysisReceiptPostgresIT` and `AcceptanceAnalysisReceiptServicePostgresIT`; the existing PostgreSQL job could pass without exercising signed receipt service-level PASS/FAIL.
+- Draft PR #1121 adds a dedicated step to execute both classes in the disposable PostgreSQL CI environment: https://github.com/jake1012wj/onevue-webflux/pull/1121
+- Exact branch HEAD: `7ad0bb2066a09d9c369ae648aecabbade9af86cd`; base: `cdd70b76b479f7baaa9253fc6cd134cf62542264`.
+- The new test step is not yet accepted: local Maven/PostgreSQL NOT_RUN, exact-head CI pending. Keep signed receipt PostgreSQL service acceptance NOT_VERIFIED until this step passes.
