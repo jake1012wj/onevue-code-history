@@ -312,3 +312,11 @@ Do not rerun unrelated grant lifecycle or TEST_DESIGN coverage tests unless thei
 - Current head `52b68acaeb7d594b9b8db52930b86243be6a39cb`, base Ops main `483467cc967400d2d86ebd89267bda011ef623d2`, 5 ahead / 0 behind after true two-parent baseline refresh.
 - Workflow #46789745460 PASS: 208/208 Python unit tests, Python compile PASS, JSON Schema PASS. Atexit report-tampering regression included.
 - Local acceptance and live Linux bubblewrap registered-workspace acceptance remain NOT_RUN. PR #74 stays Draft pending these gates.
+
+
+
+## PR #1113 follow-up exact-head status
+- After the initial source commit `d441c62df8a46aaf12412307115b00b5ada47389`, CI run `46788841340` completed SUCCESS: AI-Dev module 437 tests, 0 failures/errors, 5 skipped; resolver 11/11 and evaluator 13/13; PostgreSQL integration job SUCCESS including `FlywayMigrationIT: 1/1` and BUILD SUCCESS.
+- A subsequent authorization hardening changed the receipt POST authority from `ai:dev:task:read` to `ai:dev:task:write`, then the branch was refreshed with a real two-parent merge of latest main `9f6a4c74a10829e4229ade539394c604eb22c661`.
+- Current exact PR #1113 head: `19e7c63b8442efd09d6bf05f32a0b48c2ded535a`; base `9f6a4c74a10829e4229ade539394c604eb22c661`; run `46790737066` pending with no job records at last poll. The prior PASS is valid for source SHA `d441c62...`, not a substitute for exact current head acceptance.
+- Local focused JUnit/full Maven and local PostgreSQL receipt idempotency tests: NOT_RUN. Keep Draft and feature gate disabled until current-head CI + local acceptance.
