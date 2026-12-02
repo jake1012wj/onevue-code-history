@@ -459,3 +459,11 @@ A fresh source audit against backend main `dfd7080842b6926f0599fe4404913d88863ce
 - Ops PR #78 最新 HEAD `29449706aa2c353ac4a2418821fd55300b4437f9`。先前代码 HEAD `859b853...` CI `46813672511` 三项 PASS；随后仅更新验收文档，最新 HEAD run `46813838060` 三项检查 in_progress。
 - Backend #1119 仍为 HEAD `d87c7e3...`，run `46813065376` pending，无 jobs。
 - 本地 Ops/Linux bubblewrap、Backend/PostgreSQL 均 NOT_RUN。文档更新导致新 SHA 时，必须重新登记新 SHA CI；后续尽量先完成代码/文档改动，再统一检查，减少无意义 CI 重跑。
+
+
+### 2026-12-02 latest status refresh
+
+- Ops PR #77 latest HEAD `d83295376a140bb45a03c48e694cc1472c41b787`, exact-head run `46813830991`: Python unit tests / compile / JSON Schema PASS. Local Linux and live Backend dispatch NOT_RUN.
+- Ops PR #78 latest HEAD `29449706aa2c353ac4a2418821fd55300b4437f9`, exact-head run `46813838060`: Python unit tests / compile / JSON Schema PASS. Local and live ComfyUI NOT_RUN.
+- Frontend main `d689ffa9e9715030f80ac878710caa039997a121`: the AI Studio E2E failed once at shared login-response wait in `beforeEach`; failed job was rerun as workflow attempt 2 and is IN_PROGRESS. AI Dev E2E and typecheck/build remain PASS.
+- Backend #1119 exact HEAD `d87c7e3...`, backend-ci #7068 still pending without jobs. Do not mark it PASS.
