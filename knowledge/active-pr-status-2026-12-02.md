@@ -39,3 +39,11 @@ A merged PR, green remote workflow, historical PASS, or file-presence check is n
 - **NOT_RUN / STALE**: no exact current-head evidence, or evidence belongs to another SHA.
 
 Do not promote a feature to accepted until its required local acceptance suites and paired cross-repository contracts have evidence.
+
+
+## Source-diff review notes (not runtime verification)
+
+- Frontend #310: the E2E diff removes prior assertions for the /ai/studio/ollama and /ai/studio/assets menu entries and removes the assertions for the renamed AI Asset Library labels. It adds a Modelfile-detail test, but the removed menu/label assertions should be replaced with explicit assertions for the intended hidden Ollama entry, preserved route/permission behavior, and Chinese/English AI Asset Library labels. Current diff alone does not prove these navigation contracts.
+- Backend #1117: migration V249 hides the legacy Ollama menu row while retaining its row/role grant, and renames the asset label. FlywayMigrationIT adds direct DB assertions for those outcomes and adjusts visible menu count from 8 to 7. This is source-level test coverage only; fresh-database and upgrade-path Flyway/PostgreSQL suites remain NOT_RUN.
+- Frontend #311: the new scroll E2E selects generic .p-6 containers on six routes and checks computed overflow/height. Review whether those selectors identify the actual scroll owner rather than a visible inner wrapper; add a scrollTop/scrollHeight assertion or a deliberate scroll action so the test proves content is scrollable. The pagination assertion is present for the TEST_DESIGN modal table; verify other canonical tables remain covered by existing tests.
+- These are review observations from PR patches, not confirmed runtime defects. Do not mark the PRs failed solely from these observations; close the coverage gaps and run exact-HEAD local acceptance.
