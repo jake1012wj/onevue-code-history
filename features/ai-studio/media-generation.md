@@ -132,3 +132,12 @@
 - 更正上一节：Image editor upload round-trip 已从 IN_PROGRESS 转为 PASS。
 - Frontend PR #312 exact HEAD `81f0899ffdf853729a3ab89fff76cac6bf7c2c50` / run `46815623373` 当前仍在执行 Wan scheduler/precision E2E；Typecheck/build、AI Dev isolation、video last-frame continuation、quick T2I/I2I sampler、AI Studio main suite、image-editor round-trip 均 PASS。
 - Video live-refresh recovery 与 RUNNING 状态失败重试尚未完成；完整 E2E job 仍 IN_PROGRESS。Local Playwright NOT_RUN。
+
+
+### 2026-12-02 — PR #312 完整 E2E 通过并合并
+
+- PR #312 已 MERGED，merge commit `25f149102f499036f5c44096c3239f5298bfa1b3`。
+- 精确 PR HEAD `81f0899ffdf853729a3ab89fff76cac6bf7c2c50` 的 run `46815623373` 全部成功：Typecheck/build、AI Studio/video E2E、AI Dev isolation E2E 三个 job 均 PASS。
+- AI Studio/video job：Wan scheduler 17 passed / 5 skipped；video live-refresh recovery 1 passed；FAILED segment retry while execution RUNNING 1 passed；image-editor round-trip PASS。Skipped 仍是 SKIPPED。
+- Merge commit 的 main push run `46816504830` 当时 QUEUED，待主干 run 结束后再登记主干状态。
+- Dedicated `AI_STUDIO_INPUT_ASSET_UNAVAILABLE` ready-provider fixture 仍 NOT_VERIFIED；本 PR 的 shared fixture 验证的是模型依赖 preflight。
