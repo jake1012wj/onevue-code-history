@@ -125,3 +125,10 @@
 - AI Studio/video main E2E 已完成并 PASS；image-editor upload round-trip 正在执行；Wan scheduler/precision、video live-refresh recovery、RUNNING 状态失败重试仍待执行。整个 E2E job 尚未完成。
 - 缺失资产专用错误 `AI_STUDIO_INPUT_ASSET_UNAVAILABLE` 不由当前 shared model-not-ready fixture 覆盖，状态仍 NOT_VERIFIED；不得把模型依赖 preflight 的断言当作专用资产分支验收。
 - Local Playwright NOT_RUN；PR 保持 Draft。
+
+
+### 2026-12-02 状态再次刷新
+
+- 更正上一节：Image editor upload round-trip 已从 IN_PROGRESS 转为 PASS。
+- Frontend PR #312 exact HEAD `81f0899ffdf853729a3ab89fff76cac6bf7c2c50` / run `46815623373` 当前仍在执行 Wan scheduler/precision E2E；Typecheck/build、AI Dev isolation、video last-frame continuation、quick T2I/I2I sampler、AI Studio main suite、image-editor round-trip 均 PASS。
+- Video live-refresh recovery 与 RUNNING 状态失败重试尚未完成；完整 E2E job 仍 IN_PROGRESS。Local Playwright NOT_RUN。
