@@ -32,3 +32,10 @@
 - Backend PR #1117 adds V249 to rename the existing `/ai/studio/assets` row to `AI资产库` without changing path/component/permission or asset data.
 - Frontend menu E2E in PR #310 asserts the renamed Chinese label and English `AI Asset Library`.
 - PRs remain Draft; current main still seeds the old label until the paired migration is merged and applied.
+
+
+## 2026-12-02 — Current main source reconciliation
+
+- Backend main SHA `03d2e5376d7ef7549ea4993255a1ffc4e274858d` contains `V249__ai_studio_navigation_consolidation.sql`: the legacy Ollama menu is hidden (row/grants retained), and the existing `/ai/studio/assets` menu label is updated to `AI资产库` without changing path/component/permission or asset data.
+- Frontend main SHA `25f149102f499036f5c44096c3239f5298bfa1b3` contains the asset route and both Chinese aliases in `navI18n.ts`; Frontend PR #310 is merged. Backend PR #1117 itself is CLOSED / merged=false, so do not cite that PR as the merge vehicle; rely on current main source and its migration.
+- Source implementation status: IMPLEMENTED. Local Flyway/PostgreSQL acceptance is NOT_RUN in this environment; do not promote to accepted until current-main local migration evidence exists.
