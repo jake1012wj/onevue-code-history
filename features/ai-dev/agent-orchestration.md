@@ -151,3 +151,14 @@ Backend PR #1125: https://github.com/jake1012wj/onevue-webflux/pull/1125
 - Added `TaskAgentProfileSnapshotDriftPostgresIT`: creates a task with DEVELOPER profile v4, updates the live profile to v5, creates a second task, and asserts the first task snapshot retains old route/prompt/version while the second captures the new values.
 - Local Maven/PostgreSQL remains NOT_RUN. Integration test source is added but is not accepted until the exact-head PostgreSQL job executes.
 - Historical #1125 run references to `f153ddb0` and #1124 references to `c1b77529` are superseded; only current exact HEADs above are valid acceptance targets.
+
+
+## 2026-12-02 — Dedicated requirements analyst role added
+
+- Backend PR #1126: https://github.com/jake1012wj/onevue-webflux/pull/1126. Exact base is current #1125 head `fa681914a372c439770875860c276b27778424c3`; exact HEAD `8f854987e88e137841d39f2a708c6d0a65638917`.
+- Adds `REQUIREMENTS_ANALYST` to the role enum and migration V249; TaskStageAnalysisService binds it to REQUIREMENT_ANALYSIS using the task-time profile snapshot. PLANNER remains a separate PLAN_DESIGN role.
+- Snapshot validation accepts the new role; focused tests cover route override and preserved stage generation parameters.
+- Frontend PR #313 adds the role selector and changes the default workflow to REQUIREMENTS_ANALYST → PLANNER → DEVELOPER → REVIEWER / TESTER. Exact HEAD `fdc1e0ebe4f6c04aaf751cef0782eed766921955`.
+- Backend #1126 exact-head run `46825959698` PENDING with no jobs exposed. Frontend #313 run `46825441938`: Typecheck/build SUCCESS, AI Dev isolation E2E SUCCESS, AI Studio/video E2E IN_PROGRESS. Both PRs remain Draft.
+- TEST_EXECUTION is an external worker/dispatch boundary, not a model Agent role. TESTER owns TEST_DESIGN. This avoids conflating model-based test design with test runner execution.
+- Local backend Maven/PostgreSQL and local frontend acceptance NOT_RUN. Feature is not accepted/released until both repositories pass current exact-head gates.
