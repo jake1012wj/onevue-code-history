@@ -149,3 +149,34 @@ The contracts above document product capabilities and boundaries. They are not e
 - AI Studio V188 contains eight menu pages under `/ai/studio`; current migration still has separate `统一模型中心` and `Ollama 模型管理`, and still calls the assets page `图片资产库`. These are documented as outstanding alignment changes, not completed renames/merges.
 - AI Dev V212 defines eight direct product areas under the sibling root `/ai-dev`: overview, project space, sessions, plans, agents, automation, execution/acceptance, code delivery. The former `/ai-dev/workbench-menu` folder is retired; legacy hash routes are compatibility aliases only.
 - Runtime database menu rows and role grants are not accessible in this source inspection. Therefore route inventory is verified, while complete runtime menu inventory remains IN_PROGRESS.
+
+
+## 11. AI menu-level contracts completed
+
+The canonical AI navigation now has a detailed contract per page (menu metadata verified against V188/V212):
+
+### AI Studio — 8 page menus
+| path | feature_key | contract |
+|---|---|---|
+| `/ai/studio/engines` | `ai-studio.engines` | `features/ai-studio/engines.md` |
+| `/ai/studio/models` | `ai-studio.model-center` | `features/ai-studio/model-center.md` |
+| `/ai/studio/ollama` | `ai-studio.ollama-management` | `features/ai-studio/ollama-management.md` |
+| `/ai/studio/workflows` | `ai-studio.workflow-orchestration` | `features/ai-studio/workflow-orchestration.md` |
+| `/ai/studio/executions` | `ai-studio.execution-history` | `features/ai-studio/execution-history.md` |
+| `/ai/studio/versions` | `ai-studio.creative-version-workspace` | `features/ai-studio/creative-version-workspace.md` |
+| `/ai/studio/assets` | `ai-studio.asset-library` | `features/ai-studio/asset-library.md` |
+| `/ai/studio/model-profiles` | `ai-studio.model-resource-profiles` | `features/ai-studio/model-resource-profiles.md` |
+
+### AI Dev — 8 canonical page menus
+| path | feature_key | contract |
+|---|---|---|
+| `/ai-dev/overview` | `ai-dev.overview` | `features/ai-dev/overview.md` |
+| `/ai-dev/project-space` | `ai-dev.project-workspace` | `features/ai-dev/project-workspace.md` |
+| `/ai-dev/sessions` | `ai-dev.session-management` | `features/ai-dev/session-management.md` |
+| `/ai-dev/plans` | `ai-dev.task-plans` | `features/ai-dev/task-plans.md` |
+| `/ai-dev/agents` | `ai-dev.agent-orchestration` | `features/ai-dev/agent-orchestration.md` |
+| `/ai-dev/automation` | `ai-dev.automation-workflows` | `features/ai-dev/automation-workflows.md` |
+| `/ai-dev/execution` | `ai-dev.execution-and-acceptance` | `features/ai-dev/execution-workspace.md` |
+| `/ai-dev/delivery` | `ai-dev.code-delivery` | `features/ai-dev/code-delivery.md` |
+
+AI menu contract status: all 16 canonical AI page routes now have individual feature contracts. AI Assistant `/ai/assistant` is a separate conversational assistant page and still needs its own detailed contract. Root/group nodes are navigation containers, not duplicate page capabilities.
