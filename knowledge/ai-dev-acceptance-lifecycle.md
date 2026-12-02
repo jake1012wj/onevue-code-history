@@ -507,3 +507,10 @@ A fresh source audit against backend main `dfd7080842b6926f0599fe4404913d88863ce
 - Draft PR #1121 adds a dedicated step to execute both classes in the disposable PostgreSQL CI environment: https://github.com/jake1012wj/onevue-webflux/pull/1121
 - Exact branch HEAD: `7ad0bb2066a09d9c369ae648aecabbade9af86cd`; base: `cdd70b76b479f7baaa9253fc6cd134cf62542264`.
 - The new test step is not yet accepted: local Maven/PostgreSQL NOT_RUN, exact-head CI pending. Keep signed receipt PostgreSQL service acceptance NOT_VERIFIED until this step passes.
+
+
+## 2026-12-02 — Signed Runner receipt CI wiring
+
+- Backend main run `46817591431` completed SUCCESS for its existing unit, security smoke and PostgreSQL suites. It still did not execute the receipt service tests because the CI step was missing.
+- PR #1121 adds the missing CI step for both receipt PostgreSQL classes. Exact-head run `46818618370`: Unit tests PASS; PostgreSQL integration job IN_PROGRESS; Alert adapter security smoke QUEUED. Receipt-specific test step has not yet been observed.
+- Local PostgreSQL remains NOT_RUN. Keep service-level signed PASS/FAIL acceptance NOT_VERIFIED until the new step completes.
