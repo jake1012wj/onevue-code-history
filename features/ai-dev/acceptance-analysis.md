@@ -40,3 +40,14 @@ plan/design digest mismatch、未审核设计、selector 缺失/重复/跨 case�
 - Ops source already includes the isolated bubblewrap Runner with a fixed Python unittest profile and signed result protocol. The Ops runner acceptance index still says live bubblewrap execution is NOT_RUN.
 - Status is therefore **IMPLEMENTED IN SOURCE / DEPLOYMENT DISABLED / LIVE CROSS-REPO ACCEPTANCE NOT_VERIFIED**, not "dispatch not implemented". Existing transport unit tests are not a substitute for live registered disposable workspace execution.
 - Remaining acceptance: provision three independent key domains and runner registration; register a disposable workspace at exact approved HEAD; enable the three deployment gates in an isolated test environment; execute exit-0 and exit-nonzero workloads; verify signed evidence is consumed/persisted and grant replay is rejected; record exact local Ops + Backend evidence.
+
+
+## 2026-12-02 verification correction — signed PASS/FAIL PostgreSQL service coverage
+
+This section supersedes the older paragraph above that described PR #1119 as the current receipt lifecycle gate.
+
+- Backend PR #1120 added two service-level cases in `AcceptanceAnalysisReceiptServicePostgresIT`: cryptographically valid TEST_EXECUTION V2 PASS and FAIL reports pass through the real `AiDevTestExecutionResultVerifier` and `AcceptanceAnalysisReceiptService`, with tenant/task/project/workspace/target SHA/profile/runner/grant/request binding and canonical report digest.
+- PR #1120 merged as `184082a12ed48e1d3e64693a320b101ace0b4494`; final PR head `4c3b2c008af42b051ef58284187a4ce58f5de417`.
+- Backend CI run `46814564857` completed SUCCESS across unit tests, alert security smoke, and PostgreSQL integration tests. Its tested SHA was `f3b1255d8d2d14cb84ddda084b7824eff5df8a21`, and source inspection confirms that SHA includes both signed PASS/FAIL tests. The tested SHA is not the final PR head; keep this distinction explicit.
+- Merge push workflow `46816321792` was CANCELLED; main workflow `46817263044` for subsequent main SHA `108db8e67b4ea2f56de7d39668f0dc7ba0e6c43b` was PENDING with no jobs at last check. Final merge/main exact-head CI remains PENDING.
+- Local Maven/JUnit/PostgreSQL and live trusted Linux Runner dispatch from Ops remain NOT_RUN. This is deterministic signed-fixture service acceptance, not live cross-repository Runner acceptance.
