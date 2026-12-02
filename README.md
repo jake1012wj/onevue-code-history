@@ -21,6 +21,7 @@ Agent 开始任何开发任务前必须读取 `agents/README.md` 及对应规则
 - `knowledge/menu-inventory.md`：正式 React 路由和 AI Studio/AI Dev 数据库导航盘点；当前已核实 83 个 route keys（78 canonical + 5 legacy aliases），运行时数据库菜单/角色授权仍待核对。
 - `knowledge/system-menu-seed-inventory.md`：系统管理、内容消息、文件、BPM、移动端菜单种子路径/组件/分组/隐藏项盘点；仍需运行时 DB 交叉核验。
 - `knowledge/ai-dev-ui-acceptance.md`：AI Dev 八个页面统一的表格分页和内容滚动规范，新增页面/表格必须遵守。
+- `knowledge/active-pr-status-2026-12-02.md`：活动 PR 的精确 HEAD、集成状态、验收状态和阻塞项快照；每次行动前必须刷新。
 - `features/<module>/<feature-key>.md`：逐项功能契约；新增/修改功能前必须先查阅并同步更新。当前已建立 79 项功能契约，覆盖 74 个 canonical 页面能力；AI 助手、AI Studio/AI Dev 的 17 个页面菜单已逐项映射。
 
 - `history/YYYY-MM/YYYY-MM-DD.md`：按日期追加的修改流水
