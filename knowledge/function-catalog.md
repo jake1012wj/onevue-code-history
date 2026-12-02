@@ -113,3 +113,17 @@ The following formal React entry-point contracts have been split into individual
 | `system.post-management` | `features/system/post-management.md` | Post list and CRUD |
 
 These are initial functional contracts, not final route/permission verification. Their `menu_key`, route/component, precise source commit SHA, complete DTOs, permission codes and detailed runtime behavior remain explicitly UNKNOWN/NOT_VERIFIED until source files and runtime menu rows are inspected. Do not use README-only descriptions to claim full menu inventory completion.
+
+
+## 8. AI module functional contracts (2026-12-02)
+
+| feature_key | Contract | Boundary |
+|---|---|---|
+| `ai-studio.model-center` | `features/ai-studio/model-center.md` | AI Studio model inventory/Ollama; unify duplicate model-management entry |
+| `ai-studio.asset-library` | `features/ai-studio/asset-library.md` | Rename legacy image asset label to AI asset library; media assets only |
+| `ai-studio.creative-version-workspace` | `features/ai-studio/creative-version-workspace.md` | AI creation snapshots/version/restore; not Git/code versions |
+| `ai-dev.test-design.review-lifecycle` | `features/ai-dev/test-design-review-lifecycle.md` | Human review and exact execution selector mapping |
+| `ai-dev.test-execution.signed-testcase-results-v2` | `features/ai-dev/test-execution-evidence.md` | Trusted signed Runner test-case evidence |
+| `ai-dev.acceptance.analysis-orchestration` | `features/ai-dev/acceptance-analysis.md` | Requirement-level PASS/FAIL/NOT_RUN immutable receipt |
+
+AI module documents distinguish confirmed implementation, partial work and unknown menu exposure. A workflow capability is not automatically a sidebar menu; each `menu_key` and route must be verified from actual frontend/runtime sources.
