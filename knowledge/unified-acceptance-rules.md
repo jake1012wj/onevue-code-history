@@ -343,3 +343,12 @@ Agent 不得：
 - PR #1123 has since advanced/rebased; current exact HEAD is `939393ffe9ac0429c9ec4486e3175e9cd3184b91`, current base SHA `2b12d2e60d137c9142dbb4f069b68c85928a07b7`.
 - Current exact-head run `46823184975` is PENDING with no jobs exposed. Earlier run `46820307770` and its PostgreSQL job SUCCESS belong to superseded HEAD `55f8fb93d018b44fc3cc4932d6d7a149eeb305cd`; do not carry that PASS evidence forward to the new head.
 - PR #1123 remains Draft; local Maven NOT_RUN. Re-run acceptance on current HEAD.
+
+
+### 2026-12-02 — Mainline merge and refreshed Agent Profile PR heads
+
+- PR #1123 merged successfully; merge commit `de3b417f3c0dcc1f92b2ee755cb98b4a94264ad3`. This is the current main SHA at the time of refresh.
+- PR #1124 rebased onto main: exact base `de3b417f3c0dcc1f92b2ee755cb98b4a94264ad3`, exact HEAD `8ff3d5869ddd7ebff8f2906a0d29bca5af533db3`, GitHub mergeable=true. Run `46824666327` PENDING.
+- PR #1125 rebased onto refreshed #1124: exact base `8ff3d5869ddd7ebff8f2906a0d29bca5af533db3`, exact HEAD `8262eec676c7e559786cad067c3983e321b2295c`, GitHub mergeable=true. Run `46824708424` PENDING.
+- PR #1125 adds `TaskAgentProfileSnapshotDriftPostgresIT` covering task creation with profile v4, live profile mutation to v5, and proving existing task snapshot remains v4 while later task captures v5. Source coverage exists; PostgreSQL acceptance remains PENDING until CI job completes. Local Maven/PostgreSQL NOT_RUN.
+- All current PRs #1124/#1125 remain Draft. Do not use historical workflow results from superseded SHAs.
