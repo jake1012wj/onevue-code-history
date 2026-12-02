@@ -476,3 +476,11 @@ A fresh source audit against backend main `dfd7080842b6926f0599fe4404913d88863ce
 - Exact HEAD `f3b1255d8d2d14cb84ddda084b7824eff5df8a21`; current base `c7abd68cdcabe495dd83fca99e21b4ff2fd298b2`, 3 ahead / 1 behind, mergeable=true.
 - Adds two PostgreSQL service tests: valid signed PASS and valid signed FAIL; fixtures bind task/project/workspace/target SHA/profile/runner/grant/request and compute canonical HMAC/report digest. Existing unsigned fixture remains for NOT_RUN/replay/conflict lifecycle.
 - CI run `46814564857` queued. Local Maven/JUnit/PostgreSQL and live Linux Runner E2E NOT_RUN.
+
+
+### 2026-12-02 — Signed Runner receipt PostgreSQL coverage merged, acceptance pending
+
+- Backend PR #1120 merged to main as `184082a12ed48e1d3e64693a320b101ace0b4494`; merged head `4c3b2c008af42b051ef58284187a4ce58f5de417`.
+- Exact pre-merge CI run `46814564857`: unit tests PASS; alert adapter security smoke and PostgreSQL integration jobs were still QUEUED at last observation.
+- Local PostgreSQL IT and live Linux Runner dispatch remain NOT_RUN. Merge status does not imply these acceptance gates passed.
+- Required follow-up: run backend CI against main merge SHA, execute PostgreSQL service IT locally, and complete signed Runner-to-Backend E2E; retain NOT_VERIFIED until evidence exists.
