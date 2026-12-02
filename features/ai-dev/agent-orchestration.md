@@ -62,3 +62,15 @@ Verified against Backend main source:
 - Frontend main push run `46816504830`, merge SHA `25f149102f499036f5c44096c3239f5298bfa1b3`, attempt 2 completed SUCCESS across all three jobs.
 - AI Dev navigation/configuration/MCP suite: 21 passed, 2 skipped. Proposal/request race suite: 15 passed, 1 skipped. The one login-response timeout from attempt 1 did not reproduce on selective retry; retain it as a transient E2E login/session setup flake, not a confirmed product defect.
 - AI Studio/video E2E also PASS on main. This confirms the merge SHA's hosted mainline E2E, but local Playwright and live external-provider tests remain NOT_RUN.
+
+
+## 2026-12-02 — Agent profile / stage route runtime mismatch confirmed
+
+A focused source trace found a concrete orchestration gap to fix before claiming role-specific model selection:
+
+- `TaskPlanningService.plan` loads `AgentService.runtimeConfig(PLANNER)`, but only consumes `systemPrompt()`; it resolves `PLAN_DESIGN` from the immutable stage-route snapshot and invokes inference with that stage route.
+- The Agent profile's `modelRoute()` is not used in this execution path.
+- `TaskRuntimeConfigSnapshotService.validateSnapshot` validates `stageRoutes` and other resource arrays, but has no Agent profile snapshot section. Thus task execution does not carry a versioned immutable profile binding/provenance for the PLANNER role.
+- This means the configured PLANNER profile can contribute live prompt guidance, while its modelRoute field does not select the actual model. It also means the role prompt can change after task creation unless separately copied elsewhere.
+
+Status: confirmed source-level mismatch, not yet fixed. Do not advertise Agent profile modelRoute as an effective per-role model selector. Next implementation slice: define one canonical role-to-stage binding; snapshot profile ID/version, role, prompt digest and resolved provider route (no secret material) at task creation; make planning consume that immutable binding; add tests proving profile version/model route are honored and cannot drift after task creation. Apply the same explicit mapping to DEVELOPER, REVIEWER and TESTER stages before claiming full orchestration.
