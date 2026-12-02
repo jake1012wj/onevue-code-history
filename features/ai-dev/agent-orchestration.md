@@ -180,3 +180,12 @@ Backend PR #1125: https://github.com/jake1012wj/onevue-webflux/pull/1125
 - Important GitHub metadata discrepancy: PR #1125 and #1126 both report CLOSED / merged=false even though main has a merge commit whose second parent is #1126 head. Treat source as present in main, but do not rewrite the PR metadata as merged.
 - Main exact-head workflow run `46827243855` for `0beaadb2...` is PENDING with no jobs exposed. Local Maven/PostgreSQL NOT_RUN. Overall role orchestration is IN_PROGRESS pending mainline CI + local acceptance.
 - Follow-up test-only PR #1127 adds an explicit Flyway assertion that `ck_ai_dev_agent_profile_role_code` includes REQUIREMENTS_ANALYST. Exact HEAD `1928d682dfe766bf568d8cb0543b5f15090b7416`, run `46827376026` QUEUED, Draft.
+
+
+## 2026-12-02 — Remaining Agent role gaps after mainline integration
+
+- Current backend main SHA `0beaadb2e69e02d1be277a216aa12cfe23293157` RoleCode is PLANNER, REQUIREMENTS_ANALYST, DEVELOPER, REVIEWER, TESTER, REFLECTION.
+- `AcceptanceAnalysisReceiptService` currently builds immutable receipts through `AcceptanceEvidenceEvaluator`; the evaluator is deterministic and deliberately model-free. No configurable ACCEPTANCE_ANALYST role currently consumes the task snapshot. This is a genuine gap against the original acceptance-model requirement, not a reason to replace the deterministic evidence gate.
+- `ReflectionEngine` is currently only an interface in runtime package; no production implementation exists in current source tree. REFLECTION is configurable metadata only, not an executable Agent role.
+- Required architecture: an optional Acceptance Analyst may explain verified evidence and produce advisory findings, but must never change PASS/FAIL/NOT_RUN, trust model-supplied evidence, or bypass runner signature / commit / digest verification. The deterministic evaluator remains authoritative.
+- Next development batch: define ACCEPTANCE_ANALYST snapshot binding and a separately auditable advisory analysis endpoint; separately decide whether Reflection is needed or remove/deprecate its unused role. Do not claim either is implemented until execution services and tests exist.
