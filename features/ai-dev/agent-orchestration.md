@@ -162,3 +162,12 @@ Backend PR #1125: https://github.com/jake1012wj/onevue-webflux/pull/1125
 - Backend #1126 exact-head run `46825959698` PENDING with no jobs exposed. Frontend #313 run `46825441938`: Typecheck/build SUCCESS, AI Dev isolation E2E SUCCESS, AI Studio/video E2E IN_PROGRESS. Both PRs remain Draft.
 - TEST_EXECUTION is an external worker/dispatch boundary, not a model Agent role. TESTER owns TEST_DESIGN. This avoids conflating model-based test design with test runner execution.
 - Local backend Maven/PostgreSQL and local frontend acceptance NOT_RUN. Feature is not accepted/released until both repositories pass current exact-head gates.
+
+
+## 2026-12-02 — Migration collision repair and current acceptance
+
+- Backend PR #1125: exact base main `03d2e5376d7ef7549ea4993255a1ffc4e274858d`, exact HEAD `fa681914a372c439770875860c276b27778424c3`, run `46825918001` PENDING (no jobs exposed); GitHub mergeable=true; Draft.
+- Backend PR #1126: current base #1125 exact HEAD `fa681914a372c439770875860c276b27778424c3`, exact HEAD `16a6e8affcb355d91ff3d060c05115ed4e19a185`, run `46826763274` PENDING (no jobs exposed); GitHub mergeable=true; Draft.
+- Critical correction: backend main already owns Flyway V249 for AI Studio navigation. PR #1126's first draft also used V249; this duplicate was removed before acceptance. Requirements Analyst migration is now V250, and FlywayMigrationIT asserts the V250 check constraint includes REQUIREMENTS_ANALYST. Current PR tree contains one V249 (AI Studio) and one V250 (Agent role).
+- Frontend PR #313 exact HEAD `fdc1e0ebe4f6c04aaf751cef0782eed766921955`, run `46825441938`: Typecheck/build SUCCESS, authenticated AI Dev isolation E2E SUCCESS, authenticated AI Studio/video E2E SUCCESS; GitHub mergeable=true; Draft pending backend contract acceptance.
+- Local backend Maven/PostgreSQL and local frontend acceptance NOT_RUN. No merge authorized until exact-head backend gates and required local evidence pass.
