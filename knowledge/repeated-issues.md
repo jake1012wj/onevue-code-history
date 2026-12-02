@@ -189,3 +189,10 @@
 - 更早条目 #20 中“将断言更新为 `AI_STUDIO_INPUT_ASSET_UNAVAILABLE`”的结论已被精确 CI 结果推翻，不再作为当前修复指引。
 - Frontend PR #312 exact HEAD `81f0899ffdf853729a3ab89fff76cac6bf7c2c50` 的共享 fixture 实际先触发 `AI_STUDIO_MODEL_DEPENDENCY_NOT_READY`；因此该 fixture 只能验收依赖 preflight 的错误提示和 no-execution，不证明缺失资产专用分支。
 - 固定策略：分开维护两类测试：provider/model 未就绪时断言依赖 preflight；provider/model ready 时再独立构造缺失输入资产，断言 `AI_STUDIO_INPUT_ASSET_UNAVAILABLE`。禁止混用两种前置条件或放宽成任意错误码。
+
+
+## 23. PR merge does not imply mainline acceptance completed
+
+- 现象：PR 已合并，但 PR workflow 尚未结束或 merge push workflow 被取消，文档/汇报容易将“merged”误写成“验收 PASS”。
+- 固定规则：分别记录 PR state、merge commit、PR exact-head workflow、main push workflow、本地验收和真实端到端验收；任一项缺失独立标记 NOT_RUN / PENDING / CANCELLED。PR exact-head PASS 不自动覆盖 merge commit SHA。
+- 本轮实例：Frontend #312 PR exact-head workflow 全 PASS；main push run `46816504830` QUEUED。Backend #1120 已合并，但 run `46816321792` CANCELLED，main run `46816529810` PENDING。
