@@ -30,3 +30,11 @@
 - Therefore the page component and menu are present in current source. Feature status should be treated as IMPLEMENTED at the route/page-registration layer, while detailed behavior and current acceptance still require evidence from the canonical creative-version history and current exact SHA.
 - Do not recreate the page. Modify the existing page/API/contract only after reading `knowledge/ai-studio-creative-version-workspace.md`.
 - Evidence: React main `d977bf2677a0001c0ceed829c1afa9d32caebda9`; Backend main `bcde1ca57c94334cb9d7278a689bb96657036809`, V188.
+
+
+## 2026-12-02 — Current main pagination and race implementation
+
+- Frontend main SHA `25f149102f499036f5c44096c3239f5298bfa1b3` contains `AiStudioVersionsPage` with server-side page/page-size state, `AdminTableFooter`, request sequence guards for list loads, restore request identity/mutex, and table horizontal/vertical scrolling (`scroll: { x: 1200, y: 560 }`). The page is implemented; do not recreate it.
+- `e2e/ai-studio-version-list-load-race.spec.ts` exists on current main and covers page-size request propagation, stale ALL response rejection after FAVORITES selection, and refresh behavior after marker mutation (plus additional race cases in the full spec).
+- Frontend main workflow run `46816504830` on exact SHA `25f149102f499036f5c44096c3239f5298bfa1b3` completed SUCCESS, including authenticated AI Studio/video E2E. This broad suite pass does not replace the targeted local race acceptance.
+- Current exact-main local targeted race acceptance remains NOT_RUN. Use `feature_key + suite_key`; do not repeat the historical checksum numeric corpus or 222-row matrix unless its dependencies change.
