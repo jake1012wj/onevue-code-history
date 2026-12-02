@@ -42,3 +42,10 @@ Ollama Provider、模型库存储、平台模型供应商/凭证解析；本地 
 - The old `AiStudioOllamaPage` exposed unique model detail fields: capabilities, modified time, parameters, Modelfile and license. The initial route consolidation would have lost these.
 - Frontend PR #310 now fetches `fetchOllamaModelDetails` from the unified Model Center and renders all those fields in the model detail modal. An authenticated E2E fixture checks Modelfile and license output.
 - This parity check is a required gate before retiring the standalone page. Latest exact frontend SHA is recorded in the daily history; workflow/local E2E evidence remains pending.
+
+
+## 2026-12-02 latest paired navigation change
+- Frontend PR #310 latest observed exact HEAD: `0b42d89f39239577e524e78acff5d783384c65ef` (Draft).
+- Backend PR #1117 latest observed exact HEAD: `15729aa19101e4eb9a99e3e9d3833f4775e24b42` (Draft), migration V249.
+- Intended menu behavior: one Model Center entry owns model inventory and Ollama operations; the old Ollama menu row is hidden but retained for audit/rollback, and legacy hash bookmarks normalize to the Model Center.
+- Exact-head local frontend build/ESLint/Playwright and backend Flyway/PostgreSQL acceptance are NOT_RUN. These PRs must be accepted and merged as one coordinated cross-repository change. Until then the source mainline still has two menu entries and this contract remains PARTIAL.
