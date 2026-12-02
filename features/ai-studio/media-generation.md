@@ -108,3 +108,12 @@
 - Frontend PR #312 now asserts the exact observed `body.msgCode ?? body.message` value `AI_STUDIO_MODEL_DEPENDENCY_NOT_READY`, preserving HTTP 400, visible toast, and no-execution assertions.
 - Latest code HEAD `81f0899ffdf853729a3ab89fff76cac6bf7c2c50`; exact CI run `46815623373` in progress. Local Playwright NOT_RUN.
 - Do not count this test as proof of the dedicated `AI_STUDIO_INPUT_ASSET_UNAVAILABLE` branch. Add a separate test only when provider/model dependency is ready, so the asset check can be reached deterministically.
+
+
+## 2026-12-02 — Ops PR #79 local acceptance evidence reconciled
+
+- User/OneVue Agent added evidence commit `15819b9db5cf743f3a119c6322d8fe721b984270` to Ops main, containing `docs/acceptance/evidence/20261202-ops-pr79-6458331b/`.
+- Recorded command: `cd ops && bash scripts/local-acceptance.sh`, exit 0; report: **223/223 tests**; evidence explicitly binds code HEAD `6458331b6db86c46f837821be4b887416bed622a`.
+- Ops PR #79 is CLOSED / NOT MERGED. Do not describe it as merged.
+- Both code files from #79 (`scripts/acceptance/comfyui_input_image_provider_smoke.py`, `tests/test_comfyui_input_image_provider_smoke.py`) have identical Git blob SHAs on Ops main and the PR branch. Thus code is present in main independently of PR merge status.
+- Exact CI for code HEAD `6458331b6db86c46f837821be4b887416bed622a`, run `46814973342`: Python unit tests PASS, Python compile PASS, JSON Schema PASS. Local acceptance 223/223 PASS. Real ComfyUI provider workflow consumption remains NOT_RUN.
