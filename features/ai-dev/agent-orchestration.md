@@ -81,3 +81,16 @@ Status: confirmed source-level mismatch, not yet fixed. Do not advertise Agent p
 - Confirmed `TaskPlanningService` reads the PLANNER Agent profile but only consumes its system prompt; actual model selection comes from the task's PLAN_DESIGN stage route.
 - Agent profile modelRoute is currently not effective in that path, and task runtime snapshots do not include a versioned Agent profile binding.
 - Recorded the required follow-up: canonical role-to-stage mapping, immutable profile ID/version/prompt digest and resolved route provenance in task snapshot, then apply to Planner/Developer/Reviewer/Tester with tests. No source fix claimed yet.
+
+
+## 2026-12-02 — Task-time Agent Profile snapshot implementation opened
+
+Backend PR #1124: https://github.com/jake1012wj/onevue-webflux/pull/1124
+
+- Branch `feat/ai-dev-agent-profile-task-snapshot-20261202`, base main `cdd70b76b479f7baaa9253fc6cd134cf62542264`, exact HEAD `bcdd8805f2e53195417054cb2c0ecab4fd1c30b3`.
+- New tasks now capture runtime snapshot version 3; existing version 2 documents remain valid because `agentProfiles` is optional in the reader.
+- Captures the effective latest enabled profile per role, matching AgentService's updated_at/id ordering. Captured fields: profile ID/key/role, model route, system prompt, MD5 prompt digest, enabled flag and profile version. Secret material and Secret references are excluded.
+- Snapshot reader validates role enum, one effective profile per role, positive ID, non-negative version, model route syntax, prompt bound and digest format.
+- Adds focused snapshot validator unit coverage.
+- Exact-head CI run `46820986035` is queued/in progress; local Maven/PostgreSQL NOT_RUN.
+- Important boundary: this PR only makes immutable role configuration available in the task snapshot. It does not yet make stage execution consume profile modelRoute/prompt. Follow-up must wire PLANNER first, then DEVELOPER/REVIEWER/TESTER, and test config drift after task creation.
