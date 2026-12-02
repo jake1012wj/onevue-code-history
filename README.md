@@ -29,6 +29,8 @@ Agent 开始任何开发任务前必须读取 `agents/README.md` 及对应规则
 - `knowledge/ai-dev-acceptance-lifecycle.md`：AI Dev 验收需求目录、TEST_DESIGN 人工审核、ACCEPTANCE_ANALYSIS 的统一功能历史与复验边界
 - `knowledge/ai-studio-creative-version-workspace.md`：创作版本管理页面、历史验收与当前竞态复验边界
 - `templates/change-record.md`：新变更模板
+- `templates/feature-contract.md`、`templates/code-note.md`、`templates/agent-rule.md`：功能、代码知识和 Agent 规则模板
+- `changes/code-history/`：code-history 自身文档变更记录
 - `scripts/append-change.sh`：快速创建当日记录
 
 ## 强制规则
