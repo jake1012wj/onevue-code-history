@@ -336,3 +336,10 @@ Agent 不得：
 - PR #1124 run `46821634928`, exact HEAD `c1b77529a84b11fac7a01a55b502ff45f094b1f5`: all three jobs QUEUED; overall run QUEUED.
 - PR #1125 current exact HEAD `f153ddb055e110fb990205a754f0e679673f18ce`, run `46823481998`: PENDING, no jobs exposed. Prior run `46823383551` is for superseded HEAD `7fa558efa3faca18b6a09a94d3250b5e50acf359` and is excluded.
 - Local Maven/PostgreSQL acceptance remains NOT_RUN for all three PRs. All remain Draft.
+
+
+### 2026-12-02 — PR #1123 branch refresh supersedes earlier acceptance SHA
+
+- PR #1123 has since advanced/rebased; current exact HEAD is `939393ffe9ac0429c9ec4486e3175e9cd3184b91`, current base SHA `2b12d2e60d137c9142dbb4f069b68c85928a07b7`.
+- Current exact-head run `46823184975` is PENDING with no jobs exposed. Earlier run `46820307770` and its PostgreSQL job SUCCESS belong to superseded HEAD `55f8fb93d018b44fc3cc4932d6d7a149eeb305cd`; do not carry that PASS evidence forward to the new head.
+- PR #1123 remains Draft; local Maven NOT_RUN. Re-run acceptance on current HEAD.
