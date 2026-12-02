@@ -37,3 +37,8 @@
 
 ## 待核实
 菜单 ID/层级、路由/组件、API DTO 字段和响应 envelope、排序参数、前端表单规则、CSV 导出字段、数据范围规则及审计行为。
+
+## Route source reconciliation
+- Backend menu path: `/system/user`; component: `system/UserList`; permission: `system:user:list`.
+- React route key `users` maps to `UserPage`.
+- Source: Backend `doc/sql/onevue-menu-system-pages.sql`; React main `d977bf2677a0001c0ceed829c1afa9d32caebda9`.
