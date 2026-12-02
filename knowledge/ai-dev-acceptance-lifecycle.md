@@ -97,3 +97,39 @@ Therefore, under the normal pre-#1106 application write path, existing TEST_DESI
 ### PR #1106 CI final state correction
 
 - Workflow run `46776297049` for final PR HEAD `1b5345ea3ba2495deb656d4bfd0d2f85e72b592e` completed with conclusion `cancelled` after the PR merge. It was not a PASS. Local Maven/JUnit/PostgreSQL/Flyway remain NOT_RUN.
+
+## TEST_EXECUTION signed test-case outcomes v2
+
+**Feature key:** `ai-dev.test-execution.signed-testcase-results-v2`
+
+### Implementation candidates
+
+- Ops: PR #71 [signed per-test Runner outcomes](https://github.com/jake1012wj/onevue-ops/pull/71)
+  - Current branch ref observed: `a85427b51afc1269d626bfe719928fbbed818f5f`
+  - PR API head last observed: `29c412846361c12e26e122e5cc5468dce4c7ef85` (stale relative to branch ref; do not treat CI against it as current).
+  - Three files: Runner, Runner tests, protocol architecture document.
+- Backend: PR #1109 [verify signed per-test outcomes](https://github.com/jake1012wj/onevue-webflux/pull/1109)
+  - Exact head: `1b48cb8e7df887566d49c5f6e381580077c85959`
+  - Verifier requires protocol v2, HMAC domain V2, unique bounded test IDs, PASS/FAIL/SKIPPED statuses, and exact testsRun count; all-skipped or mixed-failure suites cannot be accepted as overall PASS.
+  - Java verified envelope exposes immutable per-test outcomes. Python-to-Java HMAC reference vector pinned in JUnit test.
+- Both PRs remain Draft and must be paired before enablement.
+
+### Repeated acceptance history / failure aggregation
+
+- Ops exact initial head `1e32e7a3fa9b53cb70c933076052d1b57d7d9d8d`, run `46779622884`: FAIL. 205 tests ran; 3 errors all due to missing `parse_test_case_results` function in Runner (the new tests were committed before the function insertion succeeded).
+- Repair added the parser, corrected newline fixtures, and added all-skipped overall-PASS rejection. Latest Ops branch SHA observed: `a85427b51afc1269d626bfe719928fbbed818f5f`.
+- Follow-up CI for repaired branch SHA: NOT_YET_OBSERVED. Runs `46780046224` and `46780048480` were cancelled while commits were being pushed; the failed run is historical evidence, not a pass.
+- Backend PR #1109 exact-head run `46780014590`: queued at last observation.
+- Local Ops py_compile/unittest, Backend focused JUnit/full Maven, Linux bubblewrap, and paired live execution: NOT_RUN.
+
+### Non-negotiable interpretation boundary
+
+The Runner's test identifiers are raw Python unittest IDs, not accepted TEST_DESIGN case IDs. Until an approved, immutable mapping binds each design testCase ID to one exact Runner test ID, ACCEPTANCE_ANALYSIS must not infer criterion-level PASS. SKIPPED is never PASS. Task-level PASS is not a substitute for individual outcomes.
+
+### Reuse rule
+
+For future repeats, use feature key `ai-dev.test-execution.signed-testcase-results-v2`. Re-run only:
+1. Runner parser tests when parsing, output format, or test profile changes;
+2. Backend verifier tests when schema, HMAC domain, or validation changes;
+3. paired Linux execution when either protocol side, sandbox, signer or process transport changes.
+Do not rerun unrelated grant lifecycle or TEST_DESIGN coverage tests unless their code/dependencies changed.
