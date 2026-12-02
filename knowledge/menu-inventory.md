@@ -311,3 +311,12 @@ AI Assistant `/ai/assistant` remains separate from AI Studio and AI Dev and requ
 
 ## 14. AI Dev shared UI requirement
 The eight AI Dev menu pages share `knowledge/ai-dev-ui-acceptance.md`: all tables paginate (10/20/50/100 + total), every page content area scrolls vertically, and long details have bounded internal scroll.
+
+
+## 15. Latest menu/route reconciliation — 2026-12-02
+
+- Current React route source was re-read from `onevue-admin/main`: `src/pages/admin/routes.ts` blob `2e73b513e2bfe5304329459377ef5c363d12a43a`. It still declares 83 route keys: 78 canonical keys and five legacy AI Dev aliases. Canonical route keys must not be counted as live menu rows without runtime DB evidence.
+- Backend menu contract source: `onevue-system/.../MenuController.java` blob `85b9a4b406a100ea53773acdfef18598ad52bdb1`; menu APIs return tenant-visible trees and expose list/find/save/delete operations. The live `onevue_menu` and `onevue_role_menu` data remains unverified in this source-only inspection.
+- AI Studio #310 + #1117 remain a coordinated Draft pair. Exact heads currently observed: Frontend `0b42d89f39239577e524e78acff5d783384c65ef`; Backend `15729aa19101e4eb9a99e3e9d3833f4775e24b42`. Intended result: hide standalone Ollama navigation while preserving historical row/grants; normalize old hash to Model Center; rename asset menu to AI资产库. Local exact-head acceptance NOT_RUN.
+- AI Dev #311 exact head `bffeccbce5b5b51d9781370ff51560bc59557fc7` removes the final unpaginated nested TEST_DESIGN table and adds eight-route scroll E2E coverage. Local exact-head acceptance NOT_RUN.
+- The inventory remains `ROUTE_REGISTRY_INVENTORIED / RUNTIME_MENU_RECONCILIATION_PENDING`; do not change to COMPLETE until a read-only runtime menu + role grant reconciliation has been captured.
