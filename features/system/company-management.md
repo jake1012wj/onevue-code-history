@@ -28,3 +28,7 @@
 
 ## 待核实
 菜单 ID/层级、路由/组件、公司字段、是否支持新增下级、父子约束、分页和权限码。
+
+## Route source reconciliation
+- Backend menu path: `/system/company`; component: `system/CompanyPage`; permission: `system:company:list`.
+- React route key `companies` maps to `CompanyPage`.
