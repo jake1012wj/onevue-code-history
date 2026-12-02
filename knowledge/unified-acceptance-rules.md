@@ -163,3 +163,13 @@ Agent 不得：
 - Backend PR #1120: `test/ai-dev-receipt-signed-runner-postgres-20261202`, exact HEAD `f3b1255d8d2d14cb84ddda084b7824eff5df8a21`, current base `c7abd68cdcabe495dd83fca99e21b4ff2fd298b2`, 3 ahead / 1 behind, mergeable=true. CI run `46814564857` queued. Local Maven/PostgreSQL NOT_RUN.
 - Frontend main run `46811756506` attempt 2 completed: Typecheck/build PASS, AI Dev E2E PASS; AI Studio E2E FAIL with 9 passed / 1 skipped / 1 failed. Failure is actual HTTP 400 `AI_STUDIO_INPUT_ASSET_UNAVAILABLE` vs stale expected `AI_STUDIO_MODEL_DEPENDENCY_NOT_READY`.
 - Frontend PR #312 corrects only that error-code assertion, preserving HTTP 400, toast and no-execution assertions. Exact HEAD `00937e7164b7fba4351555230e833460f3b95ab8`; CI run `46814690570` was in progress at last check; local Playwright NOT_RUN.
+
+
+### Ops PR #79 — ComfyUI placeholder location bypass closed at source
+
+- PR: https://github.com/jake1012wj/onevue-ops/pull/79
+- Exact HEAD `6458331b6db86c46f837821be4b887416bed622a`; current Ops main `c5c00009c04432026ac43e8bbfa67729bec48051`, 3 ahead / 0 behind.
+- Found a bypass in the prior single-placeholder guard: a LoadImage node already containing the literal generated filename plus a placeholder in SaveImage.filename_prefix could pass the post-substitution test.
+- New code validates the original workflow graph before substitution: exactly one placeholder globally, exactly at one LoadImage.inputs.image.
+- Two new regression tests cover the SaveImage field and LoadImage.mask field cases.
+- Exact-head CI `46814973342`: Python unit tests PASS, Python compile PASS, JSON Schema PASS. Local Python and real ComfyUI acceptance NOT_RUN.
