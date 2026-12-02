@@ -154,3 +154,12 @@ Agent 不得：
 - Ops PR #78 latest HEAD `29449706aa2c353ac4a2418821fd55300b4437f9`, exact-head run `46813838060`: Python unit tests / compile / JSON Schema PASS. Local and live ComfyUI NOT_RUN.
 - Frontend main `d689ffa9e9715030f80ac878710caa039997a121`: the AI Studio E2E failed once at shared login-response wait in `beforeEach`; failed job was rerun as workflow attempt 2 and is IN_PROGRESS. AI Dev E2E and typecheck/build remain PASS.
 - Backend #1119 exact HEAD `d87c7e3...`, backend-ci #7068 still pending without jobs. Do not mark it PASS.
+
+
+## 2026-12-02 状态纠正与下一批并发任务
+
+- Ops PR #77 已 MERGED。Ops PR #78 状态为 CLOSED / NOT MERGED，但其 PR head `c6423fe4765c8d89874fbb9b068143ac3c09cf20` 与 Ops main HEAD 相同；严格单输入绑定测试和 smoke 代码已在 main。代码进入主干可确认，但 PR 本身不能标记为 merged。
+- Backend PR #1119 已 CLOSED / NOT MERGED。主干已有 V248 基础 PostgreSQL 存储测试及服务生命周期测试，但当前 `AcceptanceAnalysisReceiptServicePostgresIT` 不包含有效签名 PASS/FAIL 服务级用例。旧 PR 描述的签名覆盖不成立，已另开 PR #1120 补齐。
+- Backend PR #1120: `test/ai-dev-receipt-signed-runner-postgres-20261202`, exact HEAD `f3b1255d8d2d14cb84ddda084b7824eff5df8a21`, current base `c7abd68cdcabe495dd83fca99e21b4ff2fd298b2`, 3 ahead / 1 behind, mergeable=true. CI run `46814564857` queued. Local Maven/PostgreSQL NOT_RUN.
+- Frontend main run `46811756506` attempt 2 completed: Typecheck/build PASS, AI Dev E2E PASS; AI Studio E2E FAIL with 9 passed / 1 skipped / 1 failed. Failure is actual HTTP 400 `AI_STUDIO_INPUT_ASSET_UNAVAILABLE` vs stale expected `AI_STUDIO_MODEL_DEPENDENCY_NOT_READY`.
+- Frontend PR #312 corrects only that error-code assertion, preserving HTTP 400, toast and no-execution assertions. Exact HEAD `00937e7164b7fba4351555230e833460f3b95ab8`; CI run `46814690570` was in progress at last check; local Playwright NOT_RUN.
