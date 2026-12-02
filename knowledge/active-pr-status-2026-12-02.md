@@ -26,8 +26,9 @@ Point-in-time snapshot refreshed from GitHub PR metadata and main...head compari
 
 ## Documentation / Agent rules PR
 
-- Code-history PR #1: current head `9ce7a7a7f1b7d830cdfab43ef1dfb4f715d357`; main `004cb1c559c2d5a1dbff12f87d423c1be5a1940c`.
-- Compare at this snapshot: `diverged`, 43 ahead / 9 behind, merge base `bc0ebe5b37970a69b310e10a7b77937a6856282c`. Draft, open, mergeable=false.
+- Code-history PR #1: current head `e71c75291f2f8a6f58b9597b8965ddf0454ef39d`; main `004cb1c559c2d5a1dbff12f87d423c1be5a1940c`.
+- Compare at this snapshot: `diverged`, 48 ahead / 9 behind, merge base `bc0ebe5b37970a69b310e10a7b77937a6856282c`. Draft, open, mergeable=false.
+- This turn added `features/ai-dev/workbench-table-pagination-scroll.md`, corrected the TEST_DESIGN reviewer selector integration status (#1116 is merged), refreshed the function catalog, and reconciled AI Studio V249 source presence on backend main. Local acceptance evidence remains NOT_RUN.
 - No safe dedicated rebase/update-branch action is exposed by the available GitHub connector tools. Do not synthesize a one-parent merge or force-move the branch as a substitute for real reconciliation.
 - Markdown lint/link validation and local documentation acceptance NOT_RUN. Backend parent-level AGENTS and referenced agent-v2 rules still require full reconciliation; stricter existing rules must be preserved.
 
