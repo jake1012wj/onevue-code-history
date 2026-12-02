@@ -97,3 +97,19 @@
 6. 将每项功能的历史验收与变更按 feature_key 汇总；旧 PR/会话只作为证据来源，不重复建立同一功能条目。
 
 **当前未完成项：** 完整路由/菜单源文件与运行时菜单数据尚未在本次盘点中读取，因此本目录当前是功能契约基线，不是“全部菜单已核验”的最终清单。完成第 1–4 步后，方可将状态改为 COMPLETE。
+
+
+## 7. Initial detailed contracts created (2026-12-02)
+
+The following formal React entry-point contracts have been split into individual files using the frontend README as the initial evidence source:
+
+| feature_key | Contract | Known implementation |
+|---|---|---|
+| `auth.login` | `features/auth/login.md` | Account login; phone/QR are demo-only; legacy/BFF session distinction |
+| `system.dashboard` | `features/system/dashboard.md` | Tenant dashboard statistics and traffic/conversion visualizations |
+| `system.user-management` | `features/system/user-management.md` | User/employee CRUD, role assignment, password reset |
+| `system.office-management` | `features/system/office-management.md` | Office tree/list and child organization operations |
+| `system.company-management` | `features/system/company-management.md` | Company tree/list and hierarchy-aware deletion |
+| `system.post-management` | `features/system/post-management.md` | Post list and CRUD |
+
+These are initial functional contracts, not final route/permission verification. Their `menu_key`, route/component, precise source commit SHA, complete DTOs, permission codes and detailed runtime behavior remain explicitly UNKNOWN/NOT_VERIFIED until source files and runtime menu rows are inspected. Do not use README-only descriptions to claim full menu inventory completion.
