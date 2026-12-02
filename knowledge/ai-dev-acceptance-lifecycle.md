@@ -247,3 +247,11 @@ Do not rerun unrelated grant lifecycle or TEST_DESIGN coverage tests unless thei
 - Backend #1111 evaluator is merged to main at `55411cad538ee3fe8e80d4f4edba9b8194837fb9` (parents `460138479e752039c4b2aad9632f3c0b20b5e2bc`, `4b1903d8fddb7f6be6e3b531a347fa7149ad3952`). Exact merge-commit workflow #46787264829 cancelled; no local JUnit/full Maven/deployment evidence found. Status: CODE_INTEGRATED, ACCEPTANCE_NOT_CONFIRMED.
 - Frontend #308 TEST_DESIGN review UI is merged to main at `f2d2386c965d60951a5b33b82f49e9b074126733` (parents `531dc78e6705a449031f2a870346cf33f6ba0e5b`, `74ceaa54f127b0889bd5ad7f41d0236b1995b440`). Feature-head CI #46787745159 still in progress; main merge CI #46787779123 queued. Do not claim targeted Playwright acceptance until the new TEST_DESIGN review spec completes successfully on exact head.
 - Backend #1110 is locally accepted: exact head `91c0d4618737acd9f2029a94ce9aacd686b1c923`, unit 1729/0 and integration verify exit 0, commands and report in `docs/acceptance/evidence/20261202-backend-pr1110-91c0d461/`; main deploy/health/e2e-react PASS at `3e7e7699`.
+
+
+
+### Runner report post-test tampering hardening — Ops PR #74
+
+- PR #74: https://github.com/jake1012wj/onevue-ops/pull/74, exact head `30a9cec9c0481fcc3dc8c7e5e0a997ecba621964`, base Ops main `b3d2c40b86188df27b80a8b42f0944321e1b9754`, Draft. The trusted TestResult harness now flushes/fsyncs structured report, flushes stdout diagnostics, and calls `os._exit` rather than `sys.exit` so test-registered atexit callbacks cannot overwrite the result file after the suite completes. New regression fixture registers a forged atexit write and asserts the signed report remains genuine.
+- Exact-head workflow #46788524326 queued at last poll. Local unit/py_compile and real bubblewrap acceptance NOT_RUN.
+- This is a security hardening to the trusted harness already present on Ops main; it does not change the signed V2 report schema.
