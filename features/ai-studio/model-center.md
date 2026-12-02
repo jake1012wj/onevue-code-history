@@ -1,0 +1,25 @@
+# AI Studio：模型中心与 Ollama 模型管理
+
+- feature_key: `ai-studio.model-center`
+- module: `ai-studio`（现有 `onevue-ai`）
+- status: PARTIAL (menu consolidation requirement documented; current source/menu state must be reconciled)
+- menu_key / route / component: UNKNOWN
+- related rule: 模型中心与 Ollama 模型管理应统一入口，避免重复菜单；供应商/凭证仍由平台公共能力治理
+
+## 目标与边界
+统一管理 AI Studio 使用的模型清单、模型状态和本地 Ollama 模型资源。此菜单属于 AI Studio，不属于 AI Dev 项目/Agent 配置。
+
+## 功能要求
+- 模型清单、来源、能力、上下文/资源参数、可用状态和本地模型管理入口应有清晰分区。
+- Ollama 不可用或未安装时展示可操作提示，不以未处理异常替代用户提示。
+- 统一模型中心与 Ollama 模型管理的导航入口；旧重复菜单按迁移规则合并。
+- 不在 AI Dev 中复制平台模型供应商与凭证菜单。
+
+## 依赖
+Ollama Provider、模型库存储、平台模型供应商/凭证解析；本地 Provider 缺失时明确 NOT_READY/提示，不伪造可用状态。
+
+## 验收
+模型列表、筛选/分页、Ollama 可用/不可用状态、拉取/删除等真实支持的动作、模型资源校验、租户/权限隔离和 Provider 不可用提示。
+
+## 待核实
+真实菜单 ID/层级、路由/组件、接口/表结构、具体支持的操作、当前部署开关及精确验收证据。
