@@ -281,3 +281,10 @@ Agent 不得：
 - CI wiring gap is closed on this PR head. PR remains Draft because local Maven/PostgreSQL acceptance is NOT_RUN. Real Linux Runner-to-Backend dispatch E2E remains NOT_RUN; do not equate service-level PASS with dispatch E2E.
 - PR #1122 exact-head run `46819223197` remains QUEUED at this observation.
 - PR #1123 exact-head run `46819834709` remains QUEUED at this observation.
+
+
+### 2026-12-02 — Current parallel exact-head gates
+
+- PR #1122 ready-provider missing-input-asset test: exact-head run `46819223197`; Alert security smoke PASS; PostgreSQL job still running at file object staging/cleanup; Unit tests queued.
+- PR #1123 Secret resolver traversal hardening: current HEAD `55f8fb93d018b44fc3cc4932d6d7a149eeb305cd`; run `46820307770` pending. Includes nested `vault://tenant/../other` rejection.
+- No local Maven acceptance evidence available. Both remain Draft.
