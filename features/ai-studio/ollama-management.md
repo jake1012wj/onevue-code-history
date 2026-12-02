@@ -27,3 +27,7 @@ Ollama 可用/不可用、模型列表、pull 生命周期、取消/失败恢复
 - The existing unified Model Center already contains Ollama inventory, pull/delete, running status, lifecycle sync and operations history. The standalone `AiStudioOllamaPage` route is mapped as a legacy alias to Model Center; the database menu row is hidden, not deleted.
 - Keep this document as a sub-feature contract for Ollama operations, not as a separate active navigation page. The Modelfile details panel in the old page still needs an explicit parity decision before that component is deleted.
 - Exact branch acceptance remains pending; do not claim merged.
+
+
+### Modelfile detail parity requirement
+The standalone page also exposed model capabilities, modified time, parameters, Modelfile and license. These are now integrated into the unified Model Center detail modal; do not delete the standalone component until the paired E2E confirms these fields remain available.
