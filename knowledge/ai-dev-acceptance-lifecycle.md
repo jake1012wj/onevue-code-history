@@ -57,7 +57,16 @@ Next design/code slice must:
 
 Before coding, inspect existing receipt/attempt/event entities and database constraints to avoid duplicating the existing ledger. Implement mapping contract and receipt storage as one cohesive vertical slice with focused unit, PostgreSQL migration, tenant isolation, idempotency, stale SHA and concurrency tests.
 
-## 4. Repeated acceptance policy
+## 4. TEST_DESIGN reviewer selector validation boundary follow-up
+
+- Backend PR #1118: [test(ai-dev): cover reviewer selector validation boundaries](https://github.com/jake1012wj/onevue-webflux/pull/1118).
+- Branch: `test/ai-dev-review-selector-boundaries-20261202`.
+- Exact HEAD: `0db3562c00426f9cceef1ebc928631c314999646`.
+- Adds unit coverage for globally duplicated selectors across different test cases, duplicate test-case IDs in stored design JSON, and selector values exceeding the maximum length.
+- Production behavior is unchanged; this is a focused test-hardening slice after #1116 integration.
+- Focused JUnit, full Maven, PostgreSQL integration and full AI Dev module: NOT_RUN. Keep Draft until exact-head local acceptance is recorded.
+
+## 5. Repeated acceptance policy
 
 Use `feature_key + suite_key`, not PR number or conversation, as the history identity. Each exact run still records full SHA/base, command, runner, timestamps, exit code, case counts, raw logs and evidence path.
 
