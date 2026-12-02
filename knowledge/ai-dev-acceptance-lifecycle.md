@@ -86,7 +86,7 @@ Therefore, under the normal pre-#1106 application write path, existing TEST_DESI
 - Repository: `jake1012wj/onevue-webflux`
 - PR: #1108, Draft, open.
 - Branch: `feat/ai-dev-explicit-acceptance-requirement-mapping`
-- Exact HEAD: `a128f8777bf3809383090130d39cdf28e0b0bfe4`
+- Latest exact HEAD: `8cac8bce15be98352e8bceff6f745560432a981f` (supersedes initial `a128f8777bf3809383090130d39cdf28e0b0bfe4` after correcting duplicate JSON fixture fields and legacy fixtures)
 - Base: `a5272bdcec97b0b06b99f55d2aac22375197e2f6`; compare 8 ahead / 0 behind; 4 files.
 - Change: TEST_DESIGN output must include `requirementKeys` per test case. Parser validates every key against the exact persisted plan catalog, verifies key's step is in that case's `planStepIds`, rejects duplicates/foreign keys, and requires every criterion to be linked. Resolver returns exact testCaseIds per requirement.
 - Legacy behavior: previously accepted designs with only planStepIds return `LEGACY_MAPPING_UNAVAILABLE`, not complete criterion-level coverage.
