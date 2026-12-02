@@ -56,8 +56,8 @@
 | Requirement catalog / design resolver unit | SOURCE_PRESENT；需按 exact SHA 验证 |
 | Evidence evaluator unit | SOURCE_PRESENT；需按 exact SHA 验证 |
 | Runner result verifier unit | SOURCE_PRESENT；需按 exact SHA 验证 |
-| Receipt service unit | MISSING |
-| Receipt lifecycle PostgreSQL IT | MISSING |
+| Receipt service unit | PARTIAL; service-level PostgreSQL lifecycle suite added, exact-head execution NOT_RUN |
+| Receipt lifecycle PostgreSQL IT | SOURCE_PRESENT; database invariants + service retry/conflict/tenant/concurrency cases; exact-head execution NOT_RUN |
 | V248 Flyway fresh/upgrade + trigger behavior | NOT_RUN |
 | Feature-gated API/authz integration | NOT_RUN |
 | Local exact-head Maven/JUnit/PostgreSQL | NOT_RUN |
@@ -72,3 +72,13 @@
 - Added `AcceptanceAnalysisReceiptPostgresIT` covering V248 unique idempotency key, composite tenant/task FK rejection, and database append-only UPDATE/DELETE/TRUNCATE triggers using isolated fixtures and the existing `ONEVUE_IT_DB_URL` convention.
 - This is deliberately the first DB-contract slice only. It does NOT call `AcceptanceAnalysisReceiptService`; it does not yet prove same-input service retry, changed-input conflict, service-level tenant authorization, or concurrent request behavior. Those remain outstanding.
 - Source was cross-checked against V223/V225/V227/V248 and existing PostgreSQL IT fixture patterns. CI run not yet returned; local focused JUnit/Maven/PostgreSQL remains NOT_RUN. PR remains Draft.
+
+
+## 2026-12-02 — receipt service lifecycle test expansion
+
+- Backend PR #1119 advanced to exact HEAD `79cb1821e5efc9b9bea003583a7a1fd1c1043e76` (2 ahead / 0 behind backend main `127081064b505cfb0ca0e8c8b794d17c42ca80ba`).
+- Added `AcceptanceAnalysisReceiptServicePostgresIT`, invoking the real `AcceptanceAnalysisReceiptService` with the real tenant-scoped `TaskService`, R2DBC transaction manager, PostgreSQL database and migrated V248 schema.
+- Added service scenarios: identical retry returns the existing receipt; changed persisted task plan conflicts under the same idempotency key and leaves the original receipt intact; wrong tenant receives NOT_FOUND; concurrent identical requests converge on one receipt.
+- The service suite deliberately supplies an invalid unsigned report, proving the fail-closed NOT_RUN persistence path and receipt idempotency. It does not claim verified PASS/FAIL end-to-end coverage.
+- Existing `AcceptanceAnalysisReceiptPostgresIT` continues to cover unique key, composite tenant foreign keys and append-only UPDATE/DELETE/TRUNCATE triggers.
+- CI exact-head result pending/not observed; local Maven/JUnit/PostgreSQL NOT_RUN. Keep PR Draft.
