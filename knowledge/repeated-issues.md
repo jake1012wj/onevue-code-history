@@ -174,3 +174,11 @@
 - Fix by counting placeholder occurrences in the original graph and requiring exactly one occurrence at exactly one LoadImage.inputs.image before replacement.
 - Regression cases: literal LoadImage filename + placeholder in SaveImage; literal LoadImage filename + placeholder in LoadImage.mask.
 - Ops PR #79 exact HEAD `6458331b6db86c46f837821be4b887416bed622a`; CI `46814973342` Python tests/compile/JSON Schema PASS; local/live ComfyUI NOT_RUN.
+
+
+## 22. Missing-asset E2E is masked by model dependency preflight in shared environment
+
+- Attempting to expect `AI_STUDIO_INPUT_ASSET_UNAVAILABLE` failed on exact PR CI: HTTP 400 returned `AI_STUDIO_MODEL_DEPENDENCY_NOT_READY`.
+- The existing main assertion and exact-head observed response agree. The shared E2E model/provider is not ready, so preflight returns before dedicated asset validation.
+- Corrected PR #312 to assert the exact preflight code, preserving no-execution and user-visible error assertions.
+- Dedicated missing-asset validation remains NOT_VERIFIED until tested with a ready provider/model fixture.
