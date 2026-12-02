@@ -92,3 +92,8 @@ Therefore, under the normal pre-#1106 application write path, existing TEST_DESI
 - Legacy behavior: previously accepted designs with only planStepIds return `LEGACY_MAPPING_UNAVAILABLE`, not complete criterion-level coverage.
 - CI for exact HEAD: run `46777961952` queued at last poll; check runs queued. Local focused JUnit/full Maven NOT_RUN.
 - This only establishes design traceability. Existing trusted Runner report stores task-level status/testsRun but no per-test-case outcomes; criterion-level execution PASS remains impossible until signed Runner protocol carries case-level results.
+
+
+### PR #1106 CI final state correction
+
+- Workflow run `46776297049` for final PR HEAD `1b5345ea3ba2495deb656d4bfd0d2f85e72b592e` completed with conclusion `cancelled` after the PR merge. It was not a PASS. Local Maven/JUnit/PostgreSQL/Flyway remain NOT_RUN.
