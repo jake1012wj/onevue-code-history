@@ -318,3 +318,13 @@ Agent 不得：
 - Source audit at that exact HEAD: DEVELOPER/CODE_IMPLEMENTATION, REVIEWER/CODE_REVIEW and TESTER/TEST_DESIGN still resolve stage routes without consuming their corresponding frozen Agent Profile. REQUIREMENT_ANALYSIS role ownership is not yet canonicalized. Record these as NOT_IMPLEMENTED, not accepted.
 - Backend PR #1123 exact HEAD `55f8fb93d018b44fc3cc4932d6d7a149eeb305cd`, run `46820307770`: three jobs are now QUEUED (Unit, PostgreSQL integration, Alert adapter security smoke). This is not a completed acceptance result; keep Draft. Local Maven NOT_RUN.
 - PR #1122 remains exact-head CI PASS from run `46819223197`; PostgreSQL 384 passed, 0 failures/errors/skips, all three jobs SUCCESS.
+
+
+### 2026-12-02 — Frozen role execution follow-up PR #1125
+
+- PR #1125 is Draft and stacked on PR #1124 branch. Current exact head `f153ddb055e110fb990205a754f0e679673f18ce`; base `c1b77529a84b11fac7a01a55b502ff45f094b1f5`.
+- Source changes wire DEVELOPER/CODE_IMPLEMENTATION, REVIEWER/CODE_REVIEW and TESTER/TEST_DESIGN to task-snapshot Agent Profiles through shared `TaskAgentProfileBinding`; preserve stage generation parameters and stage version, only overriding modelRoute and appending bounded role guidance.
+- Focused unit tests cover role route override, stage parameter preservation and legacy fallback. Exact current-head CI: NOT_VERIFIED (run `46823383551` belongs to earlier head `7fa558efa3faca18b6a09a94d3250b5e50acf359`; no completed run for current head surfaced at update time). Local Maven/PostgreSQL NOT_RUN.
+- PR #1123 run `46820307770`: PostgreSQL integration IN_PROGRESS; Unit and Alert security jobs QUEUED. No completed overall conclusion.
+- PR #1124 exact head `c1b77529a84b11fac7a01a55b502ff45f094b1f5`, run `46821634928`: all three jobs QUEUED at latest check; not PASS.
+- PR #1122 remains PASS from exact-head run `46819223197`.
