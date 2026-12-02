@@ -89,3 +89,13 @@
 - Frontend workflow `46811756506` attempt 2 completed with Typecheck/build PASS and AI Dev E2E PASS. AI Studio image editor suite had 9 passed / 1 skipped / 1 failed.
 - Single failure is an obsolete expected code: actual response HTTP 400 `AI_STUDIO_INPUT_ASSET_UNAVAILABLE`; test expected `AI_STUDIO_MODEL_DEPENDENCY_NOT_READY`. This attempt did not fail on login.
 - Frontend PR #312: https://github.com/jake1012wj/onevue-admin/pull/312, exact HEAD `00937e7164b7fba4351555230e833460f3b95ab8`; CI `46814690570` was running. The fix changes only expected msgCode and preserves HTTP status, toast and no-execution checks. Local Playwright NOT_RUN.
+
+
+### Ops PR #79 — ComfyUI placeholder location bypass closed at source
+
+- PR: https://github.com/jake1012wj/onevue-ops/pull/79
+- Exact HEAD `6458331b6db86c46f837821be4b887416bed622a`; current Ops main `c5c00009c04432026ac43e8bbfa67729bec48051`, 3 ahead / 0 behind.
+- Found a bypass in the prior single-placeholder guard: a LoadImage node already containing the literal generated filename plus a placeholder in SaveImage.filename_prefix could pass the post-substitution test.
+- New code validates the original workflow graph before substitution: exactly one placeholder globally, exactly at one LoadImage.inputs.image.
+- Two new regression tests cover the SaveImage field and LoadImage.mask field cases.
+- Exact-head CI `46814973342`: Python unit tests PASS, Python compile PASS, JSON Schema PASS. Local Python and real ComfyUI acceptance NOT_RUN.
