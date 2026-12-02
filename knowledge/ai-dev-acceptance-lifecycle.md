@@ -387,3 +387,8 @@ Do not rerun unrelated grant lifecycle or TEST_DESIGN coverage tests unless thei
 - The same compile gate caused both Unit tests and PostgreSQL integration jobs to fail; do not classify this as a behavioral test failure.
 - Corrected the source line break; new exact branch HEAD `f15093372b1429eb3a9d81f4b4f08d232a0f0985`. No workflow result for this new SHA was available at this update; local focused JUnit/full Maven NOT_RUN.
 - Required next verification: compile + `AiDevTestExecutionResultVerifierTest` first; then full backend unit suite and affected PostgreSQL integration. Keep Draft until current SHA has verified evidence.
+
+
+### PR #1116 — reviewer execution selector API exact-head workflow result
+- Exact head `842785c61e6f012ae4108efdf9710b004bc8b603`; workflow `46798439621` completed with all three jobs SUCCESS: unit tests, alert adapter security smoke, PostgreSQL integration tests. The PostgreSQL job included the reviewer selector transactional IT.
+- This is workflow evidence, not the project's local acceptance-runner verdict. Local focused JUnit/full Maven/PostgreSQL acceptance remains NOT_RUN; keep the PR Draft until the local exact-SHA report is recorded.
