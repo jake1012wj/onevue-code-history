@@ -133,3 +133,13 @@ For future repeats, use feature key `ai-dev.test-execution.signed-testcase-resul
 2. Backend verifier tests when schema, HMAC domain, or validation changes;
 3. paired Linux execution when either protocol side, sandbox, signer or process transport changes.
 Do not rerun unrelated grant lifecycle or TEST_DESIGN coverage tests unless their code/dependencies changed.
+
+
+
+### Final acceptance reconciliation — Ops PR #71 and follow-up #72
+
+- Ops PR #71 is **merged** at exact head/merge commit `29c412846361c12e26e122e5cc5468dce4c7ef85`. The Ops main evidence directory confirms local `bash scripts/local-acceptance.sh` exit 0, **205/205 PASS**: `docs/acceptance/evidence/20261202-ops-pr71-29c41284/`. The earlier CI run #46779622884 failure was on superseded head `1e32e7a3...`; it must remain in history but does not describe final #71 acceptance.
+- Follow-up Ops PR #72 addresses the additional semantic edge case “all tests skipped but process exit 0”. Exact current head `571d1c3e7a76c9ed06ad9c869a70f33d3ed77dd5`, base `723fb6ee4dcd2ebe644a5b5726c99ae2498e89ed`, Draft. Checks currently pending/in progress; focused local test NOT_RUN.
+- Backend PR #1109 current exact head `107d73c9abdd3a746908beda06e0e9eae41f3a7d`, base `28f67171ea85813d03dd497fef2a39912846a969`, Draft; workflow run #46780641673 pending. Local focused JUnit/full Maven NOT_RUN.
+- Backend #1108 is confirmed merged: merge commit `b7a78bb774ac5ca5cc4279c835fb6571f3029d23`; latest Backend main `28f67171ea85813d03dd497fef2a39912846a969` is two commits ahead of that merge.
+- Ops PR #71 proves the parser and signed per-test outcome baseline; it does not prove the follow-up all-skipped guard or the Backend verifier. Keep #72 and #1109 separate and Draft until their own exact-head acceptance.
