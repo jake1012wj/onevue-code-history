@@ -31,3 +31,9 @@
 - Ops PR #76 branch refreshed to exact HEAD `7d96e7aae229bd07cc9e89f5664d30482009fef8`, true two-parent merge with latest Ops main `22ef1ae9843f19af14c5b8d196a37b346f963e54`; 8 ahead / 0 behind.
 - Previous 215/215 workflow PASS was for superseded SHA `5933884b...`; fresh exact-head run not yet observed.
 - Local Ops acceptance and live ComfyUI workflow execution remain NOT_RUN; no live provider PASS is claimed.
+
+
+### Refreshed Ops PR #76 exact-head workflow
+- New branch HEAD `7d96e7aae229bd07cc9e89f5664d30482009fef8`; 8 ahead / 0 behind current Ops main.
+- Exact-head workflow `46800567341` SUCCESS: Python compile PASS, 215/215 unit tests PASS, JSON Schema PASS.
+- Local Ops acceptance and live ComfyUI workflow consumption remain NOT_RUN. The workflow validates mocked contract behavior only; it does not establish a live Provider PASS.
