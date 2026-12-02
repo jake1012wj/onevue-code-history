@@ -175,3 +175,29 @@ AI Dev 是 `/ai-dev` 的同级独立产品根节点，不嵌套在 AI Studio 的
 ## 8. 强制维护规则
 
 每次新增/修改/删除菜单时，必须同步更新本文件、对应 feature contract、前端 route mapping、后端 menu migration/permission 和验收历史。变更记录必须注明仓库精确 SHA。不得只改菜单名而漏掉 i18n；不得只新增路由而漏掉后端菜单/权限；不得只新增数据库菜单而漏掉 React route/component。
+
+
+## 9. AI canonical route → feature contract mapping
+
+All 16 AI Studio / AI Dev canonical page routes have individual functional contracts:
+
+| Module | path | feature_key | Contract |
+|---|---|---|---|
+| AI Studio | `/ai/studio/engines` | `ai-studio.engines` | `features/ai-studio/engines.md` |
+| AI Studio | `/ai/studio/models` | `ai-studio.model-center` | `features/ai-studio/model-center.md` |
+| AI Studio | `/ai/studio/ollama` | `ai-studio.ollama-management` | `features/ai-studio/ollama-management.md` |
+| AI Studio | `/ai/studio/workflows` | `ai-studio.workflow-orchestration` | `features/ai-studio/workflow-orchestration.md` |
+| AI Studio | `/ai/studio/executions` | `ai-studio.execution-history` | `features/ai-studio/execution-history.md` |
+| AI Studio | `/ai/studio/versions` | `ai-studio.creative-version-workspace` | `features/ai-studio/creative-version-workspace.md` |
+| AI Studio | `/ai/studio/assets` | `ai-studio.asset-library` | `features/ai-studio/asset-library.md` |
+| AI Studio | `/ai/studio/model-profiles` | `ai-studio.model-resource-profiles` | `features/ai-studio/model-resource-profiles.md` |
+| AI Dev | `/ai-dev/overview` | `ai-dev.overview` | `features/ai-dev/overview.md` |
+| AI Dev | `/ai-dev/project-space` | `ai-dev.project-workspace` | `features/ai-dev/project-workspace.md` |
+| AI Dev | `/ai-dev/sessions` | `ai-dev.session-management` | `features/ai-dev/session-management.md` |
+| AI Dev | `/ai-dev/plans` | `ai-dev.task-plans` | `features/ai-dev/task-plans.md` |
+| AI Dev | `/ai-dev/agents` | `ai-dev.agent-orchestration` | `features/ai-dev/agent-orchestration.md` |
+| AI Dev | `/ai-dev/automation` | `ai-dev.automation-workflows` | `features/ai-dev/automation-workflows.md` |
+| AI Dev | `/ai-dev/execution` | `ai-dev.execution-and-acceptance` | `features/ai-dev/execution-workspace.md` |
+| AI Dev | `/ai-dev/delivery` | `ai-dev.code-delivery` | `features/ai-dev/code-delivery.md` |
+
+AI Assistant `/ai/assistant` remains separate from AI Studio and AI Dev and requires its own feature contract. Root and folder nodes are documented as navigation containers rather than duplicate functional pages.
