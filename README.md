@@ -16,3 +16,5 @@
 2. 同一问题第二次出现时，必须更新 `knowledge/repeated-issues.md`，写清根因与固定修复方式。
 3. 记录必须包含：仓库、分支、精确 HEAD、PR、修改文件、问题、修复、验证命令/结果、证据链接。
 4. 只记录事实，不写“应该/可能”；未验证标 `NOT VERIFIED`。
+5. 重复验收按 feature_key + suite_key 汇总到 knowledge/repeated-issues.md 和功能历史页；不按 PR/会话重复建知识条目。
+6. 历史 PASS 可复用为历史证据，但不同 SHA 不得标记为当前 HEAD PASS；按 REUSE/TARGETED/FULL 选择复验范围。
