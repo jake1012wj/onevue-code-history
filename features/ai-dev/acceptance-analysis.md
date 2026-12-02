@@ -32,3 +32,11 @@
 
 ## 验收
 plan/design digest mismatch、未审核设计、selector 缺失/重复/跨 case、签名失效、grant/runtime/target SHA 不匹配、部分/全部 SKIPPED、测试失败、幂等重复、并发 receipt、租户隔离、不可变性和 PostgreSQL 迁移。
+
+
+## TEST_EXECUTION Runner integration status (2026-12-02)
+
+- Backend source already includes the privileged dispatch controller/service, grant issuer/lifecycle, Linux process transport and HMAC result verifier. Endpoint: `POST /ai-dev/v1/test-execution/grants/{grantId}/dispatch`; it is fail-closed behind dispatch + grants + trust deployment flags and a dedicated permission.
+- Ops source already includes the isolated bubblewrap Runner with a fixed Python unittest profile and signed result protocol. The Ops runner acceptance index still says live bubblewrap execution is NOT_RUN.
+- Status is therefore **IMPLEMENTED IN SOURCE / DEPLOYMENT DISABLED / LIVE CROSS-REPO ACCEPTANCE NOT_VERIFIED**, not "dispatch not implemented". Existing transport unit tests are not a substitute for live registered disposable workspace execution.
+- Remaining acceptance: provision three independent key domains and runner registration; register a disposable workspace at exact approved HEAD; enable the three deployment gates in an isolated test environment; execute exit-0 and exit-nonzero workloads; verify signed evidence is consumed/persisted and grant replay is rejected; record exact local Ops + Backend evidence.
