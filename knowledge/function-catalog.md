@@ -185,3 +185,26 @@ AI menu contract status: all 16 canonical AI page routes now have individual fea
 ## 12. AI Assistant page contract
 - `/ai/assistant` → `ai/AiAssistantPage` → `ai-assistant.chat` → `features/ai-assistant/chat.md`.
 - AI Assistant is a separate conversational page; AI Studio is the media/model creation area, and AI Dev is the independent Java development workbench.
+
+
+## 13. Remaining AI menu page contracts
+
+### AI Studio
+| path | feature_key | contract |
+|---|---|---|
+| `/ai/studio/engines` | `ai-studio.engines` | `features/ai-studio/engines.md` |
+| `/ai/studio/ollama` | `ai-studio.ollama-management` | `features/ai-studio/ollama-management.md` |
+| `/ai/studio/workflows` | `ai-studio.workflow-orchestration` | `features/ai-studio/workflow-orchestration.md` |
+| `/ai/studio/executions` | `ai-studio.execution-history` | `features/ai-studio/execution-history.md` |
+| `/ai/studio/model-profiles` | `ai-studio.model-resource-profiles` | `features/ai-studio/model-resource-profiles.md` |
+
+### AI Dev
+| path | feature_key | contract |
+|---|---|---|
+| `/ai-dev/overview` | `ai-dev.overview` | `features/ai-dev/overview.md` |
+| `/ai-dev/plans` | `ai-dev.task-plans` | `features/ai-dev/task-plans.md` |
+| `/ai-dev/automation` | `ai-dev.automation-workflows` | `features/ai-dev/automation-workflows.md` |
+| `/ai-dev/execution` | `ai-dev.execution-and-acceptance` | `features/ai-dev/execution-workspace.md` |
+| `/ai-dev/delivery` | `ai-dev.code-delivery` | `features/ai-dev/code-delivery.md` |
+
+AI page coverage: 17/17 user-facing AI page routes now have individual contracts (AI Assistant 1 + AI Studio 8 + AI Dev 8). Root/folder navigation nodes are documented separately and are not counted as functional pages.
