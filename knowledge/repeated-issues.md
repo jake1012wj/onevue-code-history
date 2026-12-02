@@ -140,3 +140,12 @@
 - 固定修复：优先复用 verifier 暴露的 canonicalization/signing test helper；若 helper 不可见，逐字节对照 `DOMAIN`、排序后的 unsigned JSON、HmacSHA256 输入；测试 fixture 要编译并检查最终源码字节，避免二次转义。
 - 验收：focused compile + verifier unit + 服务级签名 PASS/FAIL PostgreSQL IT；仅 CI PASS 不替代本地 PostgreSQL 验收。
 - 出现：Backend PR #1119，错误 fixture HEAD `0473d83bd29da6c3f9697e9121e0b117481b727a`，修复提交 `d87c7e3f4ea3776c3466715d8415e569674bbb2f`，等待验收。
+
+
+## 18. ComfyUI workflow must bind exactly one uploaded input placeholder
+
+- 现象：API workflow graph 中有多个 `__ONEVUE_INPUT_FILENAME__`，或除了 `LoadImage.inputs.image` 外其他节点字段也引用该 placeholder。
+- 风险：上传输入文件可能被注入到多个节点/字段，workflow 意图不明确，mock 结果也无法证明目标输入节点唯一。
+- 固定修复：在提交 `POST /prompt` 前，要求 placeholder 总出现次数恰好为 1，且恰好对应一个 `LoadImage.inputs.image`。否则 fail closed。
+- 验收：重复 LoadImage placeholder、合法 LoadImage + 非法 SaveImage 字段、无 placeholder、正确单节点绑定；再独立执行 live ComfyUI workflow。
+- 出现：Ops PR #78，head `859b853304415776b26c901dae1ace1d2c73567f`，CI `46813672511` 运行中；本地/Live NOT_RUN。
