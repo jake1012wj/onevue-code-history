@@ -484,3 +484,10 @@ A fresh source audit against backend main `dfd7080842b6926f0599fe4404913d88863ce
 - Exact pre-merge CI run `46814564857`: unit tests PASS; alert adapter security smoke and PostgreSQL integration jobs were still QUEUED at last observation.
 - Local PostgreSQL IT and live Linux Runner dispatch remain NOT_RUN. Merge status does not imply these acceptance gates passed.
 - Required follow-up: run backend CI against main merge SHA, execute PostgreSQL service IT locally, and complete signed Runner-to-Backend E2E; retain NOT_VERIFIED until evidence exists.
+
+
+### 2026-12-02 — Signed Runner receipt coverage merge state
+
+- Backend PR #1120 已 MERGED，merge commit `184082a12ed48e1d3e64693a320b101ace0b4494`，含服务级 PostgreSQL 签名 PASS/FAIL 报告测试。
+- 旧 PR run `46814564857` 尚未全部结束；merge push run `46816321792` 为 CANCELLED。文档提交触发的 Backend main run `46816529810`（HEAD `9354594452a573792f81aa8e0fe6f2225ac30143`）处于 PENDING 且无 jobs。
+- 当前不能把 PR merge 解释为 PostgreSQL IT 通过。Local Maven/PostgreSQL 和真实 Linux Runner dispatch 仍 NOT_RUN；等待 main workflow 与本地证据。
