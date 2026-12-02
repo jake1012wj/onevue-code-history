@@ -74,3 +74,11 @@
 - Other AI Studio suites in the same job passed, including quick T2I/I2I sampler, image-editor round-trip and the video retry recovery case. The AI Dev E2E job passed.
 - Classification: E2E login/session transport timeout, suspected transient integration/backend availability; not yet proven to be product regression. Failed job `143224079770` was re-run alone to distinguish transient from reproducible failure. Await retry evidence; do not mark AI Studio suite PASS.
 - ESLint evidence is partial: only changed quick-sampler files were linted in the workflow. Broad `npm run lint` remains NOT_RUN.
+
+
+### 2026-12-02 latest status refresh
+
+- Ops PR #77 latest HEAD `d83295376a140bb45a03c48e694cc1472c41b787`, exact-head run `46813830991`: Python unit tests / compile / JSON Schema PASS. Local Linux and live Backend dispatch NOT_RUN.
+- Ops PR #78 latest HEAD `29449706aa2c353ac4a2418821fd55300b4437f9`, exact-head run `46813838060`: Python unit tests / compile / JSON Schema PASS. Local and live ComfyUI NOT_RUN.
+- Frontend main `d689ffa9e9715030f80ac878710caa039997a121`: the AI Studio E2E failed once at shared login-response wait in `beforeEach`; failed job was rerun as workflow attempt 2 and is IN_PROGRESS. AI Dev E2E and typecheck/build remain PASS.
+- Backend #1119 exact HEAD `d87c7e3...`, backend-ci #7068 still pending without jobs. Do not mark it PASS.
