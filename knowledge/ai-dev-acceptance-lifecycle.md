@@ -398,3 +398,22 @@ Do not rerun unrelated grant lifecycle or TEST_DESIGN coverage tests unless thei
 - Exact HEAD `f15093372b1429eb3a9d81f4b4f08d232a0f0985`; workflow `46799811775` completed SUCCESS.
 - Unit suite: 1,737 tests, 0 failures/errors, 5 skipped. PostgreSQL integration: 384 tests, 0 failures/errors/skipped; BUILD SUCCESS. Alert adapter security smoke SUCCESS.
 - This validates the Java source compile repair and workflow suites for the exact SHA. Local acceptance-runner report remains NOT_RUN; keep Draft pending local exact-SHA acceptance.
+
+
+## 2026-12-02 — V248 acceptance receipt implementation and follow-up status
+
+The earlier section 3 described the next implementation slice. That slice is now implemented on backend main; this update supersedes its "next implementation" wording as a current-status statement.
+
+- Backend PR #1113 merged the V248 `AcceptanceAnalysisReceiptService`, deterministic `AcceptanceEvidenceEvaluator` mapping, and immutable idempotent receipt persistence. The backend acceptance summary records exact PR HEAD `93fd6202`: full unit 1,736 / 0 failures and full IT exit 0 PASS; merge baseline `06706664731adecccb81d0057f59419c2fd81fb0`.
+- Backend PR #1116 added reviewer-supplied execution selector persistence through the review request/controller/service transaction. The follow-up #1118 added selector boundary tests (cross-case duplicate selector, duplicate case IDs, oversized selector). Exact #1118 HEAD `1c4c0374511ff1e31f71b7c5cc1c07d7ee4ca15a`: unit 1,741 / 0 and IT PASS in the main acceptance summary; merge commit `172c8be249ae4a6a53d9e31c98a95f1c596930d3`.
+- Frontend PR #311 merged workbench table pagination and scroll coverage. Exact PR HEAD `fea338fc2a11a53d8f9e58965a8dcee8c02294a7`: build/tsc + workbench E2E PASS and `e2e-react` PASS in the main acceptance summary; merge commit `d689ffa9e9715030f80ac878710caa039997a121`.
+- Backend PR #1119 adds two PostgreSQL IT classes for receipt storage invariants and service lifecycle (idempotent replay, changed-plan conflict, wrong-tenant NOT_FOUND, concurrent convergence). Current refreshed HEAD `19aadff3a6fb864dfbc4fdbfb4de1cd4a44488be`, base `dfd7080842b6926f0599fe4404913d88863ce77d`, 5 ahead / 0 behind. Exact-head backend-ci #7065 / run `46812124331` is QUEUED; local focused Maven/JUnit/PostgreSQL remains NOT_RUN.
+- #1119 intentionally uses an invalid unsigned report to verify fail-closed NOT_RUN persistence. It does not prove service-level HMAC-valid PASS/FAIL. Verifier HMAC unit tests exist separately; add service-level signed PASS and signed FAIL cases only after fixture binding to tenant/task/project/workspace/target SHA/grant/request and the accepted TEST_DESIGN selectors is exact.
+- Remaining independent gate: real Linux bubblewrap Runner registration/workspace dispatch and end-to-end signed evidence ingestion. Do not mark overall AI Dev acceptance complete while this remains unverified.
+
+### Reuse decision for the next receipt batch
+
+- `ai-dev.acceptance.analysis-orchestration` / `backend.compile-unit`: REUSE the merged #1113/#1118 historical evidence when production evaluator/verifier/selector code is unchanged; run focused tests if the exact receipt service changes.
+- `backend.postgres-transaction`: TARGETED on the #1119 exact HEAD for receipt constraints, append-only, replay/conflict/tenant/concurrency tests. Do not rerun unrelated TEST_DESIGN lifecycle suites.
+- `cross.runner-signature`: TARGETED only after adding the signed service-level receipt path or changing HMAC/report contract.
+- `ops.runner-sandbox`: REUSE historical Ops suite unless sandbox/manifest/runner protocol changes; live bubblewrap workspace dispatch remains NOT_VERIFIED.
