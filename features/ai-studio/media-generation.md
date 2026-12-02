@@ -25,3 +25,9 @@
 
 ## 待核实
 具体图片/视频菜单层级、路由组件、每个 Provider/工作流支持矩阵、API/数据表及当前本地验收证据。
+
+
+## 2026-12-02 PR #76 baseline refresh
+- Ops PR #76 branch refreshed to exact HEAD `7d96e7aae229bd07cc9e89f5664d30482009fef8`, true two-parent merge with latest Ops main `22ef1ae9843f19af14c5b8d196a37b346f963e54`; 8 ahead / 0 behind.
+- Previous 215/215 workflow PASS was for superseded SHA `5933884b...`; fresh exact-head run not yet observed.
+- Local Ops acceptance and live ComfyUI workflow execution remain NOT_RUN; no live provider PASS is claimed.
