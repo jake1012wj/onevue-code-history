@@ -47,3 +47,11 @@ Verified against Backend main source:
 4. Implement project workspace binding and path validation on the trusted Runner side; reject traversal and symlink escapes.
 5. Replace frontend mocked-only config-center coverage with authenticated API E2E against real backend and disposable PostgreSQL.
 6. Record exact-head local Maven/Flyway/PostgreSQL and Ops Runner evidence; hosted CI is supplemental, not a substitute for local acceptance.
+
+
+## 2026-12-02 — Mainline E2E race retry status
+
+- Main merge SHA `25f149102f499036f5c44096c3239f5298bfa1b3` passed Typecheck/build and AI Studio/video E2E.
+- AI Dev navigation/configuration/MCP grant suite passed 21 with 2 skipped. Proposal/request race suite first attempt passed 14, skipped 1, failed 1 at login setup for the final revocation-close test: POST `/auth/session/login` response was not observed within 120 seconds. The test never reached the revocation race assertion.
+- Selective rerun of the failed job is active. Treat as an unresolved authenticated E2E setup flake until retry evidence determines whether it reproduces. Do not classify as product behavior PASS or change the test to skip.
+- The feature remains PARTIAL for full end-to-end orchestration: existing Agent profile and stage route configuration do not prove production multi-agent task execution or snapshot-bound MCP/plugin/vector/workspace authorization.
