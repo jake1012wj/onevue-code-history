@@ -94,3 +94,14 @@ Backend PR #1124: https://github.com/jake1012wj/onevue-webflux/pull/1124
 - Adds focused snapshot validator unit coverage.
 - Exact-head CI run `46820986035` is queued/in progress; local Maven/PostgreSQL NOT_RUN.
 - Important boundary: this PR only makes immutable role configuration available in the task snapshot. It does not yet make stage execution consume profile modelRoute/prompt. Follow-up must wire PLANNER first, then DEVELOPER/REVIEWER/TESTER, and test config drift after task creation.
+
+
+## 2026-12-02 — PLANNER execution now consumes frozen task role binding
+
+- Backend PR #1124 progressed beyond metadata capture. The production Spring constructor injects TaskRuntimeConfigSnapshotService; Planner reads the PLANNER profile prompt and model route from the task's immutable snapshot.
+- PLANNER profile modelRoute overrides the PLAN_DESIGN stage modelRoute; stage temperature, maxOutputTokens, and contextBudgetTokens remain from the snapshotted stage route.
+- Plan metadata now records the effective route used for inference, avoiding a mismatch between actual inference route and persisted plan provenance.
+- Focused unit test fixture supplies a frozen PLANNER profile and asserts both the prompt guidance and model route used by inference.
+- Exact PR HEAD `c1b77529a84b11fac7a01a55b502ff45f094b1f5`. Latest workflow observed before final HEAD was pending on prior commit; exact-head CI must pass before acceptance. Local Maven NOT_RUN.
+- Legacy package-private constructors remain only for existing unit test compatibility; production Spring wiring uses the snapshot-backed constructor.
+- Remaining: config-drift integration test, then wire DEVELOPER/REVIEWER/TESTER and ensure every stage uses its role snapshot.
