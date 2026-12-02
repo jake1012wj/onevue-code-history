@@ -38,3 +38,7 @@
 - Backend PR #1117 latest observed exact HEAD: `15729aa19101e4eb9a99e3e9d3833f4775e24b42` (Draft), V249 renames `/ai/studio/assets` from `图片资产库` to `AI资产库` while preserving path, component identity, permissions and existing asset data.
 - Frontend companion PR #310 exact HEAD: `0b42d89f39239577e524e78acff5d783384c65ef`; it updates the menu assertions and retains the route/component.
 - Local Flyway/PostgreSQL and frontend E2E acceptance are NOT_RUN. Do not mark the rename accepted until both exact-head checks pass.
+
+
+### Latest exact PR status refresh — 2026-12-02
+- Frontend #310 current HEAD `ba8bd8826457d8403b330bdffbb64539c2394977`; Backend #1117 current HEAD `15729aa19101e4eb9a99e3e9d3833f4775e24b42`. Both remain Draft and require paired exact-head local acceptance.
