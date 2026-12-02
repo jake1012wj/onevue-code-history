@@ -123,3 +123,11 @@
 - 固定修复：全仓扫描所有 AI Dev `<Table>`；统一使用 `AI_DEV_TABLE_PAGINATION`（10/20/50/100 + 总数），保留必要的 `scroll.x/y`；不要因“通常只有少量记录”关闭分页。
 - 验收：源码无未解释的 `pagination={false}`；TEST_DESIGN 用例详情 E2E 验证分页控件；八个 canonical route E2E 验证内容区垂直滚动。
 - 出现：Frontend PR #311，`AiDevWorkbenchPage.tsx` TEST_DESIGN selected test-case table。
+
+
+## 16. Scroll E2E 选中隐藏的 Ant Design tab pane
+
+- 现象：页面上存在 `.p-6` 容器，但 Playwright `locator('.p-6').first()` 命中隐藏的 TabPane，`toBeVisible()` 超时。
+- 固定修复：多 Tab 页面使用可见性限定选择器（如 `.p-6:visible`），并在断言消息中附 route key；不要假设 DOM 第一个匹配项就是当前可见页。
+- 验收：逐个 canonical route 导航后，验证当前可见滚动容器高度大于 0 且 `overflow-y` 为 auto/scroll。
+- 出现：Frontend PR #311 scroll E2E，修复 commit `f7a5c055c9aa64fed2c2e0693792306f9d36e77a`。
