@@ -299,3 +299,11 @@ AI Assistant `/ai/assistant` remains separate from AI Studio and AI Dev and requ
 - Legacy AI Dev aliases are already listed in section 4 and must not reappear as new menus.
 
 **Coverage summary:** 78 canonical React route keys are now classified. Individual feature contracts exist for 74 route/page capabilities; 4 routes are views/legacy hidden entries rather than independent menus. Runtime database active menu rows and role grants remain the final verification gate.
+
+
+## 13. AI Studio navigation correction in progress
+- Current main (V188) still has separate model center + Ollama menu nodes and the old asset label.
+- Paired Draft PRs implement the documented target:
+  - Frontend #310 latest head `eb90e1f225d41b2a1874b0a7e51857b8e63e7a00`: old route/component/path map to unified Model Center; duplicate static menu removed; E2E updated.
+  - Backend #1117 latest head `ceff85b2c9dd1fbb731178cc997c6529a49cb73f`: V249 hides old Ollama menu, preserves row/role grants, and renames asset label to `AI资产库`; FlywayMigrationIT asserts visible menu count and compatibility.
+- Both PRs remain Draft; repaired frontend workflow and local acceptance are pending. Treat this as IN_PROGRESS, not COMPLETE.
