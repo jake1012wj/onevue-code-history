@@ -417,3 +417,11 @@ The earlier section 3 described the next implementation slice. That slice is now
 - `backend.postgres-transaction`: TARGETED on the #1119 exact HEAD for receipt constraints, append-only, replay/conflict/tenant/concurrency tests. Do not rerun unrelated TEST_DESIGN lifecycle suites.
 - `cross.runner-signature`: TARGETED only after adding the signed service-level receipt path or changing HMAC/report contract.
 - `ops.runner-sandbox`: REUSE historical Ops suite unless sandbox/manifest/runner protocol changes; live bubblewrap workspace dispatch remains NOT_VERIFIED.
+
+
+## 2026-12-02 — service-level signed receipt coverage added
+
+- Backend PR #1119 was extended on exact HEAD `0473d83bd29da6c3f9697e9121e0b117481b727a` with HMAC-valid service-level PASS and FAIL cases. The fixture now uses deterministic grant/request IDs, the registered tenant/project/workspace/runner/profile binding, an accepted TEST_DESIGN selector, canonical signed report payload and matching persisted report digest.
+- The prior unsigned-report cases remain in place for fail-closed NOT_RUN persistence, replay, changed-plan conflict, cross-tenant NOT_FOUND and concurrent convergence.
+- Branch base remains current backend main `dfd7080842b6926f0599fe4404913d88863ce77d`; comparison 7 ahead / 0 behind. The earlier CI run `46812124331` is stale because it belongs to HEAD `19aadff3...`; no exact-head run for `0473d83...` has appeared. Local Maven/JUnit/PostgreSQL remains NOT_RUN.
+- Next acceptance: exact-head backend CI, then local `mvn -pl onevue-ai-dev -Dtest=AcceptanceAnalysisReceiptPostgresIT,AcceptanceAnalysisReceiptServicePostgresIT test` against disposable migrated `onevue_it`; do not rerun unrelated backend suites unless CI exposes a shared regression.
