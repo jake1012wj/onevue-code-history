@@ -425,3 +425,10 @@ The earlier section 3 described the next implementation slice. That slice is now
 - The prior unsigned-report cases remain in place for fail-closed NOT_RUN persistence, replay, changed-plan conflict, cross-tenant NOT_FOUND and concurrent convergence.
 - Branch base remains current backend main `dfd7080842b6926f0599fe4404913d88863ce77d`; comparison 7 ahead / 0 behind. The earlier CI run `46812124331` is stale because it belongs to HEAD `19aadff3...`; no exact-head run for `0473d83...` has appeared. Local Maven/JUnit/PostgreSQL remains NOT_RUN.
 - Next acceptance: exact-head backend CI, then local `mvn -pl onevue-ai-dev -Dtest=AcceptanceAnalysisReceiptPostgresIT,AcceptanceAnalysisReceiptServicePostgresIT test` against disposable migrated `onevue_it`; do not rerun unrelated backend suites unless CI exposes a shared regression.
+
+
+## 2026-12-02 — signed receipt fixture canonicalization repair
+
+- Review of PR #1119 exact source found two fixture defects before accepting CI: missing `java.util.Map` import and HMAC domain separator containing literal backslash+n instead of the verifier's LF byte. Both were corrected in commit `d87c7e3f4ea3776c3466715d8415e569674bbb2f`.
+- Current base remains `dfd7080842b6926f0599fe4404913d88863ce77d`, 8 ahead / 0 behind. Backend CI #7068 / run `46813065376` is pending; no jobs listed yet. Earlier CI #7067 on `0473d83...` is stale. Local focused Maven/JUnit/PostgreSQL remains NOT_RUN.
+- Required next checks: compile the two IT classes; verify HMAC PASS and FAIL through service; execute PostgreSQL receipt constraints, replay, conflict, tenant isolation and concurrency tests on disposable migrated `onevue_it`. Keep PR Draft until exact-head CI and local acceptance both meet required gates.
