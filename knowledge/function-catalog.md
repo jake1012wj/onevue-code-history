@@ -263,3 +263,9 @@ This is a cross-page configuration capability, not an additional menu route:
 - Effective coverage: PLANNER = IN_PROGRESS / source wired, CI NOT_VERIFIED, local acceptance NOT_RUN.
 - DEVELOPER, REVIEWER and TESTER remain NOT_IMPLEMENTED at execution boundary; their services still consume stage routes directly despite profile snapshots being present.
 - Do not describe the capability as complete or mark the model-provider/Agent Profile selection contract PASS until each role consumes its frozen profile and role-specific regression + task-creation config-drift integration tests pass.
+
+
+## 2026-12-02 — Agent Profile role execution implementation status refresh
+
+- PR #1125 now wires DEVELOPER, REVIEWER and TESTER execution paths to frozen task-time Agent Profile snapshots (current exact head `f153ddb055e110fb990205a754f0e679673f18ce`, stacked on #1124). This is IN_PROGRESS pending exact-head CI and local acceptance, not PASS.
+- Combined source coverage with PR #1124: PLANNER + DEVELOPER + REVIEWER + TESTER have implementation wiring. Do not mark the overall contract complete: config-drift PostgreSQL integration coverage and canonical REQUIREMENT_ANALYSIS / TEST_EXECUTION mapping remain outstanding.
