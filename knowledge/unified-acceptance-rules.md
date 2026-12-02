@@ -310,3 +310,11 @@ Agent 不得：
 - PR #1124 exact HEAD `c1b77529a84b11fac7a01a55b502ff45f094b1f5`: includes immutable task-time Agent Profile capture and production PLANNER prompt/model-route resolution from that snapshot. CI at exact HEAD: NOT_VERIFIED at documentation time; prior run `46821609999` was pending on prior commit `e49c1acd8b0f5bf88a7e42721873f927a4c96f12`. Local Maven/PostgreSQL NOT_RUN.
 - PR #1123 exact HEAD `55f8fb93d018b44fc3cc4932d6d7a149eeb305cd`: workflow `46820307770` pending with no jobs exposed; NOT_VERIFIED, not PASS.
 - PR #1122 exact HEAD `5fad8697909cbac70f8e0657fd94ed4c67ce0618`: workflow `46819223197` all 3 jobs SUCCESS; PostgreSQL 384/384 pass.
+
+
+### 2026-12-02 — Agent Profile role execution coverage audit
+
+- Backend PR #1124 exact HEAD `c1b77529a84b11fac7a01a55b502ff45f094b1f5`: PLANNER production execution consumes frozen prompt + modelRoute. Exact-head workflow run `46821634928` exists but currently exposes no jobs; CI status remains PENDING/NOT_VERIFIED, not PASS. Local Maven/PostgreSQL NOT_RUN.
+- Source audit at that exact HEAD: DEVELOPER/CODE_IMPLEMENTATION, REVIEWER/CODE_REVIEW and TESTER/TEST_DESIGN still resolve stage routes without consuming their corresponding frozen Agent Profile. REQUIREMENT_ANALYSIS role ownership is not yet canonicalized. Record these as NOT_IMPLEMENTED, not accepted.
+- Backend PR #1123 exact HEAD `55f8fb93d018b44fc3cc4932d6d7a149eeb305cd`, run `46820307770`: three jobs are now QUEUED (Unit, PostgreSQL integration, Alert adapter security smoke). This is not a completed acceptance result; keep Draft. Local Maven NOT_RUN.
+- PR #1122 remains exact-head CI PASS from run `46819223197`; PostgreSQL 384 passed, 0 failures/errors/skips, all three jobs SUCCESS.
