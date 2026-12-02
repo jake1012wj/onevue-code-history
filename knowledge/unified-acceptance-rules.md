@@ -352,3 +352,13 @@ Agent 不得：
 - PR #1125 rebased onto refreshed #1124: exact base `8ff3d5869ddd7ebff8f2906a0d29bca5af533db3`, exact HEAD `8262eec676c7e559786cad067c3983e321b2295c`, GitHub mergeable=true. Run `46824708424` PENDING.
 - PR #1125 adds `TaskAgentProfileSnapshotDriftPostgresIT` covering task creation with profile v4, live profile mutation to v5, and proving existing task snapshot remains v4 while later task captures v5. Source coverage exists; PostgreSQL acceptance remains PENDING until CI job completes. Local Maven/PostgreSQL NOT_RUN.
 - All current PRs #1124/#1125 remain Draft. Do not use historical workflow results from superseded SHAs.
+
+
+### 2026-12-02 — Requirements Analyst role and refreshed exact-head gates
+
+- Backend PR #1125 current base main SHA `03d2e5376d7ef7549ea4993255a1ffc4e274858d`, exact HEAD `fa681914a372c439770875860c276b27778424c3`, run `46825918001` PENDING/no jobs exposed; GitHub mergeable=true; Draft.
+- Backend PR #1126 stacked on #1125 exact HEAD `fa681914a372c439770875860c276b27778424c3`, exact HEAD `8f854987e88e137841d39f2a708c6d0a65638917`, run `46825959698` PENDING/no jobs exposed; GitHub mergeable=true; Draft.
+- Frontend PR #313 base `25f149102f499036f5c44096c3239f5298bfa1b3`, exact HEAD `fdc1e0ebe4f6c04aaf751cef0782eed766921955`, run `46825441938`: Typecheck/build SUCCESS, AI Dev isolation E2E SUCCESS, AI Studio/video E2E IN_PROGRESS; GitHub mergeable=true; Draft.
+- PR #1123 merged at `de3b417f3c0dcc1f92b2ee755cb98b4a94264ad3`.
+- PR #1124 is CLOSED with API merged=false; however current mainline `03d2e5376d7ef7549ea4993255a1ffc4e274858d` contains the Planner task-snapshot implementation (verified from source). Do not report PR #1124 as merged; use the current main source baseline and keep this PR metadata discrepancy visible.
+- Backend #1125/#1126 local Maven/PostgreSQL NOT_RUN; frontend local acceptance NOT_RUN. No PR merge is authorized by pending/in-progress CI alone.
