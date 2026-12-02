@@ -55,3 +55,10 @@ Verified against Backend main source:
 - AI Dev navigation/configuration/MCP grant suite passed 21 with 2 skipped. Proposal/request race suite first attempt passed 14, skipped 1, failed 1 at login setup for the final revocation-close test: POST `/auth/session/login` response was not observed within 120 seconds. The test never reached the revocation race assertion.
 - Selective rerun of the failed job is active. Treat as an unresolved authenticated E2E setup flake until retry evidence determines whether it reproduces. Do not classify as product behavior PASS or change the test to skip.
 - The feature remains PARTIAL for full end-to-end orchestration: existing Agent profile and stage route configuration do not prove production multi-agent task execution or snapshot-bound MCP/plugin/vector/workspace authorization.
+
+
+### 2026-12-02 — Mainline selective retry result
+
+- Frontend main push run `46816504830`, merge SHA `25f149102f499036f5c44096c3239f5298bfa1b3`, attempt 2 completed SUCCESS across all three jobs.
+- AI Dev navigation/configuration/MCP suite: 21 passed, 2 skipped. Proposal/request race suite: 15 passed, 1 skipped. The one login-response timeout from attempt 1 did not reproduce on selective retry; retain it as a transient E2E login/session setup flake, not a confirmed product defect.
+- AI Studio/video E2E also PASS on main. This confirms the merge SHA's hosted mainline E2E, but local Playwright and live external-provider tests remain NOT_RUN.
