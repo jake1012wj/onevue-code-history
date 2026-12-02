@@ -344,3 +344,10 @@ Do not rerun unrelated grant lifecycle or TEST_DESIGN coverage tests unless thei
 - `ai-dev.test-execution.signed-testcase-results-v2`
 - `ai-dev.test-design.reviewer-execution-selector-api-v1`
 - Re-run only verifier tests when canonicalization/HMAC/report invariants change; rerun TEST_DESIGN service/controller/receipt/PostgreSQL tests when selector persistence or JSON mapping contract changes. Live Runner bubblewrap remains a separate gate.
+
+
+
+## 2026-12-02 — Ops PR #76 ComfyUI workflow-consumption lane
+- PR #76 exact head `6578af5dd9c739b472f37708e7c2ac23a3ecb738`, run `46797777110`: Python compile PASS, JSON schema PASS, 215/215 tests PASS.
+- Optional API workflow template must explicitly bind `__ONEVUE_INPUT_FILENAME__` to `LoadImage.inputs.image`; script submits to `/prompt`, polls `/history/{prompt_id}`, reads generated output via `/view?type=output` and records output SHA/size.
+- Local Ops acceptance and live provider/workflow execution NOT_RUN. No live PASS claimed. Backend issue #982 remains OPEN.
