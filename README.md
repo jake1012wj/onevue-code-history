@@ -4,6 +4,8 @@
 
 ## 目录
 
+- `knowledge/function-catalog.md`：**全系统功能目录与功能契约权威文档**；所有菜单必须登记稳定 feature_key，并链接详细功能契约。当前先建立基线，逐项核对前后端路由、运行时菜单、权限/API/数据；未核实不得宣称完整。
+
 - `history/YYYY-MM/YYYY-MM-DD.md`：按日期追加的修改流水
 - `changes/<repo>/<pr>-<sha8>.md`：单个变更的详细记录（diff 摘要、文件、验证）
 - `knowledge/repeated-issues.md`：重复问题知识库（最重要）
