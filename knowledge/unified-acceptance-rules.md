@@ -1,0 +1,116 @@
+# OneVue 统一验收规则与公共验收套件目录
+
+- 生效日期：2026-12-02
+- 状态：REQUIRED
+- 适用仓库：`onevue-webflux`、`onevue-admin`、`onevue-ops`
+- 历史索引：`knowledge/repeated-issues.md`、`knowledge/ai-dev-acceptance-lifecycle.md`、`knowledge/ai-dev-ui-acceptance.md`
+- 原则：按功能契约和验收套件复用，不按 PR、分支、模型会话重复验收。
+
+## 1. 验收身份与证据模型
+
+每个验收项必须有稳定的 `feature_key` 和 `suite_key`。一个 suite 表示一个可独立复用的验证边界（例如 Java 单元、PostgreSQL 事务、React 路由 E2E、Ops Runner 协议），不能把所有测试笼统合成一个“全量通过”。
+
+每次实际运行仍建立独立证据记录，至少包含：
+
+- repository、branch、完整 40 位 HEAD、base SHA、PR（如有）；
+- feature_key、suite_key、suite 版本/依赖摘要、执行命令；
+- runner 类型与版本、环境/数据库/服务依赖、开始结束时间；
+- exit code、测试总数/通过/失败/跳过数、失败用例；
+- 原始日志、结构化 result、报告和证据目录；
+- 运行类型：LOCAL_ACCEPTANCE / CI_SUPPLEMENTAL / MANUAL_REVIEW；
+- 结论：PASS / FAIL / NOT_RUN / NOT_VERIFIED / STALE_FOR_CURRENT_HEAD。
+
+GitHub Actions 是补充证据，不等于本地验收。没有本地 Runner 的精确 HEAD 报告时，不得写 LOCAL_ACCEPTANCE PASS。CI 成功只能写 CI_SUPPLEMENTAL PASS。
+
+## 2. 公共验收套件目录
+
+以下套件按实际影响面组合执行。相同 suite 在多个 PR 中只运行一次；结果挂到所有受影响 feature 的历史索引，不复制运行。
+
+| suite_key | 公共验收内容 | 适用范围/触发条件 |
+|---|---|---|
+| `common.repo-baseline` | 工作区干净度、分支名、HEAD/base 完整 SHA、base 是否为祖先、ahead/behind、变更文件清单 | 每个候选分支首次验收；rebase/merge 后必须重做 |
+| `common.static-contract` | 格式/静态检查、禁止项扫描、配置/路由/菜单/权限引用一致性 | 共享配置、路由、菜单、依赖、公共组件变化 |
+| `backend.compile-unit` | Java 编译 + 受影响模块单测；公共工具/基础模块变更扩展到依赖模块 | Java 代码、DTO、序列化、公共组件变化 |
+| `backend.api-security` | API 契约、认证授权、租户隔离、输入校验、错误映射 | Controller、Security、tenant context、权限策略或 API schema 变化 |
+| `backend.postgres-migration` | Flyway 空库升级、代表性旧库升级、约束/索引/回滚兼容检查 | migration、实体映射、SQL、事务或持久化行为变化 |
+| `backend.postgres-transaction` | PostgreSQL 真实事务、唯一约束、FK、锁、幂等、并发与隔离 | 事务/并发/幂等/唯一约束/租户绑定变化 |
+| `backend.reactive-runtime` | WebFlux/R2DBC reactive 链、线程/订阅/取消/超时、错误传播 | reactive service、filter、provider、调度器变化 |
+| `frontend.type-build-lint` | TypeScript、Vite build、ESLint | 前端源码/类型/依赖/构建配置变化 |
+| `frontend.component-contract` | 页面组件、表格分页、滚动、表单校验、状态/空态/错误态 | 公共组件或页面交互变化 |
+| `frontend.route-menu-authz` | canonical route、legacy alias、动态菜单、静态 fallback、权限可见性 | 路由/菜单/权限/导航变更 |
+| `frontend.e2e-feature` | 受影响功能 Playwright E2E、关键用户路径 | 业务交互或页面状态变化 |
+| `ops.python-unit-schema` | Python compile、unit tests、JSON schema/manifest validation | Runner、脚本、协议/schema 变化 |
+| `ops.runner-sandbox` | Linux sandbox/bwrap、只读挂载、输出文件、退出码、超时/取消 | Runner 执行、安全边界或容器配置变化 |
+| `cross.runner-signature` | Ops 签名与 Backend HMAC/协议解析的成对验证 | 签名协议、test outcome、runner identity 变化 |
+| `cross.local-stack-smoke` | 本地容器网络、Gateway/API、数据库/Redis/模型服务连通性 | compose、网络、代理、部署配置变化 |
+| `docs.contract-sync` | 功能契约、菜单目录、Agent 规则、验收知识库与实现同步 | 每个功能变更收尾必须检查；只对变更文档执行差异检查 |
+
+### 2.1 AI Dev 公共验收套件映射
+
+- `ai-dev.acceptance.requirement-catalog` → `backend.compile-unit` + `backend.postgres-migration`（仅目录持久化/JSON digest 变化时）+ 对应 API 合约。
+- `ai-dev.test-design.review-lifecycle` → `backend.api-security` + `backend.postgres-transaction` + `backend.postgres-migration`（仅 migration 变化时）。
+- `ai-dev.acceptance.requirement-testcase-mapping` → `backend.compile-unit` + 映射/解析 focused tests；不重复运行无关 Runner sandbox。
+- `ai-dev.test-execution.signed-testcase-results-v2` → `ops.python-unit-schema` + `backend.compile-unit`（verifier）+ `cross.runner-signature`；只有协议/沙箱变化才执行 `ops.runner-sandbox`。
+- `ai-dev.acceptance.analysis-orchestration` / receipt → `backend.compile-unit` + `backend.postgres-transaction` + `backend.api-security`；migration 变更增加 `backend.postgres-migration`。
+- AI Dev 页面分页/滚动 → `frontend.type-build-lint` + `frontend.component-contract` + `frontend.e2e-feature`；路由/菜单变化才增加 `frontend.route-menu-authz`。
+
+AI Studio 使用独立 feature_key；只有真正共享的基础组件/路由/部署依赖才复用公共 suite，不得把 AI Studio 媒体功能与 AI Dev 工作台合并验收。
+
+## 3. 复验决策：REUSE / TARGETED / FULL
+
+每次提交候选验收计划前，先对比上一次同 feature + suite 的 PASS/FAIL 与本次变更：
+
+1. **REUSE**：suite 的实现依赖、接口契约、数据库/配置、fixture、runner 和环境均未变化，且无未解决 FAIL。引用历史证据并标记历史 SHA；不执行重复命令，不得宣称当前 SHA 已 PASS。
+2. **TARGETED**：仅部分依赖变化。运行最小复现 + 受影响 suite 的回归子集；说明未运行的 suite 及理由。
+3. **FULL**：API/权限/租户、数据模型/migration、事务/并发、签名/安全边界、共享运行时、跨层链路变化；或存在未解决 FAIL、基线变化影响未知。运行该 feature 必需的全部 suite。
+4. 分支 rebase/merge 后必须重新执行 `common.repo-baseline`。产品代码未变化的 suite 可按依赖图 REUSE；不能因 SHA 变化就盲目全量重跑，也不能把旧 SHA PASS 当新 SHA PASS。
+5. 旧 CI 只属于其精确 head。新提交产生后旧 CI 自动标记为 STALE_FOR_CURRENT_HEAD。
+6. 同一失败只先运行失败用例/最小复现；修复后运行目标 suite。相同根因第二次出现必须升级根因分析，不能原样重跑。
+7. 多个 PR 改动同一公共文件/测试套件时，先按依赖图合并验收计划：公共 suite 只跑一次，结果关联所有相关 PR；按“superset 先验收，再验收 residual delta”处理重叠测试文件。
+
+## 4. 失败与未运行的处理
+
+- FAIL 必须保留原始证据、失败用例、根因状态（CONFIRMED / SUSPECTED / UNKNOWN）、修复 SHA 和复验 SHA；后续 PASS 不得删除失败记录。
+- NOT_RUN 表示命令未执行；NOT_VERIFIED 表示缺少必要证据或无法确认；不得写成 PASS。
+- 环境缺失、数据库不可用、Runner 不可见等属于验收阻塞项，记录阻塞原因和责任环境，不得伪装成产品通过。
+- CI PASS、源码静态审查、人工 review、真实本地验收分别记录，不得互相替代。
+- 本地验收失败时优先修复；不相关的开发流并行继续，不得等待验收修复全部结束。
+- 未完成必要 suite 时，PR 保持 Draft/不合并。合并门禁由精确 HEAD 的必需 suite 证据决定。
+
+## 5. 单次变更的执行顺序
+
+1. 查阅 feature contract、repeated issues、同 feature/suite 历史和最新验收结果。
+2. 获取当前 main/base 和候选分支精确 SHA；检查基线是否落后。
+3. 生成验收影响清单：变更文件 → feature_key → suite_key → REUSE/TARGETED/FULL → 原因。
+4. 将所有并行 PR 的相同 suite 去重，形成一次公共验收批次。
+5. 执行本地验收；保留命令、日志、结构化报告。CI 单独标记。
+6. 失败按根因分组修复；对修复后精确 SHA 运行窄复现和受影响回归。
+7. 更新 feature history、repeated issues、每日 history 和 PR 描述；同步 Agent 执行规则。
+8. 只有必需 suite 全部满足且基线有效，才可标记可合并。
+
+## 6. 本轮登记的当前证据状态（2026-12-02）
+
+- Backend PR #1119：`backend.postgres-transaction` 目标为 receipt 唯一性、租户/任务复合 FK、append-only、幂等重放、计划冲突、跨租户拒绝、并发收敛。当前 exact HEAD `ca0126a1d559298aa46d04895a41c932c9de6961`；Actions run `46811508747` 为 PENDING；本地 Maven/JUnit/PostgreSQL 为 NOT_RUN。该 PR 的当前用例使用未认证报告验证 fail-closed NOT_RUN 持久化，不覆盖 service-level HMAC-valid PASS/FAIL。
+- Backend PR #1118：旧 exact-head CI 不可复用为当前基线验收；分支相对 main 落后，需先更新基线后再跑受影响 suite。Local acceptance NOT_RUN。
+- Frontend PR #311：AI Dev 页面分页/滚动按上述 UI suites 执行；分支相对 main 落后，旧 exact-head CI 不能作为当前验收。Local typecheck/build/ESLint/Playwright NOT_RUN。
+- 以上状态是登记快照，不是永久状态；每次续作必须刷新精确 SHA 和运行结果。
+
+## 7. Agent 必须遵守的执行规则
+
+Agent 开始任务必须先读取本文件、目标 feature contract、`knowledge/repeated-issues.md` 和最近一条验收记录。Agent 不得自行发明新 suite_key；新增套件先更新本目录并说明不可与现有 suite 合并的边界。
+
+Agent 输出验收计划时必须逐条列出：
+`feature_key | suite_key | REUSE/TARGETED/FULL | 依据 | 命令 | 预期证据`。
+
+Agent 不得：
+- 按 PR/会话重复执行相同稳定 suite；
+- 将旧 SHA 或 CI PASS 标记为当前本地 PASS；
+- 将缺失证据、跳过用例或未运行项标记为 PASS；
+- 为追求“全绿”删除失败历史或忽略失败用例；
+- 等待某一验收流而停止无关功能开发；
+- 未检查主线基线就继续堆叠落后分支；
+- 把 AI Studio 与 AI Dev 功能契约或菜单混为一体。
+
+## 8. 维护
+
+当新增公共 suite、改变复验边界或发现重复验收根因时，更新本文件和 `knowledge/repeated-issues.md`。每次验收只在本文件登记目录/规则变化；具体运行证据仍放在对应仓库的 `docs/acceptance/evidence/<date>-<suite>-<sha>/`，功能汇总更新在对应 feature history，避免重复复制日志。
