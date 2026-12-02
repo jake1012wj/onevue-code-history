@@ -120,3 +120,17 @@ Source baseline: backend PR #1124 exact HEAD `c1b77529a84b11fac7a01a55b502ff45f0
 - Next implementation slice: shared snapshot-backed role binding resolver, then wire DEVELOPER/CODE_IMPLEMENTATION, REVIEWER/CODE_REVIEW and TESTER/TEST_DESIGN. Preserve stage generation parameters and stage version; only role model route overrides stage model route. Add frozen-prompt/model-route tests for each role and task-creation config-drift integration coverage. Keep TEST_EXECUTION separate until an actual inference service is identified.
 
 No source changes to those three services are claimed in this audit.
+
+
+## 2026-12-02 — Developer / Reviewer / Tester frozen role binding implementation opened
+
+Backend PR #1125: https://github.com/jake1012wj/onevue-webflux/pull/1125
+
+- Stacked on PR #1124 branch `feat/ai-dev-agent-profile-task-snapshot-20261202`; exact base SHA `c1b77529a84b11fac7a01a55b502ff45f094b1f5`.
+- Adds `TaskAgentProfileBinding`, a shared resolver that reads only `agentProfiles` from the task snapshot. When a matching role is absent (legacy snapshot), it preserves the captured stage route and uses no role prompt.
+- DEVELOPER → CODE_IMPLEMENTATION now uses the frozen Developer modelRoute and appends bounded frozen systemPrompt guidance.
+- REVIEWER → CODE_REVIEW and TESTER → TEST_DESIGN now load the task snapshot and use their frozen modelRoute/systemPrompt.
+- All three retain stage temperature, maxOutputTokens, contextBudgetTokens and route version; only modelRoute is role-overridden.
+- Adds focused tests for role route override, stage parameter preservation and legacy fallback.
+- Exact initial PR run `46823383551` was created for earlier head `7fa558efa3faca18b6a09a94d3250b5e50acf359`; after a follow-up cleanup commit, current PR head is `f153ddb055e110fb990205a754f0e679673f18ce`. Current-head CI has not yet been verified. Local Maven/PostgreSQL NOT_RUN.
+- This is source implementation, not accepted completion. Config-drift PostgreSQL coverage remains outstanding; REQUIREMENT_ANALYSIS and TEST_EXECUTION role mapping remain unresolved.
