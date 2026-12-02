@@ -451,3 +451,11 @@ A fresh source audit against backend main `dfd7080842b6926f0599fe4404913d88863ce
 - Exact HEAD `e8f6640fbebabf8a78a326b3db149b00a56e7916`; current Ops main base `7132b2cdd77e0baae39e1928a652a14efe04f4d1`, 4 ahead / 0 behind.
 - Four new tests cover validly signed workspace mismatch, profile mismatch, expired grant, and request issued outside allowed future clock skew. All assert no grant consumption and no sandbox invocation.
 - CI run `46813583556`: Python unit tests PASS, Python compile PASS, JSON Schema PASS. Local Python/Linux acceptance and real bubblewrap remain NOT_RUN; keep Draft.
+
+
+### 精确 HEAD 再刷新（2026-12-02 13:00 +0800）
+
+- Ops PR #77 最新 HEAD `d83295376a140bb45a03c48e694cc1472c41b787`。先前代码 HEAD `e8f6640...` CI `46813583556` 全部 PASS；随后仅更新验收文档，触发最新 HEAD run `46813830991`，当前 pending。不得把前一个 SHA 的 CI 写成最新 HEAD PASS。
+- Ops PR #78 最新 HEAD `29449706aa2c353ac4a2418821fd55300b4437f9`。先前代码 HEAD `859b853...` CI `46813672511` 三项 PASS；随后仅更新验收文档，最新 HEAD run `46813838060` 三项检查 in_progress。
+- Backend #1119 仍为 HEAD `d87c7e3...`，run `46813065376` pending，无 jobs。
+- 本地 Ops/Linux bubblewrap、Backend/PostgreSQL 均 NOT_RUN。文档更新导致新 SHA 时，必须重新登记新 SHA CI；后续尽量先完成代码/文档改动，再统一检查，减少无意义 CI 重跑。
