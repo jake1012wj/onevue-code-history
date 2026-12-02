@@ -24,3 +24,9 @@
 
 ## 待核实
 当前菜单是否已显示、页面是否完整实现、菜单 ID/路由、API/数据表、最新精确 HEAD 及当前本地验收报告。
+
+## Source reconciliation — page registration
+- Current React main registers `aiStudioVersions` and maps it to `AiStudioVersionsPage`; V188 creates `创作版本管理` at `/ai/studio/versions` with component `ai/AiStudioVersionsPage`.
+- Therefore the page component and menu are present in current source. Feature status should be treated as IMPLEMENTED at the route/page-registration layer, while detailed behavior and current acceptance still require evidence from the canonical creative-version history and current exact SHA.
+- Do not recreate the page. Modify the existing page/API/contract only after reading `knowledge/ai-studio-creative-version-workspace.md`.
+- Evidence: React main `d977bf2677a0001c0ceed829c1afa9d32caebda9`; Backend main `bcde1ca57c94334cb9d7278a689bb96657036809`, V188.
