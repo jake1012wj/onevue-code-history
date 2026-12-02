@@ -21,3 +21,9 @@
 
 ## 待核实
 菜单 ID、路由、组件、API、资产表/对象存储契约、资产类型范围及当前实现覆盖率。
+
+## Source reconciliation — current menu label
+- V188 currently seeds the menu label as `图片资产库`, path `/ai/studio/assets`, component `ai/AiStudioAssetsPage`.
+- React `navI18n.ts` accepts both `图片资产库` and `AI资产库` as aliases for the same i18n key. This is compatibility only; it does not prove the DB menu has been renamed.
+- Target state remains `AI资产库`. Update the database menu row and zh/en i18n consistently, retaining the same path/component and asset data.
+- Evidence: Backend main `bcde1ca57c94334cb9d7278a689bb96657036809`, V188; React main `d977bf2677a0001c0ceed829c1afa9d32caebda9`, `navI18n.ts`.
