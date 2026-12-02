@@ -120,3 +120,11 @@ Agent 不得：
 ### 2026-12-02 后续批次补充
 - `frontend.type-build-lint`：Frontend main exact SHA `d689ffa9e9715030f80ac878710caa039997a121` 的 check run `46811756506` 中 Typecheck and build PASS；Authenticated AI Development Workbench isolation E2E PASS；AI Studio/video E2E 当时 IN_PROGRESS。该 workflow 未提供 ESLint check，故只需补 `npm run lint`，不得把 build PASS 当作 lint PASS，也不得重复 build/tsc。
 - #1119 最新提交 `d87c7e3f4ea3776c3466715d8415e569674bbb2f` 的 backend-ci #7068 pending。源码审查发现并修复两项测试 fixture 问题：缺少 `java.util.Map` import，以及 HMAC domain separator 使用了字面 `\\n` 而非 verifier 规定的换行字节。修复提交已推送，仍等待精确 HEAD CI 和本地 focused PostgreSQL IT。
+
+
+## 2026-12-02 并行推进批次
+
+- Ops PR #77（AI Dev Runner Grant boundaries）：exact HEAD `e8f6640fbebabf8a78a326b3db149b00a56e7916`，CI run `46813583556`：Python unit tests PASS、Python compile PASS、JSON Schema PASS。新增四项签名 Grant scope/expiry/future-issued 拒绝测试；本地 Linux acceptance 仍 NOT_RUN，PR 保持 Draft。
+- Ops PR #78（AI Studio ComfyUI input binding）：exact HEAD `859b853304415776b26c901dae1ace1d2c73567f`，CI run `46813672511` 的 Python unit tests 与 compile IN_PROGRESS，JSON Schema QUEUED。新增唯一 placeholder / 唯一 LoadImage 输入约束；本地及真实 ComfyUI workflow 仍 NOT_RUN。
+- Backend PR #1119：exact HEAD `d87c7e3f4ea3776c3466715d8415e569674bbb2f`，backend-ci #7068 / run `46813065376` 仍 pending，无 jobs；本地 PostgreSQL IT NOT_RUN。
+- 三条 lane 并行推进，不能用 Ops CI PASS 替代本地 Linux bubblewrap，也不能用 Mock suite 替代 live ComfyUI。
