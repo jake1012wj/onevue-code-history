@@ -296,3 +296,10 @@ Agent 不得：
 - PostgreSQL integration job completed SUCCESS: 384 tests, 0 failures, 0 errors, 0 skipped. The suite includes `AiStudioInputAssetAuthorityIT`: 3 passed.
 - Unit job was still in progress at the time of this update; Alert adapter security smoke PASS. Do not mark the entire workflow PASS until Unit tests and run conclusion complete.
 - The focused ComfyUI ready-provider/missing-input-asset case is a unit/service-level test in the pending Unit job; PostgreSQL authority IT passing does not replace that focused assertion.
+
+
+### 2026-12-02 — AI Studio #1122 complete; Agent snapshot #1124 opened
+
+- Backend PR #1122 exact HEAD `5fad8697909cbac70f8e0657fd94ed4c67ce0618`, run `46819223197`: all three jobs SUCCESS (Unit, PostgreSQL integration, Alert adapter security smoke). PostgreSQL suite: 384 passed, 0 failures, 0 errors, 0 skipped; `AiStudioInputAssetAuthorityIT`: 3 passed.
+- Backend PR #1124 Agent Profile task snapshot: exact HEAD `bcdd8805f2e53195417054cb2c0ecab4fd1c30b3`, run `46820986035` queued/in progress at update time. Local Maven/PostgreSQL NOT_RUN; Draft retained.
+- Backend PR #1123 Secret resolver nested traversal hardening: exact HEAD `55f8fb93d018b44fc3cc4932d6d7a149eeb305cd`, run `46820307770` remains pending without a completed job result. Do not treat pending as PASS.
