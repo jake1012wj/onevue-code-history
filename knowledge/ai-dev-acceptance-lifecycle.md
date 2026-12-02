@@ -467,3 +467,12 @@ A fresh source audit against backend main `dfd7080842b6926f0599fe4404913d88863ce
 - Ops PR #78 latest HEAD `29449706aa2c353ac4a2418821fd55300b4437f9`, exact-head run `46813838060`: Python unit tests / compile / JSON Schema PASS. Local and live ComfyUI NOT_RUN.
 - Frontend main `d689ffa9e9715030f80ac878710caa039997a121`: the AI Studio E2E failed once at shared login-response wait in `beforeEach`; failed job was rerun as workflow attempt 2 and is IN_PROGRESS. AI Dev E2E and typecheck/build remain PASS.
 - Backend #1119 exact HEAD `d87c7e3...`, backend-ci #7068 still pending without jobs. Do not mark it PASS.
+
+
+## 2026-12-02 — Signed Runner report service-level PostgreSQL coverage reopened
+
+- Previous Backend PR #1119 was closed without merge. Source audit of current main confirms V248 storage IT and lifecycle IT are present, but lifecycle IT uses an unauthenticated report fixture and has no service-level valid HMAC PASS/FAIL cases. Do not claim those cases were delivered by #1119.
+- New PR #1120: https://github.com/jake1012wj/onevue-webflux/pull/1120
+- Exact HEAD `f3b1255d8d2d14cb84ddda084b7824eff5df8a21`; current base `c7abd68cdcabe495dd83fca99e21b4ff2fd298b2`, 3 ahead / 1 behind, mergeable=true.
+- Adds two PostgreSQL service tests: valid signed PASS and valid signed FAIL; fixtures bind task/project/workspace/target SHA/profile/runner/grant/request and compute canonical HMAC/report digest. Existing unsigned fixture remains for NOT_RUN/replay/conflict lifecycle.
+- CI run `46814564857` queued. Local Maven/JUnit/PostgreSQL and live Linux Runner E2E NOT_RUN.
