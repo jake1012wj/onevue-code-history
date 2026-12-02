@@ -27,3 +27,23 @@ Agent 默认无 Shell/网络/Git 写入权限；通过明确授权和隔离 Work
 
 ## 待核实
 实际 Agent/工作流菜单、配置持久化实体/API、MCP/插件/向量库集成现状及当前验收证据。
+
+
+## 2026-12-02 source reconciliation — current scope is PARTIAL, not merely planned
+
+Verified against Backend main source:
+
+- Agent profile domain exists in `AgentController/AgentService/AgentDtos`; supported role codes are `PLANNER`, `DEVELOPER`, `REVIEWER`, `TESTER`, `REFLECTION`. Agent records have a tenant-scoped modelRoute/systemPrompt/enabled flag and versioned update semantics. This is profile/configuration CRUD, not proof that all five roles are fully orchestrated in a production task graph.
+- Seven stage model routes exist: `REQUIREMENT_ANALYSIS`, `PLAN_DESIGN`, `CODE_IMPLEMENTATION`, `CODE_REVIEW`, `TEST_DESIGN`, `TEST_EXECUTION`, `ACCEPTANCE_ANALYSIS`. Task runtime resolution reads the immutable task snapshot and fails closed if a stage route is absent. Current snapshot contract is stageRoutes-only; it does not yet bind the full MCP/plugin/vector/workspace authorization graph.
+- Versioned workflow definitions and DAG validation/update APIs exist. This is workflow-definition persistence, not a claim that arbitrary workflow nodes can execute with unrestricted tools.
+- MCP server registry, versioned tool manifests and tool grants/audit domain exist; plugin and vector-store registries exist. These are configuration/manifest/authorization building blocks. Existing registries and UI deliberately expose `executionEnabled=false`; no claim of live plugin invocation, MCP discovery or vector indexing/retrieval is permitted without trusted Worker acceptance.
+- Frontend has a dynamic configuration center at the AI Dev Agents navigation route. The authenticated E2E `e2e/ai-dev-configuration-center.spec.ts` uses mocked API responses for CRUD/UI behavior; it is not live backend integration evidence.
+- Therefore current feature status: **PARTIAL — profile and stage-route configuration, workflow definitions and resource registries exist; end-to-end multi-agent execution and full task snapshot-bound resource authorization remain incomplete**.
+
+### Remaining implementation slices
+1. Consolidate Agent profile role assignment with stage route resolution; ensure each stage actually invokes the configured profile/model and records provenance.
+2. Extend immutable task runtime snapshots to include authorized MCP tool manifest versions/grants, plugin versions/capability scopes, vector-store references and project workspace binding; no secret material.
+3. Implement trusted Worker discovery/invocation only behind explicit grant + schema + side-effect policy gates; keep disabled by default.
+4. Implement project workspace binding and path validation on the trusted Runner side; reject traversal and symlink escapes.
+5. Replace frontend mocked-only config-center coverage with authenticated API E2E against real backend and disposable PostgreSQL.
+6. Record exact-head local Maven/Flyway/PostgreSQL and Ops Runner evidence; hosted CI is supplemental, not a substitute for local acceptance.
