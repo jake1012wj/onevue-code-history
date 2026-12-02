@@ -106,3 +106,12 @@
 - 固定修复：先读取精确分支 SHA 的原始源码；把字面 `\\n` 替换为真实换行；提交后重新读取新 SHA 的源文件确认，再运行目标类编译/测试。不要把编译失败归类为测试断言失败。
 - 验证：必须在修复后精确 HEAD 上确认源码行已分开，先跑 focused compile + verifier test，再跑受影响的 Maven unit/IT。
 - 出现：Backend PR #1114，旧 SHA `73bb25722b7882c3320154b433338d1cd7cd1e1f`；修复提交 `f15093372b1429eb3a9d81f4b4f08d232a0f0985`，新 SHA 的验收尚待执行。
+
+
+## 14. React route consolidation leaves stale component/path/static-nav references
+
+- 现象：删除/合并某个 `AdminRoute` key 后，TypeScript build 仍报该 key 不属于 `AdminRoute`；或旧页面仍通过静态侧边栏显示。
+- 根因：React 菜单/路由并非单一映射。必须同步检查 `routes.ts` 的 union + canonical ROUTES + LEGACY_ROUTE_ALIASES、`AdminLayout.tsx` 的组件映射、路径映射、静态 fallback nav entries、ROUTE_LOADERS/lazy imports，以及动态数据库菜单。
+- 固定修复：先保留旧 hash 作为 alias 指向新 canonical route；把旧 component/path 映射到新 route；移除旧静态 nav entry 和 route loader；数据库迁移隐藏旧菜单但保留授权审计；E2E 同时覆盖旧 hash 兼容和用户菜单不可见。
+- 验收：TypeScript + Vite build、ESLint、菜单布局/权限 E2E、数据库 Flyway migration IT。
+- 出现：AI Studio Ollama 菜单合并，Frontend PR #310 initial HEAD `24d3a85...`；修复 commit `eb90e1f225d41b2a1874b0a7e51857b8e63e7a00`。
