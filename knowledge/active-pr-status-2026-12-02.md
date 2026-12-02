@@ -6,8 +6,9 @@ Point-in-time snapshot refreshed from GitHub PR metadata and main...head compari
 
 - Frontend PR #310: current branch head after E2E coverage repair is `678e8a4f02a2e8c9cdd666c301c87286f2963556`; main `d977bf2677a0001c0ceed829c1afa9d32caebda9`; compare `ahead`, 13 ahead / 0 behind. Draft/open; latest metadata must be refreshed before merge.
 - This turn restored explicit E2E assertions for the hidden-but-retained `/ai/studio/ollama` row, absence from user navigation, preserved model permission, and Chinese/English AI Asset Library labels. Source update commit: `678e8a4f02a2e8c9cdd666c301c87286f2963556`.
-- Backend PR #1117 is CLOSED and NOT MERGED (closed at 2026-12-02T04:00:05Z). Its branch head is `99d56439fdde65becb506af594be5ac145777fa3`; current backend main is `2ac56e9f8fb5c9aeaf975cd8d13b7485f939f94d`; compare says branch is behind by 1, ahead by 0, with no file diff. This means the branch's commit ancestry is already contained in main, but the closed PR itself was not merged. Verify the migration file and runtime DB state from the actual main tree before claiming the menu change is deployed.
-- Frontend/backend navigation behavior remains a coordinated contract. Do not infer database runtime acceptance from commit ancestry.
+- Backend PR #1117 is CLOSED and NOT MERGED (closed at 2026-12-02T04:00:05Z). Its branch head is `99d56439fdde65becb506af594be5ac145777fa3`; current backend main is `2ac56e9f8fb5c9aeaf975cd8d13b7485f939f94d`; compare says branch is behind by 1, ahead by 0, with no file diff.
+- Verified directly on backend main: `onevue-system/src/main/resources/db/migration/V249__ai_studio_navigation_consolidation.sql` exists (blob `129586b83b71e2bc680eee0e3d7b81d701687c2d`) and performs the guarded Ollama hidden update plus AI asset library rename. `FlywayMigrationIT` on main targets V249 and calls `assertAiStudioNavigationMenu`, including visible menu count, hidden Ollama row, retained ADMIN role grant, and renamed asset menu assertions.
+- Frontend PR #310 body has been corrected: backend source is integrated on main, while fresh/upgrade PostgreSQL execution evidence remains NOT_RUN. Frontend/backend behavior remains one coordinated acceptance contract.
 
 ## AI Dev pagination and scrolling
 
