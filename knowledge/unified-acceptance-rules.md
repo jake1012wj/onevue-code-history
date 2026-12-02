@@ -215,3 +215,13 @@ Agent 不得：
 - Exact HEAD `81f0899ffdf853729a3ab89fff76cac6bf7c2c50`, run `46815623373`：Typecheck/build、AI Dev isolation、video last-frame continuation、quick T2I/I2I sampler 均 PASS；AI Studio main suite PASS。
 - Image editor round-trip 已通过，当前 Wan scheduler/precision E2E 正在执行；video live-refresh recovery 与 RUNNING-state failed retry 尚待完成。
 - PR #312 保持 OPEN / Draft；Local Playwright NOT_RUN；专用 missing-asset error path NOT_VERIFIED。
+
+
+## 2026-12-02 — Frontend #312 / Backend #1120 合并与验收状态
+
+- Frontend PR #312 已 MERGED，merge commit `25f149102f499036f5c44096c3239f5298bfa1b3`；PR head `81f0899ffdf853729a3ab89fff76cac6bf7c2c50` 的完整 workflow run `46815623373` SUCCESS，三个 jobs 全部 PASS：Typecheck/build、Authenticated AI Studio/video E2E、AI Dev Workbench isolation E2E。
+- AI Studio/video E2E job 日志确认 Wan scheduler suite 17 passed / 5 skipped；视频 last-segment transient-error recovery 1 passed；FAILED segment retry while execution RUNNING 1 passed。图片编辑器 round-trip 已通过。Skipped 项仍按跳过记录，不算通过。
+- Backend PR #1120 已 MERGED，merge commit `184082a12ed48e1d3e64693a320b101ace0b4494`；原 PR workflow run `46814564857` 仍在运行/未全部结束，PR/merge push workflow `46816321792` 已 CANCELLED，不能计作通过。
+- Backend main 当前新 workflow run `46816529810`（HEAD `9354594452a573792f81aa8e0fe6f2225ac30143`，由验收文档提交触发）状态 PENDING，尚无 jobs。必须等待该主干 run 完成；Local PostgreSQL IT 和真实 Runner E2E 仍 NOT_RUN。
+- Frontend merge commit main push run `46816504830` QUEUED；PR exact-head run PASS 是代码验收证据，但主干 push run 仍需确认。
+- PR 合并状态与功能验收状态分开记录；本地未执行的验证保持 NOT_RUN。
