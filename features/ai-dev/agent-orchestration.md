@@ -134,3 +134,10 @@ Backend PR #1125: https://github.com/jake1012wj/onevue-webflux/pull/1125
 - Adds focused tests for role route override, stage parameter preservation and legacy fallback.
 - Exact initial PR run `46823383551` was created for earlier head `7fa558efa3faca18b6a09a94d3250b5e50acf359`; after a follow-up cleanup commit, current PR head is `f153ddb055e110fb990205a754f0e679673f18ce`. Current-head CI has not yet been verified. Local Maven/PostgreSQL NOT_RUN.
 - This is source implementation, not accepted completion. Config-drift PostgreSQL coverage remains outstanding; REQUIREMENT_ANALYSIS and TEST_EXECUTION role mapping remain unresolved.
+
+
+### 2026-12-02 — PR #1125 exact-head workflow registration
+
+- Current PR #1125 HEAD `f153ddb055e110fb990205a754f0e679673f18ce`; exact-head workflow run `46823481998` is PENDING with no jobs exposed yet.
+- Earlier run `46823383551` belongs to superseded head `7fa558efa3faca18b6a09a94d3250b5e50acf359` and must not be used as acceptance evidence for current HEAD.
+- Source wiring is in place for DEVELOPER, REVIEWER and TESTER, but acceptance remains NOT_VERIFIED pending exact-head CI and local Maven/PostgreSQL.
