@@ -392,3 +392,9 @@ Do not rerun unrelated grant lifecycle or TEST_DESIGN coverage tests unless thei
 ### PR #1116 — reviewer execution selector API exact-head workflow result
 - Exact head `842785c61e6f012ae4108efdf9710b004bc8b603`; workflow `46798439621` completed with all three jobs SUCCESS: unit tests, alert adapter security smoke, PostgreSQL integration tests. The PostgreSQL job included the reviewer selector transactional IT.
 - This is workflow evidence, not the project's local acceptance-runner verdict. Local focused JUnit/full Maven/PostgreSQL acceptance remains NOT_RUN; keep the PR Draft until the local exact-SHA report is recorded.
+
+
+### PR #1114 repaired exact-head workflow result
+- Exact HEAD `f15093372b1429eb3a9d81f4b4f08d232a0f0985`; workflow `46799811775` completed SUCCESS.
+- Unit suite: 1,737 tests, 0 failures/errors, 5 skipped. PostgreSQL integration: 384 tests, 0 failures/errors/skipped; BUILD SUCCESS. Alert adapter security smoke SUCCESS.
+- This validates the Java source compile repair and workflow suites for the exact SHA. Local acceptance-runner report remains NOT_RUN; keep Draft pending local exact-SHA acceptance.
