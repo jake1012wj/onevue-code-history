@@ -160,3 +160,11 @@ Do not rerun unrelated grant lifecycle or TEST_DESIGN coverage tests unless thei
 - Backend PR #1110: https://github.com/jake1012wj/onevue-webflux/pull/1110, exact head `57f0a935775401d7b6c62fffe479b590ef6289b6`, Draft. Adds exact Python unittest `executionSelectors` to TEST_DESIGN; empty means design-only/not execution-ready, selectors are unique and validated, accepted requirement coverage now projects selectors to TC IDs. Exact-head CI #46782277797 queued at last observation; focused JUnit/full Maven NOT_RUN.
 - Backend PR #1109 signed protocol-v2 verifier remains Draft, exact head `107d73c9abdd3a746908beda06e0e9eae41f3a7d`; workflow #46780641673 still pending at last observation; local Maven NOT_RUN.
 - The accepted design -> selector -> signed Runner testId chain is now being built explicitly. Criterion-level PASS remains prohibited until all links are present and the signed report matches exact accepted selectors.
+
+
+
+### Latest exact-head reconciliation
+
+- Ops PR #73 current head `fb6839c473b3b3b6cc96eb2a47a7a2bf7587f7ea`; workflow run `46782756720`: Python unit tests **204/204 PASS**, Python compile PASS, JSON schema PASS. Previous exact-head failures #46781859705 (missing `sys` import), #46782405106 (fixture escaped newlines), #46782593769 (same fixture bug exposed by diagnostics) are superseded and retained as historical failure records. Local acceptance and actual bubblewrap integration remain NOT_RUN.
+- Backend PR #1110 latest head `cecf05274f052c1e74d877130a9243dcb08861b4`; exact-head workflow `46782817643` pending. Older run #46782277797 is stale to previous head `57f0a935...`. Focused JUnit/full Maven NOT_RUN.
+- Backend PR #1109 head `107d73c9abdd3a746908beda06e0e9eae41f3a7d`; run #46780641673 remains pending. Local JUnit/full Maven NOT_RUN.
