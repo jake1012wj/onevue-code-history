@@ -238,14 +238,15 @@ Navigation cross-reference:
 
 
 ## 15. AI Dev shared UI contract
-All eight AI Dev pages must follow `knowledge/ai-dev-ui-acceptance.md`: every Table (including nested TEST_DESIGN cases) has pagination; every page content root is vertically scrollable with a constrained height/min-height; long detail blocks use bounded internal scroll. This is a cross-page requirement, not optional per page.
+All eight AI Dev pages must follow `knowledge/ai-dev-ui-acceptance.md` and the detailed contract `features/ai-dev/workbench-table-pagination-scroll.md`: every Table (including nested TEST_DESIGN cases and configuration tables) has the correct client/server pagination contract; the shared `.admin-content` viewport owns vertical page scrolling; long detail blocks use bounded internal scroll. This is a cross-page requirement, not optional per page.
 
 
 ## 16. Mandatory feature change gate (2026-12-02)
 
 All new features and modifications must follow `knowledge/functional-change-gate.md`. This gate applies to every product menu, not only AI modules. A menu is not considered functionally documented merely because a route exists: its menu identity, page behavior, API, data, permissions, dependencies, status and acceptance evidence must be linked through a stable `feature_key`. Runtime DB reconciliation remains a separate completion gate.
 
-Current work that must remain accurately represented:
-- Frontend #310 + Backend #1117 are paired Draft changes for AI Studio navigation consolidation. Latest exact heads: `0b42d89f39239577e524e78acff5d783384c65ef` and `15729aa19101e4eb9a99e3e9d3833f4775e24b42`. Local acceptance is NOT_RUN; do not mark complete or merge only one side.
-- Frontend #311 is the AI Dev pagination/scroll repair, exact HEAD `bffeccbce5b5b51d9781370ff51560bc59557fc7`. Remote typecheck/build were observed PASS; AI Dev/AI Studio E2E were queued/in progress in the latest recorded observation; local acceptance remains NOT_RUN.
+Current work that must remain accurately represented (refreshed 2026-12-02):
+- Frontend #310 AI Studio navigation consolidation: current head `678e8a4f02a2e8c9cdd666c301c87286f2963556`, 13 ahead / 0 behind main, Draft/open. E2E now explicitly asserts hidden legacy Ollama navigation, retained permission contract, and Chinese/English AI Asset Library labels. Backend V249 migration is present on backend main at `onevue-system/src/main/resources/db/migration/V249__ai_studio_navigation_consolidation.sql`; backend #1117 is closed without merge but its branch tip is an ancestor of main. Flyway/PostgreSQL and frontend local acceptance remain NOT_RUN.
+- Frontend #311 AI Dev pagination/scroll: current head `a4bd1434d2643ccfedb7dca071a04958c05fe17a`, 5 ahead / 0 behind main, Draft/open. E2E now checks the shared `.admin-content` scroll owner rather than generic `.p-6` wrappers. Source audit found 14 tables in AiDevWorkbenchPage.tsx, 4 in AiDevConfigurationPage.tsx, and the delivery table; all inspected tables have pagination. Exact-head local typecheck/build/ESLint/Playwright remain NOT_RUN.
+- Backend #1116 reviewer-controlled execution selector API is merged at `2459b703bf0eeff6c4a3a3b8ad9a1d38e331dec4`; it is INTEGRATED, not locally accepted. Local JUnit/Maven/PostgreSQL evidence remains NOT_RUN.
 - Frontend #309 AI Dev menu label rename was merged; record it as an implemented navigation label change, not as a new feature.
