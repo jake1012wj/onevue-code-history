@@ -32,3 +32,9 @@
 - Backend PR #1117 adds V249 to rename the existing `/ai/studio/assets` row to `AI资产库` without changing path/component/permission or asset data.
 - Frontend menu E2E in PR #310 asserts the renamed Chinese label and English `AI Asset Library`.
 - PRs remain Draft; current main still seeds the old label until the paired migration is merged and applied.
+
+
+## 2026-12-02 latest menu label change
+- Backend PR #1117 latest observed exact HEAD: `15729aa19101e4eb9a99e3e9d3833f4775e24b42` (Draft), V249 renames `/ai/studio/assets` from `图片资产库` to `AI资产库` while preserving path, component identity, permissions and existing asset data.
+- Frontend companion PR #310 exact HEAD: `0b42d89f39239577e524e78acff5d783384c65ef`; it updates the menu assertions and retains the route/component.
+- Local Flyway/PostgreSQL and frontend E2E acceptance are NOT_RUN. Do not mark the rename accepted until both exact-head checks pass.
