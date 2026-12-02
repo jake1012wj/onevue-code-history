@@ -139,3 +139,13 @@ AI module documents distinguish confirmed implementation, partial work and unkno
 | `ai-studio.media-generation` | `features/ai-studio/media-generation.md` | Image/video/ComfyUI creative workflows; real provider consumption has separate gate |
 
 The contracts above document product capabilities and boundaries. They are not evidence that each capability currently has a standalone sidebar menu. The final menu count must be generated from the actual React route registry + backend runtime menu source and then reconciled against these feature contracts.
+
+
+## 10. Verified frontend route registry and AI navigation
+
+- Canonical route inventory: `knowledge/menu-inventory.md`.
+- Formal React source baseline: main `d977bf2677a0001c0ceed829c1afa9d32caebda9`.
+- `src/pages/admin/routes.ts` contains 83 route keys: 78 canonical routes + 5 legacy AI Dev aliases. `AdminLayout.tsx` maps all 78 canonical routes to page components/sections.
+- AI Studio V188 contains eight menu pages under `/ai/studio`; current migration still has separate `统一模型中心` and `Ollama 模型管理`, and still calls the assets page `图片资产库`. These are documented as outstanding alignment changes, not completed renames/merges.
+- AI Dev V212 defines eight direct product areas under the sibling root `/ai-dev`: overview, project space, sessions, plans, agents, automation, execution/acceptance, code delivery. The former `/ai-dev/workbench-menu` folder is retired; legacy hash routes are compatibility aliases only.
+- Runtime database menu rows and role grants are not accessible in this source inspection. Therefore route inventory is verified, while complete runtime menu inventory remains IN_PROGRESS.
