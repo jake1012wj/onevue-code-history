@@ -303,3 +303,10 @@ Agent 不得：
 - Backend PR #1122 exact HEAD `5fad8697909cbac70f8e0657fd94ed4c67ce0618`, run `46819223197`: all three jobs SUCCESS (Unit, PostgreSQL integration, Alert adapter security smoke). PostgreSQL suite: 384 passed, 0 failures, 0 errors, 0 skipped; `AiStudioInputAssetAuthorityIT`: 3 passed.
 - Backend PR #1124 Agent Profile task snapshot: exact HEAD `bcdd8805f2e53195417054cb2c0ecab4fd1c30b3`, run `46820986035` queued/in progress at update time. Local Maven/PostgreSQL NOT_RUN; Draft retained.
 - Backend PR #1123 Secret resolver nested traversal hardening: exact HEAD `55f8fb93d018b44fc3cc4932d6d7a149eeb305cd`, run `46820307770` remains pending without a completed job result. Do not treat pending as PASS.
+
+
+### 2026-12-02 — AI Dev Planner snapshot consumption follow-up
+
+- PR #1124 exact HEAD `c1b77529a84b11fac7a01a55b502ff45f094b1f5`: includes immutable task-time Agent Profile capture and production PLANNER prompt/model-route resolution from that snapshot. CI at exact HEAD: NOT_VERIFIED at documentation time; prior run `46821609999` was pending on prior commit `e49c1acd8b0f5bf88a7e42721873f927a4c96f12`. Local Maven/PostgreSQL NOT_RUN.
+- PR #1123 exact HEAD `55f8fb93d018b44fc3cc4932d6d7a149eeb305cd`: workflow `46820307770` pending with no jobs exposed; NOT_VERIFIED, not PASS.
+- PR #1122 exact HEAD `5fad8697909cbac70f8e0657fd94ed4c67ce0618`: workflow `46819223197` all 3 jobs SUCCESS; PostgreSQL 384/384 pass.
