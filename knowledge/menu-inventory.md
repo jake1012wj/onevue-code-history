@@ -211,3 +211,91 @@ AI Assistant `/ai/assistant` remains separate from AI Studio and AI Dev and requ
 ## 11. System / content / file / BPM seed inventory
 - Detailed menu names, paths, React route mappings, group hierarchy, known permissions and hidden/merged legacy entries are catalogued in `knowledge/system-menu-seed-inventory.md`.
 - This is source-seed evidence, not a live DB snapshot. Active runtime menu rows and role grants remain to be checked against the development database.
+
+
+## 12. Non-AI canonical route → feature contract mapping
+
+### System management and messaging
+| React route key | feature_key | Contract |
+|---|---|---|
+| `dashboard` | `system.dashboard` | `features/system/dashboard.md` |
+| `users` | `system.user-management` | `features/system/user-management.md` |
+| `offices` | `system.office-management` | `features/system/office-management.md` |
+| `companies` | `system.company-management` | `features/system/company-management.md` |
+| `posts` | `system.post-management` | `features/system/post-management.md` |
+| `menus` | `system.menu-management` | `features/system/menu-management.md` |
+| `roles` | `system.role-management` | `features/system/role-management.md` |
+| `permissions` | `system.permission-management` | `features/system/permission-management.md` |
+| `tenants` | `system.tenant-management` | `features/system/tenant-management.md` |
+| `dicts` | `system.dictionary-management` | `features/system/dictionary-management.md` |
+| `employees` | `system.employee-management` | `features/system/employee-management.md` |
+| `audit` | `system.audit-log` | `features/system/audit-log.md` |
+| `sessions` | `system.online-session` | `features/system/online-session.md` |
+| `config` | `system.parameter-config` | `features/system/parameter-config.md` |
+| `areas` | `system.area-management` | `features/system/area-management.md` |
+| `i18n` | `system.i18n-management` | `features/system/i18n-management.md` |
+| `securityAudit` | `system.security-audit` | `features/system/security-audit.md` |
+| `messages` | `message.push` | `features/message/message-push.md` |
+| `internalMessage` | `message.internal-message` | `features/message/internal-message.md` |
+
+### System data, monitoring and administration
+| React route key | feature_key | Contract |
+|---|---|---|
+| `modules` | `system.module-management` | `features/system/module-management.md` |
+| `secondAdmins` | `system.second-admin-management` | `features/system/second-admin-management.md` |
+| `tenantAdmins` | `system.tenant-admin-management` | `features/system/tenant-admin-management.md` |
+| `serverMonitor` | `system.server-monitor` | `features/system/server-monitor.md` |
+| `cacheMonitor` | `system.cache-monitor` | `features/system/cache-monitor.md` |
+| `dataMonitor` | `system.data-monitor` | `features/system/data-monitor.md` |
+| `jobs` | `system.job-monitor` | `features/system/job-monitor.md` |
+| `datasources` | `system.data-source-management` | `features/system/data-source-management.md` |
+| `dbTables` | `system.database-table-management` | `features/system/database-table-management.md` |
+| `entities` | `system.data-entity-management` | `features/system/data-entity-management.md` |
+| `ioSheets` | `system.data-import-export` | `features/system/data-import-export.md` |
+| `bizCategories` | `system.business-category-management` | `features/system/business-category-management.md` |
+| `changeLogs` | `system.change-log` | `features/system/change-log.md` |
+
+### CMS and files
+| React route key | feature_key | Contract |
+|---|---|---|
+| `cmsTemplates` | `cms.template-management` | `features/cms/template-management.md` |
+| `cmsSites` | `cms.site-management` | `features/cms/site-management.md` |
+| `cmsCategories` | `cms.category-management` | `features/cms/category-management.md` |
+| `cmsArticles` | `cms.article-publishing` | `features/cms/article-publishing.md` |
+| `cmsLinks` | `cms.link-management` | `features/cms/link-management.md` |
+| `cmsComments` | `cms.comment-management` | `features/cms/comment-management.md` |
+| `files` | `file.file-management` | `features/file/file-management.md` |
+| `fileShares` | `file.file-sharing` | `features/file/file-sharing.md` |
+| `myFiles` | `file.my-files` | `features/file/my-files.md` |
+| `fileTags` | `file.file-tags` | `features/file/file-tags.md` |
+
+### BPM and mobile
+| React route key | feature_key | Contract |
+|---|---|---|
+| `bpmTodo` | `bpm.todo-tasks` | `features/bpm/todo-tasks.md` |
+| `bpmDone` | `bpm.done-tasks` | `features/bpm/done-tasks.md` |
+| `bpmRelated` | `bpm.related-processes` | `features/bpm/related-processes.md` |
+| `bpmLeave` | `bpm.leave-management` | `features/bpm/leave-management.md` |
+| `bpmCategories` | `bpm.category-management` | `features/bpm/category-management.md` |
+| `bpmModels` | `bpm.model-design` | `features/bpm/model-design.md` |
+| `bpmDefinitions` | `bpm.definition-management` | `features/bpm/definition-management.md` |
+| `bpmInstances` | `bpm.instance-management` | `features/bpm/instance-management.md` |
+| `bpmTasks` | `bpm.task-management` | `features/bpm/task-management.md` |
+| `bpmScripts` | `bpm.script-management` | `features/bpm/script-management.md` |
+| `bpmForms` | `bpm.form-management` | `features/bpm/form-management.md` |
+| `appVersions` | `mobile.app-version-management` | `features/mobile/app-version-management.md` |
+| `appFeedback` | `mobile.app-feedback` | `features/mobile/app-feedback.md` |
+
+### Security routes pending menu-source confirmation
+| React route key | feature_key | Contract | Status |
+|---|---|---|---|
+| `ssoApps` | `security.sso-applications` | `features/security/sso-applications.md` | route registered; menu path/permission unknown |
+| `oauth2Clients` | `security.oauth2-client-management` | `features/security/oauth2-client-management.md` | route registered; menu path/permission unknown |
+
+### Canonical routes that are not independent visible menu functions
+- `inbox`: `MessagePage(inboxOnly)` view of message data, not a separate business module.
+- `cms`: legacy aggregate CMS route; current visible CMS menu is the six section routes above.
+- `menuAudit` and `userAudit`: legacy routes hidden by security-audit merge; covered by `system.security-audit`.
+- Legacy AI Dev aliases are already listed in section 4 and must not reappear as new menus.
+
+**Coverage summary:** 78 canonical React route keys are now classified. Individual feature contracts exist for 74 route/page capabilities; 4 routes are views/legacy hidden entries rather than independent menus. Runtime database active menu rows and role grants remain the final verification gate.
