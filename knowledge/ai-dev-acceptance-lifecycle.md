@@ -217,3 +217,10 @@ Do not rerun unrelated grant lifecycle or TEST_DESIGN coverage tests unless thei
 ### Frontend targeted TEST_DESIGN reviewer-flow E2E added
 
 - Frontend PR #308 latest head `ac0712cee3c307f9252f26420a6c02526a99801f`; adds `e2e/ai-dev-test-design-review.spec.ts` and includes it in the authenticated AI Dev CI lane. Test mocks a READY task and exercises generate -> view -> reviewer JSON mapping -> ACCEPTED request, asserting exact TC-to-unittest payload and rendering. Workflow #46786757047 pending at last poll; earlier run #46785708752 at superseded head had typecheck/build/ESLint and AI Dev isolation E2E PASS. Dedicated test not yet accepted until new exact-head run completes.
+
+
+
+### TEST_DESIGN E2E execution correction
+
+- Frontend PR #308 added the dedicated Playwright spec to the authenticated AI Dev CI lane. Review found the new spec initially gated on `E2E_AI_DEV_API_FLOW=1`, which the workflow does not set; removed that gate so the test runs whenever E2E credentials are configured. Explicitly typed the fixture's empty selector array to avoid TypeScript `never[]` inference.
+- Current frontend exact head `1f20de54210a086ca40eba6bd66be7d6851f2672`; the previous run #46786757047 is still executing on superseded SHA `ac0712cee3c307f9252f26420a6c02526a99801f`. New exact-head run required; no targeted E2E PASS claimed yet.
