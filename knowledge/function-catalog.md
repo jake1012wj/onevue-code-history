@@ -239,3 +239,13 @@ Navigation cross-reference:
 
 ## 15. AI Dev shared UI contract
 All eight AI Dev pages must follow `knowledge/ai-dev-ui-acceptance.md`: every Table (including nested TEST_DESIGN cases) has pagination; every page content root is vertically scrollable with a constrained height/min-height; long detail blocks use bounded internal scroll. This is a cross-page requirement, not optional per page.
+
+
+## 16. AI Dev model-provider configuration capability
+
+This is a cross-page configuration capability, not an additional menu route:
+- `feature_key=ai-dev.model-provider-configuration` → `features/ai-dev/model-provider-configuration.md`.
+- Backend API: `/ai-dev/v1/model-providers`; stage route API: `/ai-dev/v1/stage-model-routes`.
+- The capability contract records tenant-scoped Provider CRUD, OpenAI-compatible/Ollama/Gemini/Anthropic runtime adapters, stage route snapshots, and the remaining Vault production lifecycle gates.
+- Do not increment the 17/17 AI page route coverage count: this is a supporting capability contract, not a new page.
+- Feature contract inventory count increases from 79 to 80; AI Dev contracts increase from 11 to 12.
