@@ -47,3 +47,12 @@
 - The workflow lane accepts an operator-supplied ComfyUI API-format graph, binds the exact uploaded filename into `LoadImage.inputs.image`, submits `POST /prompt`, polls `GET /history/{prompt_id}`, and validates output-image readback. Without a supplied graph, the result must remain `workflow_consumption=NOT_RUN`.
 - Live ComfyUI execution remains NOT_RUN. Tenant-authenticated OneVue staging, real I2I/Inpaint/IP-Adapter production graph round-trip, and provider-side cleanup remain separate gates. Cleanup remains BLOCKED pending an explicit provider input-directory ownership and supported janitor/delete contract.
 - Do not rerun the stable 215-test mock suite unless its script/tests/schema dependencies change; next targeted acceptance is live-provider execution with a supplied URL, fixture, API workflow and recorded ComfyUI build/custom nodes.
+
+
+## 2026-12-02 — ComfyUI single input binding hardening
+
+- Ops PR #78: https://github.com/jake1012wj/onevue-ops/pull/78
+- Exact HEAD `859b853304415776b26c901dae1ace1d2c73567f`; four commits ahead / zero behind current Ops main at PR creation.
+- Smoke now rejects any workflow unless exactly one filename placeholder exists and exactly one LoadImage.inputs.image node binds it. Two regression tests cover duplicated LoadImage placeholders and an unrelated SaveImage placeholder.
+- Exact-head CI run `46813672511`: Python unit tests + compile IN_PROGRESS; JSON Schema QUEUED at last check. Local tests, live ComfyUI workflow, and tenant-authenticated OneVue I2I/Inpaint/IP-Adapter remain NOT_RUN.
+- The live provider lane remains separate from the existing 215-test mock suite.
