@@ -200,3 +200,18 @@ Agent 不得：
 - Backend PR #1120 exact HEAD `f3b1255d8d2d14cb84ddda084b7824eff5df8a21`, run `46814564857`: Unit tests IN_PROGRESS；Alert adapter security smoke QUEUED；PostgreSQL integration tests QUEUED。Local Maven/JUnit/PostgreSQL 与真实 Linux Runner 联调 NOT_RUN。
 - 不重跑已通过的 AI Dev isolation、Typecheck/build、Ops PR #79 223/223 本地 suite；仅在当前精确 HEAD 上继续未完成/失败的 suite。
 - 两个 PR 保持 Draft，不满足合并门槛；不得将部分 E2E PASS 扩大表述为完整模块 PASS。
+
+
+## 2026-12-02 — Backend PR #1120 合并状态纠正
+
+- 在本轮状态刷新期间，GitHub 将 Backend PR #1120 自动/并发状态更新为 CLOSED / MERGED；PR URL https://github.com/jake1012wj/onevue-webflux/pull/1120。
+- 合并提交 `184082a12ed48e1d3e64693a320b101ace0b4494` 已成为 Backend main 当前 HEAD；PR head 最终为 `4c3b2c008af42b051ef58284187a4ce58f5de417`。
+- 原 exact-head backend-ci run `46814564857` 最后观测：Unit tests PASS；Alert adapter security smoke QUEUED；PostgreSQL integration tests QUEUED。合并提交尚未检索到对应 workflow run。
+- Local Maven/JUnit/PostgreSQL NOT_RUN；真实 Linux Runner-to-Backend E2E NOT_RUN。故 PR 已合并是 GitHub 状态事实，但签名 PASS/FAIL 的 PostgreSQL 服务级验收仍未完成，不能记为功能验收 PASS。
+- 后续动作：对 main 合并 SHA 运行/等待 backend-ci；补齐本地 PostgreSQL IT 与 Runner 联调证据。若主干验证失败，立即开修复分支，不因 PR 已合并而降低验收门槛。
+
+## 2026-12-02 — Frontend PR #312 进度续记
+
+- Exact HEAD `81f0899ffdf853729a3ab89fff76cac6bf7c2c50`, run `46815623373`：Typecheck/build、AI Dev isolation、video last-frame continuation、quick T2I/I2I sampler 均 PASS；AI Studio main suite PASS。
+- Image editor round-trip 已通过，当前 Wan scheduler/precision E2E 正在执行；video live-refresh recovery 与 RUNNING-state failed retry 尚待完成。
+- PR #312 保持 OPEN / Draft；Local Playwright NOT_RUN；专用 missing-asset error path NOT_VERIFIED。
