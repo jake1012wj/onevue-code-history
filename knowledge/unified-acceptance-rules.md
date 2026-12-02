@@ -245,3 +245,11 @@ Agent 不得：
 - Backend PR #1120 original CI run `46814564857` completed SUCCESS across unit, alert security smoke and PostgreSQL integration jobs, but its checked SHA was `f3b1255d8d2d14cb84ddda084b7824eff5df8a21`, not final PR head or merge SHA. Backend main run `46817591431` on SHA `cdd70b76b479f7baaa9253fc6cd134cf62542264` remains PENDING with no jobs; main acceptance is NOT_VERIFIED.
 - Ops main run `46817059144` PASS; existing 223/223 local evidence for Ops PR #79 remains reusable. Real ComfyUI consumption remains NOT_RUN.
 - Local Playwright/Maven/PostgreSQL and real Linux Runner dispatch remain NOT_RUN unless a separately recorded local evidence bundle is supplied.
+
+
+## 2026-12-02 — Frontend mainline selective rerun completed
+
+- Main push workflow `46816504830`, HEAD `25f149102f499036f5c44096c3239f5298bfa1b3`, attempt 2 completed **SUCCESS**; all 3 jobs PASS: Typecheck/build, AI Studio/video E2E, AI Dev Workbench isolation E2E.
+- Selective retry of the initially failed AI Dev job passed. Navigation/configuration/MCP grant suite: **21 passed, 2 skipped**. Proposal/request race suite: **15 passed, 1 skipped**. The prior single login-response timeout did not reproduce; classify as transient E2E login/session setup flake, retain its record, and do not alter product behavior or skip the test.
+- AI Studio/video mainline suite passed, including image-editor round-trip, Wan scheduler/precision, video live-refresh recovery and RUNNING-state retry. Skipped cases remain skipped, not passed.
+- Backend main run `46817591431`, SHA `cdd70b76b479f7baaa9253fc6cd134cf62542264`, moved from PENDING to QUEUED and still has no jobs at this observation. Main backend validation remains NOT_VERIFIED.
