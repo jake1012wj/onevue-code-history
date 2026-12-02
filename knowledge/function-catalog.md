@@ -212,7 +212,7 @@ AI page coverage: 17/17 user-facing AI page routes now have individual contracts
 
 ## 14. Current coverage snapshot (verified from repository tree)
 
-At code-history main `c0ad825216c8f3f13053b04d01efb1ac78812c52`, the repository contains **79 feature contract files**:
+At coverage snapshot commit `c0ad825216c8f3f13053b04d01efb1ac78812c52`, the repository contains **79 feature contract files**:
 
 | Module | Contracts |
 |---|---:|
