@@ -49,3 +49,13 @@ Do not promote a feature to accepted until its required local acceptance suites 
 - Backend #1117: migration V249 hides the legacy Ollama menu row while retaining its row/role grant, and renames the asset label. FlywayMigrationIT adds direct DB assertions for those outcomes and adjusts visible menu count from 8 to 7. This is source-level test coverage only; fresh-database and upgrade-path Flyway/PostgreSQL suites remain NOT_RUN.
 - Frontend #311: the new scroll E2E selects generic .p-6 containers on six routes and checks computed overflow/height. Review whether those selectors identify the actual scroll owner rather than a visible inner wrapper; add a scrollTop/scrollHeight assertion or a deliberate scroll action so the test proves content is scrollable. The pagination assertion is present for the TEST_DESIGN modal table; verify other canonical tables remain covered by existing tests.
 - These are review observations from PR patches, not confirmed runtime defects. Do not mark the PRs failed solely from these observations; close the coverage gaps and run exact-HEAD local acceptance.
+
+
+## 2026-12-02 follow-up — reviewer selector validation tests
+
+- Backend PR #1118 opened Draft at exact HEAD `0db3562c00426f9cceef1ebc928631c314999646`.
+- Adds coverage for cross-case duplicate selectors, duplicate persisted testCase IDs, and oversized selector values in `TaskTestDesignService.applyExecutionSelectors`.
+- Production code unchanged. Focused JUnit/Maven/PostgreSQL acceptance NOT_RUN.
+- Frontend PR #310 exact HEAD `678e8a4f02a2e8c9cdd666c301c87286f2963556`: workflow run #2215 queued at latest observation.
+- Frontend PR #311 exact HEAD `a4bd1434d2643ccfedb7dca071a04958c05fe17a`: workflow run #2216 queued at latest observation.
+- Queued CI is pending, not PASS. No local acceptance evidence was produced in this session.
