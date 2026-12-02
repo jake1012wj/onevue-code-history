@@ -115,3 +115,11 @@
 - 固定修复：先保留旧 hash 作为 alias 指向新 canonical route；把旧 component/path 映射到新 route；移除旧静态 nav entry 和 route loader；数据库迁移隐藏旧菜单但保留授权审计；E2E 同时覆盖旧 hash 兼容和用户菜单不可见。
 - 验收：TypeScript + Vite build、ESLint、菜单布局/权限 E2E、数据库 Flyway migration IT。
 - 出现：AI Studio Ollama 菜单合并，Frontend PR #310 initial HEAD `24d3a85...`；修复 commit `eb90e1f225d41b2a1874b0a7e51857b8e63e7a00`。
+
+
+## 15. AI Dev 详情表遗漏分页
+
+- 现象：主列表均有分页，但某个详情弹窗/嵌套表使用 `pagination={false}`，数据量增长后无法翻页。
+- 固定修复：全仓扫描所有 AI Dev `<Table>`；统一使用 `AI_DEV_TABLE_PAGINATION`（10/20/50/100 + 总数），保留必要的 `scroll.x/y`；不要因“通常只有少量记录”关闭分页。
+- 验收：源码无未解释的 `pagination={false}`；TEST_DESIGN 用例详情 E2E 验证分页控件；八个 canonical route E2E 验证内容区垂直滚动。
+- 出现：Frontend PR #311，`AiDevWorkbenchPage.tsx` TEST_DESIGN selected test-case table。
