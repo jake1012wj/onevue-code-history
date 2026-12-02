@@ -269,3 +269,11 @@ This is a cross-page configuration capability, not an additional menu route:
 
 - PR #1125 now wires DEVELOPER, REVIEWER and TESTER execution paths to frozen task-time Agent Profile snapshots (current exact head `f153ddb055e110fb990205a754f0e679673f18ce`, stacked on #1124). This is IN_PROGRESS pending exact-head CI and local acceptance, not PASS.
 - Combined source coverage with PR #1124: PLANNER + DEVELOPER + REVIEWER + TESTER have implementation wiring. Do not mark the overall contract complete: config-drift PostgreSQL integration coverage and canonical REQUIREMENT_ANALYSIS / TEST_EXECUTION mapping remain outstanding.
+
+
+## 2026-12-02 — Current role execution and config-drift coverage status
+
+- #1123 merged to main at `de3b417f3c0dcc1f92b2ee755cb98b4a94264ad3`.
+- #1124 current HEAD `8ff3d5869ddd7ebff8f2906a0d29bca5af533db3`: PLANNER frozen profile execution wired; exact-head CI pending.
+- #1125 current HEAD `8262eec676c7e559786cad067c3983e321b2295c`: DEVELOPER, REVIEWER, TESTER frozen profile execution wired; task-time profile drift PostgreSQL integration test added; exact-head CI pending.
+- Overall Agent Profile orchestration remains IN_PROGRESS, not PASS. Local acceptance NOT_RUN. REQUIREMENT_ANALYSIS and TEST_EXECUTION role ownership still require a canonical contract.
