@@ -311,3 +311,6 @@ AI Assistant `/ai/assistant` remains separate from AI Studio and AI Dev and requ
 
 ## 14. AI Dev shared UI requirement
 The eight AI Dev menu pages share `knowledge/ai-dev-ui-acceptance.md`: all tables paginate (10/20/50/100 + total), every page content area scrolls vertically, and long details have bounded internal scroll.
+
+
+Expected post-merge route registry count for paired AI Studio consolidation PR #310/#1117: `aiStudioOllama` moves from canonical route to legacy alias, so the expected count becomes **77 canonical + 6 legacy aliases**. Until both PRs merge, the main-source baseline remains 78 + 5.
