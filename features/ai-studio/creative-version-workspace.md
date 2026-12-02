@@ -38,3 +38,10 @@
 - `e2e/ai-studio-version-list-load-race.spec.ts` exists on current main and covers page-size request propagation, stale ALL response rejection after FAVORITES selection, and refresh behavior after marker mutation (plus additional race cases in the full spec).
 - Frontend main workflow run `46816504830` on exact SHA `25f149102f499036f5c44096c3239f5298bfa1b3` completed SUCCESS, including authenticated AI Studio/video E2E. This broad suite pass does not replace the targeted local race acceptance.
 - Current exact-main local targeted race acceptance remains NOT_RUN. Use `feature_key + suite_key`; do not repeat the historical checksum numeric corpus or 222-row matrix unless its dependencies change.
+
+
+## 2026-12-02 — Current implementation and evidence
+
+- Current React main `25f149102f499036f5c44096c3239f5298bfa1b3` contains the creative version list page with server-side pagination, AdminTableFooter, scroll bounds and load/restore race guards.
+- The targeted race suite `e2e/ai-studio-version-list-load-race.spec.ts` is present. Frontend main workflow `46816504830` on that exact SHA completed SUCCESS, including authenticated AI Studio/video E2E.
+- Targeted local race acceptance remains NOT_RUN; use suite-level evidence and do not rerun unchanged historical checksum/222-row matrices.
