@@ -77,3 +77,11 @@ This section supersedes earlier point-in-time statements above where they confli
 - Backend PR #1118 remains OPEN/DRAFT at `0db3562c00426f9cceef1ebc928631c314999646`. Latest compare is DIVERGED, 1 ahead / 1 behind; current backend main is `127081064b505cfb0ca0e8c8b794d17c42ca80ba`, merge base `2ac56e9f8fb5c9aeaf975cd8d13b7485f939f94d`. Backend-ci run #7056 is SUCCESS for the exact head only, not updated-base evidence. Local focused JUnit/Maven/PostgreSQL acceptance remains NOT_RUN. Rebase/update before merge consideration.
 - Acceptance receipt service audit: `AcceptanceAnalysisReceiptService` has no dedicated service-level or PostgreSQL receipt-lifecycle test in the current `onevue-ai-dev/src/test` tree. V248 defines append-only receipts, uniqueness by tenant/task/design/evidence/evaluator version, composite tenant/task foreign keys, and receipt hash. A dedicated integration test should exercise first insert, identical retry returning the same receipt, changed-input conflict, tenant isolation/not-found, and immutable UPDATE/DELETE/TRUNCATE behavior. Do not create a weak unit test that only exercises private helpers. Runtime acceptance remains NOT_RUN.
 - The prior workflow status for PR #310 (#2215) is superseded by the merged PR and post-merge run #2217. Earlier #311/#1118 green workflow claims remain exact-head CI only and are stale relative to current main as noted above.
+
+## Backend PR #1119 — acceptance receipt PostgreSQL invariants (new)
+
+- PR: https://github.com/jake1012wj/onevue-webflux/pull/1119
+- Branch `test/ai-dev-acceptance-receipt-postgres-20261202`, exact HEAD `5ce89cbe15d0e2bff3508fe2b72315518dd12c03`, created directly from backend main `127081064b505cfb0ca0e8c8b794d17c42ca80ba` (0 behind at creation).
+- Adds `AcceptanceAnalysisReceiptPostgresIT` for V248 unique idempotency key, composite tenant/task foreign-key isolation, and append-only UPDATE/DELETE/TRUNCATE trigger behavior.
+- Scope is database invariants only; does not invoke the receipt service and does not establish service retry/conflict/concurrency behavior.
+- PR is Draft. No workflow run observed yet; local focused JUnit/Maven/PostgreSQL NOT_RUN.
