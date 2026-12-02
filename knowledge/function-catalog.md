@@ -286,3 +286,11 @@ This is a cross-page configuration capability, not an additional menu route:
 - Backend #1126 exact HEAD `8f854987e88e137841d39f2a708c6d0a65638917`, CI PENDING. Frontend #313 exact HEAD `fdc1e0ebe4f6c04aaf751cef0782eed766921955`, Typecheck/build and AI Dev isolation E2E PASS; AI Studio/video E2E still IN_PROGRESS.
 - Overall Agent role configuration remains IN_PROGRESS, not PASS. Local acceptance NOT_RUN.
 undefined
+
+## 2026-12-02 — Current mainline status
+
+- REQUIREMENTS_ANALYST is now present in backend main enum, snapshot validation and REQUIREMENT_ANALYSIS service binding; V250 is present.
+- Main backend exact HEAD `0beaadb2e69e02d1be277a216aa12cfe23293157`, workflow run `46827243855` PENDING/no jobs exposed; local Maven/PostgreSQL NOT_RUN.
+- Flyway role-constraint regression assertion is in follow-up PR #1127, exact HEAD `1928d682dfe766bf568d8cb0543b5f15090b7416`, run `46827376026` QUEUED.
+- Frontend #313 exact HEAD `fdc1e0ebe4f6c04aaf751cef0782eed766921955`, all three CI jobs PASS; local acceptance NOT_RUN.
+- Overall role orchestration remains IN_PROGRESS, not PASS.
