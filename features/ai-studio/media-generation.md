@@ -82,3 +82,10 @@
 - Ops PR #78 latest HEAD `29449706aa2c353ac4a2418821fd55300b4437f9`, exact-head run `46813838060`: Python unit tests / compile / JSON Schema PASS. Local and live ComfyUI NOT_RUN.
 - Frontend main `d689ffa9e9715030f80ac878710caa039997a121`: the AI Studio E2E failed once at shared login-response wait in `beforeEach`; failed job was rerun as workflow attempt 2 and is IN_PROGRESS. AI Dev E2E and typecheck/build remain PASS.
 - Backend #1119 exact HEAD `d87c7e3...`, backend-ci #7068 still pending without jobs. Do not mark it PASS.
+
+
+## 2026-12-02 — AI Studio missing input asset error contract repair
+
+- Frontend workflow `46811756506` attempt 2 completed with Typecheck/build PASS and AI Dev E2E PASS. AI Studio image editor suite had 9 passed / 1 skipped / 1 failed.
+- Single failure is an obsolete expected code: actual response HTTP 400 `AI_STUDIO_INPUT_ASSET_UNAVAILABLE`; test expected `AI_STUDIO_MODEL_DEPENDENCY_NOT_READY`. This attempt did not fail on login.
+- Frontend PR #312: https://github.com/jake1012wj/onevue-admin/pull/312, exact HEAD `00937e7164b7fba4351555230e833460f3b95ab8`; CI `46814690570` was running. The fix changes only expected msgCode and preserves HTTP status, toast and no-execution checks. Local Playwright NOT_RUN.
