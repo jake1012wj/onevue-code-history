@@ -294,3 +294,10 @@ undefined
 - Flyway role-constraint regression assertion is in follow-up PR #1127, exact HEAD `1928d682dfe766bf568d8cb0543b5f15090b7416`, run `46827376026` QUEUED.
 - Frontend #313 exact HEAD `fdc1e0ebe4f6c04aaf751cef0782eed766921955`, all three CI jobs PASS; local acceptance NOT_RUN.
 - Overall role orchestration remains IN_PROGRESS, not PASS.
+
+
+## 2026-12-02 — Explicit acceptance-model and reflection gaps
+
+- Current RoleCode includes REFLECTION but there is no production ReflectionEngine implementation; this role is not executable.
+- AcceptanceAnalysisReceiptService uses the deterministic, model-free AcceptanceEvidenceEvaluator and does not consume an Agent Profile. A configurable ACCEPTANCE_ANALYST is still NOT_IMPLEMENTED.
+- Preserve deterministic evidence verdicts as authoritative. Any future Acceptance Analyst output is advisory only and must not change PASS/FAIL/NOT_RUN or bypass verified Runner evidence.
