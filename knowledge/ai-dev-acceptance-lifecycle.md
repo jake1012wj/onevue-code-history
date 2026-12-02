@@ -379,3 +379,11 @@ Do not rerun unrelated grant lifecycle or TEST_DESIGN coverage tests unless thei
 - Exact current head `842785c61e6f012ae4108efdf9710b004bc8b603`, base `bcde1ca57c94334cb9d7278a689bb96657036809`; fresh CI not yet observed.
 - Integration fixture now hashes PostgreSQL-normalized `CAST(plan_json AS TEXT)`, matching the production review service's plan digest; test constructor overload is explicitly disambiguated to the production `StageAwareAiRuntime` constructor.
 - Added checked-exception declaration to invalid-mapping IT case. Local JUnit/full Maven/PostgreSQL acceptance NOT_RUN.
+
+
+## 2026-12-02 — Current verifier repair reconciliation (PR #1114)
+
+- Previous exact head `73bb25722b7882c3320154b433338d1cd7cd1e1f` failed workflow `46797210334` at Java compilation: `AiDevTestExecutionResultVerifier.java:105-106` contained a literal escaped newline (`\\n`) in the PASS guard expression.
+- The same compile gate caused both Unit tests and PostgreSQL integration jobs to fail; do not classify this as a behavioral test failure.
+- Corrected the source line break; new exact branch HEAD `f15093372b1429eb3a9d81f4b4f08d232a0f0985`. No workflow result for this new SHA was available at this update; local focused JUnit/full Maven NOT_RUN.
+- Required next verification: compile + `AiDevTestExecutionResultVerifierTest` first; then full backend unit suite and affected PostgreSQL integration. Keep Draft until current SHA has verified evidence.
