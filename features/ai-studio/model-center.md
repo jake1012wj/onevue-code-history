@@ -36,3 +36,9 @@ Ollama Provider、模型库存储、平台模型供应商/凭证解析；本地 
 - Frontend PR #310 branch `feat/ai-studio-navigation-consolidation`, latest HEAD `eb90e1f225d41b2a1874b0a7e51857b8e63e7a00`: the old standalone Ollama route/component/path now normalizes to `aiStudioModels`; duplicate static sidebar item removed. The unified page already contains Ollama list/pull/delete/running/lifecycle/operations controls.
 - Backend PR #1117 companion V249 hides `/ai/studio/ollama` while retaining its row/grant for audit/rollback and renames the asset menu.
 - PRs remain Draft. Exact repaired-head workflow and local build/E2E NOT_RUN at this update. Do not mark consolidation complete until paired exact-head acceptance passes.
+
+
+### Standalone Ollama detail parity
+- The old `AiStudioOllamaPage` exposed unique model detail fields: capabilities, modified time, parameters, Modelfile and license. The initial route consolidation would have lost these.
+- Frontend PR #310 now fetches `fetchOllamaModelDetails` from the unified Model Center and renders all those fields in the model detail modal. An authenticated E2E fixture checks Modelfile and license output.
+- This parity check is a required gate before retiring the standalone page. Latest exact frontend SHA is recorded in the daily history; workflow/local E2E evidence remains pending.
