@@ -39,3 +39,12 @@
 ## Repeat-acceptance policy
 
 Use `feature_key + suite_key`. The old canonical checksum and 222-row paging tests are historical PASS; rerun only if canonicalization, version-marker APIs, pagination contract, tenant scoping, or restore flow changes. Race-specific tests are distinct suite coverage and remain NOT_RUN until exact-head local evidence exists.
+
+
+
+## 2026-12-02 — ComfyUI live provider smoke
+- Ops PR #75 merged to Ops main at `768338eb9003d01ac2e7fd4b3fe4b22ad3c4fac3`.
+- Added `scripts/acceptance/comfyui_input_image_provider_smoke.py` and `docs/acceptance/COMFYUI_LIVE_PROVIDER_SMOKE.md`: bounded PNG/JPEG/WebP multipart upload, exact ComfyUI filename/subfolder/type acknowledgement, `/view?type=input` readback and byte-length/SHA-256 verification; optional bearer token, sanitized output; leaves input object because no verified stock input delete route exists.
+- Local Ops acceptance evidence `docs/acceptance/evidence/20261202-ops-pr75-43243473/`: `bash scripts/local-acceptance.sh` exit 0, 213/213 PASS at source/test SHA `43243473991dba9e8638d1edf9cf610ff3160f10`.
+- Exact merged-head CI run `46790754939` SUCCESS at `768338eb9003d01ac2e7fd4b3fe4b22ad3c4fac3`; only evidence files differ from locally accepted source/test SHA.
+- Live ComfyUI provider smoke: NOT_RUN; I2I/Inpaint/IP-Adapter workflow consumption: NOT_RUN. This is a repeatable local provider acceptance tool, not a live provider PASS. Backend issue #982 remains OPEN.
