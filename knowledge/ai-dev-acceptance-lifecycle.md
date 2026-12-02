@@ -86,8 +86,8 @@ Therefore, under the normal pre-#1106 application write path, existing TEST_DESI
 - Repository: `jake1012wj/onevue-webflux`
 - PR: #1108, Draft, open.
 - Branch: `feat/ai-dev-explicit-acceptance-requirement-mapping`
-- Latest exact HEAD: `8cac8bce15be98352e8bceff6f745560432a981f` (supersedes initial `a128f8777bf3809383090130d39cdf28e0b0bfe4` after correcting duplicate JSON fixture fields and legacy fixtures)
-- Base: `a5272bdcec97b0b06b99f55d2aac22375197e2f6`; compare 8 ahead / 0 behind; 4 files.
+- Latest exact HEAD: `4e0d04757dc53414ed72f1a3f6b62ab61b699a1d` (two-parent baseline refresh onto main `453fcad93e0c2701c38bdc448ece1cb0c60c3479`; prior code head `8cac8bce...` retained as first parent)
+- Base: `453fcad93e0c2701c38bdc448ece1cb0c60c3479`; compare 10 ahead / 0 behind; 4 product files (baseline merge contributes no product delta).
 - Change: TEST_DESIGN output must include `requirementKeys` per test case. Parser validates every key against the exact persisted plan catalog, verifies key's step is in that case's `planStepIds`, rejects duplicates/foreign keys, and requires every criterion to be linked. Resolver returns exact testCaseIds per requirement.
 - Legacy behavior: previously accepted designs with only planStepIds return `LEGACY_MAPPING_UNAVAILABLE`, not complete criterion-level coverage.
 - CI for exact HEAD: run `46777961952` queued at last poll; check runs queued. Local focused JUnit/full Maven NOT_RUN.
