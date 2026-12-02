@@ -85,3 +85,13 @@ This section supersedes earlier point-in-time statements above where they confli
 - Adds `AcceptanceAnalysisReceiptPostgresIT` for V248 unique idempotency key, composite tenant/task foreign-key isolation, and append-only UPDATE/DELETE/TRUNCATE trigger behavior.
 - Scope is database invariants only; does not invoke the receipt service and does not establish service retry/conflict/concurrency behavior.
 - PR is Draft. No workflow run observed yet; local focused JUnit/Maven/PostgreSQL NOT_RUN.
+
+
+## Backend PR #1119 lifecycle test expansion — 2026-12-02
+
+- Current PR head: `79cb1821e5efc9b9bea003583a7a1fd1c1043e76`; base backend main `127081064b505cfb0ca0e8c8b794d17c42ca80ba`; compare is 2 ahead / 0 behind.
+- Added `AcceptanceAnalysisReceiptServicePostgresIT` alongside the V248 database-invariant suite.
+- Service-level scenarios now present in source: same-input retry returns the same receipt ID/digest; changed persisted task plan under the same tenant/task/design/evidence/evaluator key returns CONFLICT without replacing the original; wrong-tenant task lookup returns NOT_FOUND; concurrent identical requests converge on one receipt.
+- The test intentionally uses an invalid/unauthenticated report fixture so these cases exercise the service's fail-closed NOT_RUN receipt persistence path. HMAC-valid PASS/FAIL behavior remains covered by verifier/evaluator suites and must also be validated in a dedicated end-to-end receipt acceptance scenario.
+- V248 migration is located in `onevue-system/src/main/resources/db/migration/V248__ai_dev_acceptance_analysis_receipts.sql`, not under the `onevue-ai-dev` module. The ITs connect to an already migrated disposable `onevue_it` database.
+- CI workflow runs for the new exact HEAD have not yet appeared. Local focused JUnit/Maven/PostgreSQL remains NOT_RUN. PR remains Draft.
