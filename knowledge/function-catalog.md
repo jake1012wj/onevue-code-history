@@ -239,3 +239,13 @@ Navigation cross-reference:
 
 ## 15. AI Dev shared UI contract
 All eight AI Dev pages must follow `knowledge/ai-dev-ui-acceptance.md`: every Table (including nested TEST_DESIGN cases) has pagination; every page content root is vertically scrollable with a constrained height/min-height; long detail blocks use bounded internal scroll. This is a cross-page requirement, not optional per page.
+
+
+## 16. Mandatory feature change gate (2026-12-02)
+
+All new features and modifications must follow `knowledge/functional-change-gate.md`. This gate applies to every product menu, not only AI modules. A menu is not considered functionally documented merely because a route exists: its menu identity, page behavior, API, data, permissions, dependencies, status and acceptance evidence must be linked through a stable `feature_key`. Runtime DB reconciliation remains a separate completion gate.
+
+Current work that must remain accurately represented:
+- Frontend #310 + Backend #1117 are paired Draft changes for AI Studio navigation consolidation. Latest exact heads: `0b42d89f39239577e524e78acff5d783384c65ef` and `15729aa19101e4eb9a99e3e9d3833f4775e24b42`. Local acceptance is NOT_RUN; do not mark complete or merge only one side.
+- Frontend #311 is the AI Dev pagination/scroll repair, exact HEAD `bffeccbce5b5b51d9781370ff51560bc59557fc7`. Remote typecheck/build were observed PASS; AI Dev/AI Studio E2E were queued/in progress in the latest recorded observation; local acceptance remains NOT_RUN.
+- Frontend #309 AI Dev menu label rename was merged; record it as an implemented navigation label change, not as a new feature.
