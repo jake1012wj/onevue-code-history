@@ -196,3 +196,9 @@
 - 现象：PR 已合并，但 PR workflow 尚未结束或 merge push workflow 被取消，文档/汇报容易将“merged”误写成“验收 PASS”。
 - 固定规则：分别记录 PR state、merge commit、PR exact-head workflow、main push workflow、本地验收和真实端到端验收；任一项缺失独立标记 NOT_RUN / PENDING / CANCELLED。PR exact-head PASS 不自动覆盖 merge commit SHA。
 - 本轮实例：Frontend #312 PR exact-head workflow 全 PASS；main push run `46816504830` QUEUED。Backend #1120 已合并，但 run `46816321792` CANCELLED，main run `46816529810` PENDING。
+
+
+## 24. Playwright auth response timeout inside long authenticated E2E suites
+
+- Observation (Frontend main push run `46816504830`, job `143239959774`, HEAD `25f149102f499036f5c44096c3239f5298bfa1b3`): AI Dev navigation suite completed 21 passed / 2 skipped. Proposal/request race suite reported 14 passed / 1 skipped / 1 failed; the failed case `closing the proposal dialog invalidates a pending revocation transition` timed out waiting for `POST /auth/session/login` at test setup before reaching its business assertions. The immediately following test cases proceeded, so this is currently an intermittent login/preflight failure, not yet a reproduced proposal-state regression.
+- Rule: inspect response/request/console/network evidence before changing product code; rerun only the failed job after the containing workflow completes. Do not classify the suite as PASS based on the other 14 tests. If the retry reproduces, isolate shared auth setup, session/rate limiting and fixture teardown; prefer one shared authenticated context or explicit per-test diagnostics only if compatible with test isolation.
