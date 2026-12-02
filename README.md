@@ -5,7 +5,7 @@
 ## 目录
 
 - `knowledge/function-catalog.md`：**全系统功能目录与功能契约权威文档**；所有菜单必须登记稳定 feature_key，并链接详细功能契约。当前先建立基线，逐项核对前后端路由、运行时菜单、权限/API/数据；未核实不得宣称完整。
-- `features/<module>/<feature-key>.md`：逐项功能契约；新增/修改功能前必须先查阅并同步更新。当前已建立 auth.login、system.dashboard、system.user-management、system.office-management、system.company-management、system.post-management 六项初始契约。
+- `features/<module>/<feature-key>.md`：逐项功能契约；新增/修改功能前必须先查阅并同步更新。当前已建立 12 项初始契约，覆盖认证、系统管理、AI Studio 与 AI Dev；菜单 ID/路由仍待从代码和运行时菜单核验。
 
 - `history/YYYY-MM/YYYY-MM-DD.md`：按日期追加的修改流水
 - `changes/<repo>/<pr>-<sha8>.md`：单个变更的详细记录（diff 摘要、文件、验证）
