@@ -1,0 +1,58 @@
+# AI Dev：模型供应商与运行时适配配置
+
+- feature_key: `ai-dev.model-provider-configuration`
+- module: `onevue-ai-dev`
+- API: `/ai-dev/v1/model-providers`
+- permissions: `ai:dev:model-provider:read` / `ai:dev:model-provider:write`
+- related API: `/ai-dev/v1/stage-model-routes`
+- status: PARTIAL — tenant-scoped Provider CRUD and four runtime adapter families exist; production Secret lifecycle and end-to-end runtime acceptance remain incomplete.
+- source baseline: Backend main `cdd70b76b479f7baaa9253fc6cd134cf62542264` (2026-12-02)
+
+## Product contract
+
+AI Dev owns its provider records and calls provider endpoints directly. It must not proxy inference through AI Studio or the legacy `onevue-ai` service. AI Studio and AI Dev maintain separate provider configuration records even when they use the same vendor.
+
+Provider records include provider key, adapter type, base URL, API path, default model, versioned Secret reference, runtime options, enabled state and optimistic-lock version. API responses expose Secret reference/version metadata only, never secret material.
+
+## Verified source implementation
+
+- Tenant-scoped Provider CRUD exists under `/ai-dev/v1/model-providers`, with independent read/write authorities.
+- Updates use optimistic version checks; the runtime lookup only resolves enabled records for the current tenant.
+- `PlatformAiRuntime` directly calls provider endpoints and contains completion + streaming paths for:
+  - `OPENAI_COMPATIBLE`
+  - `OLLAMA` (native Chat API / NDJSON)
+  - `GEMINI` (generateContent / SSE)
+  - `ANTHROPIC` (Messages API / SSE)
+- Provider runtime options supply request timeout; provider error payloads are sanitized. Unsupported message/tool-role forms fail explicitly rather than being silently converted to text.
+- `StageModelRouteService` owns seven versioned stage routes: REQUIREMENT_ANALYSIS, PLAN_DESIGN, CODE_IMPLEMENTATION, CODE_REVIEW, TEST_DESIGN, TEST_EXECUTION and ACCEPTANCE_ANALYSIS.
+- Task execution resolves stage routes from the immutable task runtime snapshot; missing routes fail closed. Changes to current stage-route configuration are intended for newly created tasks, not silent mutation of an existing task snapshot.
+- `AgentService` stores tenant-scoped Agent profiles by role and version. Existing source does not by itself prove that every profile role is orchestrated end-to-end in a production task graph.
+
+## Secret boundary and incomplete work
+
+- AI Dev has an `AiDevSecretResolver` abstraction and platform SPI adapter.
+- Optional Vault KV v2 adapter exists, but its current shared service-token approach does not establish Vault ACL-level tenant-bound identity. Do not enable it in production until tenant-bound Vault auth/token brokering, ACL policy, audit, provisioning, rotation and revocation are complete and independently accepted.
+- A configured `secret_ref` must fail closed when no resolver is available; never fall back to YAML plaintext or log secret values.
+- Provider CRUD / adapter source code is not equivalent to real provider connectivity, secret lifecycle acceptance or production readiness.
+
+## Acceptance matrix
+
+| suite_key | Coverage | Current evidence |
+|---|---|---|
+| `ai-dev.provider-runtime.unit` | OpenAI-compatible/Ollama/Gemini/Anthropic completion and stream mapping, timeout, sanitized errors, malformed terminal events | Test source exists; latest main SHA run pending; NOT_VERIFIED |
+| `ai-dev.provider-config.postgres` | Tenant isolation, CRUD, optimistic version conflict, disabled provider behavior | Must be checked against exact current main SHA |
+| `ai-dev.secret.vault.integration` | Tenant-bound Vault identity, ACL, exact version, rotation/revocation, audit | NOT_RUN / NOT_VERIFIED |
+| `ai-dev.stage-route.snapshot` | Seven stage routes captured and resolved from immutable task snapshot | Source exists; exact current main acceptance NOT_VERIFIED |
+| `ai-dev.provider.live` | Real Ollama/OpenAI-compatible/Gemini/Anthropic connectivity and streaming | NOT_RUN |
+
+## Next implementation order
+
+1. Complete production Secret lifecycle: tenant-bound Vault identity/token broker, ACL, audit, provisioning, rotation and revocation.
+2. Add or verify real Provider connection tests with strict SSRF policy and no secret leakage.
+3. Ensure provider/stage-route changes publish version events and invalidate only appropriate runtime caches; keep existing task snapshots immutable.
+4. Bind Agent role selection to actual task stages and persist stage/provider/model provenance for every inference.
+5. Reuse one exact-head shared acceptance suite for Provider CRUD, adapter unit tests and snapshot integration; do not rerun stable unrelated suites.
+
+## Operational rule
+
+A code file or test file on main is source presence only. Mark PASS only when a recorded run is bound to the exact source SHA and the relevant suite completed successfully. Local Maven/PostgreSQL/Vault/live-provider checks remain NOT_RUN until local evidence is committed.
