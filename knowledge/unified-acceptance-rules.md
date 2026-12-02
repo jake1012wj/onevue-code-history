@@ -173,3 +173,12 @@ Agent 不得：
 - New code validates the original workflow graph before substitution: exactly one placeholder globally, exactly at one LoadImage.inputs.image.
 - Two new regression tests cover the SaveImage field and LoadImage.mask field cases.
 - Exact-head CI `46814973342`: Python unit tests PASS, Python compile PASS, JSON Schema PASS. Local Python and real ComfyUI acceptance NOT_RUN.
+
+
+## 2026-12-02 correction — AI Studio missing-asset fixture exercises model preflight first
+
+- Frontend PR #312 exact HEAD `00937e7164b7fba4351555230e833460f3b95ab8` failed the attempted assertion expecting `AI_STUDIO_INPUT_ASSET_UNAVAILABLE`. Exact CI job `143233785437` observed HTTP 400 with `AI_STUDIO_MODEL_DEPENDENCY_NOT_READY`.
+- This is consistent with the existing main-branch assertion and shows the shared E2E environment's model/provider dependency preflight runs before the missing-asset-specific validation for this fixture. The earlier change to assert the dedicated asset code was incorrect and has been reverted.
+- Frontend PR #312 now asserts the exact observed `body.msgCode ?? body.message` value `AI_STUDIO_MODEL_DEPENDENCY_NOT_READY`, preserving HTTP 400, visible toast, and no-execution assertions.
+- Latest code HEAD `81f0899ffdf853729a3ab89fff76cac6bf7c2c50`; exact CI run `46815623373` in progress. Local Playwright NOT_RUN.
+- Do not count this test as proof of the dedicated `AI_STUDIO_INPUT_ASSET_UNAVAILABLE` branch. Add a separate test only when provider/model dependency is ready, so the asset check can be reached deterministically.
