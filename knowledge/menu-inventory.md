@@ -307,3 +307,7 @@ AI Assistant `/ai/assistant` remains separate from AI Studio and AI Dev and requ
   - Frontend #310 latest head `eb90e1f225d41b2a1874b0a7e51857b8e63e7a00`: old route/component/path map to unified Model Center; duplicate static menu removed; E2E updated.
   - Backend #1117 latest head `ceff85b2c9dd1fbb731178cc997c6529a49cb73f`: V249 hides old Ollama menu, preserves row/role grants, and renames asset label to `AI资产库`; FlywayMigrationIT asserts visible menu count and compatibility.
 - Both PRs remain Draft; repaired frontend workflow and local acceptance are pending. Treat this as IN_PROGRESS, not COMPLETE.
+
+
+## 14. AI Dev shared UI requirement
+The eight AI Dev menu pages share `knowledge/ai-dev-ui-acceptance.md`: all tables paginate (10/20/50/100 + total), every page content area scrolls vertically, and long details have bounded internal scroll.
