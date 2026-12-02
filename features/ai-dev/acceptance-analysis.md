@@ -2,7 +2,7 @@
 
 - feature_key: `ai-dev.acceptance.analysis-orchestration`
 - module: `ai-dev`
-- status: PARTIAL (immutable receipt/evaluator implementation exists; paired trusted execution and local acceptance gates remain)
+- status: PARTIAL (V248 evaluator/immutable receipt implemented; signed service-level PASS/FAIL and live trusted Runner dispatch remain)
 - menu_key / route / component: UNKNOWN; verify actual menu vs task workflow step
 - canonical history: `knowledge/ai-dev-acceptance-lifecycle.md`
 
@@ -24,9 +24,11 @@
 
 ## 当前实现与验收
 - Backend PR #1111 已合并并有本地证据记录：unit 1735/0，full IT exit 0。
-- Backend PR #1113 已有 evaluator/immutable receipt 实现；当前主线与最新授权修正、精确本地报告仍需按 canonical history 核验。
-- Backend PR #1116 负责把人工 executionSelectors 正确持久化；workflow 46798439621 SUCCESS，local acceptance NOT_RUN。
-- Runner 真实 Linux bubblewrap 注册 workspace dispatch 仍是独立未完成门禁。
+- Backend PR #1113 已合并 V248 evaluator/immutable receipt；主线验收摘要记录 exact HEAD `93fd6202` full unit 1736/0、full IT exit 0 PASS。
+- Backend PR #1116 持久化人工 `executionSelectors`；PR #1118 补充跨用例重复 selector、重复 case ID、超长 selector 边界测试，exact HEAD `1c4c0374` unit 1741/0、IT PASS，merge `172c8be2`。
+- Backend PR #1119 增加 receipt PostgreSQL 约束与 service lifecycle IT，当前 refreshed HEAD `19aadff3a6fb864dfbc4fdbfb4de1cd4a44488be`；backend-ci #7065 QUEUED，本地 Maven/JUnit/PostgreSQL NOT_RUN。其服务级 fixture 当前只覆盖无效签名的 fail-closed NOT_RUN，不覆盖 HMAC-valid PASS/FAIL。
+- Frontend PR #311 的 TEST_DESIGN 用例详情分页和 8 个 canonical AI Dev route scroll 断言已合并；exact HEAD `fea338fc` build/tsc + workbench E2E PASS，`e2e-react` PASS。ESLint 单独证据未在主线摘要列出，保持 NOT_VERIFIED。
+- 真实 Linux bubblewrap Runner 注册、workspace dispatch 和完整 signed evidence ingestion 仍是独立未完成门禁。
 
 ## 验收
 plan/design digest mismatch、未审核设计、selector 缺失/重复/跨 case、签名失效、grant/runtime/target SHA 不匹配、部分/全部 SKIPPED、测试失败、幂等重复、并发 receipt、租户隔离、不可变性和 PostgreSQL 迁移。
