@@ -225,3 +225,12 @@ Agent 不得：
 - Backend main 当前新 workflow run `46816529810`（HEAD `9354594452a573792f81aa8e0fe6f2225ac30143`，由验收文档提交触发）状态 PENDING，尚无 jobs。必须等待该主干 run 完成；Local PostgreSQL IT 和真实 Runner E2E 仍 NOT_RUN。
 - Frontend merge commit main push run `46816504830` QUEUED；PR exact-head run PASS 是代码验收证据，但主干 push run 仍需确认。
 - PR 合并状态与功能验收状态分开记录；本地未执行的验证保持 NOT_RUN。
+
+
+## 2026-12-02 — Backend PR #1120 PostgreSQL 集成测试最终结果
+
+- 原 PR workflow run `46814564857` 已完成：Unit tests PASS、Alert adapter security smoke PASS、PostgreSQL integration tests PASS。
+- PostgreSQL job 的 Flyway empty/upgrade、Ollama model lifecycle、Auth persistence/MFA concurrency、Tenant role isolation、PostgreSQL routing、Auth Redis session/limiter、AI Studio workflow persistence、model resource estimate、convergence/probe fencing、AI Dev snapshot lease/parent admission、AI Redis shared-state、File object staging/cleanup 等步骤均 SUCCESS。
+- 重要 SHA 边界：该 PR workflow 的 run HEAD 是 `f3b1255d8d2d14cb84ddda084b7824eff5df8a21`；PR 最终 head 为 `4c3b2c008af42b051ef58284187a4ce58f5de417`，二者不同。因此这是旧 exact-head CI 成功证据，不得冒充最终 PR head / merge commit 验收。
+- Backend merge commit `184082a12ed48e1d3e64693a320b101ace0b4494` 的 push workflow `46816321792` CANCELLED；当前 main SHA `9354594452a573792f81aa8e0fe6f2225ac30143` 的 workflow `46816529810` 仍 PENDING，无 jobs。主干验证仍待完成。
+- Local Maven/PostgreSQL 和真实 Linux Runner dispatch 仍 NOT_RUN。不得将 CI PostgreSQL IT PASS 扩大为真实 Runner 联调 PASS。
