@@ -270,3 +270,14 @@ Agent 不得：
 - PR #1121 exact HEAD `7ad0bb2066a09d9c369ae648aecabbade9af86cd`: Unit tests PASS; PostgreSQL job IN_PROGRESS; receipt-specific step pending.
 - PR #1122 exact HEAD `5fad8697909cbac70f8e0657fd94ed4c67ce0618`: ready-provider missing input-asset service test; run `46819223197` QUEUED.
 - Both remain Draft; local Maven/PostgreSQL NOT_RUN. No merge until exact-head CI and local acceptance gates pass.
+
+
+## 2026-12-02 — PR #1121 receipt PostgreSQL CI exact-head PASS
+
+- PR #1121 exact HEAD `7ad0bb2066a09d9c369ae648aecabbade9af86cd`, workflow run `46818618370`: SUCCESS across Unit tests, PostgreSQL integration and Alert adapter security smoke.
+- The newly added receipt-specific PostgreSQL step executed both test classes:
+  - `AcceptanceAnalysisReceiptPostgresIT`: 3 passed, 0 failures/errors/skips.
+  - `AcceptanceAnalysisReceiptServicePostgresIT`: 6 passed, 0 failures/errors/skips.
+- CI wiring gap is closed on this PR head. PR remains Draft because local Maven/PostgreSQL acceptance is NOT_RUN. Real Linux Runner-to-Backend dispatch E2E remains NOT_RUN; do not equate service-level PASS with dispatch E2E.
+- PR #1122 exact-head run `46819223197` remains QUEUED at this observation.
+- PR #1123 exact-head run `46819834709` remains QUEUED at this observation.
