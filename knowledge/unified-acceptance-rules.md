@@ -234,3 +234,14 @@ Agent 不得：
 - 重要 SHA 边界：该 PR workflow 的 run HEAD 是 `f3b1255d8d2d14cb84ddda084b7824eff5df8a21`；PR 最终 head 为 `4c3b2c008af42b051ef58284187a4ce58f5de417`，二者不同。因此这是旧 exact-head CI 成功证据，不得冒充最终 PR head / merge commit 验收。
 - Backend merge commit `184082a12ed48e1d3e64693a320b101ace0b4494` 的 push workflow `46816321792` CANCELLED；当前 main SHA `9354594452a573792f81aa8e0fe6f2225ac30143` 的 workflow `46816529810` 仍 PENDING，无 jobs。主干验证仍待完成。
 - Local Maven/PostgreSQL 和真实 Linux Runner dispatch 仍 NOT_RUN。不得将 CI PostgreSQL IT PASS 扩大为真实 Runner 联调 PASS。
+
+
+## 2026-12-02 — Frontend main post-merge rerun: AI Dev race acceptance
+
+- Frontend PR #312 is merged at main SHA `25f149102f499036f5c44096c3239f5298bfa1b3`. Main push workflow run `46816504830` is attempt 2 after retrying only the failed AI Dev job.
+- Main Typecheck/build PASS; main AI Studio/video E2E PASS. The AI Studio job completed image-editor round-trip, Wan scheduler/precision, video live-refresh recovery and RUNNING-state failed retry.
+- First attempt of main AI Dev job: navigation/configuration/MCP grant suite **21 passed, 2 skipped**. Proposal/request race suite **14 passed, 1 skipped, 1 failed**. The failure was `closing the proposal dialog invalidates a pending revocation transition`; the test timed out waiting for POST `/auth/session/login` during its login setup (source line 1190), before the revocation race assertions ran. This is currently classified as an E2E login/session setup failure, not a confirmed product defect.
+- Failed job `143239959774` was selectively rerun as job `143244143460`; attempt 2 is IN_PROGRESS. Do not mark main AI Dev E2E PASS until retry finishes. Do not skip or weaken the failing test.
+- Backend PR #1120 original CI run `46814564857` completed SUCCESS across unit, alert security smoke and PostgreSQL integration jobs, but its checked SHA was `f3b1255d8d2d14cb84ddda084b7824eff5df8a21`, not final PR head or merge SHA. Backend main run `46817591431` on SHA `cdd70b76b479f7baaa9253fc6cd134cf62542264` remains PENDING with no jobs; main acceptance is NOT_VERIFIED.
+- Ops main run `46817059144` PASS; existing 223/223 local evidence for Ops PR #79 remains reusable. Real ComfyUI consumption remains NOT_RUN.
+- Local Playwright/Maven/PostgreSQL and real Linux Runner dispatch remain NOT_RUN unless a separately recorded local evidence bundle is supplied.
