@@ -28,3 +28,7 @@
 
 ## 待核实
 菜单 ID/层级、路由/组件、岗位字段、重复编码策略、被引用岗位删除规则、分页/排序和权限码。
+
+## Route source reconciliation
+- Backend menu path: `/system/post`; component: `system/PostPage`; permission: `system:post:list`.
+- React route key `posts` maps to `PostPage`.
