@@ -131,3 +131,12 @@
 - 固定修复：多 Tab 页面使用可见性限定选择器（如 `.p-6:visible`），并在断言消息中附 route key；不要假设 DOM 第一个匹配项就是当前可见页。
 - 验收：逐个 canonical route 导航后，验证当前可见滚动容器高度大于 0 且 `overflow-y` 为 auto/scroll。
 - 出现：Frontend PR #311 scroll E2E，修复 commit `f7a5c055c9aa64fed2c2e0693792306f9d36e77a`。
+
+
+## 17. HMAC test fixture must match verifier domain separator bytes exactly
+
+- 现象：服务级签名报告看似字段和密钥均匹配，但 verifier 返回 empty，或测试源码无法编译。
+- 根因：测试 helper 自行复制 HMAC 规范时可能遗漏 `java.util.Map` import，或把 domain separator 的换行误写成两个字面字符 `\\n`。Verifier V2 使用 UTF-8 字节 `ONEVUE_AI_DEV_TEST_EXECUTION_RESULT_V2` 后接单个 LF (`0x0A`)，不是反斜杠和字母 n。
+- 固定修复：优先复用 verifier 暴露的 canonicalization/signing test helper；若 helper 不可见，逐字节对照 `DOMAIN`、排序后的 unsigned JSON、HmacSHA256 输入；测试 fixture 要编译并检查最终源码字节，避免二次转义。
+- 验收：focused compile + verifier unit + 服务级签名 PASS/FAIL PostgreSQL IT；仅 CI PASS 不替代本地 PostgreSQL 验收。
+- 出现：Backend PR #1119，错误 fixture HEAD `0473d83bd29da6c3f9697e9121e0b117481b727a`，修复提交 `d87c7e3f4ea3776c3466715d8415e569674bbb2f`，等待验收。
