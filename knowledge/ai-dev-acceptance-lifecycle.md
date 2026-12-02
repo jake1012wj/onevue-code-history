@@ -66,3 +66,29 @@ Use `feature_key + suite_key`, not PR number or conversation, as the history ide
 - `FULL`: data model, API/authz, concurrency, migrations, shared runtime, or cross-layer behavior changes, or unresolved FAIL exists.
 
 Retain every distinct FAIL and root-cause resolution. Do not rerun a stable PASS suite without an identified dependency change or explicit exact-SHA acceptance requirement. After second same failure, escalate root-cause analysis instead of retrying unchanged commands.
+
+
+### V247 migration compatibility — evidence-based correction (2026-12-02)
+
+Earlier note described the migration risk too strongly. Inspection of V223/V225 and the mainline `TaskTestDesignService` confirms:
+- V223 initially allowed only `REQUIREMENT_ANALYSIS`; V225 added `TEST_DESIGN`.
+- The pre-V247 application writer inserts new TEST_DESIGN rows with status `PENDING_REVIEW`.
+- The ACCEPTED/REJECTED update path is the human review lifecycle introduced by PR #1106 itself.
+- The V247 CHECK explicitly exempts all non-TEST_DESIGN rows, including historical REQUIREMENT_ANALYSIS ACCEPTED/REJECTED rows.
+
+Therefore, under the normal pre-#1106 application write path, existing TEST_DESIGN rows should be PENDING_REVIEW and satisfy the new constraint. This is not a confirmed migration failure. Residual risk is limited to out-of-band/manual writes or other historical writers not found in the inspected mainline source. A representative legacy DB Flyway run is still required before claiming migration acceptance; no DB query was run in this session.
+
+
+## 5. Explicit criterion-to-test-case mapping (PR #1108)
+
+**Feature key:** `ai-dev.acceptance.requirement-testcase-mapping`
+
+- Repository: `jake1012wj/onevue-webflux`
+- PR: #1108, Draft, open.
+- Branch: `feat/ai-dev-explicit-acceptance-requirement-mapping`
+- Exact HEAD: `a128f8777bf3809383090130d39cdf28e0b0bfe4`
+- Base: `a5272bdcec97b0b06b99f55d2aac22375197e2f6`; compare 8 ahead / 0 behind; 4 files.
+- Change: TEST_DESIGN output must include `requirementKeys` per test case. Parser validates every key against the exact persisted plan catalog, verifies key's step is in that case's `planStepIds`, rejects duplicates/foreign keys, and requires every criterion to be linked. Resolver returns exact testCaseIds per requirement.
+- Legacy behavior: previously accepted designs with only planStepIds return `LEGACY_MAPPING_UNAVAILABLE`, not complete criterion-level coverage.
+- CI for exact HEAD: run `46777961952` queued at last poll; check runs queued. Local focused JUnit/full Maven NOT_RUN.
+- This only establishes design traceability. Existing trusted Runner report stores task-level status/testsRun but no per-test-case outcomes; criterion-level execution PASS remains impossible until signed Runner protocol carries case-level results.
