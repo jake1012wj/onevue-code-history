@@ -180,3 +180,8 @@ The canonical AI navigation now has a detailed contract per page (menu metadata 
 | `/ai-dev/delivery` | `ai-dev.code-delivery` | `features/ai-dev/code-delivery.md` |
 
 AI menu contract status: all 16 canonical AI page routes now have individual feature contracts. AI Assistant `/ai/assistant` is a separate conversational assistant page and still needs its own detailed contract. Root/group nodes are navigation containers, not duplicate page capabilities.
+
+
+## 12. AI Assistant page contract
+- `/ai/assistant` → `ai/AiAssistantPage` → `ai-assistant.chat` → `features/ai-assistant/chat.md`.
+- AI Assistant is a separate conversational page; AI Studio is the media/model creation area, and AI Dev is the independent Java development workbench.
