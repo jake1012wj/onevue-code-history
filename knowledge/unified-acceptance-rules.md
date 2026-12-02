@@ -370,3 +370,13 @@ Agent 不得：
 - Frontend #313 exact HEAD `fdc1e0ebe4f6c04aaf751cef0782eed766921955`: run `46825441938` all three jobs PASS (Typecheck/build, AI Dev isolation E2E, AI Studio/video E2E). Local acceptance NOT_RUN.
 - Backend #1125 exact HEAD `fa681914a372c439770875860c276b27778424c3`, run `46825918001` PENDING. Both backend PRs remain Draft.
 - Overall Agent Profile orchestration remains IN_PROGRESS, not PASS; local Maven/PostgreSQL NOT_RUN.
+
+
+### 2026-12-02 — Mainline integration and follow-up acceptance
+
+- Backend main now points to `0beaadb2e69e02d1be277a216aa12cfe23293157`. Commit `44cb295be918ad3c0bd184b7470ebaf651bd8ba8` adds the Agent Profile role orchestration and V250; `0beaadb2...` updates a PostgreSQL test constructor cast.
+- PR #1125/#1126 metadata both CLOSED / merged=false, despite main merge commit `44cb295...` having #1126 head `30f0f4a6...` as its second parent. Record actual source presence separately from PR metadata.
+- Mainline workflow run `46827243855` for exact HEAD `0beaadb2...` PENDING/no jobs exposed; local Maven/PostgreSQL NOT_RUN.
+- PR #1127 test-only Flyway assertion: exact HEAD `1928d682dfe766bf568d8cb0543b5f15090b7416`, run `46827376026` QUEUED; mergeable=true, Draft.
+- Frontend PR #313 exact HEAD `fdc1e0ebe4f6c04aaf751cef0782eed766921955`, run `46825441938` all three jobs SUCCESS; local frontend acceptance NOT_RUN, Draft.
+- AI Studio V249 migration is already present on backend main; do not reuse V249. The analyst role uses V250.
