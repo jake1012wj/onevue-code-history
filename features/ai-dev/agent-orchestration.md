@@ -171,3 +171,12 @@ Backend PR #1125: https://github.com/jake1012wj/onevue-webflux/pull/1125
 - Critical correction: backend main already owns Flyway V249 for AI Studio navigation. PR #1126's first draft also used V249; this duplicate was removed before acceptance. Requirements Analyst migration is now V250, and FlywayMigrationIT asserts the V250 check constraint includes REQUIREMENTS_ANALYST. Current PR tree contains one V249 (AI Studio) and one V250 (Agent role).
 - Frontend PR #313 exact HEAD `fdc1e0ebe4f6c04aaf751cef0782eed766921955`, run `46825441938`: Typecheck/build SUCCESS, authenticated AI Dev isolation E2E SUCCESS, authenticated AI Studio/video E2E SUCCESS; GitHub mergeable=true; Draft pending backend contract acceptance.
 - Local backend Maven/PostgreSQL and local frontend acceptance NOT_RUN. No merge authorized until exact-head backend gates and required local evidence pass.
+
+
+## 2026-12-02 — Mainline source now includes role orchestration
+
+- Backend main merge commit `44cb295be918ad3c0bd184b7470ebaf651bd8ba8` (message `merge: add requirements analyst role (#1126)`) has parents `03d2e537...` and `30f0f4a6...`; it contains frozen PLANNER/DEVELOPER/REVIEWER/TESTER bindings plus REQUIREMENTS_ANALYST and migration V250.
+- Follow-up main commit `0beaadb2e69e02d1be277a216aa12cfe23293157` adjusts the TestDesign Postgres IT constructor cast. Current backend main SHA at this check: `0beaadb2e69e02d1be277a216aa12cfe23293157`.
+- Important GitHub metadata discrepancy: PR #1125 and #1126 both report CLOSED / merged=false even though main has a merge commit whose second parent is #1126 head. Treat source as present in main, but do not rewrite the PR metadata as merged.
+- Main exact-head workflow run `46827243855` for `0beaadb2...` is PENDING with no jobs exposed. Local Maven/PostgreSQL NOT_RUN. Overall role orchestration is IN_PROGRESS pending mainline CI + local acceptance.
+- Follow-up test-only PR #1127 adds an explicit Flyway assertion that `ck_ai_dev_agent_profile_role_code` includes REQUIREMENTS_ANALYST. Exact HEAD `1928d682dfe766bf568d8cb0543b5f15090b7416`, run `46827376026` QUEUED, Draft.
