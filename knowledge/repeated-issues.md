@@ -202,3 +202,38 @@
 
 - Observation (Frontend main push run `46816504830`, job `143239959774`, HEAD `25f149102f499036f5c44096c3239f5298bfa1b3`): AI Dev navigation suite completed 21 passed / 2 skipped. Proposal/request race suite reported 14 passed / 1 skipped / 1 failed; the failed case `closing the proposal dialog invalidates a pending revocation transition` timed out waiting for `POST /auth/session/login` at test setup before reaching its business assertions. The immediately following test cases proceeded, so this is currently an intermittent login/preflight failure, not yet a reproduced proposal-state regression.
 - Rule: inspect response/request/console/network evidence before changing product code; rerun only the failed job after the containing workflow completes. Do not classify the suite as PASS based on the other 14 tests. If the retry reproduces, isolate shared auth setup, session/rate limiting and fixture teardown; prefer one shared authenticated context or explicit per-test diagnostics only if compatible with test isolation.
+
+## 23. AntD 下拉项在视口外导致 click 超时
+
+- 现象：locator 已解析到选项，仍报 `element is outside of the viewport`。
+- 根因：720p 验收视口中 AntD Select 下拉超出可点击区域。
+- 固定修复：选项用 `evaluate((el) => (el as HTMLElement).click())`；必要时提前滚动/键盘选择。详见 `knowledge/e2e-acceptance-failure-catalog.md#a3`。
+- 出现：Frontend #330/#331/#333/#335。
+
+## 24. describe 提前闭合导致 beforeEach 未执行
+
+- 现象：页面 `about:blank#/...`、body 为空、登录未发生。
+- 根因：新增 test 落在 describe 外（文件中间多一个 `})`）。
+- 固定修复：`npx playwright test --list <spec>` 校验数量/层级；确保文件末尾只关闭一次 describe。详见 catalog B1。
+- 出现：Frontend #328。
+
+## 25. page.route 嵌套括号不平衡导致 No tests found
+
+- 现象：`SyntaxError: Unexpected token` / `'}' expected` / `No tests found`。
+- 根因：`route.fulfill({...})`、三元表达式、箭头函数闭合数量错误。
+- 固定修复：先用 TypeScript parser 检查 `parseDiagnostics`，再 `--list`；不要直接跑 E2E。详见 catalog B2。
+- 出现：Frontend #335。
+
+## 26. 表格 ID 截断与隐藏 modal 的 strict violation
+
+- 现象：`getByText(fullId)` 不可见；`ant-modal-close` 命中 2–3 个。
+- 根因：列省略号、AntD 关闭后 DOM 保留、固定列克隆。
+- 固定修复：用 row/workflowId 定位；关闭按钮用 `.ant-modal-close:visible`；状态标签用 `.first()`。详见 catalog A5/A6。
+- 出现：Frontend #332/#335/#337。
+
+## 27. AI Dev 要求分析 provider 不可达
+
+- 现象：analyze 返回 409→503；日志为 `No enabled model provider` 或 `provider endpoint is unavailable`。
+- 根因：租户未配置 provider；Ollama 仅监听 IPv6，容器 HTTP 路径不可达。
+- 固定修复：配置 OLLAMA provider 并重启；验收前做容器内 HTTP 探测，不能只看宿主 curl。详见 catalog C1/C2。
+- 出现：Frontend #331。

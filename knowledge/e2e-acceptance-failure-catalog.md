@@ -1,0 +1,151 @@
+# E2E 验收失败与根因目录（2026-12-03）
+
+> 用途：同一功能复验时先查本目录，按“现象 → 根因 → 固定修复 → 验证”直接匹配，避免反复从零排查。
+> 范围：React/Playwright E2E、Runner manifest、AI Dev/AI Studio 前置数据。
+> 记录原则：只记录已实际观察到的失败；未复验通过的事项标 `NOT_RUN` / `NOT_VERIFIED`。
+
+## A. Playwright 选择器与 AntD 语义
+
+### A1. 两字中文按钮实际可访问名带空格
+
+- 现象：`getByRole('button', { name: '编辑' })` 超时；DOM 文本是 `编 辑`、`确 定`、`收 藏`、`刷 新`。
+- 根因：AntD 对两个中文字符的按钮自动插入空格。
+- 固定修复：使用 `/^编\s*辑$/`、`/确\s*定/`、`/收\s*藏/`；不要用无空格 exact 文本。
+- 证据：Frontend #322、#329、#335 验收日志。
+- 状态：已修复；后续新按钮默认按正则验收。
+
+### A2. AntD v6 Select 的已选项 class 变化
+
+- 现象：`.ant-select-selection-item` 找不到，页面实际显示已选模型。
+- 根因：AntD 6 使用 `.ant-select-content`，不是旧版 `.ant-select-selection-item`。
+- 固定修复：定位 `.ai-model-picker .ant-select-content` 或使用 `[title]`；下拉项用 `.ant-select-item-option-content`。
+- 证据：Frontend #323。
+- 状态：已修复。
+
+### A3. 下拉项“元素在视口外”导致 click 超时
+
+- 现象：locator 已解析到 `.ant-select-item-option`，但 `element is outside of the viewport`。
+- 根因：AntD 下拉浮层在 720p 视口中超出可点击区域，Playwright 自动滚动仍无法命中。
+- 固定修复：对选项使用 `evaluate((el) => (el as HTMLElement).click())`；或键盘选择；不要反复 `.click()`。
+- 证据：Frontend #330、#331、#333/#335 的工作台项目/会话选择。
+- 状态：测试侧已修复；产品布局仍建议后续优化下拉定位。
+
+### A4. strict mode violation：同一文本命中多个元素
+
+- 现象：`getByText('收藏执行')` / `FAIL` / `PASS` / `tests.test_requirement` 命中 2–4 个元素。
+- 根因：筛选器已选值、下拉选项、表格固定列克隆、验收明细同时渲染同一文本。
+- 固定修复：限定 row/dialog 范围；对状态标签用 `.first()`；筛选下拉用 `.ant-select-item-option-content`，不要全局文本。
+- 证据：Frontend #329、#335、#337。
+- 状态：已修复；属于高频问题。
+
+### A5. 表格 ID 截断导致 exact 文本失败
+
+- 现象：`getByText(execution.id)` 不可见；单元格显示 `exec-lin…`。
+- 根因：列宽省略号截断 DOM 文本。
+- 固定修复：用 workflowId/row 过滤，或断言 `row` 可见；必要时读 `title` 属性。
+- 证据：Frontend #332、#337。
+- 状态：已修复。
+
+### A6. 隐藏弹窗仍留在 DOM，`ant-modal-close` 多匹配
+
+- 现象：`locator('.ant-modal-close')` strict violation，命中 2–3 个；点击被遮罩/旧弹窗阻塞。
+- 根因：AntD Modal 关闭后 DOM 保留；测试连续打开快照、计划、测试设计弹窗。
+- 固定修复：`.ant-modal-close:visible` 或 `.ant-modal-wrap:visible .ant-modal-close`；关闭后等待目标弹窗出现。
+- 证据：Frontend #335（`任务运行配置快照`、`AI 任务计划预览`、测试设计）。
+- 状态：测试侧已修复；#335 仍有状态刷新问题未验收。
+
+## B. 测试结构与 React 生命周期
+
+### B1. test 被放在 describe 外，beforeEach 未执行
+
+- 现象：页面 `about:blank#/aiDevAgents`，body 为空，随后 `getByTitle('收藏执行')` 超时；无登录请求。
+- 根因：文件中 describe 被提前 `})` 关闭，新增 test 落在顶层；beforeEach 不执行。
+- 固定修复：新增 test 前检查 `npx playwright test --list <spec>` 的 describe 归属；确保只保留一个文件末尾 `})`。
+- 证据：Frontend #328 首次运行。
+- 状态：已修复；**新增 test 必须先 `--list` 验证数量与层级**。
+
+### B2. page.route 回调少一个 `}` / `)`
+
+- 现象：`SyntaxError: Unexpected token (287:0)`、`'}' expected`、`No tests found`。
+- 根因：嵌套 `page.route(..., async route => { return condition ? route.fulfill({...}) : ... })` 闭合数量错误；或 ternary 对象工厂多/少括号。
+- 固定修复：用 TypeScript parser 先验：
+  `node -e "const fs=require('fs'),ts=require('typescript');const f=ts.createSourceFile('x',fs.readFileSync('spec','utf8'),99,true);console.log(f.parseDiagnostics)"`
+  然后 `npx playwright test --list <spec>`。
+- 证据：Frontend #335 复验多次。
+- 状态：已修复。
+
+### B3. 规划成功弹窗未关闭，后续按钮被遮挡
+
+- 现象：点击“测试设计”超时，页面快照显示“AI 任务计划预览”仍打开。
+- 根因：生成计划成功后 product 打开 preview modal，测试未关闭就操作表格行。
+- 固定修复：断言预览内容后关闭可见 modal，再继续。
+- 证据：Frontend #335。
+- 状态：测试侧已加关闭；状态刷新仍未通过。
+
+### B4. 规划后任务行状态未刷新为“待执行”
+
+- 现象：`toContainText('待执行')` 实际 `待规划`；计划 modal 已显示计划 JSON。
+- 根因：plan 成功后 `refreshTasks()` 返回旧状态并覆盖本地状态；仅靠刷新 GET 不能反映 mocked plan 结果。
+- 固定修复（建议）：plan 成功后使用返回的 `planned` task 做本地 upsert，且在 refresh 完成后再合并，避免旧响应覆盖。
+- 证据：Frontend #333/#335 多轮复验。
+- 状态：`NOT_VERIFIED`；#335 仍 open。
+
+## C. AI Dev 前置环境与接口
+
+### C1. 要求分析 409：无启用模型供应商
+
+- 现象：`/requirements/analyze` 返回 409，服务日志 `No enabled model provider configured for route ollama`。
+- 根因：租户未配置 provider，或 provider 缓存/配置未生效。
+- 固定修复：为验收租户配置 `OLLAMA` provider（`/api/chat`），重启 ai-dev 使配置缓存失效。
+- 证据：Frontend #331 复验。
+- 状态：配置后转为 C2。
+
+### C2. 要求分析 503：provider endpoint unavailable
+
+- 现象：`503 Model provider endpoint is unavailable`；宿主 `curl 127.0.0.1:11434` 正常。
+- 根因：容器到宿主 Ollama 的 HTTP 路径不可达（Ollama 仅监听 IPv6 `*:11434`；`host.docker.internal` 解析/路由不稳定）。
+- 固定修复：优先让 Ollama 监听 `0.0.0.0:11434`，或增加容器可达的 IPv4 端口转发；验收前先做容器内 HTTP 探测，不能只看宿主 curl。
+- 证据：Frontend #331；容器内 TCP 可连但 HTTP 仍失败。
+- 状态：`NOT_VERIFIED`；#331 open。
+
+### C3. 任务快照 agentProfiles 非法/重复
+
+- 现象：`500 Task runtime configuration snapshot is invalid: Agent profile snapshot entry is invalid or has duplicate roles`。
+- 根因：历史 E2E 留下的 `e2e-developer-*` profile 的 `model_route` 为空；并非真正重复，校验消息是聚合的。
+- 固定修复：清理租户测试 profile；或 snapshot 生成时排除非法 route 并保留可诊断原因。
+- 证据：Backend 验收环境，Frontend #331 首次分析。
+- 状态：测试数据已清理；产品错误信息仍建议拆分。
+
+### C4. 阶段路由缺失 409
+
+- 现象：`Task runtime snapshot has no enabled route for stage REQUIREMENT_ANALYSIS`。
+- 根因：任务创建时快照没有 stage route；事后补路由不影响旧任务快照。
+- 固定修复：在创建任务前配置 `REQUIREMENT_ANALYSIS` / `PLAN_DESIGN` 路由；旧任务需新建。
+- 证据：Frontend #331。
+- 状态：已配置；被 C2 阻断。
+
+## D. Runner / 证据
+
+### D1. manifest 分支名与本地分支不一致
+
+- 现象：Runner `NOT_RUN`，`preflight_error=current branch does not match manifest`。
+- 根因：只把远端分支 push 成带后缀名，本地仍是无后缀分支。
+- 固定修复：`git checkout -B <manifest.branch> <exact-sha>` 后再跑；manifest 用 40 位 SHA。
+- 证据：Frontend #322 首跑。
+- 状态：已修复。
+
+### D2. 非管理员验收凭据缺失导致 SKIPPED
+
+- 现象：`ai-studio-e2e` 返回 `ok=true` 但 `skipped=["missing env: E2E_NON_ADMIN_USERNAME,..."]`。
+- 根因：workflow 将缺凭据视为 SKIPPED，不能当 PASS。
+- 固定修复：运行前显式提供专用非管理员凭据；Runner/报告必须把 skipped 标为 NOT_RUN，不得计 PASS。
+- 证据：Ops #101 首跑。
+- 状态：已修复；后续必须区分 SKIPPED 与 PASS。
+
+## E. 复验建议顺序
+
+1. `node`/TS parser 检查 spec 语法。
+2. `npx playwright test --list <spec>` 确认 test 数量与 describe。
+3. 只跑失败用例，确认选择器/DOM，再跑完整 spec。
+4. 产品/接口阻塞先查后端日志的 cause，不要用修改测试掩盖 4xx/5xx。
+5. 任何 PASS 必须绑定精确 40 位 HEAD + 实际命令 + 证据目录；不同 SHA 只能标历史证据。
