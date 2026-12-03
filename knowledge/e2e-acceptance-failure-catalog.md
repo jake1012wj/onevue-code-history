@@ -90,6 +90,16 @@
 - 证据：Frontend #333/#335 多轮复验；#335 head `4e228df9` 仍在关闭计划弹窗后被后续 refresh 覆盖回 CREATED，`测试设计` 按钮随之消失。
 - 状态：`NOT_VERIFIED`；#335 仍 open。修复方向：计划成功后以返回 task 做权威 upsert，并让 refresh 结果与本地版本/status 合并，禁止旧响应回退状态。
 
+### B5. 多次本地 LLM 推理共用短测试超时
+
+- 现象：需求分析/计划 E2E 在模型推理阶段可能出现 Playwright 等待超时；同一条长流程连续执行两次需求分析和一次计划生成。
+- 已确认的测试配置风险：Frontend #331 原测试总时限为 120 秒；模型接口使用默认 `page.waitForResponse` 等待时间（30 秒）。这不足以稳定覆盖慢速本地模型推理，但仅凭配置不能断言它就是某次超时的唯一根因。
+- 已有环境根因记录：优先检查本目录 C1-C4。特别是 C2：容器到宿主 Ollama 的 HTTP 路径不可达；宿主机 curl 成功不能证明容器内请求可用。503 / provider endpoint unavailable 是环境链路故障，不应通过单纯增加 Playwright timeout 掩盖。
+- 固定修复：模型推理请求单独使用 180 秒 response timeout；包含三次模型推理的完整流程使用 480 秒 test timeout；HTTP 非 2xx 时输出阶段名、状态码和响应体；等待超时时输出阶段名并指向 C1-C4。普通登录、CRUD 和审核请求继续使用默认超时。
+- 验收前置：从 AI Dev 容器内部对配置的 Provider endpoint 做 HTTP 探测；分别确认连接、响应状态和模型可用。若收到 503，先修复容器网络/Provider 配置，不要继续盲目重跑。
+- 证据：Frontend #331 原始 E2E spec；代码修复提交 `eb2200435ea9d022849c4abbf398e533a134da02`。
+- 状态：代码修复已提交；Playwright 复验 `NOT_RUN`。当前 GitHub CI #47058190843 的 E2E jobs 是 `SKIPPED`，该 run 本身没有执行 E2E，因此不能把它记作 E2E timeout 或 PASS。
+
 ## C. AI Dev 前置环境与接口
 
 ### C1. 要求分析 409：无启用模型供应商
