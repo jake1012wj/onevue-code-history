@@ -87,8 +87,8 @@
 - 现象：`toContainText('待执行')` 实际 `待规划`；计划 modal 已显示计划 JSON。
 - 根因：plan 成功后 `refreshTasks()` 返回旧状态并覆盖本地状态；仅靠刷新 GET 不能反映 mocked plan 结果。
 - 固定修复（建议）：plan 成功后使用返回的 `planned` task 做本地 upsert，且在 refresh 完成后再合并，避免旧响应覆盖。
-- 证据：Frontend #333/#335 多轮复验。
-- 状态：`NOT_VERIFIED`；#335 仍 open。
+- 证据：Frontend #333/#335 多轮复验；#335 head `4e228df9` 仍在关闭计划弹窗后被后续 refresh 覆盖回 CREATED，`测试设计` 按钮随之消失。
+- 状态：`NOT_VERIFIED`；#335 仍 open。修复方向：计划成功后以返回 task 做权威 upsert，并让 refresh 结果与本地版本/status 合并，禁止旧响应回退状态。
 
 ## C. AI Dev 前置环境与接口
 
