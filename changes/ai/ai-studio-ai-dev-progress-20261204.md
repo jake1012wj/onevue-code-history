@@ -200,3 +200,27 @@
 3. 对 Frontend #372 失败 Job 再次读取步骤摘要，确认返回空数组；当前没有可用构建步骤证据。
 4. 刷新 AI Studio / AI Dev 六项关键 Issue，确认均保持 OPEN，验收边界未改变。
 5. 以上均为 GitHub 元数据与源码/流程状态复核；未执行本地 Maven、PostgreSQL、ComfyUI、浏览器或前端构建，相关项目保持 NOT RUN。
+
+
+## 最新精确提交验收复核（2026-12-05 00:xx +0800）
+
+### Frontend AI Dev PR #372 — exact HEAD Runner 复核
+
+- PR #372 当前 HEAD：`a08e72a4b4bd65f27d7c663446e17291075945ca`。
+- exact-HEAD Run #2698（`47371018847`）已完成，结论 FAILURE。
+- Typecheck/build Job `145173632538`：创建后约 2 秒结束，GitHub Jobs API 显示 `steps=[]`、`runner_id=0`、`runner_name=""`；该 Job 使用 `ubuntu-latest`。没有 TypeScript、ESLint 或 Vite 实际执行证据。
+- AI Studio/video E2E 与 AI Dev isolation E2E 均 SKIPPED，因 build 前置 Job 失败；不得记为 E2E FAIL，也不得记为 PASS。
+- 当前分类：CI Runner/Job 初始化或调度异常（根因未明）；源码构建、组件测试、认证 E2E 均 NOT_RUN。PR #372 保持 Draft。
+- Workflow 配置复核：build Job 使用 GitHub-hosted `ubuntu-latest`；两个 E2E Job 使用自托管标签 `self-hosted, macOS, ARM64, onevue-mac`。证据不足以归因于业务源码或确认具体平台根因。
+
+### Backend PostgreSQL PR #1347 / #1348 — exact HEAD 调度状态
+
+- PR #1347 HEAD `87ea9b73ee7743b8f3e5f061b000606088ece854`，Run #8322（`47369758318`）：Unit、Alert adapter security smoke、PostgreSQL integration 三个 Job 均 QUEUED，runner_id=0，尚未分配 Runner。
+- PR #1348 HEAD `a8215a2326138f6ba061410c5847a92710ee353c`，Run #8323（`47370340899`）：Unit、Alert adapter security smoke、PostgreSQL integration 三个 Job 均 QUEUED，runner_id=0，尚未分配 Runner。
+- 两个 PR 的隔离 harness 分别 8/8、9/9 PASS；仓库 exact-HEAD unittest、真实 XML 报告、Maven 编译、PostgreSQL IT 和生产依赖树仍 NOT_RUN。排队状态不是测试通过。
+
+### 本轮验收结论
+
+- 前端 #372 最新 HEAD 再次出现无步骤、无 Runner ID 的快速失败；后端 #1347/#1348 仍停留在 Runner 分配前。
+- 优先恢复可执行验收环境：本地 exact-SHA TypeScript/ESLint/Build/Playwright 与 Maven/PostgreSQL 验收；远程 Actions 仅作辅助证据。
+- AI Studio #1192（七菜单目标部署 HTTP 回归）与 #982（OneVue 租户 staging、I2I/Inpaint workflow 消费）仍分别 OPEN；AI Dev #975/#1193 的可信 Runner/Worker v2 仍分别 OPEN。两条产品线继续独立推进。
