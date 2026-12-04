@@ -353,3 +353,6 @@
 - Backend CI #7990 (`47267009343`) 当前 jobs API 已返回三个 job，但三者均 queued，`steps=null`。这表示 run 已创建且 job 已入队，不能误报为“没有 job”；可能受同一 ref 的 concurrency 队列或 self-hosted Runner 可用性影响，现有信息尚不能区分。继续检查 Runner 在线状态/前序同 ref run 释放情况，不重复创建无效 rerun。
 - Frontend #2604 无 artifacts；Backend #7990 尚未产生 artifacts（job queued）。上述状态均不构成任何代码测试 PASS 或 FAIL。
 - 当前处理：保持 Frontend #361 / Backend #1282 Draft；本执行环境没有项目本地 checkout，TypeScript、ESLint、Vite、Playwright、Maven 与数据库角色菜单验收均 `NOT_RUN`。只在精确 SHA 对应的命令/报告可见后更新 PASS。
+
+- Frontend latest docs-only head `36fc2afc5043b9c354a509f78b73fc0fac0a4730` triggered CI #2606 (`47268373637`): Typecheck/build job `144824576907` again completed failure with `steps=null` and `logs_url=null`; authenticated AI Studio/video and AI Dev E2E jobs skipped; artifacts empty. This is a third recent recurrence on the consolidated PR path (#2602/#2604/#2606), still without source-level diagnostics or proof any build/test command executed.
+- Since #2606 is docs-head and #2604 is the latest source-code-head run, neither establishes the source implementation as failed or passed. Stop creating repetitive workflow reruns until GitHub-hosted runner initialization/log retrieval is diagnosed; local checks remain `NOT_RUN`.
