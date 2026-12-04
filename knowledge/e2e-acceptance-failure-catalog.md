@@ -223,3 +223,6 @@
 - Backend V269 Flyway PostgreSQL、菜单角色树、权限映射与 Maven 验收 NOT_RUN；不能因 migration 文件已提交而标记通过。
 - 重要边界：ComfyUI 当前页仅展示部署配置来源的状态/GPU/模型资源，服务地址和凭据尚无 UI 写 API；创作工作流与生成资产仍属 AI Studio。
 - 复验：先在 V268 PostgreSQL 基线应用 V269，再运行 `doc/sql/ai-configuration-menu-v269-verification.sql`；验证角色菜单树和权限隔离；前端执行 `npx playwright test --list e2e/ai-configuration-menu.spec.ts` 后运行完整 spec，最后 TypeScript/ESLint/Vite build。
+
+
+- Latest docs-only PR #361 head `a83fe44a62dbbf521103d9d85f37b31130bb2a6f` also triggered frontend-ci #2576 (`47263820433`): Build Job steps=null, Logs BlobNotFound, no artifacts, authenticated E2E skipped. It repeats the pre-step observability failure and does not establish a source-level failure or PASS.
