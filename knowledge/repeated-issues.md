@@ -237,3 +237,12 @@
 - 根因：租户未配置 provider；Ollama 仅监听 IPv6，容器 HTTP 路径不可达。
 - 固定修复：配置 OLLAMA provider 并重启；验收前做容器内 HTTP 探测，不能只看宿主 curl。详见 catalog C1/C2。
 - 出现：Frontend #331。
+
+
+## 28. AI Dev model request inherits 15-second generic Axios timeout
+
+- 现象：需求分析/计划生成等本地模型请求在 Playwright 等待 180 秒前，浏览器端请求可能已被 Axios 主动终止，用户界面表现为模型请求卡住或提前失败。
+- 根因：`src/api/http.ts` 全局 Axios timeout 为 15,000ms；模型推理 API 未设置单独 timeout。Playwright 的 `waitForResponse` 时限不会覆盖 Axios 客户端超时。
+- 固定修复：只给模型推理端点设置独立 timeout（当前 180,000ms），普通 CRUD 保留 15,000ms；E2E 等待略长于客户端 timeout（当前 185,000ms），并记录 request 发出与 requestfailed。
+- 验收：typecheck、lint、build、Playwright --list；AI Dev 容器内部 Provider HTTP 探测；完整真实模型推理 E2E。仅代码修复不能标记 PASS。
+- 首次发现：Frontend #354 遗留缺陷，2026-12-04 在继任 PR #357 修复。
