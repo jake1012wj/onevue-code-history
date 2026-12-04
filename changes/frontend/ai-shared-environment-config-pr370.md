@@ -55,3 +55,13 @@
 - AI Dev isolation E2E Job `145100476662` 与 AI Studio/video E2E Job `145100477338` 均 SKIPPED。
 - 当前归类为 CI job 初始化 / 日志可观测性阻塞；不能证明 TypeScript、ESLint、Vite 或 Playwright 执行，也不能作为源代码失败诊断。
 - 本地 TypeScript、ESLint、Vite Build、Playwright 均 NOT_RUN；PR 保持 Draft。
+
+
+## 统一模型环境来源命名校正
+
+- 复核 `GET /ai/v1/models` 的后端实现后，确认其 Controller 位于 `onevue-ai-chat`，不是 AI Studio 专属服务。
+- 前端运行环境卡片和 E2E 文案已从“AI Studio 服务端”校正为“统一模型服务端”，避免误导配置来源。
+- 代码提交：`86f92735bdaac29239a27c3f9795dbe94d2ec333`、`e87bf19aa751c4d9e617e5d4fd1e19bcbb823f10`、验收文档提交 `3bf6a65641d1656fdbc6aa36c65c7db365234516`。
+- 最新 PR #370 HEAD：`3bf6a65641d1656fdbc6aa36c65c7db365234516`；该 exact HEAD 尚无可见 workflow run。
+- 前一 HEAD `117c64ca4a051dbd3befebb216e0af4a006ccaec` 的 CI #2664 仍是无步骤初始化失败（steps=[]、BlobNotFound），不能作为最新 HEAD 的测试结果。
+- 本地 TypeScript / ESLint / Vite / Playwright 仍 NOT_RUN；PR 保持 Draft。
