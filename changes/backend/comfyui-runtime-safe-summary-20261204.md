@@ -78,3 +78,13 @@ ComfyUI 版本化运行配置已有只读管理 API。版本详情会返回 endp
 - 测试只读，不修改 V270 不可变版本/实例数据或全局活动指针。
 - 提交：`1297c2b18d68ad0aa5a3a7fd1528f977f974d625`。
 - 测试尚未执行，PostgreSQL/R2DBC 仍为 NOT_RUN；必须等待最新 HEAD 的 PostgreSQL integration job 提供执行证据。
+
+
+## PostgreSQL 集成测试接入修复（2026-12-04）
+
+- 根 POM 默认 Surefire 排除 `*IT.java` 和 `integration` 组；PostgreSQL 集成 workflow 使用显式 `-Dtest` 列表覆盖默认排除。
+- 审查发现新增 `ComfyUiRuntimeConfigurationRepositoryIT` 未加入 workflow 显式测试列表，存在“测试文件已提交但 CI 永不执行”的验收缺口。
+- 已在 `.github/workflows/backend-ci.yml` 新增独立 `ComfyUI runtime summary PostgreSQL IT` 步骤，显式运行该测试类，并清空 Surefire integration 排除组。
+- 修复提交：`bd436952852d8c82e69ea623df87cec15fbc6b06`。
+- 旧 Run #8294（`47358352174`）最终状态为 cancelled、Jobs 为空，head 仍是前一提交 `f141c8dab271dddf9fdd915ba9d82cb6589b967d`。
+- 最新 workflow 修改 exact-HEAD CI 尚待触发和执行；测试仍 NOT_RUN，不能标记 PASS。
