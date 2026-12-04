@@ -28,3 +28,17 @@
 5. 重复验收按 feature_key + suite_key 汇总到 knowledge/repeated-issues.md 和功能历史页；不按 PR/会话重复建知识条目。
 6. 历史 PASS 可复用为历史证据，但不同 SHA 不得标记为当前 HEAD PASS；按 REUSE/TARGETED/FULL 选择复验范围。
 7. 公共验收必须按 `knowledge/unified-acceptance-rules.md` 的 `suite_key` 去重执行；相同 suite 在多个 PR 中只运行一次，结果关联所有受影响 feature/PR。Agent 不得自行新增重复验收套件。
+
+
+## AI 产品模块功能契约（2026-12-04）
+
+- `features/ai-core/overview.md`：共享 LLM 协议、Provider 适配和运行时基础设施。
+- `features/ai-chat/overview.md`：对话 API、SSE、会话模型偏好与租户隔离。
+- `features/ai-configuration/`：AI 配置目录及六个子菜单的独立功能契约。
+- `features/ai-studio/overview.md`：图片/视频创作、ComfyUI、工作流、执行、版本与媒体资产。
+- `features/ai-dev/overview.md`：软件开发工作台、Agent、任务、受控 Worker、验收和代码交付。
+- `code/architecture/ai-module-boundaries.md`：五个 AI 产品/基础模块的依赖方向和禁止耦合。
+- `code/backend/ai-config-provider-migration.md`：Provider 独立配置数据库、迁移账本和当前恢复能力边界。
+- `code/frontend/ai-configuration-navigation.md`：AI 配置六个独立 route、菜单、组件和权限映射。
+
+维护要求：功能契约记录“功能是什么、归属哪个模块、当前实现到哪里、哪些能力尚未实现”；变更流水记录某次 SHA/PR 改了什么；每日 history 汇总跨仓库推进。三个层次不可互相替代。
