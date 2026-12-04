@@ -299,3 +299,10 @@
 
 
 - Frontend docs-head CI #2596 (`47266755692`) on `3b8100861f5fa1d0c0140301841b4f919a1a8916`: Build Job `144819146181` failed with steps=null, Logs BlobNotFound, no artifacts; authenticated AI Studio/AI Dev E2E skipped. Same pre-step observability failure, no source diagnostic or build/test execution evidence; local checks remain NOT_RUN.
+
+
+### E.5 backend migration CI progress
+
+- Backend PR #1283 run #7988 (`47266707891`), migration source head `fcd519cd85139c33eeddd620f2928482feeffe01`.
+- Flyway migration apply and Flyway empty/upgrade IT passed; Ollama model lifecycle PostgreSQL IT and Auth persistence/MFA concurrency IT also passed.
+- Tenant role isolation IT was in progress at last check; remaining PostgreSQL suites and Unit tests not complete. Do not mark backend CI PASS yet.
