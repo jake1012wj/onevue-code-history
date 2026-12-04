@@ -209,3 +209,12 @@
 - Typecheck and build Job `145119335137`：Steps API 返回 `steps=null`，日志不可用；两个认证 E2E Job `145119360389`、`145119360534` 均 SKIPPED。
 - 仍无 npm / TypeScript / ESLint / Vite / Playwright 命令执行证据；CI 初始化 / 可观测性阻塞，不能作为源码失败诊断或 PASS。
 - 本地前端验收：NOT_RUN。PR 保持 OPEN / DRAFT / 未合并。
+
+
+## PR 合并与 main 验收状态（2026-12-04）
+
+- PR #370 于 `2026-12-04T14:36:30Z` 合并；Merge Commit：`abd6c1deb31fc6cce906441d6290b0194476fe5a`；PR Head：`d2b35d7d7242b0bb6cef782530769d352e58316f`。
+- 合并后 Merge Commit push workflow Run #2691：`47355749464`，FAILURE；Build Job `145119670561` 的 Steps API 返回 null，日志不可用；认证 E2E Job `145119696567`、`145119697181` 均 SKIPPED。
+- 合并前 Run #2690 和合并后 Run #2691 均没有 npm / TypeScript / ESLint / Vite / Playwright 实际执行证据；不能标记源码验收 PASS。
+- 本地 TypeScript / ESLint / Vite / Playwright：NOT_RUN。合并是 Git 状态，不代表验收通过。
+- 主分支验收文档已同步：`doc/acceptance/AI_SHARED_ENVIRONMENT_CONFIG_CONSOLIDATION_20261204.md`。
