@@ -431,3 +431,11 @@
 - 三个诊断 artifacts 均已成功上传且未过期：`unit-test-diagnostics` ID `15810862324`；`postgres-integration-diagnostics` ID `15811401919`；`alert-adapter-diagnostics` ID `15810744859`。
 - 因而 Backend PR #1282 当前精确提交的 GitHub CI 可标记 **PASS**，取代 E.10 中“PostgreSQL 仍运行”的中间状态。E.9 记录的旧 #7987 通过证据仍保留作历史对照。
 - 验收边界：这仅证明 GitHub self-hosted CI；用户本地验收（实际环境 SQL 验证、菜单角色可见性/权限 HTTP 验证）仍 NOT_RUN。PR #1282 保持 Draft，不合并，等待用户本地验收。
+
+
+## E.12 Exact-head Backend completion + Frontend status + ComfyUI source review（2026-12-04）
+
+- Backend #1282 exact head `48be97c3d7a72813d4c3326d66c9faa4e648b86c`, run #7990 (`47267009343`) is now fully completed: Unit 1,945 tests / 0 failures / 0 errors / 5 skipped; PostgreSQL 400 / 0 / 0 / 0; FlywayMigrationIT 1/1; Alert smoke 18/18. All three jobs SUCCESS and diagnostics artifacts uploaded. Full evidence is in E.11; PR description and comment updated. CI PASS, local acceptance NOT_RUN, Draft retained.
+- Frontend #361 current PR metadata head `2e9d67a278474e1b05c1bb22bbec0612de3aa076`, run #2607 (`47269872861`): build job `144829576718` FAILURE with `steps=null`, `logs_url=null`; authenticated AI Studio/video and AI Dev E2E jobs skipped. No source/build command execution is evidenced. PR body and issue #363 updated; do not generate docs-only commits or blind retries.
+- Frontend #357 current PR metadata head `79b232ad34ada947b4eb19a4e97d74f85a62444b`, run #2563 (`47256671650`): build job `144785559247` failed with empty steps/BlobNotFound/no artifacts; authenticated E2E skipped. The 180s frontend model request timeout is only a client-side correction; backend effective provider timeout and real model E2E remain NOT_RUN. PR body now explicitly marks current head and acceptance boundaries.
+- ComfyUI source review against main confirmed controller has only GET status/node discovery; `ComfyUiProviderInstanceRegistry` is constructor-built immutable snapshot; `ComfyUiInstancePoolProperties` validates shape/capacity but not DNS/IP egress policy; legacy deployment properties remain fallback. Issue #1284 received a source-anchored rollout plan: versioned aggregate/audit, endpoint egress policy before probes, candidate validation, atomic snapshot activation, affinity drain, rollback and restart reconciliation. No runtime write endpoint was implemented; UI stays read-only.
