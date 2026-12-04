@@ -460,3 +460,11 @@
 - No global timeout default change; no production code change. Test fixture JSON was reviewed and corrected in the second commit.
 - Exact-head Backend CI run `47273137372` is pending at last check. Focused Maven, full AI Dev tests, PostgreSQL and real LM Studio E2E remain NOT_RUN. PR Draft.
 - This regression test does not solve the separate task snapshot gap: provider config version/runtimeOptions are still resolved live rather than pinned in the task snapshot. That gap is tracked in Issue #975.
+
+
+## E.15 Backend #1282 mainline drift after CI PASS（2026-12-04）
+
+- PR #1282 exact head `48be97c3d7a72813d4c3326d66c9faa4e648b86c` still has exact-head CI #7990 PASS (1,945 unit / 0 fail / 0 error / 5 skipped; 400 PostgreSQL / 0 fail / 0 error / 0 skipped; alert 18/18).
+- Current main advanced to `45773444f3047ac9a69c2800ce5b839abf7f10df`. Compare main...PR head is now diverged: 14 ahead / 2 behind. GitHub currently says mergeable=true, but the two newer main commits are not covered by #7990.
+- PR comment records the drift; keep Draft. Before merge, replay/rebase on current main and rerun exact-head backend CI. User-local V269 SQL/menu/role authorization acceptance remains NOT_RUN.
+- No merge or local acceptance is claimed.
