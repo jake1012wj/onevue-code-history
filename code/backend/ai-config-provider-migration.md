@@ -49,3 +49,12 @@ Backend main：ccef2184ab86982d6abf764ab731fa2955f28133
 - PostgreSQL Flyway V1–V5：NOT_RUN。
 - 双 PostgreSQL 迁移/恢复 IT：NOT_RUN。
 - 生产独立数据库部署/权限：NOT_VERIFIED。
+
+
+## 2026-12-04 增量指纹主线刷新
+
+- Backend main 最新 SHA：964229da7c01119952fe0f4b7b44790997cbb01d。
+- PR #1331 已合并，merge commit：520d835e1a28b2d2534647dfed84f554bf36992a；Accumulator 已进入 main。
+- 当前 ProviderMigrationExecutor 源码仍为 all().collectList()，并调用 sha256(varargs)；没有使用 accumulator()。因此仅完成可复用的增量摘要 API，尚未完成分页扫描改造。
+- 合并后 push workflow run 47326372710：PENDING，Jobs API 返回空数组；本地 Maven/JUnit NOT_RUN。
+- PR #1330 仍是 CLOSED / NOT MERGED；V5 schema 的独立提交 d7ffb2bcb105bec10f940871892e8c2a43b0f6aa 已进入 main。不得把 #1330 标记为 merged。
