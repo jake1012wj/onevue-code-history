@@ -109,3 +109,36 @@
 - 目标端 Provider / Mapping / Conflict 页事务编排：NOT_IMPLEMENTED。
 - 恢复调度与中断恢复验收：NOT_IMPLEMENTED。
 - Maven / PostgreSQL / Flyway 实际执行：NOT_RUN。
+
+
+## 2026-12-04 生产执行器接入前复核（追加校准）
+
+### 最新仓库证据
+
+- Backend PR：https://github.com/jake1012wj/onevue-webflux/pull/1337
+- PR 状态：OPEN / DRAFT / 未合并。
+- 本轮复核 PR HEAD：`8d2bd3e6f54a8e5afdaf3187cf3053ac70fad0ba`。
+- 基线 main：`d1d23cdae1646ec793a1c191831e8303ba35fe5a`。
+- Compare：19 commits ahead / 0 behind，变更 5 个文件。
+- 本轮验收文档提交后，Backend 分支 HEAD 更新为：`417f539dbf19b7fcd38c4a83cc96cf0abc7a687e`。
+- Run `47343026033` 的 Jobs API 返回空数组；它不是成功验收证据。新 HEAD 尚无可验证的成功 Workflow。
+- Maven / 单元测试 / PostgreSQL V1–V6 / Flyway：NOT_RUN。
+
+### 生产执行器真实状态
+
+再次回读 main 的 `ProviderMigrationExecutor`，确认：
+
+- `migrate()` 仍全量读取源表并调用 `collectList()`。
+- `migrateSnapshot()` 接收全量 List，并通过 `concatMap(migrateOne)` 逐条执行，最后再次 `collectList()` 汇总结果。
+- `readSourcePage()` 只是 Keyset 单页读取工具，尚无固定源端 REPEATABLE_READ 快照生命周期。
+- `migrateOne()` 的 Provider / Mapping / Conflict 写入事务没有与 LeaseStore 的 Epoch、页检查点 CAS、PAGE_COMMITTED 审计合并。
+- LeaseStore 的 `acquire`、`heartbeat`、`commitPage`、`complete`、`fail` 均未接入生产迁移生命周期。
+
+因此当前功能交付范围仍然是“租约与页级检查点仓储基础”，不是“生产级断点续传迁移”。生产执行器改造、固定快照分页、页级业务事务编排、恢复调度均为 NOT_IMPLEMENTED。
+
+### 本轮文档更新
+
+- Backend 验收文档已重写校准，提交：`417f539dbf19b7fcd38c4a83cc96cf0abc7a687e`。
+- 验收文档明确列出生产入口全量读取、两处 collectList、目标事务与 Lease Fencing 未连接等边界。
+- 下一阶段顺序：源端固定快照 → 账本快照元数据 → 页级业务写入组合 → 执行器接入 Lease 生命周期 → checkpoint 恢复 → 本地 Maven/PostgreSQL 验收。
+- 迁移开关继续关闭；任何 NOT_RUN / NOT_IMPLEMENTED 项不得标记完成。
