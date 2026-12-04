@@ -4,7 +4,7 @@
 - module：onevue-ai-config
 - 菜单：AI（/ai）→ AI 配置（/ai/configuration）
 - 状态：PARTIAL（六个独立菜单和前端页面已注册；后端服务/数据仍有跨模块存量，独立数据库部署与完整迁移未验收）
-- Backend main：ccef2184ab86982d6abf764ab731fa2955f28133
+- Backend main：964229da7c01119952fe0f4b7b44790997cbb01d
 - Frontend main：35ac8ff8c4dcee98c6dd2ebe46859e58fbf14312
 
 ## 产品目标
