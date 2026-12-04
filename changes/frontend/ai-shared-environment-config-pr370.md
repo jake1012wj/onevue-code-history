@@ -1,0 +1,46 @@
+# AI Studio / AI Dev 共享环境配置集中化（Frontend PR #370）
+
+日期：2026-12-04
+
+## 背景与验收基线
+
+- 先核对 AI 配置菜单拆分记录 `doc/acceptance/AI_CONFIGURATION_MENU_SPLIT_20261204.md` 和 AI 配置 / AI Studio 同级菜单记录。
+- 现有统一菜单已经把 Provider、MCP Server、Plugin、Vector Store、Tool Manifest 和 ComfyUI 配置放在 AI 配置目录。
+- `AiDevConfigurationPage.tsx` 只是指向统一 `AiConfigurationPage` 的兼容别名；`aiDevConfiguration.ts` 只是把 `aiConfiguration.ts` 全量再导出，已无实际调用方。
+- AI Studio 引擎页曾重复显示 Ollama 服务地址、默认模型类型和默认模型；AI 配置 Provider 页已是共享 LLM Provider 的管理入口。
+
+## 本轮代码改动
+
+- 删除 `src/pages/admin/AiDevConfigurationPage.tsx`，避免 AI Dev 再保留重复配置页面入口。
+- 删除 `src/api/aiDevConfiguration.ts`，统一使用 `src/api/aiConfiguration.ts`。
+- `AiConfigurationPage.tsx` 在 Provider 页面调用既有 `GET /ai/v1/models`，只读显示服务端当前返回的 Ollama Base URL、默认模型类型、默认模型、连通状态和模型数。
+- AI Studio 引擎页仍保留 Ollama 在线状态和模型数量，但不再展示重复的 Base URL / 默认模型，统一指向 AI 配置 → AI 供应商。
+- E2E 增加集中展示与不重复展示断言。
+- 新增详细验收记录 `doc/acceptance/AI_SHARED_ENVIRONMENT_CONFIG_CONSOLIDATION_20261204.md`。
+
+## 配置归属约束
+
+- 全局 LLM Provider、API 地址、模型、适配器和 Secret 引用归 AI 配置。
+- AI Dev 的 Agent 角色、阶段模型路由、任务快照、研发工作流属于 AI Dev 业务配置，保留在 AI Dev。
+- AI Studio 的工作流、采样器、图像/视频生成参数、媒体资产属于 AI Studio 业务配置，保留在 AI Studio。
+- ComfyUI 是 AI Studio 媒体基础设施，不混入 LLM Provider。
+- 不暴露 Secret 明文、Worker 命令参数、HMAC Secret 或任意 Spring Environment 属性。
+
+## 变更提交
+
+- `267d4691d4393e451efd5ccf1190437b3003d51c` 删除旧配置页面别名。
+- `df3f15357726b4239f2fbc14f8af0a91d61a79e6` 删除旧配置 API 转发层。
+- `473d7e2f6cb6ad7ac3f62ad310e7d425aea74972` 统一配置页展示自动发现环境。
+- `0eef970624ef878bdce20490e956f2a25d443a12` 移除 Studio 重复 Ollama 配置展示。
+- `594d34fcee641b00722fe148a6f1dcd369206931` 增加 E2E。
+- `cf88a57cd21b0f3ebd0b49e70f6dad0e6d1c8263` 补齐 Descriptions 组件导入。
+- 验收文档提交：`117c64ca4a051dbd3befebb216e0af4a006ccaec`。
+
+## PR / 验收状态
+
+- Frontend PR #370：OPEN / DRAFT / 未合并。
+- PR HEAD：`117c64ca4a051dbd3befebb216e0af4a006ccaec`。
+- TypeScript、ESLint、Vite Build、Playwright：NOT_RUN。
+- Backend API / permission integration：NOT_RUN。
+- CI 需按 exact HEAD 复核，未有执行证据前不标 PASS。
+- AI Dev 运行时部署配置的安全只读诊断 API 尚未实现；ComfyUI 版本化运行配置也尚未接入统一环境视图。
