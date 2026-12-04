@@ -173,3 +173,12 @@
 - 已仅重跑失败 Build Job；attempt 2 当前 QUEUED，新 Job ID `145114466027`，等待执行结果。
 - 此重跑尚无构建输出，不将失败或队列状态解释为源码结果。
 - 中文验收文档提交：`18c1eff5ef2aa028e95b7ad97766c1cf3816bf1d`。
+
+
+## Run #2686 重跑后的最新状态
+
+- 当前前端 PR #370 HEAD：`18c1eff5ef2aa028e95b7ad97766c1cf3816bf1d`。
+- Exact-HEAD Run #2686 `47354353222` attempt 2 仍 FAILURE；Build Job `145115314755` 无 steps / 无可用日志，两个认证 E2E Job SKIPPED。
+- 两次 attempt 均没有实际 npm / tsc / eslint / vite / Playwright 命令证据，归类为 CI Job 初始化 / 日志不可观测阻塞，不认定为源码失败。
+- 停止对同一无步骤 Job 连续重跑，等待 CI Runner 恢复或本地验收。
+- 验收文档最新提交：`a4c7fdb45bbb4b3293493c55974ca86a3ab8788d`；本地验收仍 NOT_RUN。
