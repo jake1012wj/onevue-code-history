@@ -314,3 +314,50 @@ The eight AI Dev menu pages share `knowledge/ai-dev-ui-acceptance.md`: all table
 
 
 Expected post-merge route registry count for paired AI Studio consolidation PR #310/#1117: `aiStudioOllama` moves from canonical route to legacy alias, so the expected count becomes **77 canonical + 6 legacy aliases**. Until both PRs merge, the main-source baseline remains 78 + 5.
+
+
+## 2026-12-04 AI 配置菜单精确源更新
+
+本节以当前正式 React 路由与后端 V269 迁移为准，覆盖并修正此前“AI 配置菜单仍待拆分”的历史描述。
+
+### AI 顶级菜单关系
+
+- `/ai` 是 AI 业务根目录。
+- AI 助手 `/ai/assistant`、AI Studio `/ai/studio`、AI 配置 `/ai/configuration` 是 AI 域内不同职责的入口。
+- AI Dev 使用独立根节点 `/ai-dev`，不嵌套在 AI Studio 或 AI 配置目录中。
+- AI 配置目录只管理共享 Provider、MCP、插件、向量库、工具清单和 ComfyUI 配置入口；不承载图片/视频生成页面或 AI Dev 项目/任务页面。
+
+### 六个 AI 配置子菜单
+
+| 菜单名称 | path | route key | React 页面 | permission |
+|---|---|---|---|---|
+| AI供应商 | `/ai/configuration/providers` | `aiConfigProviders` | `AiProvidersConfigurationPage` → `AiConfigurationPage(section=providers)` | `ai:config:provider:read` |
+| MCP Server | `/ai/configuration/mcp-servers` | `aiConfigMcpServers` | `AiMcpServersConfigurationPage` → `AiConfigurationPage(section=mcp-servers)` | `ai:config:mcp:read` |
+| 功能插件 | `/ai/configuration/plugins` | `aiConfigPlugins` | `AiPluginsConfigurationPage` → `AiConfigurationPage(section=plugins)` | `ai:config:plugin:read` |
+| AI向量库 | `/ai/configuration/vector-stores` | `aiConfigVectorStores` | `AiVectorStoresConfigurationPage` → `AiConfigurationPage(section=vector-stores)` | `ai:config:vector:read` |
+| 工具清单 | `/ai/configuration/tools` | `aiConfigTools` | `AiToolsConfigurationPage` → `AiConfigurationPage(section=tools)` | `ai:config:mcp:read` |
+| ComfyUI配置 | `/ai/configuration/comfyui` | `aiComfyUi` | `AiComfyUiConfigurationPage` → `AiStudioEnginesPage(mode=comfyui)` | `ai:config:comfyui:read` |
+
+目录节点：`/ai/configuration`，route key `aiConfiguration` 仅保留兼容聚合入口，旧 hash 会规范化到 AI 供应商，不作为新的独立菜单页面。
+
+### 证据版本
+
+- React main：`35ac8ff8c4dcee98c6dd2ebe46859e58fbf14312`
+- `src/pages/admin/routes.ts`：`1f5912a01ed19f5fbf4814e58837f7022a1b33df`
+- `src/pages/admin/AdminLayout.tsx`：`9878506695e635c01bcac3595a959a12e039d1ea`
+- `src/pages/admin/AiConfigurationPage.tsx`：以本轮读取的正式 main 文件为准（功能实现由共享 section 页面承载）。
+- Backend main：`ccef2184ab86982d6abf764ab731fa2955f28133`
+- 菜单/权限迁移：`V269__ai_configuration_navigation_modules.sql`，blob `188b3c2ca767a24f2d4875d84d716a4becc00ed3`
+
+### 关键权限与兼容边界
+
+- V269 创建 `ai:config:provider|mcp|plugin|vector|comfyui` 对应 read/write 权限，并迁移旧角色授权；MCP Tool Grant 另有 grant read/write 权限。
+- 工具清单复用 MCP read/write 菜单权限；授权管理接口另行校验 grant 权限。
+- ComfyUI 页面只读展示部署配置/运行状态；当前没有浏览器端写入部署 URL/凭据的能力。
+- 当前菜单路由已拆分，不等于所有后端服务代码/数据库都已迁入 `onevue-ai-config`。MCP、Plugin、Vector 服务仍可在 `onevue-ai-dev` 源码中定位，ComfyUI 运行时归属 `onevue-ai-studio`；见 `features/ai-configuration/overview.md`。
+- 前端配置表统一分页：默认每页 10 条，支持 10/20/50/100；真实本地 E2E 是否通过必须另有精确 SHA 证据。
+
+### AI Studio Ollama 菜单兼容更新
+
+- 当前正式 route registry 不再把 `aiStudioOllama` 当作 canonical route；旧 hash alias 规范化到 `aiStudioModels`。
+- Ollama 库存、拉取/删除和详情操作归入统一模型中心；Ollama 是 AI Studio 本地模型运维能力，不属于 AI 配置目录中的 LLM Provider 凭证管理。
