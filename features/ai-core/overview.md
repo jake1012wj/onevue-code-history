@@ -3,7 +3,7 @@
 - feature_key：ai-core.runtime-foundation
 - module：onevue-ai-core
 - 状态：PARTIAL（共享 Port/适配器/传输与流协议组件存在；跨产品运行时和配置迁移仍有过渡实现）
-- Backend main：ccef2184ab86982d6abf764ab731fa2955f28133
+- Backend main：964229da7c01119952fe0f4b7b44790997cbb01d
 
 ## 职责
 
