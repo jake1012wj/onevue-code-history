@@ -306,3 +306,6 @@
 - Backend PR #1283 run #7988 (`47266707891`), migration source head `fcd519cd85139c33eeddd620f2928482feeffe01`.
 - Flyway migration apply and Flyway empty/upgrade IT passed; Ollama model lifecycle PostgreSQL IT and Auth persistence/MFA concurrency IT also passed.
 - Tenant role isolation IT was in progress at last check; remaining PostgreSQL suites and Unit tests not complete. Do not mark backend CI PASS yet.
+
+
+- Latest backend acceptance-document head `48be97c3d7a72813d4c3326d66c9faa4e648b86c` triggered CI #7990 (`47267009343`), currently pending. Earlier #7984 passed all jobs; #7990 confirms the final role-ID hardening and latest docs on exact head.
