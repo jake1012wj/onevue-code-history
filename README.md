@@ -59,3 +59,6 @@
 
 - `knowledge/module-inventory.md`：Backend Maven、Frontend、Ops 模块总清单和功能契约完整度门禁。
 - `code/architecture/backend-module-map.md`：后端 Maven 模块分层与依赖地图。
+
+- `code/backend/common-module.md`、`common-core.md`、`common-database.md`、`common-file.md`：公共基础模块代码历史。
+- `code/backend/auth.md`、`gateway.md`、`framework.md`、`fencing.md`、`ai-test-support.md`：认证、网关、框架、fencing 与 AI 测试支撑模块代码历史。
