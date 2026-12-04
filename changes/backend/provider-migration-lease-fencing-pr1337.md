@@ -275,3 +275,15 @@
 - PR #1340：OPEN / DRAFT / 未合并；GitHub 当前 mergeable=true（不代表验收通过）。
 - PR #1339：OPEN / DRAFT / 未合并。
 - 迁移开关继续关闭。
+
+
+## 2026-12-04 PostgreSQL 集成测试切换到页结果接口（Backend PR #1340）
+
+- Backend PR #1340 最新代码 HEAD：`e0e35d40493c311ac0bc5bfd677e92c78d0399f1`；随后验收文档更新后的 PR HEAD：`fb1168a65bde854a4293e7fc83ee0b4369302674`。
+- 修改 `ProviderMigrationPostgresIT`：有效 Epoch 的正常页提交改为直接调用 `commitPageWithOutcome(secondLease, ..., pageWriteProbe(...).thenReturn(PageOutcome)))，并断言提交返回的分类结果。
+- 原有旧 Epoch 失效路径继续使用兼容 `commitPage(..., Mono<Void>))，验证 stale worker 写入回滚。
+- 集成测试还继续核对业务探针记录、processed_count、page_count、lease_epoch、checkpoint、COMPLETED 终态和审计记录。
+- exact-HEAD backend-ci Run `47348365649`（#8277）status=PENDING、conclusion=null；Jobs API 尚未提供可确认的 Job 结果。
+- Maven 编译、单元测试、PostgreSQL / Flyway 本地运行：NOT_RUN。不能把测试源码修改视为测试通过。
+- PR #1340 保持 OPEN / DRAFT / 未合并；PR #1339 仍 OPEN / DRAFT / 未合并。迁移开关继续关闭。
+- 当前生产执行器仍未使用页写入与页提交 API；全量读取、源端 REPEATABLE_READ 快照、Lease 生命周期和 checkpoint 恢复尚未完成。
