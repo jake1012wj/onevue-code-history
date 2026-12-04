@@ -56,3 +56,6 @@
 - code/frontend/ai-configuration-navigation.md：AI 配置六个独立 route、菜单、组件和权限映射。
 
 维护要求：功能契约记录功能定义、模块归属、实现状态和未完成项；变更流水记录某次 SHA/PR 改了什么；每日 history 汇总跨仓库推进。三个层次不可互相替代。
+
+- `knowledge/module-inventory.md`：Backend Maven、Frontend、Ops 模块总清单和功能契约完整度门禁。
+- `code/architecture/backend-module-map.md`：后端 Maven 模块分层与依赖地图。
