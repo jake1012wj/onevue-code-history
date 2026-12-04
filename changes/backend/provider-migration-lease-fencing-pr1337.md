@@ -9,7 +9,7 @@
 - 分支：`feat/provider-migration-lease-fencing-20261204`
 - 当前 HEAD：`86caa356a7cad3e9719c2677f136769451ccca63`
 - 基线 main：`d1d23cdae1646ec793a1c191831e8303ba35fe5a`
-- 差异：5 commits ahead / 0 behind（以 2026-12-04 最新 compare 回读为准）
+- 差异：7 commits ahead / 0 behind（以 2026-12-04 最新 compare 回读为准）
 
 ## 功能契约
 
@@ -48,7 +48,7 @@
 - Git compare：变更仅限 AI Configuration migration 仓储、V6、测试和验收文档。
 - Maven 编译 / 单元测试：NOT_RUN。
 - PostgreSQL Flyway V1–V6 / 租约竞争 / 旧 epoch 回滚：NOT_RUN。
-- exact-head Workflow：提交时尚无 Run。
+- exact-head Workflow：最新文档提交 `cb6c6a56e556a1979cebb8aaf5b9af2d49978c0a` 暂无 Run。
 - 迁移开关保持关闭。
 
 ## 未完成项
