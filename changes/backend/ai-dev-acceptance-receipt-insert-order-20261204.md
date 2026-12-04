@@ -55,3 +55,12 @@ Backend CI 已有 `AI Dev acceptance receipt PostgreSQL IT` 白名单步骤，�
 ## 业务边界
 
 本次只修正最新回执排序，不启用 MCP 工具执行，不增加 Worker、Shell、Git 写入或自动 Patch Apply 能力；AI Studio 与 AI Dev 继续独立演进。
+
+
+## Exact-HEAD CI 首次调度状态（2026-12-04）
+
+- PR #1343 HEAD：`855702199b4738093c3619dc44bbe42360ed9249`。
+- Backend CI Run #8298：`47359999097`，状态 `queued`。
+- 已出现 3 个真实 Job：PostgreSQL integration tests、Alert adapter security smoke、Unit tests，当前均为 `queued`；尚无步骤执行结果。
+- PostgreSQL 集成 Job 包含既有 AI Dev acceptance receipt IT 白名单，预期覆盖新增回归测试，但必须等待 Job 实际运行及测试报告核验。
+- 当前测试结论仍为 NOT_RUN / QUEUED，不标记 PASS。
