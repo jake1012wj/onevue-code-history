@@ -280,3 +280,6 @@
 
 
 - Hardened the V269 least-privilege FlywayMigrationIT fixture from role ID 3 to reserved test ID 990004 to avoid baseline collisions; production migration remains ID-independent. Backend test commit `2258395187c675476d70d5df8015e3a65f6f47af`.
+
+
+- Frontend CI #2594 (`47266358804`) on acceptance-doc head `781a34a8978614db06d7c109c7355a0a348f68f8` repeated the pre-step failure: Build Job steps=null, Logs BlobNotFound, no artifacts; authenticated E2E skipped. No frontend build/test execution evidence; local checks remain NOT_RUN.
