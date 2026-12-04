@@ -265,3 +265,6 @@
 
 
 - Backend CI #7984 update: Unit tests job `144816456635` PASS (Maven BUILD SUCCESS, 1,945 tests, 0 failures/errors, 5 skipped); Alert adapter security smoke PASS. PostgreSQL integration job remains queued; V269 FlywayMigrationIT role/menu assertions are not yet verified on the latest head.
+
+
+- Frontend menu split added five independently lazy-loaded wrapper pages (AI Providers, MCP Servers, Plugins, Vector Stores, Tool Manifest) over the shared CRUD implementation, each with its own heading and data-fetch scope. Latest source/E2E head `8e14f9d5b344e256763d7573161b65012b947c3e`; CI #2593 (`47266154115`) repeated the pre-step failure: steps=null, Logs BlobNotFound, no artifacts, authenticated E2E skipped. Local TypeScript/ESLint/Vite/Playwright remain NOT_RUN.
