@@ -286,3 +286,10 @@
 
 
 - Backend CI #7984 PostgreSQL job `144816457131`: V269 migration application and Flyway empty/upgrade IT passed (step 14); AI Redis shared-state IT also passed (step 26), clearing the prior #7979 compile blocker after stale test deletion. File object staging/cleanup IT was still running. Latest fixture-ID hardening commit `2258395187c675476d70d5df8015e3a65f6f47af`; exact-head CI #7987 pending.
+
+
+### E.5 CI status update
+
+- Frontend PR #362 exact code head `25bd80d35d7114f23c1f0b64f5f1bd05be57e53f` triggered CI #2597 (`47266778945`): typecheck/build Job steps=null, Logs BlobNotFound, no artifacts, authenticated E2E skipped. No commands are evidenced; local checks remain NOT_RUN.
+- Backend PR #1283 CI #7988 (`47266707891`) was queued when checked; unit, PostgreSQL IT and security smoke jobs were still queued. No backend test result yet.
+- Both PRs remain Draft and must not merge before local migration, frontend checks and role-based menu acceptance.
