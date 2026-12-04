@@ -293,3 +293,6 @@
 - Frontend PR #362 exact code head `25bd80d35d7114f23c1f0b64f5f1bd05be57e53f` triggered CI #2597 (`47266778945`): typecheck/build Job steps=null, Logs BlobNotFound, no artifacts, authenticated E2E skipped. No commands are evidenced; local checks remain NOT_RUN.
 - Backend PR #1283 CI #7988 (`47266707891`) was queued when checked; unit, PostgreSQL IT and security smoke jobs were still queued. No backend test result yet.
 - Both PRs remain Draft and must not merge before local migration, frontend checks and role-based menu acceptance.
+
+
+- Backend CI #7984 (`47265631888`) completed all jobs PASS: Unit 1,945 tests / 0 failures / 0 errors / 5 skipped; PostgreSQL 400 tests / 0 failures / 0 errors / 0 skipped, including FlywayMigrationIT 1/1; Alert adapter smoke 18/18. The stale ChatProviderModelCatalogTest compile blocker is resolved. Exact latest fixture-ID hardening (role ID 990004) is pending CI #7987.
