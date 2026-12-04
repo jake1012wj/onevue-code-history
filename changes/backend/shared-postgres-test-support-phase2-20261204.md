@@ -21,13 +21,15 @@
 3. AI Test Support 测试适配器将 PostgreSQL 与 disposable 数据库校验委托给共享模块，保留 Redis 与文件存储安全边界。
 4. System 通过 test scope 引入共享模块；AI Test Support 的适配器位于 main source，需 compile scope 引入共享模块。
 5. 新增非法端口、重复数据库路径、query 参数等边界测试。
-6. 新增中文验收记录：`doc/acceptance/SHARED_POSTGRES_TEST_SUPPORT_PHASE2_20261204.md`。
+6. 新增 `IntegrationTestNamespace`，按 suite / runId / workerId 生成稳定隔离标识，限制长度不超过 PostgreSQL 63 字符并提供格式校验；不执行 SQL 或清理。
+7. 新增 namespace 单测，覆盖稳定性、批次隔离、worker 隔离、slug 冲突和非法输入。
+8. 更新共享模块 README 与中文验收记录：`doc/acceptance/SHARED_POSTGRES_TEST_SUPPORT_PHASE2_20261204.md`。
 
 ## 验收与风险
 
 - 静态检查：PASS（仅代表代码结构与委托关系已提交）。
 - Maven reactor 编译：NOT_RUN。
-- 公共工具单测：NOT_RUN。
+- 公共工具单测：NOT_RUN（包含新增 namespace 单测）。
 - System / AI Test Support 集成测试：NOT_RUN。
 - 生产依赖树与打包检查：NOT_RUN。
 - PR #1346 保持 Draft，且以 Phase 1 分支为 base，避免重复包含 Phase 1 变更；需先验收并落地 Phase 1，再验收 Phase 2。
