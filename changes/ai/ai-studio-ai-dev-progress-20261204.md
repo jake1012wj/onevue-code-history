@@ -374,3 +374,27 @@ Backend Issue #1193 已添加复核评论（ID `7417591730`）。这只是源码
 - Ops main 文档提交 `4a9d1f7ab2227998c421a8a5db2e53914c35ae2c` 对应 Run #1185 / `47378447435`：结论 FAILURE；Python unit tests、Bash deployment regression、JSON schema、Python compile 四个 Job 均无 steps（steps=null）。仍按 Runner/Job 初始化或调度阶段失败归类，根因 UNKNOWN；不能归因于源码测试断言。
 - 本轮新增 Code-history #8 提交 `d280b680bcfe67a10a784d3dc2d0f601b8ee2d90`；PR #8 保持 OPEN / Draft，未合并。
 - 以上是 GitHub workflow 调度元数据复核，不是本地验收。后端本地 Maven/PG 与 Ops 本地 Linux unittest/py_compile 仍 NOT RUN。
+
+
+## 最新主线复核与 TEST_EXECUTION Dispatch 缺口（2026-12-05 01:00 +0800）
+
+### 精确主线与 CI 状态
+
+- Backend main HEAD：`412dbc41b8e280d909b09613059b4606a0aa76da`；该提交为可信 TEST_EXECUTION 主线实现对账文档提交。
+- Ops main HEAD：`4a9d1f7ab2227998c421a8a5db2e53914c35ae2c`；本轮检查的 Runner 文件为根目录 `ai_dev_test_runner.py`，测试为 `tests/test_ai_dev_test_runner.py`。
+- Ops exact-HEAD Run `47378447435`（push，HEAD 与 main 完全一致）FAILURE。Python unit tests、Bash deployment script regression、JSON schema validation、Python compile 四个 Job 均 FAILURE；Jobs API 的 steps 均为空数组，runner/job 初始化细节不可见。当前只能标记为 CI Job/Runner 初始化或调度失败、根因 UNKNOWN；不能据此认定 Python 断言或源码编译失败。Ops Runner 本地 py_compile、unittest、Linux bubblewrap/no-network 均 NOT RUN。
+- Backend 最新 main Run `47378438382` 对应 HEAD `412dbc41b8e280d909b09613059b4606a0aa76da`，当前 PENDING，Jobs API 暂无 Job。较新的 Backend Run `47381129363` 对应 SHA `33558a4ee60ce1ad96dac279a5267ddec9e36e1d`，状态 QUEUED；不代表当前 HEAD 已验收。
+
+### Dispatch 服务源码审查
+
+- 主线存在 `AiDevTestExecutionDispatchService`，其执行顺序为：tenant context → 持久化 grant claim → boundedElastic 子进程执行 → 结果验证 → consume/persist；执行/校验异常会尝试记录 UNKNOWN，不自动重试执行。
+- 服务会核对持久化 Grant SHA-256、grantId/requestId、tenant/project/workspace/profile、已应用 Patch provenance、Runner registry 绑定和 V2 签名结果相关性；Runner 环境仅从部署侧 SecretRef/注册信息构建。
+- 当前测试树存在 `AiDevTestExecutionProcessTransportTest` 与 `AiDevTestExecutionGrantLifecyclePostgresIT`，但未发现独立的 `AiDevTestExecutionDispatchServiceTest`。因此 claim → 子进程 → HMAC 验证 → consume/persist 的服务层组合链尚无专门单元测试证据。
+- 下一开发切片应先补 DispatchServiceTest，至少覆盖：成功签名结果、Runner 非零退出/结构化失败、超时、错误 HMAC/错误 requestId-grantId-runnerId、Grant digest/payload 绑定不一致、持久化成功、consume/persist 失败后 UNKNOWN 记录，以及 UNKNOWN 记录自身失败时的异常保留。测试必须 mock lifecycle/transport/secret provider/registry，不启动真实 Runner；真实进程和 PostgreSQL 仍分别由 transport test 与专用 IT 覆盖。
+- 本轮仅完成源码静态审查，未新增或执行上述测试；不得将测试缺口写成已修复。
+
+### 安全与验收边界
+
+- TEST_EXECUTION dispatch/grants/trust 配置门禁保持关闭；不启用自动执行，不将模型文本当作测试结果，不开放 Worker 自动写工作区或自动晋升。
+- Backend Maven/JUnit/PostgreSQL、Ops Linux Runner、Backend↔Ops V2 双端签名联合验收均 NOT RUN；AI Studio ComfyUI authenticated staging → I2I/Inpaint live workflow 仍 NOT RUN，保持与 AI Dev 独立并行。
+- Code-history 只记录源码事实、测试缺口和精确 SHA；本 PR 继续 Draft，未合并。
