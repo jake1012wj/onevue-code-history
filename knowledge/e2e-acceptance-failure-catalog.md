@@ -186,3 +186,10 @@
 - 代码：Frontend 分支 `fix/ai-config-provider-catalog-race-20261204`，提交 `da191600cecc019c6fd329af48d9769e9f46c647`。
 - 验收记录：`doc/acceptance/AI_CONFIGURATION_PROVIDER_CATALOG_RACE_20261204.md`；TypeScript/ESLint/Build/Playwright/真实 Provider 仍 NOT_RUN，不能标记 PASS。
 - 复验重点：慢响应 Provider A → 刷新 → Provider B；确认 A 不更新目录、不弹旧错误、不清除 B 的 loading；B 返回后只更新 B 的模型目录。
+
+
+### E.4 CI status update
+
+- Provider catalog race fix exact code/E2E head `e10bbde30583dbc4abec6546e1e83af00c59972f` triggered frontend-ci #2573 (`47261646448`): build Job steps=null, Logs BlobNotFound, no artifacts, authenticated E2E skipped.
+- No command execution is evidenced; local exact-head checks and the new delayed-response Playwright scenario remain NOT_RUN. Do not classify as code failure or PASS.
+- Frontend Draft PR #360 now includes the CI observation; latest docs-only PR head is `3896ed81ab2b1147c553a0276b775ba393b254ad`.
