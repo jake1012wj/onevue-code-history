@@ -159,3 +159,16 @@
 3. 只跑失败用例，确认选择器/DOM，再跑完整 spec。
 4. 产品/接口阻塞先查后端日志的 cause，不要用修改测试掩盖 4xx/5xx。
 5. 任何 PASS 必须绑定精确 40 位 HEAD + 实际命令 + 证据目录；不同 SHA 只能标历史证据。
+
+
+## F. 全局测试运行时限短于单用例预算
+
+### F1. Playwright globalTimeout 提前终止长模型流程
+
+- 现象：单个 AI Dev 需求分析用例配置 `test.setTimeout(480_000)`，但整个 Playwright 运行在 300 秒附近提前结束。
+- 根因：Frontend `playwright.config.ts` 的 `globalTimeout: 300_000` 小于 #331 用例的 480 秒时限。单用例 timeout 不能覆盖或延长 runner 的全局 timeout。
+- 固定修复：全局时限必须大于长流程用例预算，并留出启动、收尾和报告生成余量；Frontend #331 专项将 globalTimeout 调整为 600 秒，普通 test timeout 保持 120 秒，模型 response timeout 保持 180 秒。
+- 证据：Frontend main 的 `playwright.config.ts` 与 #331 E2E spec；修复提交 `4caecaba0e15aaf13df15fdfd9a0baf4e2de4fa6`。
+- 状态：配置修复已提交到 Frontend PR #352；TypeScript、Playwright --list、完整 E2E 均 NOT_RUN，尚未验收通过。
+- 注意：该配置冲突与 C1-C4 Provider/任务快照环境问题是不同根因。若接口返回 409/503/500，应按 C1-C4 修复，不得通过继续放大 timeout 掩盖。
+
