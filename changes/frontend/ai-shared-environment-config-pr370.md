@@ -124,3 +124,10 @@
 - 后端 exact-HEAD Run #8285（`47352267063`）：PENDING；Jobs API 0 jobs。
 - 本地 TypeScript / ESLint / Vite / Playwright / Maven / 单测 / JWT 权限联调均 NOT_RUN。
 - 未完成项：ComfyUI 版本化运行配置集中展示、配置来源与刷新元数据契约；PR #370 / #1341 均保持 Draft。
+
+
+## CI 配置缺陷修复补充
+
+- 静态审查发现已删除的 `src/api/aiDevConfiguration.ts` 仍残留在 `.github/workflows/frontend-ci.yml` 的 ESLint 目标清单中。
+- 已删除该过期 lint 目标，修复提交：`9b339607888d5ce3408bbff181ea11bced99a609`。
+- 前端验收文档同步记录；此修复仍待新 exact-HEAD CI 和本地工具链验证。
