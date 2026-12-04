@@ -296,3 +296,6 @@
 
 
 - Backend CI #7984 (`47265631888`) completed all jobs PASS: Unit 1,945 tests / 0 failures / 0 errors / 5 skipped; PostgreSQL 400 tests / 0 failures / 0 errors / 0 skipped, including FlywayMigrationIT 1/1; Alert adapter smoke 18/18. The stale ChatProviderModelCatalogTest compile blocker is resolved. Exact latest fixture-ID hardening (role ID 990004) is pending CI #7987.
+
+
+- Frontend docs-head CI #2596 (`47266755692`) on `3b8100861f5fa1d0c0140301841b4f919a1a8916`: Build Job `144819146181` failed with steps=null, Logs BlobNotFound, no artifacts; authenticated AI Studio/AI Dev E2E skipped. Same pre-step observability failure, no source diagnostic or build/test execution evidence; local checks remain NOT_RUN.
