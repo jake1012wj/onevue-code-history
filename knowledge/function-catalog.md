@@ -301,3 +301,29 @@ undefined
 - Current RoleCode includes REFLECTION but there is no production ReflectionEngine implementation; this role is not executable.
 - AcceptanceAnalysisReceiptService uses the deterministic, model-free AcceptanceEvidenceEvaluator and does not consume an Agent Profile. A configurable ACCEPTANCE_ANALYST is still NOT_IMPLEMENTED.
 - Preserve deterministic evidence verdicts as authoritative. Any future Acceptance Analyst output is advisory only and must not change PASS/FAIL/NOT_RUN or bypass verified Runner evidence.
+
+
+## 2026-12-04 AI 模块功能契约补齐
+
+本节为 AI 功能菜单建立独立 feature_key，不把同一套共享配置能力重复登记到 AI Studio、AI Dev 和 AI Chat。
+
+| feature_key | 功能契约 | 所属模块 | 当前状态边界 |
+|---|---|---|---|
+| `ai-core.runtime-foundation` | `features/ai-core/overview.md` | AI Core | 共享协议/适配器/运行时；不拥有产品菜单和业务数据 |
+| `ai-chat.conversation` | `features/ai-chat/overview.md` | AI Chat | 对话与会话模型偏好；不拥有媒体工作流 |
+| `ai-configuration.overview` | `features/ai-configuration/overview.md` | AI Configuration | 配置目录已拆分；物理数据库与服务代码迁移仍部分完成 |
+| `ai-configuration.providers` | `features/ai-configuration/providers.md` | AI Configuration | Provider CRUD/模型目录与独立 DB adapter；迁移执行器尚未分页恢复 |
+| `ai-configuration.mcp-servers` | `features/ai-configuration/mcp-servers.md` | AI Configuration | MCP Server 配置与连接检查；Worker 执行仍受限 |
+| `ai-configuration.plugins` | `features/ai-configuration/plugins.md` | AI Configuration | Plugin Manifest/版本配置；执行能力未开放 |
+| `ai-configuration.vector-stores` | `features/ai-configuration/vector-stores.md` | AI Configuration | 向量库连接/索引参数；实时索引执行未验收 |
+| `ai-configuration.tool-catalog` | `features/ai-configuration/tool-catalog.md` | AI Configuration | MCP Tool Manifest/JSON Schema/授权；不能等同工具可执行 |
+| `ai-configuration.comfyui` | `features/ai-configuration/comfyui-configuration.md` | AI Configuration（入口）/ AI Studio（运行时） | 独立只读配置页；运行时服务与生成仍属于 Studio |
+| `ai-studio.media-workbench` | `features/ai-studio/overview.md` | AI Studio | 图片/视频/工作流/资产/版本；真实 ComfyUI 生成需独立验收 |
+| `ai-dev.software-workbench` | `features/ai-dev/overview.md` | AI Dev | 项目/会话/Agent/任务/Worker/验收/交付；全链路多 Agent 完成度需逐项核验 |
+
+### AI 模块边界权威说明
+
+- 模块依赖方向、配置数据归属、跨域访问禁止项见 `code/architecture/ai-module-boundaries.md`。
+- Provider V1–V5 schema、独立连接配置、迁移账本与未完成恢复逻辑见 `code/backend/ai-config-provider-migration.md`。
+- 六个菜单 route key、页面组件和权限映射见 `code/frontend/ai-configuration-navigation.md`。
+- 本节记录的是功能目录；菜单实时授权、数据库部署状态和运行时可用性仍需按实际环境验收，不得仅凭页面存在标记完整。
