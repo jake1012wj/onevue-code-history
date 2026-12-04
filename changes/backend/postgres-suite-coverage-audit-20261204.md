@@ -9,5 +9,7 @@
   - `doc/acceptance/POSTGRES_SUITE_COVERAGE_AUDIT_20261204.md`：中文验收说明与扫描边界。
 - 本轮修正：初版扫描目录硬编码 5 个模块，存在漏扫风险；改为自动发现仓库全部 Java 测试目录。
 - 安全边界：脚本只读源文件和 workflow，不连接数据库、不执行 SQL、不修改 workflow。
-- 验收：脚本与单测已提交；Python unittest、真实仓库扫描和 CI 执行均 NOT_RUN，不能标记 PASS。
+- 验收：本轮在隔离临时目录对当前脚本逻辑执行 Python unittest，5/5 PASS；这不是仓库 checkout 验收。真实仓库扫描 NOT_RUN，CI 执行仍 PENDING，不能标记整体 PASS。
+- 本轮验证：5 项单测覆盖漏登记、陈旧引用、多命令解析、通配符和新模块自动发现，均通过。
+- 最新后端 HEAD：`eda7fcb57a8a1b57bf89807294b8c1d51ed66610`。
 - 下一步：在实际 checkout 执行审计，分类漏登记测试并核对 XML 执行报告。
