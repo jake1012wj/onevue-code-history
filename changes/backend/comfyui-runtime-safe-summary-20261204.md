@@ -58,3 +58,14 @@ ComfyUI 版本化运行配置已有只读管理 API。版本详情会返回 endp
 - Run #8290（`47356885036`）对应此前业务代码 HEAD `697a033aff86f6e2e11c139d0191767bda708361`，三个 Job 当时均 QUEUED，不能视为最新 HEAD 的验收结果。
 - 对最新 HEAD `04fb90926b9799c59ad500d53a727b3ed142f5bb` 查询 pull_request workflow runs 暂无记录；当前 exact-HEAD CI 状态为未见触发记录，不得沿用旧 HEAD 的排队状态作为新 HEAD 结果。
 - Maven / 单测 / PostgreSQL R2DBC / JWT 权限联调仍 NOT_RUN。
+
+
+## 最新 HEAD CI 与代码审查复核（2026-12-04）
+
+- 当前 PR #1342 HEAD：`04fb90926b9799c59ad500d53a727b3ed142f5bb`。
+- 最新 Backend CI Run #8291：`47357205972`，状态 `pending`；Jobs 查询为空，尚无测试步骤或结果。
+- 旧 Run #8290 只对应旧业务 HEAD `697a033aff86f6e2e11c139d0191767bda708361`，不可作为最新 HEAD 的验收证据。
+- 最新 HEAD combined status 无状态项；不得标记 PASS。
+- 与基线比较共 5 个提交，PR 变更只涉及 Controller、Repository、Controller 测试和验收文档，没有修改既有 V270 migration。
+- 静态复核确认摘要 SQL 没有读取 endpoint_url、secret_ref 原文、secret_version、runtime_options；权限仍复用 `ai:config:comfyui:runtime:read`。
+- 仍需核实基础迁移中的表/列定义并执行专用 PostgreSQL/R2DBC 测试。Maven、单测、PG 集成、JWT 权限联调均 NOT_RUN；PR 保持 Draft。
