@@ -77,3 +77,12 @@ Remaining boundary: the above is not evidence of a production Vault tenant ident
 - Backend PR #1123 now rejects both leading traversal and nested path segments equal to `.` or `..` at the final Platform Secret SPI resolver boundary.
 - Exact current HEAD `55f8fb93d018b44fc3cc4932d6d7a149eeb305cd`; run `46820307770` pending.
 - Local Maven NOT_RUN. Do not claim this hardening accepted until exact-head unit CI passes.
+
+
+## 2026-12-04 配置域拆分与当前源代码核对
+
+当前前端把 Provider 作为 AI 配置目录的独立子菜单；后端共享 API 为 `/ai/v1/config/providers`，旧 `/ai-dev/v1/model-providers` 仅作兼容别名。Controller 当前仍位于 `onevue-ai-dev` 的 `ModelProviderController` / `ModelProviderService`，所以“菜单和 API 已统一”不代表控制器/服务代码已全部迁出 AI Dev。
+
+同时，`onevue-ai-config` 已有 `DatabaseProviderConfigurationManagement`，实现 Core 的 `ProviderConfigurationManagement` 与 `ProviderRuntimeLookup`，使用专属 `aiConfigDatabaseClient` 写入 `ai_config.ai_model_provider_config`。只有独立 R2DBC/Flyway 六项连接配置满足条件时才启用；未配置时仍保留 Core 兼容实现。部署独立数据库、角色权限和真实数据迁移尚未完成验收。
+
+Provider 迁移账本 V5 已存在于当前 Backend main（提交 `d7ffb2bcb105bec10f940871892e8c2a43b0f6aa`，V5 文件 blob `a3c86597495d66ecfec73608141cda1dbe69fa05`）。当前 `ProviderMigrationExecutor` 仍使用全量读取与 `collectList()`；V5 checkpoint/lease/audit schema 不能被描述为已实现分页、租约恢复或页级事务。PR #1330 已关闭未合并，但其 V5 schema commit 已单独进入 main；PR #1331 增量指纹仍为 Draft，且尚未进入 main。
