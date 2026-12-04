@@ -468,3 +468,16 @@
 - Current main advanced to `45773444f3047ac9a69c2800ce5b839abf7f10df`. Compare main...PR head is now diverged: 14 ahead / 2 behind. GitHub currently says mergeable=true, but the two newer main commits are not covered by #7990.
 - PR comment records the drift; keep Draft. Before merge, replay/rebase on current main and rerun exact-head backend CI. User-local V269 SQL/menu/role authorization acceptance remains NOT_RUN.
 - No merge or local acceptance is claimed.
+
+
+## E.16 AI Dev completion + stream timeout regression coverage expanded（2026-12-04）
+
+- Draft PR #1287: https://github.com/jake1012wj/onevue-webflux/pull/1287
+- Branch `test/ai-dev-provider-timeout-180s-20261204`; latest exact HEAD `be0010189ed608aeb677f3b54badb178847e5b4b`; one test file changed, `PlatformAiRuntimeTest.java`.
+- Added two virtual-time tests on the actual `PlatformAiRuntime` path:
+  1. Completion Mono: Provider `runtimeOptions.timeoutMs=180000`; must remain alive past old 90s default and fail with sanitized 504 at configured 180s deadline.
+  2. Streaming Flux: Provider `runtimeOptions.timeoutMs=5000`; no emitted chunks must fail with sanitized 504 `Model provider stream timed out` at configured idle interval.
+- No production code or global timeout default changed. Fixture JSON was rechecked in final patch: 180000ms completion and 5000ms stream are independently configured.
+- Exact-head Backend CI #7998 / run `47273642412` is pending and currently has zero materialized jobs; do not infer tests started. Focused Maven, full AI Dev suite, PostgreSQL, local acceptance and real LM Studio inference remain NOT_RUN.
+- Provider configuration version/runtimeOptions still are not pinned into task snapshots; issue #975 tracks that separate production change.
+- PR remains Draft. No merge.
