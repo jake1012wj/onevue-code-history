@@ -233,3 +233,30 @@
 - workflow 已配置 Runner diagnostics、各阶段 tee 日志，以及 `if: always()` 的诊断 Artifact 上传；但 Run #2698 的 Artifact API 返回 `total_count=0`，Jobs API 返回空 steps。因为没有任何 step 启动，现有 step 级日志和 Artifact 上传步骤也没有机会执行。
 - Workflow 本身状态为 active。当前可证实的范围是：**GitHub 托管 ubuntu-latest 构建 Job 在 runner/Job 初始化或调度阶段失败，根因未知**。无法从现有权限/证据确认 GitHub 平台侧原因；不做猜测性 workflow 或业务源码变更。
 - 处置：保留 PR #372 Draft；改以可用本地环境对 exact SHA 执行 `npm ci`、`npx tsc -b --pretty false`、受影响文件 ESLint、`npx vite build` 和认证 Playwright。当前会话没有该仓库 checkout 与本地依赖/认证环境，因此这些命令均记为 NOT RUN，需在项目本机执行后回填 exact-SHA 证据。
+
+
+## ComfyUI staging 源码闭环复核（2026-12-05，Backend main `6a8a317751f25c6729e39bdb2cd14a98e42c27e5`）
+
+本轮重新检查 #982 对应当前 main 的 Controller、Provider Client 和测试源码，修正“尚未实现”与“已有实现但未验收”的混淆：
+
+- `ComfyUiInputImageController` 已在 provider 上传前验证当前 tenant/user 对 assetId 的访问权；检查资产 size 与 SHA-256 元数据，并对上传字节做相同摘要校验。
+- provider 文件名按 tenant/user/assetId/内容 SHA-256 派生稳定 UUID；同一输入重试覆盖同一文件名，具备 provider 文件级幂等基础。
+- provider 上传 ACK 后，Controller 已调用 `view(filename, "", "input")` 回读，并校验长度与 SHA-256；不把单纯上传 ACK 当成 staging 成功。
+- provider 错误分类与安全日志已有实现，避免回显 endpoint、响应正文和敏感数据。
+- Controller 测试源码包含租户越权、摘要不匹配、幂等重试、provider readback 缺失/超时/内容不一致、MIME/大小限制等覆盖；Provider Client 测试源码包含文件名/目录校验、覆盖重试、HTTP/JSON/timeout/连接错误分类。
+
+### 当前准确状态
+
+| 能力 | 源码状态 | 当前精确 SHA 运行验收 |
+|---|---|---|
+| 租户资产授权与内容摘要绑定 | 已实现 | NOT RUN |
+| 同一输入稳定 provider filename / overwrite 幂等 | 已实现 | NOT RUN |
+| provider 上传后回读及字节摘要校验 | 已实现 | NOT RUN |
+| 稳定 provider 错误映射 | 已实现 | NOT RUN |
+| Ops 通用 ComfyUI upload/readback + LoadImage→SaveImage | 已有 2026-12-02 live smoke 证据 | 历史该 smoke lane PASS；不代表 OneVue authenticated endpoint |
+| OneVue authenticated staging → I2I/Inpaint/IP-Adapter graph 保存/真实推理 | 未取得端到端证据 | NOT RUN |
+| ComfyUI 输入文件自动清理 | BLOCKED | 无已验证 input delete API / provider janitor / 共享卷所有权契约 |
+
+Backend main exact SHA 本轮只做源码检查；未运行 Maven/JUnit/PostgreSQL。历史 2026-11-29 测试 PASS 不自动外推到当前 SHA。清理能力继续禁止猜测文件路径或直接删除 provider 输入文件。
+
+已将同样的源码状态更正和验收边界评论到 Backend Issue #982（评论 ID `7417436946`），Issue 继续 OPEN。下一步优先在真实部署环境用一次性 tenant asset 调用 OneVue authenticated staging endpoint，记录 assetId/provider filename/SHA，再执行同一 filename 的 I2I 与 Inpaint workflow readback；清理作为独立 provider contract 决策，不阻塞这条可验证链路。
