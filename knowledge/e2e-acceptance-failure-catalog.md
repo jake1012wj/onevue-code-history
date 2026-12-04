@@ -363,3 +363,13 @@
 - Backend #1282 exact-head run #7990 (`47267009343`) remains with three queued jobs: Unit `144825847035`, PostgreSQL `144825847157`, Alert smoke `144825846778`; all use `[self-hosted, macOS, ARM64, onevue-mac]`. Workflow concurrency group is same-ref serialized and `cancel-in-progress: false`; runner availability and queue contention remain unconfirmed.
 - Opened Backend issue [#1286](https://github.com/jake1012wj/onevue-webflux/issues/1286) to inspect runner inventory, same-ref queue and capacity. Do not cancel active runs or change concurrency policy without confirming resource ownership and runner state.
 - Added status comments to Frontend PR #361 and Backend PR #1282. Both remain Draft. Local acceptance (frontend TypeScript/ESLint/Vite/Playwright and backend Maven/PostgreSQL role-menu checks) remains NOT_RUN.
+
+
+## E.7 exact-head follow-up（2026-12-04，二次复核）
+
+- Frontend PR #361 的 acceptance 文档发现历史版本号笔误：原写 V251，实际后端菜单迁移文件为 `V269__ai_configuration_navigation_modules.sql`（Backend PR #1282）。已在 Frontend 分支修正，并补充 CI #2604 的可观测性证据。
+- 修正文档提交：`2e9d67a278474e1b05c1bb22bbec0612de3aa076`；该提交是 docs-only，不改变前端实现代码。提交后尚未观察到新的 workflow run，不能将其视为新一轮验收。
+- CI #2604（run `47268110335`）复查：Build Job `144823696981` = failure，`steps=null`、`logs_url=null`；artifact 列表为空；两个依赖 build 的认证 E2E jobs 均 skipped。Workflow 明确 build job 为 GitHub-hosted `ubuntu-latest`，故不能归因于 `onevue-mac` runner；没有证据证明 npm install、tsc、eslint、vite 或 Playwright 已运行。
+- Frontend #361 最新分支 head 已更新为上述 docs-only commit；TypeScript/ESLint/Vite/Playwright 本地验收仍 NOT_RUN，PR 保持 Draft。
+- Backend #1282 CI #7990（run `47267009343`）复查后仍有三个 queued jobs：Unit `144825847035`、PostgreSQL `144825847157`、Alert smoke `144825846778`，均 `steps=null`。Backend workflow 三个 job 使用 `[self-hosted, macOS, ARM64, onevue-mac]`，并配置同 ref concurrency group + `cancel-in-progress: false`；当前不能区分是同 ref 队列还是 runner 容量问题。
+- 不重复盲目 rerun，不取消未知资源所有权的任务；继续通过 #363 / #1286 诊断。前后端均不合并，旧 SHA 的历史 PASS 不替代最新 SHA 验收。
