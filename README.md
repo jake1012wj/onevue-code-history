@@ -30,39 +30,31 @@
 7. 公共验收必须按 `knowledge/unified-acceptance-rules.md` 的 `suite_key` 去重执行；相同 suite 在多个 PR 中只运行一次，结果关联所有受影响 feature/PR。Agent 不得自行新增重复验收套件。
 
 
-## AI 产品模块功能契约（2026-12-04）
+## 模块功能与代码历史索引（2026-12-04）
 
-- `features/ai-core/overview.md`：共享 LLM 协议、Provider 适配和运行时基础设施。
-- `features/ai-chat/overview.md`：对话 API、SSE、会话模型偏好与租户隔离。
-- `features/ai-configuration/`：AI 配置目录及六个子菜单的独立功能契约。
-- `features/ai-studio/overview.md`：图片/视频创作、ComfyUI、工作流、执行、版本与媒体资产。
-- `features/ai-dev/overview.md`：软件开发工作台、Agent、任务、受控 Worker、验收和代码交付。
-- `code/architecture/ai-module-boundaries.md`：五个 AI 产品/基础模块的依赖方向和禁止耦合。
-- `code/backend/ai-config-provider-migration.md`：Provider 独立配置数据库、迁移账本和当前恢复能力边界。
-- `code/frontend/ai-configuration-navigation.md`：AI 配置六个独立 route、菜单、组件和权限映射。
-
-维护要求：功能契约记录“功能是什么、归属哪个模块、当前实现到哪里、哪些能力尚未实现”；变更流水记录某次 SHA/PR 改了什么；每日 history 汇总跨仓库推进。三个层次不可互相替代。
-
-
-## AI 产品模块功能契约（2026-12-04）
+### AI 产品模块
 
 - features/ai-core/overview.md：共享 LLM 协议、Provider 适配和运行时基础设施。
-- features/ai-chat/overview.md：对话 API、SSE、会话模型偏好与租户隔离。
-- features/ai-configuration/：AI 配置目录及六个子菜单的独立功能契约。
+- features/ai-chat/overview.md、features/ai-assistant/chat.md：对话 API、SSE、会话模型偏好与租户隔离。
+- features/ai-configuration/：AI 配置总览及六个子菜单的独立功能契约。
 - features/ai-studio/overview.md：图片/视频创作、ComfyUI、工作流、执行、版本与媒体资产。
 - features/ai-dev/overview.md：软件开发工作台、Agent、任务、受控 Worker、验收和代码交付。
-- code/architecture/ai-module-boundaries.md：五个 AI 产品/基础模块的依赖方向和禁止耦合。
+- code/architecture/ai-module-boundaries.md：AI 模块依赖方向和禁止耦合。
 - code/backend/ai-config-provider-migration.md：Provider 独立配置数据库、迁移账本和当前恢复能力边界。
-- code/frontend/ai-configuration-navigation.md：AI 配置六个独立 route、菜单、组件和权限映射。
+- code/frontend/ai-configuration-navigation.md：AI 配置六个 route、菜单、组件和权限映射。
 
-维护要求：功能契约记录功能定义、模块归属、实现状态和未完成项；变更流水记录某次 SHA/PR 改了什么；每日 history 汇总跨仓库推进。三个层次不可互相替代。
+### Backend 基础与业务模块
 
-- `knowledge/module-inventory.md`：Backend Maven、Frontend、Ops 模块总清单和功能契约完整度门禁。
-- `code/architecture/backend-module-map.md`：后端 Maven 模块分层与依赖地图。
+- code/architecture/backend-module-map.md、knowledge/module-inventory.md：后端模块分层和全仓模块清单。
+- code/backend/common-module.md、common-core.md、common-database.md、common-file.md：公共基础模块。
+- code/backend/auth.md、gateway.md、framework.md、fencing.md、ai-test-support.md：认证、网关、框架、并发保护和 AI 测试支撑。
+- code/backend/system.md、file.md、bpm.md：平台系统、文件和 BPM。
 
-- `code/backend/common-module.md`、`common-core.md`、`common-database.md`、`common-file.md`：公共基础模块代码历史。
-- `code/backend/auth.md`、`gateway.md`、`framework.md`、`fencing.md`、`ai-test-support.md`：认证、网关、框架、fencing 与 AI 测试支撑模块代码历史。
+### Frontend、Ops 与变更流水
 
-- `code/backend/system.md`、`file.md`、`bpm.md`：平台系统、文件和 BPM 模块代码历史。
+- code/ops/agentctl.md：本地验收、受控交付、DSH 派发和证据中心。
+- knowledge/menu-inventory.md、knowledge/function-catalog.md：菜单与功能目录。
+- changes/<repo>/：精确 SHA/PR 的变更记录；history/YYYY-MM/YYYY-MM-DD.md：每日跨仓库推进记录。
+- knowledge/repeated-issues.md：重复问题根因与固定修复方法。
 
-- `code/ops/agentctl.md`：onevue-ops 本地验收、受控交付、DSH 派发和证据中心功能说明。
+维护要求：功能契约记录功能定义、模块归属、实现状态和未完成项；变更流水记录某次 SHA/PR 改了什么；每日 history 汇总跨仓库推进。三者不可互相替代。
