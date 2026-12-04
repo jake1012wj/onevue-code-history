@@ -33,7 +33,7 @@
 
 | 仓库 | 主要职责 | 历史入口 | 当前状态 |
 |---|---|---|---|
-| onevue-admin | 正式 React 管理端、菜单路由、页面交互、权限显示 | features/*、code/frontend/、changes/frontend/ | AI 配置六个菜单已建立映射；其他页面需继续逐模块核对 API/页面状态 |
+| onevue-admin | 正式 React 管理端、菜单路由、页面交互、权限显示 | code/frontend/admin-module-map.md、features/*、code/frontend/、changes/frontend/ | SOURCE_RECONCILED（route registry/AdminLayout）；全部页面 API 映射与本地构建验收待补 |
 | onevue-ops | Python 本地验收、Runner、证据采集和受控工作流 | code/ops/agentctl.md、changes/ops/ | SOURCE_RECONCILED；Python 单测/本地 Runner 验收待运行 |
 | frontend-vben | 暂停的候选前端 | 单独记录，不与正式 React 路由混算 | PAUSED；不得把候选端页面写成正式功能 |
 
