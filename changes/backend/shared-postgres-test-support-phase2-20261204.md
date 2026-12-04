@@ -48,3 +48,11 @@ Phase 3 应先设计 tenant / actor / project / task / evidence 的可复用 fix
 - Suite 覆盖审计器曾将 Python regex 的 `\\s` / `Dit\\.test` 写成过度转义，导致 Failsafe 参数解析不正确。本轮修正为真正的空白和点号转义，并新增 `-Dit.test 类名` 回归用例。
 - 当前审计器 8 项 unittest、真实仓库扫描、Maven 编译、PostgreSQL IT、生产依赖树均 NOT_RUN；修复后必须在 exact HEAD 重跑。
 - PR #1346 当前只审查 Suite 覆盖审计器三文件，保持 Draft；CI 阻断门禁尚未启用。
+
+
+## 隔离回归复现补充
+
+- 对修复后的 selector 解析逻辑与 8 个测试场景，在临时目录执行隔离重放：8/8 PASS。
+- 覆盖 Surefire/Failsafe 的等号和空格参数、全限定类名、通配符、缺失/陈旧清单、自动发现新模块目录。
+- 该结果只证明本轮隔离重放逻辑通过，不等于从真实仓库 checkout 对 exact HEAD 执行 unittest；后者仍 NOT_RUN。
+- 全仓扫描、Maven 编译、PostgreSQL IT、生产依赖树仍 NOT_RUN。
