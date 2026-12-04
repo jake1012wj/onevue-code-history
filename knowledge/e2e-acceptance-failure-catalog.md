@@ -420,3 +420,14 @@
 - 当前运行中的最后一个业务测试步骤为 `File object staging and cleanup IT`；后续仍需 Stop CI dependencies、publish per-suite summaries、preserve diagnostics 和 job cleanup。
 - 本次可将 Unit 与 Alert smoke 记录为 CI PASS；PostgreSQL 已完成的单独步骤为 SUCCESS，但整个 PostgreSQL job 仍 NOT_COMPLETE，不能将集成套件整体标记 PASS。
 - 用户要求的本地 Maven/Flyway/角色菜单验收仍 NOT_RUN；PR #1282 保持 Draft，不合并。等待 PostgreSQL job 最终结论和测试汇总，再更新验收状态。
+
+
+## E.11 Backend #1282 exact-head CI #7990 completed — all jobs PASS（2026-12-04）
+
+- 精确 PR head：`48be97c3d7a72813d4c3326d66c9faa4e648b86c`；workflow run #7990：`47267009343`，三个 jobs 均已 completed / success。
+- Unit tests Job `144825847035`：日志汇总 `TOTAL: tests=1945 failures=0 errors=0 skipped=5`；OneVue model Agent tests、WAL retention regression、summary/diagnostics 均成功。
+- PostgreSQL integration Job `144825847157`：日志汇总 `TOTAL: tests=400 failures=0 errors=0 skipped=0`；FlywayMigrationIT 1/1 PASS。覆盖 V269 migration/empty-upgrade、认证/MFA、租户角色隔离、PostgreSQL routing、Redis session/limiter、AI Studio workflow/resource estimate/convergence/probe fencing、AI Dev snapshot lease/parent admission/acceptance receipt、AI Redis shared-state、file object staging/cleanup。
+- Alert adapter security smoke Job `144825846778`：日志明确 `18/18 项通过`。
+- 三个诊断 artifacts 均已成功上传且未过期：`unit-test-diagnostics` ID `15810862324`；`postgres-integration-diagnostics` ID `15811401919`；`alert-adapter-diagnostics` ID `15810744859`。
+- 因而 Backend PR #1282 当前精确提交的 GitHub CI 可标记 **PASS**，取代 E.10 中“PostgreSQL 仍运行”的中间状态。E.9 记录的旧 #7987 通过证据仍保留作历史对照。
+- 验收边界：这仅证明 GitHub self-hosted CI；用户本地验收（实际环境 SQL 验证、菜单角色可见性/权限 HTTP 验证）仍 NOT_RUN。PR #1282 保持 Draft，不合并，等待用户本地验收。
