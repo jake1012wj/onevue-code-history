@@ -1,0 +1,99 @@
+# AI Studio 与 AI Dev 进度复核（2026-12-04）
+
+## 本轮范围
+
+本记录只汇总 AI Studio、AI Dev 与共享 AI Configuration 的代码/验收状态，不把菜单合并、静态源码检查或被跳过的 E2E 当作运行验收。AI Studio 与 AI Dev 继续独立推进；公共配置集中在 AI Configuration，LLM Core 不持有业务域数据。
+
+## 当前主线基线
+
+- Backend main：`a08c1ed1087b2a1d34a95d417755c7a065b17be9`（GitHub compare main...main 返回值）。
+- Frontend main：`56e0a356e2677940711abd7a275ee07ed405a30b`。
+- Frontend exact-main push CI：Run #2695 / `47364789587`，结论 FAILURE。
+  - Typecheck and build：FAILURE。
+  - Authenticated AI Studio and video E2E：SKIPPED。
+  - Authenticated AI Development Workbench isolation E2E：SKIPPED。
+  - Job steps API 未返回可用步骤明细，失败具体原因尚未确认。
+
+## AI Studio
+
+### 已进入前端主线的改动
+
+- PR #366：恢复 AI 助手顶部导航，已合入。
+- PR #367：增加全权限 AI 顶部导航回归保护，已合入。
+- PR #364：AI Configuration 与 AI Studio 同级菜单层级保护，已合入。
+- PR #370：共享 AI 环境配置归一，已合入；其 exact-head Run #2690 / `47355653741` 的 Typecheck and build FAILURE，AI Studio/video E2E 与 AI Dev isolation E2E 均 SKIPPED。
+- 既有 AI Studio 前端工作流历史恢复、版本 lineage 展开请求去重等改动已进入主线（PR #342、#344）。
+
+### 仍未验收 / 待推进
+
+- P0 菜单页面 500：Issue #1192 仍 OPEN。真实部署 Gateway readiness、七个菜单页面/API 逐项回归、AI Chat 与 AI Dev 菜单/权限隔离均无当前精确部署证据，状态 NOT RUN。
+- ComfyUI 输入图片 staging：Issue #982 仍 OPEN。历史 exact-tree 单测与 PostgreSQL 授权 IT 有通过记录，但真实 ComfyUI 上传、I2I/Inpaint/IP-Adapter workflow readback、半成品清理/idempotency 与 live provider 故障恢复仍未验收。
+- ComfyUI 运行时配置 API：Issue #1284 OPEN。当前 UI 仅展示有效状态和部署配置来源；后端 PR #1282 已关闭但未合并。不可先开放任意 endpoint 编辑能力；需要平台级权限、审计、版本并发控制、Secret Vault 引用、SSRF/egress 限制、last-known-good 与执行 affinity 保持。
+- 图像真实推理：Issue #858 OPEN。单测/合同测试不等于 SD1.5/SDXL T2I、I2I、Inpaint、Upscale、ControlNet、IPAdapter 真实推理验收。
+- 视频真实闭环：Issue #856 OPEN。Range 服务端测试有历史通过证据，但 Chromium seek/HAR/decode、Wan T2V/I2V 真实生成、MP4 ingest/ffprobe/playback、GPU/VRAM 仍 NOT RUN。
+- Upscale 模型倍率绑定：Issue #863 OPEN；需将实际部署模型能力纳入可信 registry，未知模型 fail-closed。
+- Upscale execution capability snapshot 与 Hybrid stage admission：Issue #901、#899 OPEN；已有实现/测试存在，但精确本地 PostgreSQL 并发、撤销/重审/version drift 和生产路径验收仍需补齐。
+
+## AI Dev
+
+### 已有实现与进入主线的能力
+
+- 七阶段模型路由 CRUD 与任务创建时不可变路由快照已有实现。
+- PLAN_DESIGN 已连接规划推理。
+- CODE_IMPLEMENTATION 已有补丁提案切片，但不直接写工作区。
+- CODE_REVIEW 已有独立审查推理，结果为 advisory evidence，不改变人工审批状态。
+- REQUIREMENT_ANALYSIS 首个运行时切片与 V223 已在主线，但完整 PostgreSQL/API tenant isolation、快照不变性和并发验收未完成。
+- TEST_DESIGN V225 与 ACCEPTANCE_ANALYSIS V226 的部分能力已合入；证据评估器按 exact SHA 和证据摘要执行 fail-closed 规则。仍不能将模型文本当作执行结果。
+- 前端 PR #357（需求分析评审流程）与 #358（Git 连接元数据状态）显示已合入。
+
+### 仍未完成 / 待推进
+
+- Issue #975 OPEN：阶段模型路由运行时剩余阶段、可信 TEST_EXECUTION Runner 与 ACCEPTANCE_ANALYSIS 持久化证据适配仍未形成完整闭环。测试执行必须由可信 Runner 提供退出码、日志和报告；LLM 不能生成 PASS。
+- Issue #1193 OPEN：Worker v2 Stage Outbox Claim/Lease/Retry Dispatcher 与可信进程环境仍需完成；不得提前启用自动写入/自动晋升。
+- Issue #971 OPEN：MCP Server 动态注册、作用域、受控工具权限。
+- Issue #972 OPEN：功能插件 Registry、版本化能力声明与授权策略。
+- Issue #973 OPEN：向量库连接、Embedding 配置与项目隔离检索。
+- Issue #1055 OPEN：项目 Git 仓库只读集成与交付查询 API。
+- Issue #853 OPEN：WorkspaceSnapshotProvider TOCTOU 防护与 PostgreSQL/R2DBC 集成验收。
+- Issue #1290 安全日志：当前 main 的 TaskPlanningService 源码已不包含 PLAN_RAW/System.out 原始模型输出打印；TaskPlanningServiceTest 已有唯一哨兵文本不进入标准输出的回归断言。本轮已在 Issue 留言记录源码复核，但 exact-main 测试执行仍 NOT RUN，Issue 保持 OPEN，不标记 PASS。
+
+## 共享 AI Configuration 与领域隔离
+
+- 前端 PR #370 已合并共享环境配置归一；仍需结合失败的 exact-head CI 修复 Typecheck/build。
+- Backend Issue #1303 仍 OPEN：AI Configuration、Chat、Studio、Dev 独立 schema/Flyway history、数据库权限和跨域访问拒绝验收尚未完成。
+- 架构文档 PR #1302、ComfyUI V270 PR #1301 当前均为 closed / unmerged；不能视为领域拆分或运行时配置实现已进入主线。
+- 通用环境变量/公共 Provider 配置集中在 AI Configuration；ComfyUI 媒体运行时配置与 LLM Provider 配置仍应分开归属。
+
+## 本轮实际操作
+
+1. 对 main 的 TaskPlanningService 做源码复核，确认原始模型输出打印语句已不存在。
+2. 对 AI Dev Issue #1290 添加源码复核评论；Issue 保持 OPEN，测试状态 NOT RUN。
+3. 对 AI Studio Issue #1192 添加前端导航变更与 CI/E2E 失败状态评论；Issue 保持 OPEN。
+4. 复核前端 main exact SHA 与 CI Run #2695：构建失败，两个认证 E2E 被跳过。
+5. 新增本中文 code-history 记录，作为后续接续工作的状态基线。
+
+## 验收状态总表
+
+| 项目 | 状态 |
+|---|---|
+| AI 助手顶部导航代码 | 已合入；目标环境回归 NOT RUN |
+| AI Configuration 共享环境配置 | 已合入；exact-head CI FAILURE |
+| AI Studio 七菜单真实部署回归 | NOT RUN |
+| ComfyUI live staging / workflow readback | NOT RUN |
+| 图像真实推理 | NOT RUN |
+| Wan T2V/I2V 真实生成与播放 | NOT RUN |
+| AI Dev 多阶段模型路由完整运行闭环 | 部分实现；NOT ACCEPTED |
+| AI Dev 可信 TEST_EXECUTION Runner | NOT RUN / 未完成 |
+| MCP / 插件 / 向量库 | 规划与部分接口/配置基础；未形成完整验收 |
+| AI Dev 计划原始输出日志安全回归 | 源码已无打印语句；exact-main 测试 NOT RUN |
+| 领域独立 schema/Flyway/权限隔离 | NOT RUN |
+
+## 后续执行顺序
+
+1. 先修复 Frontend main Typecheck/build FAILURE，恢复认证 AI Studio / AI Dev E2E 执行。
+2. 独立处理 AI Studio 七菜单 500，完成 Gateway 与真实部署逐页证据。
+3. 并行推进 ComfyUI staging live provider 与图像/视频真实推理验收，不等待 AI Dev。
+4. AI Dev 并行完成可信 Runner、Worker v2、证据持久化和阶段运行路由。
+5. MCP、插件、向量库先完成配置/权限/审计契约；Worker 沙箱、审批、网络策略验收前不开放实际工具执行。
+6. 推进 AI Configuration / Chat / Studio / Dev 数据域拆分，保持 V269 等已发布 migration 不可变。
+7. 所有验收绑定 exact SHA，失败、跳过、未执行分别记录；不以 PR 合入替代验收。
