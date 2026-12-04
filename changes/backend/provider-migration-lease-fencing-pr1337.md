@@ -9,7 +9,7 @@
 - 分支：`feat/provider-migration-lease-fencing-20261204`
 - 当前 HEAD：`86caa356a7cad3e9719c2677f136769451ccca63`
 - 基线 main：`d1d23cdae1646ec793a1c191831e8303ba35fe5a`
-- 差异：4 commits ahead / 0 behind（代码提交后另追加验收文档提交，需以最新 compare 为准）
+- 差异：5 commits ahead / 0 behind（以 2026-12-04 最新 compare 回读为准）
 
 ## 功能契约
 
