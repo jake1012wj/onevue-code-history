@@ -167,3 +167,13 @@
 - 该问题与 C1-C4 是不同层次：C1-C4 解释 Provider 配置/网络/快照路由错误；15 秒 Axios timeout 是前端客户端主动中止，不能靠增加 Playwright 等待时间解决。
 - 固定修复：模型推理 API 使用独立 180 秒 Axios timeout；普通 API 保留全局 15 秒。E2E response wait 使用 185 秒，确保能观察客户端 timeout 后的失败响应/transport failure，并记录 request 是否已发出与 requestfailed 原因。
 - 代码修复已在 Frontend PR #357 提交；TypeScript、ESLint、Vite build、Playwright --list、容器内 Provider 探测及真实模型 E2E 仍 NOT_RUN。不可将代码提交当作验收 PASS。
+
+
+## E.3 Shared AI configuration pagination E2E mocks retired API routes (2026-12-04)
+
+- 现象：AI 配置中心已从 AI Dev 私有配置页面迁移到共享 `AiConfigurationPage`，但历史分页 E2E 仍 mock `/ai-dev/v1/{mcp-servers,plugins,vector-stores,...}`，页面实际调用 `/ai/v1/config/{providers,mcp-servers,plugins,vector-stores}` 和 per-server `/tools`。
+- 另一个漂移点：历史用例导航到 `aiDevAgents`，但断言 AI 配置中心标题；Agent 团队与 AI 配置中心是不同页面职责。配置测试应使用 `aiDevConfiguration` 兼容路由。
+- 固定修复：按当前 API wrapper 路径 mock Provider、MCP Server、MCP Tool Manifest、Plugin、Vector Store 五组数据；每组 11 行，逐表验证 10→1 分页、页码切换；断言所有五组新 API 请求均实际发生，且没有请求旧 `/ai-dev/v1/` 配置路径。
+- 证据：Frontend Draft PR #359，head `b17c05d57a388fdbe13434139fa37ab903b3e80b`。
+- 验收：exact-head CI #2569 (run `47260973437`) failed before visible steps, Build Job steps=null, Logs BlobNotFound, no artifacts, authenticated E2E skipped. Local parser/typecheck/lint/build/Playwright remain NOT_RUN. This is test fixture correction only, not PASS.
+- 复验：先 `npx playwright test --list e2e/ai-dev-workbench-menu.spec.ts`，再运行该 spec 的配置中心用例，最后完整 spec；检查实际 route 是否为 `aiDevConfiguration`，并绑定精确 SHA 和原始报告。
