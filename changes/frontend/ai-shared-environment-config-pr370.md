@@ -200,3 +200,12 @@
 - 没有 npm / TypeScript / ESLint / Vite / Playwright 实际执行证据；归类为 CI 初始化 / 可观测性阻塞，不作为源码失败诊断，也不标 PASS。
 - 本地 TypeScript / ESLint / Vite / Playwright：NOT_RUN；停止对同一无步骤 Job 无限重跑。
 - 对应验收文档已同步更新：`doc/acceptance/AI_SHARED_ENVIRONMENT_CONFIG_CONSOLIDATION_20261204.md`。
+
+
+## Run #2690（验收文档更新后 exact HEAD，2026-12-04）
+
+- PR #370 最新 HEAD：`d2b35d7d7242b0bb6cef782530769d352e58316f`。
+- Exact-HEAD frontend-ci Run #2690：`47355653741`，结论 FAILURE。
+- Typecheck and build Job `145119335137`：Steps API 返回 `steps=null`，日志不可用；两个认证 E2E Job `145119360389`、`145119360534` 均 SKIPPED。
+- 仍无 npm / TypeScript / ESLint / Vite / Playwright 命令执行证据；CI 初始化 / 可观测性阻塞，不能作为源码失败诊断或 PASS。
+- 本地前端验收：NOT_RUN。PR 保持 OPEN / DRAFT / 未合并。
