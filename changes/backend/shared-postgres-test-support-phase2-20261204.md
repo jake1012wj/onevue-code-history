@@ -11,7 +11,7 @@
 - Backend PR：[#1346](https://github.com/jake1012wj/onevue-webflux/pull/1346)
 - Phase 1 依赖 PR：[#1345](https://github.com/jake1012wj/onevue-webflux/pull/1345)
 - 分支：`refactor/shared-test-support-compat-phase2-20261204`
-- Phase 2 HEAD：`0f4323b78385f4cda2be13130eb7c4a61840f99d`
+- Phase 2 HEAD：`75522d3d289f379a6899cf55343bc79342254ae1`
 - Phase 1 基线：`67fd3bcb1bcff87dc805c3718644f35769620373`
 
 ## 功能记录
