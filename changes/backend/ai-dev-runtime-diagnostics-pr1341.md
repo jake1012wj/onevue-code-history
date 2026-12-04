@@ -55,3 +55,10 @@
 - 记录状态的验收文档提交：`c71b4d2ac79ee9e193a2b08e13f8537846510528`。
 - Maven 编译、单元测试和权限联调仍 NOT_RUN。
 - PR 保持 OPEN / DRAFT / 未合并。
+
+
+## Exact-HEAD CI #8285 复核
+
+- 最新 Backend PR #1341 HEAD：`c71b4d2ac79ee9e193a2b08e13f8537846510528`。
+- Run #8285：`47352267063`，PENDING；Jobs API 返回 0 jobs，暂无测试步骤。
+- 不标 PASS；Maven 编译、单测和权限联调仍 NOT_RUN。
