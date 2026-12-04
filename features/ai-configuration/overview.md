@@ -64,3 +64,11 @@
 ## 变更历史
 
 - 2026-12-04：根据 Backend V269、Config README、Provider Port 和 React routes 建立六子功能契约；分别记录菜单拆分完成与物理模块/数据库拆分未完成。
+
+
+## 2026-12-04 增量指纹主线更新
+
+- Backend main 已推进到 964229da7c01119952fe0f4b7b44790997cbb01d。
+- PR #1331 已合并，merge commit 为 520d835e1a28b2d2534647dfed84f554bf36992a；ProviderMigrationFingerprint 已提供 Accumulator 增量接口。
+- 当前 ProviderMigrationExecutor 仍调用一次性 sha256(String...)，且仍执行 all().collectList()；增量接口尚未接入分页扫描流程。
+- merge commit 对应 push workflow run 47326372710 当前 PENDING，Jobs API 暂无可用 jobs；本地 Maven/JUnit NOT_RUN。
