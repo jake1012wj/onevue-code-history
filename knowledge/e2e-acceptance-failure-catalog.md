@@ -241,3 +241,10 @@
 
 
 - Backend CI #7979 PostgreSQL job `144809298806` completed **Flyway empty/upgrade IT** successfully (step 14), confirming the CI V268 database upgrades through V269. Other PostgreSQL suites remained in progress and Unit tests queued at the time of observation; full backend acceptance remains pending.
+### F.1 追加根因（2026-12-04 复验）
+
+- Axios 全局 timeout 15s，`analyzeAiDevTaskRequirements`/`planAiDevTask` 未覆盖，浏览器会在模型返回前主动中止；PR #357 已加 180s 独立 timeout。
+- 后端解析只接受纯 JSON；本地 gemma/qwen 返回 ```json ... ``` markdown 围栏，导致 502 `does not match the required JSON contract`。
+- 修复：`TaskStageAnalysisService.unwrapJsonOutput` 提取首个 `{` 到最后一个 `}`；Backend #1281 合并 `e7dd8990`，单测 570/0。
+- 复验：首次需求分析已成功落库；完整用例仍受单阶段约 4m37s 的模型时延影响，第二次分析+审阅+规划超出 720s 测试预算。
+- 备选模型：`qwen/qwen3.5-9b` 仍输出 reasoning_content；`deepseek-v4-pro-qwen3.5-9b-mtp` 未实测。
