@@ -11,23 +11,23 @@
 
 | Maven 模块 | 功能/代码历史入口 | 当前记录状态 | 下一步要求 |
 |---|---|---|---|
-| onevue-common | code/backend/common/（待补） | 待盘点 | 分别核对 common-core、common-database、common-file 的公共能力、依赖边界和调用方 |
-| onevue-common-core | code/backend/common-core/（待补） | 待盘点 | 公共 DTO、工具、错误和基础类型逐项登记 |
-| onevue-common-database | code/backend/common-database/（待补） | 待盘点 | 数据库配置、R2DBC/Flyway、租户隔离和事务规范逐项登记 |
-| onevue-common-file | code/backend/common-file/（待补） | 待盘点 | 文件协议、存储适配、访问控制和生命周期逐项登记 |
-| onevue-auth | features/auth/、features/security/ | 有功能契约基线 | 补齐 OAuth/OIDC、JWT、PKCE、Token、客户端、SSO API/数据/权限映射 |
-| onevue-gateway | code/backend/gateway/（待补） | 待盘点 | 路由、过滤器、签名、防重放、限流和服务发现逐项登记 |
-| onevue-framework | code/backend/framework/（待补） | 待盘点 | WebFlux/R2DBC 基础设施、租户上下文、统一响应/异常和安全组件逐项登记 |
+| onevue-common | code/backend/common-module.md | SOURCE_RECONCILED | 分别核对 common-core、common-database、common-file 的公共能力、依赖边界和调用方 |
+| onevue-common-core | code/backend/common-core.md | SOURCE_RECONCILED | 公共 DTO、工具、错误和基础类型逐项登记 |
+| onevue-common-database | code/backend/common-database.md | SOURCE_RECONCILED | 数据库配置、R2DBC/Flyway、租户隔离和事务规范逐项登记 |
+| onevue-common-file | code/backend/common-file.md | SOURCE_RECONCILED | 文件协议、存储适配、访问控制和生命周期逐项登记 |
+| onevue-auth | code/backend/auth.md、features/auth/、features/security/ | SOURCE_RECONCILED；逐端点权限矩阵待补 | 补齐 OAuth/OIDC、JWT、PKCE、Token、客户端、SSO API/数据/权限映射 |
+| onevue-gateway | code/backend/gateway.md | SOURCE_RECONCILED | 路由、过滤器、签名、防重放、限流和服务发现逐项登记 |
+| onevue-framework | code/backend/framework.md | SOURCE_RECONCILED | WebFlux/R2DBC 基础设施、租户上下文、统一响应/异常和安全组件逐项登记 |
 | onevue-system | features/system/、features/cms/、features/message/、features/mobile/ | 有功能契约基线 | 补齐菜单/权限、Controller/API、表结构、迁移和运行时角色授权证据 |
 | onevue-file | features/file/ | 有功能契约基线 | 补齐上传/下载/版本/分享/标签 API、存储与权限契约 |
 | onevue-ai-core | features/ai-core/ | 本轮已建立模块契约 | 补齐各 Adapter 协议、Port、传输与流式生命周期的代码历史 |
 | onevue-ai-config | features/ai-configuration/、code/backend/ai-config-provider-migration.md | 本轮已建立模块与六子功能契约 | 继续将 MCP/Plugin/Vector 服务与数据从 AI Dev 解耦，完成独立数据库验收 |
-| onevue-ai-test-support | code/backend/ai-test-support/（待补） | 待盘点 | 记录测试 fixture、容器、共享测试配置，避免生产模块依赖测试模块 |
+| onevue-ai-test-support | code/backend/ai-test-support.md | SOURCE_RECONCILED | 记录测试 fixture、容器、共享测试配置，避免生产模块依赖测试模块 |
 | onevue-ai-chat | features/ai-chat/、features/ai-assistant/ | 本轮已建立模块契约 | 补齐会话、消息、模型偏好、工具调用和流式 API/数据历史 |
 | onevue-ai-studio | features/ai-studio/ | 有功能契约基线并已补模块总览 | 逐项补齐 ComfyUI、工作流、执行账本、批次、版本、资产和模型资源画像的 API/数据契约 |
 | onevue-ai-dev | features/ai-dev/ | 有功能契约基线并已补模块总览 | 逐项补齐项目、会话、Agent、任务、Worker、测试证据、验收和 Git 交付 API/数据契约 |
 | onevue-bpm | features/bpm/ | 有功能契约基线 | 补齐流程模型/定义/实例/任务/表单/脚本状态机与 Flowable 数据映射 |
-| onevue-fencing | code/backend/fencing/（待补） | 待盘点 | 核对租约/fencing token/并发写保护的代码入口与使用边界，不根据模块名推断完整功能 |
+| onevue-fencing | code/backend/fencing.md | SOURCE_RECONCILED | 核对租约/fencing token/并发写保护的代码入口与使用边界，不根据模块名推断完整功能 |
 
 ## 2. 前端与运维仓库
 
@@ -77,4 +77,4 @@
 - ACCEPTANCE_VERIFIED：必需 suite 在精确 SHA 有可复核证据。
 - COMPLETE：以上均满足，且没有未解决的边界/功能缺口。
 
-不得因为创建了文档就将模块标记 COMPLETE。当前 system/file/BPM/CMS 等功能契约仍有 API/数据和运行时授权核对缺口；common/gateway/framework/fencing/test-support 需先建立代码模块说明。后续按本清单逐模块推进。
+不得因为创建了文档就将模块标记 COMPLETE。当前 system/file/BPM/CMS 等功能契约仍有 API/数据和运行时授权核对缺口；common/gateway/framework/fencing/test-support 已建立源码级模块说明；仍需执行独立 Maven/集成验收并补齐逐端点/调用方矩阵。后续按本清单逐模块推进。
