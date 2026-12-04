@@ -312,3 +312,11 @@ Backend Issue #1193 已添加复核评论（ID `7417591730`）。这只是源码
 - TEST_EXECUTION 仍关闭，不能因为 dispatch 源码存在就开放生产执行。
 
 本轮只做双仓源码/文档对账，不代表任何测试 PASS。AI Studio #982 的 authenticated staging → I2I/Inpaint 真实 workflow 仍为独立验收任务，不被 AI Dev 进展替代。
+
+
+### 当前 exact-main Actions 结果补充（2026-12-05）
+
+- Backend main `4672506fd9f26ec36447e2f4bd7d8027814649d2` push workflow run `47377848963`：结论 CANCELLED；Jobs API 返回空数组，没有可证明测试步骤启动的记录。Maven/JUnit 仍 NOT RUN。
+- Ops main `ea76eff9b76df5111b4d8213d4e067765e0e581c` push workflow run `47369122306`：Python unit tests、Bash deployment regression、Python compile、JSON schema 四个 Job 均 FAILURE；Jobs API 的 steps 为 null，逐 Job steps 查询也为空。没有 Python 命令实际执行证据，不能把它记成代码测试 FAIL。
+- 该证据只能归类为 Actions job/runner 初始化或调度阶段失败/取消，具体根因 UNKNOWN。Ops py_compile、unittest、Linux bubblewrap 和 Backend/Ops 联调均仍 NOT RUN。
+- 不以空步骤的失败/取消触发代码回滚或修改业务实现；保持生产 Runner 禁用，转本地 Linux + PostgreSQL 精确 SHA 验收。
