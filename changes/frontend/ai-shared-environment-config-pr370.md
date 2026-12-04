@@ -113,3 +113,14 @@
 - 前端 PR #370 最新验收文档 HEAD：`782b38c6cf40727365618ebf79f392fbcc1351b4`。
 - Run #2676：`47352294004`，FAILURE；Build Job `145107594450` steps=[]；AI Dev / AI Studio E2E Jobs `145107617910` / `145107618636` 均 SKIPPED。
 - 没有 TypeScript / ESLint / Vite / Playwright 执行证据，按 CI 初始化阻塞记录；本地验收 NOT_RUN。
+
+
+## 2026-12-04 后续推进：AI Dev 诊断接入与 exact-HEAD 状态校正
+
+- 前端 PR #370 增加 AI Dev 诊断 API 客户端、只读状态展示和 E2E mock；最新业务/验收 HEAD 为 `782b38c6cf40727365618ebf79f392fbcc1351b4`。
+- 后端 PR #1341 提供 `GET /ai-dev/v1/runtime/diagnostics`，只返回白名单布尔状态，避免输出 URL、路由值、工作目录、命令、Worker 标识和 Secret 原文。
+- 修正此前前端验收文档中“AI Dev 诊断 API 尚未实现”的过时表述；API 已实现于独立后端 Draft PR #1341，尚未合并、尚未部署。
+- 前端 exact-HEAD Run #2676（`47352294004`）：FAILURE；Build Job `145107594450` steps=[]；AI Dev / AI Studio E2E Jobs `145107617910` / `145107618636` SKIPPED。没有命令执行证据，归类为 CI 初始化 / 可观测性阻塞。
+- 后端 exact-HEAD Run #8285（`47352267063`）：PENDING；Jobs API 0 jobs。
+- 本地 TypeScript / ESLint / Vite / Playwright / Maven / 单测 / JWT 权限联调均 NOT_RUN。
+- 未完成项：ComfyUI 版本化运行配置集中展示、配置来源与刷新元数据契约；PR #370 / #1341 均保持 Draft。
