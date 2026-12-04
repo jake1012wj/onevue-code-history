@@ -95,3 +95,11 @@
 - Maven 编译 / 单测 / JWT 权限联调均 NOT_RUN；不把 pending 或空 Job 列表记为 PASS。
 - 本轮仅补充中文验收状态，没有修改业务源码，也没有擅自重开 PR。
 - 对应验收文档：`doc/acceptance/AI_DEV_RUNTIME_DIAGNOSTICS_20261204.md`。
+
+
+## 后续主分支提交链核对（2026-12-04）
+
+- 后续核对发现，尽管 GitHub PR #1341 元数据仍显示 CLOSED / `merged=false`，仓库 Git 提交图中存在合并提交 `f601a972bbcfb5c64bfbd3273d8cc0354dcc0e81`，其父提交分别为基线 `0ca7b929631ada752f284cc9843854f655771a55` 和 PR Head `049f7ccc27bf583273c24f828f2da18385559d7c`。
+- 当前后端 main 提交 `cadaf069fb10b7cdbdc7a2ddea6744f14c125dc6` 的文件树已包含 `AiDevRuntimeDiagnosticsController`、对应测试和验收文档。
+- 因此当前源码基线应以 main 文件树 / 提交祖先关系为准：AI Dev Runtime Diagnostics 已进入当前 main；PR 页面状态字段与 Git 提交图存在不一致，保留记录，不再将该功能描述为尚未进入 main。
+- main exact push CI Run #8289（`47354933191`）当前 PENDING，Jobs API 返回 0 jobs；Maven / 单测 / JWT 权限联调仍无实际执行证据。
