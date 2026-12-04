@@ -106,3 +106,11 @@
 - PR 只包含三个文件：Executor 增量、PostgreSQL IT、中文验收报告；保留了当前 main 上已有的 CI 和其他测试更新。
 - exact-head 尚无 Workflow Run；Maven、PostgreSQL、Flyway 均 NOT_RUN。PR 保持 Draft，未合并。
 - 之前误写入 main 的测试文件已通过后续提交删除，当前 main 的文件树不保留该临时新增内容；该误操作的提交历史仍可见。后续对只存在于 PR 分支的文件，改用基于精确 base commit 的 Git Tree/Commit/Ref 流程，避免 Contents API 回退到默认分支。
+
+
+## PR #1336 编译边界复核补充
+
+- 基于最新 main 重建的 PR #1336 中，额外将 `ProviderSnapshot` 从 private nested record 调整为 package-private nested record，使同包 PostgreSQL IT 能访问快照游标字段；不对外暴露公共 API。
+- 修正后 HEAD：`d642958ebec3577c26b90a236fb1253ffaa63e71`。
+- exact-head Workflow Run：`47340187288`，backend-ci PENDING，Jobs API 当前为空。
+- 静态回读确认：快照方法、REPEATABLE_READ、package-private record、两项 PostgreSQL 测试均存在。编译和实际 PostgreSQL 执行仍 NOT_RUN。
