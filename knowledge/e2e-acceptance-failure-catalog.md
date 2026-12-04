@@ -235,3 +235,6 @@
 
 
 - ComfyUI route was further isolated from AI Studio operations: it skips Ollama inventory, Provider capacity API, Model Agent APIs and model-agent/model-asset admin panels; AI Studio engine view retains those panels. Regression E2E now asserts the separation. Code commit `f9490e9d6b6b775a255c64ef4c476174e0640682`, E2E commit `b70fd3f87fd77edd267e81fef40cfd7058563a2d`; execution remains NOT_RUN.
+
+
+- Backend PR #1282 CI #7979 (`47263762279`) progressed: PostgreSQL job successfully initialized the empty schema and applied all migrations including V269 to `onevue_it_ci`; Flyway empty/upgrade integration test was still in progress at last check, with remaining PostgreSQL and unit suites pending. Record migration application as PASS for this CI run only; full backend acceptance remains NOT_VERIFIED.
