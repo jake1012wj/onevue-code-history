@@ -277,3 +277,6 @@
 - 后端分支 `jake1012wj/onevue-webflux:feat/ai-config-menu-pages-20261204`：Flyway `V269__ai_configuration_navigation_pages.sql` 建立 AI 配置父目录和六个子菜单，复用现有读取权限与角色菜单授权。
 - ComfyUI 目前只有状态和节点元数据读取 API，没有安全配置写入 API；页面明确只读，不伪造可编辑配置。需后续单独实现后端配置 API。
 - 验收：前端 TypeScript/ESLint/Build/Playwright、后端 Flyway/PostgreSQL IT 均 NOT_RUN；不标记 PASS，不合并。
+
+
+- Hardened the V269 least-privilege FlywayMigrationIT fixture from role ID 3 to reserved test ID 990004 to avoid baseline collisions; production migration remains ID-independent. Backend test commit `2258395187c675476d70d5df8015e3a65f6f47af`.
