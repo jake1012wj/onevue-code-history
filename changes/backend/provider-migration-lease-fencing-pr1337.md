@@ -62,3 +62,13 @@
 - 生产入口仍使用全量 collectList()。
 - 尚未编排真实 Provider、ID Mapping、Conflict 分页写入。
 - 尚未实现恢复调度、完整快照 checksum 校验和批次终态事务。
+
+
+## 2026-12-04 最新复核与后续实现边界
+
+- PR #1337 当前精确 HEAD：`a439718d06ddb9ef9e27e7b21445392ef84869a9`；OPEN / DRAFT / 未合并。
+- Workflow Run `47343026033` 的 Jobs API 返回空数组，仍为 PENDING；Maven、单元测试、PostgreSQL V1–V6、Flyway 实际执行均 NOT_RUN。
+- 静态回读 `main` 的 `ProviderMigrationExecutor.migrate()`，确认生产入口仍对源记录全量 `.collectList()`，然后调用 `migrateSnapshot()`；现有 `readSourcePage()` 仅是有界读取方法，尚未进入生产迁移链路。
+- PR 新增的 `ProviderMigrationLeaseStore` 未被生产执行器调用。当前代码不能被描述为生产已具备 Lease Fencing、页级原子迁移或断点恢复。
+- 下一阶段实现应以生产调用链为主线，将固定源快照、Keyset 分页、目标 Provider/Mapping/Conflict 同事务写入、Lease Epoch/Checkpoint CAS、计数闭合及批次终态连接起来；补充进程中断后恢复和重复执行验证。
+- 迁移开关继续关闭；所有运行时验收保持 NOT_RUN，直到本地 PostgreSQL 与 Maven 验收提供可追溯结果。
