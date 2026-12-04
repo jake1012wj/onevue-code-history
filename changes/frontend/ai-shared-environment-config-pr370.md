@@ -148,3 +148,11 @@
 - 页面修复提交：`7d380ac340f64375efbf90aa00d04a182e845f89`；E2E 提交：`86ad67745ce9c75e97eabe9b01bae64d7042afec`。
 - 新增验收文档提交：`7a9f3fc2f0ad29a617a66405a137a81aae5f6d71`。
 - TypeScript / ESLint / Playwright 仍 NOT_RUN，待 exact-HEAD CI / 本地验收。
+
+
+## 最新提交与 CI 状态
+
+- 前端 PR #370 当前 exact HEAD：`7a9f3fc2f0ad29a617a66405a137a81aae5f6d71`，OPEN / DRAFT / 未合并。
+- 对 exact HEAD 查询 pull_request workflow runs 返回空列表，当前没有新 CI 执行记录。
+- URL 凭据脱敏 E2E 已提交但未执行；TypeScript / ESLint / Vite / Playwright 均 NOT_RUN。
+- 最新中文验收文档提交：`b259b6c1bd3d47f1df4b453bff00f03795d091e8`。
