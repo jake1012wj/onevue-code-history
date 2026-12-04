@@ -337,3 +337,10 @@
 
 - Consolidated Frontend PR #361 source head `c3c2a28c208880563bf688862fecf0a7561f6a8d` triggered CI #2604 (`47268110335`): typecheck/build job `steps=null`, Logs BlobNotFound, no artifacts, authenticated E2E skipped.
 - No command execution is evidenced; local TypeScript/ESLint/Build/Playwright remain NOT_RUN. Keep Draft; do not treat this as a source diagnostic or PASS.
+
+
+### E.5 superseded backend CI #7988 final result
+
+- Closed duplicate Backend PR #1283 run #7988 (`47266707891`) completed with PostgreSQL integration job FAILURE at `AI Redis shared-state IT` and Unit job FAILURE at `Run unit tests`; Alert adapter smoke passed.
+- The superset Backend PR #1282 documents and repairs the stale AI Chat testCompile blocker by removing obsolete `ChatProviderModelCatalogTest`, and adds V269-specific FlywayMigrationIT assertions. Earlier #1282 run #7984 passed all jobs (Unit 1,945 tests, PostgreSQL 400 tests, Alert smoke 18/18); exact latest head awaits #7990.
+- Do not use #1283's partial migration/Flyway success as full acceptance evidence.
