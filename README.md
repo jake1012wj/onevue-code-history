@@ -62,3 +62,5 @@
 - changes/ops/main-036a99e2.md：onevue-ops 当前主线模块基线与验收证据语义。
 
 - `code/frontend/admin-module-map.md`：React 管理端路由、页面功能域、权限与 API 组织方式。
+
+- changes/backend/pr1326-dcd77c1a.md、pr1328-c2bee8b7.md、pr1330-fa242f0a.md、pr1331-57d1bc93.md：Provider 迁移账本与增量指纹 PR 生命周期记录。
