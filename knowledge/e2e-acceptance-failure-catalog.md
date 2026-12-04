@@ -376,3 +376,12 @@
 
 
 - Follow-up docs-only head `2e9d67a278474e1b05c1bb22bbec0612de3aa076` triggered Frontend CI #2607 (run `47269872861`): Build Job `144829576718` again concluded failure with `steps=null`, `logs_url=null`, and no artifacts; authenticated AI Studio/video and AI Dev isolation E2E jobs were skipped. This reproduces the same pre-step observability failure even for the docs-only correction; it provides no evidence of source/build/test command execution. Do not keep editing the frontend acceptance document solely to record each recurrence, as every docs commit retriggers the same workflow; keep the detailed recurring incident history here and in issue #363.
+
+
+## E.8 ComfyUI runtime configuration architecture review（2026-12-04）
+
+- 复核 Backend issue #1284 与当前 `onevue-ai-studio` 源码：`ComfyUiProviderController` 只有 status / node metadata GET；`ComfyUiProperties`、`ComfyUiInstancePoolProperties` 均为部署配置；Pool 已限制最多 32 个实例并校验实例 ID、HTTP(S) URL 结构、并发、VRAM 和资源组预算。
+- `ComfyUiProviderInstanceRegistry` 是启动时构建的 immutable registry，client、enabled、priority、resource-group policy 都来自部署属性快照。因此只增加数据库 CRUD 不会改变实际调度；需要 candidate client 构建、验证、DB 激活指针提交后原子发布运行时快照。
+- 已在 Backend issue #1284 留下实现边界/API 契约评审：部署端点 profile/egress allowlist、Vault secret 不回传、全局权限、乐观并发、版本状态机、原子激活、last-known-good rollback、执行 affinity 保留/旧快照 drain。
+- 该动作属于设计评审，不是功能实现；未创建运行时 API、数据库迁移或前端写控件。Frontend ComfyUI 页继续只读，直到后端完整实现并完成本地验收与浏览器 E2E。
+- Frontend #361/#2607 最新复核仍为 build job failure、steps/logs/artifacts 不可用，认证 E2E skipped；Backend #1282/#7990 三个 self-hosted jobs 仍 queued。没有新增 PASS 证据。
