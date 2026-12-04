@@ -262,3 +262,6 @@
 
 
 - Latest frontend code head `df39fdd2d335431ee5ba63a23574e6f5721bb1d9` CI #2585 (`47265798821`) repeats the pre-step failure: Build Job steps=null, Logs BlobNotFound, no artifacts, authenticated E2E skipped. No TypeScript/ESLint/Vite/Playwright execution evidence; local checks remain NOT_RUN.
+
+
+- Backend CI #7984 update: Unit tests job `144816456635` PASS (Maven BUILD SUCCESS, 1,945 tests, 0 failures/errors, 5 skipped); Alert adapter security smoke PASS. PostgreSQL integration job remains queued; V269 FlywayMigrationIT role/menu assertions are not yet verified on the latest head.
