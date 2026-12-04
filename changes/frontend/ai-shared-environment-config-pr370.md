@@ -131,3 +131,11 @@
 - 静态审查发现已删除的 `src/api/aiDevConfiguration.ts` 仍残留在 `.github/workflows/frontend-ci.yml` 的 ESLint 目标清单中。
 - 已删除该过期 lint 目标，修复提交：`9b339607888d5ce3408bbff181ea11bced99a609`。
 - 前端验收文档同步记录；此修复仍待新 exact-HEAD CI 和本地工具链验证。
+
+
+## ESLint 过期目标修复后的 CI 结果
+
+- 工作流修复提交：`9b339607888d5ce3408bbff181ea11bced99a609`，删除已不存在的 `src/api/aiDevConfiguration.ts` lint 目标。
+- 修复后 PR HEAD：`3940d235f872b45f54ab88c0b23923ba335a59d2`；exact-HEAD Run #2679 `47353009621` FAILURE。
+- Build Job `145110109174` Steps API 为空数组；两个认证 E2E Job 均 SKIPPED。CI 没有执行步骤，不能验证 ESLint 修复，分类为 Job 初始化阻塞。
+- 本地 TypeScript / ESLint / Vite / Playwright：NOT_RUN；PR 保持 Draft。
