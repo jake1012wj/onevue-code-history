@@ -164,3 +164,12 @@
 - 回读发现 E2E 文件中出现字面量 `\\n`，导致测试语法无效；已修复为真实换行。
 - 页面提交：`e27b216641b792031bab6c6b3afc0d8ed4645ab9`；E2E 修复：`829a20cf830bd9597001e6d23886c263cee09592`。
 - 验收文档提交：`99c9091ffc1f02fd3bbb9481de15a02efb808487`。所有执行类验收仍 NOT_RUN，等待 CI 实际运行。
+
+
+## CI Job 日志缺失与重跑记录
+
+- PR #370 exact HEAD：`99c9091ffc1f02fd3bbb9481de15a02efb808487`。
+- Run #2685 `47354178359` 首次 attempt FAILURE；Build Job `145114178866` 无 step summaries，日志请求返回 BlobNotFound，两个认证 E2E Job SKIPPED。
+- 已仅重跑失败 Build Job；attempt 2 当前 QUEUED，新 Job ID `145114466027`，等待执行结果。
+- 此重跑尚无构建输出，不将失败或队列状态解释为源码结果。
+- 中文验收文档提交：`18c1eff5ef2aa028e95b7ad97766c1cf3816bf1d`。
