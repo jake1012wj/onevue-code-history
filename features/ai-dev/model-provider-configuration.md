@@ -95,3 +95,8 @@ Provider 迁移账本 V5 已存在于当前 Backend main（提交 `d7ffb2bcb105b
 同时，onevue-ai-config 已有 DatabaseProviderConfigurationManagement，实现 Core 的 ProviderConfigurationManagement 与 ProviderRuntimeLookup，使用专属 aiConfigDatabaseClient 写入 ai_config.ai_model_provider_config。只有独立 R2DBC/Flyway 六项连接配置满足条件时才启用；未配置时仍保留 Core 兼容实现。部署独立数据库、角色权限和真实数据迁移尚未完成验收。
 
 Provider 迁移账本 V5 已存在于当前 Backend main（提交 d7ffb2bcb105bec10f940871892e8c2a43b0f6aa，V5 文件 blob a3c86597495d66ecfec73608141cda1dbe69fa05）。当前 ProviderMigrationExecutor 仍使用全量读取与 collectList；V5 checkpoint/lease/audit schema 不能被描述为已实现分页、租约恢复或页级事务。PR #1330 已关闭未合并，但其 V5 schema commit 已单独进入 main；PR #1331 增量指纹仍为 Draft，尚未进入 main。
+
+
+### 2026-12-04 增量指纹合并状态刷新
+
+PR #1331 已于 2026-12-04 合并，merge commit 520d835e1a28b2d2534647dfed84f554bf36992a。当前 Backend main 为 964229da7c01119952fe0f4b7b44790997cbb01d，ProviderMigrationFingerprint 已包含 Accumulator；但 ProviderMigrationExecutor 仍使用 sha256(varargs) 和 all().collectList()，增量接口尚未接入执行器。合并后 push workflow run 47326372710 为 PENDING，Jobs API 无 jobs；Maven/JUnit NOT_RUN。
