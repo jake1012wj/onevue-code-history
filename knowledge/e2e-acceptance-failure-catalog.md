@@ -508,3 +508,5 @@
 - Prior CI #8004 result: alert security smoke PASS; unit tests FAIL at chat test compilation; PostgreSQL migration and preceding suites PASS, AI Dev parent admission suite FAIL on expected 3 vs actual 4 snapshot version. These results apply to old HEAD `a4150793e203a3a12500ab3f69dab4e78c1511da`, not current HEAD.
 - Latest exact-head CI #8017 / run `47276939341` is pending. Focused Maven/JUnit, full AI Dev suite, PostgreSQL/Flyway, authenticated API and real LM Studio acceptance remain NOT_RUN. Keep PR Draft; no merge.
 - Limitation remains: Provider storage is still latest-row mutable, not historical revision storage. This is safe identity/version pinning with fail-closed behavior, not historical replay. Full replay requires immutable Provider revision storage and secret-version retention.
+
+- Final follow-up: runtime route validation also rejects Provider ID/version null-pair mismatch and non-positive IDs; tests cover both invalid pair shapes. Latest exact PR #1288 HEAD is now `a2e23d94cfd41f5d4386fb851d625d0fa3153c6b`; prior CI #8017 does not cover this last validation update, and a new exact-head CI run has not materialized yet.
