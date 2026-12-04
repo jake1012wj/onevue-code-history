@@ -42,3 +42,11 @@ ComfyUI 版本化运行配置已有只读管理 API。版本详情会返回 endp
 - 本次不开放配置写入、候选验证、发布、回滚或 ComfyUI 网络探测。
 - endpoint URL 数据格式校验不等同 SSRF 防护；未来发布/探测服务仍必须完成 DNS 全答案校验、连接目标 pinning、DNS rebinding 防护和重定向策略。
 - 未执行的测试继续标记 NOT_RUN；PR 保持 Draft，等待 exact-HEAD CI 与本地验收。
+
+
+## Exact-HEAD CI 触发记录（2026-12-04）
+
+- PR #1342 当前 HEAD：`697a033aff86f6e2e11c139d0191767bda708361`。
+- Backend CI Run #8290：`47356885036`，状态 QUEUED。
+- Alert adapter security smoke Job `145123686663`、PostgreSQL integration tests Job `145123686895`、Unit tests Job `145123687117` 均 QUEUED，尚未出现执行步骤和测试结果。
+- 本地 Maven / 单测 / PostgreSQL / JWT 权限联调：NOT_RUN；PR 保持 Draft。
