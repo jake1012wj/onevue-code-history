@@ -1,0 +1,66 @@
+# Backend / Provider 双 PostgreSQL 迁移集成基线 / d6afc8ca
+
+- 日期：2026-12-04
+- 仓库：`jake1012wj/onevue-webflux`
+- 分支：`fix/provider-migration-source-schema-guard-20261204`
+- PR：[#1335](https://github.com/jake1012wj/onevue-webflux/pull/1335)（OPEN / DRAFT / 未合并）
+- Base：`aaa7d84c8f45dd7cc3ff453f4b60d131ee97f57e`
+- 最新代码 HEAD：`d6afc8ca92ba571729639b1c4d8c53f154c176a2`
+- Compare：12 commits ahead / 0 behind；6 files changed
+- exact-head Workflow Run：`47338079810`（backend-ci，PENDING；Jobs API 暂无 Job 记录）
+
+## 本轮新增实现
+
+### 双 PostgreSQL 集成基线
+- 新增 `ProviderMigrationPostgresIT`，使用 Backend CI 已有的 master/slave 两个独立 PostgreSQL 数据库。
+- 源端在随机 `ai_provider_it_<uuid>` Schema 建立隔离 Registry 表并插入两条 Provider。
+- 目标端初始化 `ai_config` Schema，通过 Flyway 执行 AI Configuration V1-V5。
+- Flyway history 表名与生产配置保持一致：`flyway_schema_history_ai_config`。
+- 显式把随机源 Schema 传给 ProviderMigrationExecutor，验证目标 Provider、ID Mapping、批次扫描数、导入数和 COMPLETED 状态。
+- 使用随机租户与 source_registry 清理目标数据和源 Schema；租户 ID 约束为非负值。
+- 该测试验证的是当前迁移执行器的双库与 Schema 基线，不代表 Keyset 分页、REPEATABLE_READ、V5 checkpoint/lease/audit、页级事务或断点恢复已经实现。
+
+### CI 接入
+- 在 `.github/workflows/backend-ci.yml` 的 PostgreSQL integration job 增加 Provider 双库迁移 IT 独立步骤。
+- 复用 CI 已有 `ONEVUE_IT_DB_MASTER_URL` 和 `ONEVUE_IT_DB_SLAVE_URL`，不增加生产数据库连接。
+- 已静态回读确认 workflow 中包含对应 Maven 测试步骤。
+
+### 验收文档
+- 新增 `doc/acceptance/AI_CONFIG_PROVIDER_MIGRATION_DUAL_POSTGRESQL_BASELINE_20261204.md`。
+- 更新文档记录最新 HEAD、Workflow Run 和当前未执行状态。
+
+## 提交轨迹
+
+- IT 初始实现：`2d2999ccbedc424c957155f895243fe93aa0057e`
+- 失败清理与租户边界修订：`71a5b303ebefaa5d59477e309ddf0c8dc0aa255f`
+- CI 接入：`847704cab6735d861238da2284f49416eb6cec77`
+- Flyway history / 双库断言修订：`275284ba7c30a899a9895a8357889982d622d9c0`
+- 参数绑定修订：`d6afc8ca92ba571729639b1c4d8c53f154c176a2`
+- 验收文档状态更新：`b1254ea439b58bc2f0e9b9daf040939dc781f710`
+
+## 验收状态
+
+| 项目 | 状态 |
+|---|---|
+| 测试源码静态回读 | PASS（静态，不等于编译） |
+| CI workflow 步骤静态回读 | PASS（静态） |
+| exact-head backend-ci | PENDING，Run 47338079810，Jobs 暂无记录 |
+| Maven compile / test | NOT_RUN |
+| ProviderMigrationPostgresIT | NOT_RUN |
+| 双 PostgreSQL 实际执行 | NOT_RUN |
+| Flyway V1-V5 实际执行 | NOT_RUN |
+| Keyset 分页接入迁移入口 | NOT_IMPLEMENTED |
+| 源端 REPEATABLE_READ | NOT_IMPLEMENTED |
+| V5 lease / fencing / checkpoint / attempt audit | NOT_IMPLEMENTED |
+| 页级事务 / 断点恢复 | NOT_IMPLEMENTED |
+| 运行时迁移开关 | BLOCKED，保持关闭 |
+| PR 合并 | 未合并，保持 Draft |
+
+## 下一批任务
+
+1. 取得 exact-head 双库测试报告，修复实际暴露的编译、SQL、Flyway 或环境问题。
+2. 增加 search_path 变化和同名诱饵表用例，证明不会误读默认 Schema。
+3. 在源端 REPEATABLE_READ 事务中实现一致性 checksum 与 Keyset 分页。
+4. 在目标端按页原子提交 Provider、Mapping、Conflict、Checkpoint、计数和 lease fencing。
+5. 覆盖并发租约、页事务回滚、中断恢复、checksum 变化拒绝。
+6. 在所有 exact-head 验收通过前保持迁移关闭和 PR Draft。
