@@ -11,7 +11,7 @@
 - Backend PR：[#1346](https://github.com/jake1012wj/onevue-webflux/pull/1346)
 - Phase 1 依赖 PR：[#1345](https://github.com/jake1012wj/onevue-webflux/pull/1345)
 - 分支：`refactor/shared-test-support-compat-phase2-20261204`
-- Phase 2 HEAD：`75522d3d289f379a6899cf55343bc79342254ae1`
+- Phase 2 相关主线提交：`86997f57e67d67b7c638bf5004035a22fd4deb33`（该提交已进入 backend main；历史分支 HEAD 与当前 PR diff 不再等同）
 - Phase 1 基线：`67fd3bcb1bcff87dc805c3718644f35769620373`
 
 ## 功能记录
@@ -32,10 +32,19 @@
 - 公共工具单测：NOT_RUN（包含新增 namespace 单测）。
 - System / AI Test Support 集成测试：NOT_RUN。
 - 生产依赖树与打包检查：NOT_RUN。
-- PR #1346 保持 Draft，且以 Phase 1 分支为 base，避免重复包含 Phase 1 变更；需先验收并落地 Phase 1，再验收 Phase 2。
+- Phase 1 PR #1345 已 merged；Phase 2 适配/namespace 代码随后通过提交 `86997f57e67d67b7c638bf5004035a22fd4deb33` 进入 main。代码进入 main 不等于验收通过：Maven、公共单测、System/AI Test Support IT、生产依赖树均 NOT_RUN。
 - 尚未完成 fixture builder、tenant namespace 生命周期、CI suite manifest/Failsafe 自动发现及其他数据库类型统一。
 - 未删除 Redis、文件存储适配器，也未开放整库清理能力。
 
 ## 下一阶段
 
 Phase 3 应先设计 tenant / actor / project / task / evidence 的可复用 fixture builder 与唯一 namespace 清理契约；CI suite manifest 独立推进，自动核对发现数、执行数、跳过数和失败数。任何 suite 缺失或未执行均不得标记 PASS。
+
+
+## 最新复核补充（2026-12-04）
+
+- Phase 1 #1345：已 merged；运行验收仍 NOT_RUN。
+- Phase 2 相关适配/namespace 代码：已在 backend main 提交 `86997f57e67d67b7c638bf5004035a22fd4deb33` 中，不能把 PR 状态与代码是否进入主线混为一谈。
+- Suite 覆盖审计器曾将 Python regex 的 `\\s` / `Dit\\.test` 写成过度转义，导致 Failsafe 参数解析不正确。本轮修正为真正的空白和点号转义，并新增 `-Dit.test 类名` 回归用例。
+- 当前审计器 8 项 unittest、真实仓库扫描、Maven 编译、PostgreSQL IT、生产依赖树均 NOT_RUN；修复后必须在 exact HEAD 重跑。
+- PR #1346 当前只审查 Suite 覆盖审计器三文件，保持 Draft；CI 阻断门禁尚未启用。
