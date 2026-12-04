@@ -251,3 +251,11 @@
 
 
 - Backend V269 follow-up added database-level assertions to FlywayMigrationIT: a role seeded with legacy read permissions must receive only the six shared read capabilities/menu pages and both ancestors, no write grants, while global ADMIN receives all 11 configuration permissions. AI Studio, AI Dev and AI Configuration sibling boundaries are asserted. Test head `4ca3beac9bcf312ccb24ae7eaffd16b6eb09ef57`; backend CI #7982 pending. Earlier #7979 Flyway IT PASS did not include these new assertions.
+
+
+## E.6 Backend CI #7979 exposed stale AI Chat test compilation failure (2026-12-04)
+
+- Backend CI #7979 (`47263762279`) applied V269 and passed Flyway empty/upgrade IT; PostgreSQL report contained 301 tests with 0 failures/errors, but job failed downstream. Unit report contained 598 tests with 0 failures/errors, but Maven testCompile failed in onevue-ai-chat.
+- Root cause: obsolete `ChatProviderModelCatalogTest.java` referenced removed production types `ChatProviderHttpClientFactory` and `ChatProviderModelCatalog`. Current Chat implementation persists providerKey/modelId through `ChatProviderSelectionValidator` and `ChatSessionModelPreferenceService`; existing `ChatProviderSelectionValidatorTest` covers that current behavior.
+- Repair: deleted the stale test file, added dedicated V269 menu/permission migration assertions to FlywayMigrationIT, and wrote `doc/acceptance/AI_CONFIGURATION_MENU_V269_20261204.md`.
+- Repair code head `513e416e4d14b53888bf0f65d9ce518d4b6a668d`; CI #7982 (`47265292426`) pending. Do not mark backend acceptance PASS until new exact-head Flyway, PostgreSQL and Unit suites complete.
