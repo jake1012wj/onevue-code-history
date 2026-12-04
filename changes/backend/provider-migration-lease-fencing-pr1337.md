@@ -142,3 +142,36 @@
 - 验收文档明确列出生产入口全量读取、两处 collectList、目标事务与 Lease Fencing 未连接等边界。
 - 下一阶段顺序：源端固定快照 → 账本快照元数据 → 页级业务写入组合 → 执行器接入 Lease 生命周期 → checkpoint 恢复 → 本地 Maven/PostgreSQL 验收。
 - 迁移开关继续关闭；任何 NOT_RUN / NOT_IMPLEMENTED 项不得标记完成。
+
+
+## 2026-12-04 最新 HEAD 与验收状态复核（13:xx）
+
+### 精确仓库状态
+- Backend PR：#1337，OPEN / DRAFT / 未合并。
+- 分支：`feat/provider-migration-lease-fencing-20261204`。
+- 本轮从 PR 元数据重新读取的 HEAD：`417f539dbf19b7fcd38c4a83cc96cf0abc7a687e`。
+- 基线 main：`d1d23cdae1646ec793a1c191831e8303ba35fe5a`。
+- PR 仍为 20 commits、5 个文件；GitHub `mergeable=true` 不代表测试通过或允许合并。
+
+### exact-head CI
+- 对上述精确 HEAD 查询到 backend-ci Run：`47345134631`（run #8266）。
+- Run 状态：PENDING，conclusion=null。
+- Jobs API 返回空数组；没有可确认的成功 Job。
+- 因此 CI：PENDING（不得标记 PASS）。
+- Maven 编译、单元测试、PostgreSQL V1–V6、Flyway 实际迁移：NOT_RUN。
+
+### 本轮生产代码回读结论
+- `ProviderMigrationExecutor.java` 当前 Blob SHA：`a4c48a6ba9acde5df9d47f1f307cd741b36f91bd`。
+- `ProviderMigrationLeaseStore.java` 当前 Blob SHA：`9a2bbf1cb321c6c3a2d5006fceb6a91ad97656f2`。
+- `migrate()` 仍对源表执行全量读取并调用 `collectList()`。
+- `migrateSnapshot()` 仍接收全量 List，逐条 `migrateOne()` 后再次 `collectList()`。
+- `readSourcePage()` 仍只是单页 Keyset 查询，没有固定源端 REPEATABLE_READ 快照事务的生命周期管理。
+- `migrateOne()` 仍按单条记录开启目标事务；Provider / Mapping / Conflict 写入尚未与 LeaseStore 的 Epoch Fencing、页检查点 CAS 和 PAGE_COMMITTED 审计合并。
+- 生产执行器尚未调用 `acquire`、`heartbeat`、`commitPage`、`complete`、`fail`；旧 `completeBatch()` / `failBatch()` 仍在执行路径中。
+
+### 处理决定
+- 本轮只完成精确 HEAD、CI 与生产调用链复核；没有修改生产 Java 代码，也没有运行 Maven / PostgreSQL。
+- 不以删除单个 `collectList()` 作为分页改造完成，因为第二处全量结果聚合仍会造成内存随总记录数增长。
+- 在没有验证跨 ConnectionFactory 的事务上下文传播、源快照会话生命周期和目标事务边界前，不提交猜测性的执行器重构。
+- 下一项代码改造必须将页内 Provider / Mapping / Conflict 写入抽成同一目标事务可组合的写入操作，并在同一提交事务内完成 Lease Epoch 校验、checkpoint CAS 与审计；随后再以固定源快照和有界页流接入执行器。
+- PR 继续保持 OPEN / DRAFT；迁移开关保持关闭。
