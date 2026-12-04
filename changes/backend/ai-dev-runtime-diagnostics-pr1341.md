@@ -85,3 +85,13 @@
 - 本地 Maven / 单测 / JWT 权限联调：NOT_RUN。此状态按 CI 调度 / Job 初始化阻塞记录，不视为 PASS 或源码失败。
 - 诊断接口继续仅返回只读布尔状态，不开放 Worker / MCP 实际执行。
 - 验收文档提交：`049f7ccc27bf583273c24f828f2da18385559d7c`。
+
+
+## PR 关闭及未合并状态记录（2026-12-04）
+
+- PR #1341 于 `2026-12-04T14:31:58Z` 由仓库所有者关闭，GitHub 返回 `merged=false`；状态为 CLOSED / NOT MERGED，不代表功能验收通过或进入 main。
+- 关闭前最后记录 HEAD：`049f7ccc27bf583273c24f828f2da18385559d7c`。
+- Exact-HEAD Backend CI Run #8288 `47354714676` 为 PENDING，Jobs API 返回 0 jobs；push 事件未发现后续 workflow run。
+- Maven 编译 / 单测 / JWT 权限联调均 NOT_RUN；不把 pending 或空 Job 列表记为 PASS。
+- 本轮仅补充中文验收状态，没有修改业务源码，也没有擅自重开 PR。
+- 对应验收文档：`doc/acceptance/AI_DEV_RUNTIME_DIAGNOSTICS_20261204.md`。
