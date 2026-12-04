@@ -47,3 +47,11 @@
 - CI Run #8281（`47351747705`）发生于前一 HEAD，状态 pending，Jobs API 暂无 Job 记录。
 - 最新业务 HEAD 的 exact-HEAD CI 待触发/复核。
 - Maven 编译、单测、权限联调：NOT_RUN。
+
+
+## Latest exact-HEAD CI
+
+- Backend PR #1341 exact-head run #8284：`47352093059`，状态 PENDING，Jobs API 当前 0 jobs；无测试执行证据。
+- 记录状态的验收文档提交：`c71b4d2ac79ee9e193a2b08e13f8537846510528`。
+- Maven 编译、单元测试和权限联调仍 NOT_RUN。
+- PR 保持 OPEN / DRAFT / 未合并。
