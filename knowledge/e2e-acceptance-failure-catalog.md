@@ -494,3 +494,17 @@
 - Exact-head Backend CI #8003 / run `47275132904` is pending. Focused Maven/JUnit, full AI Dev tests, PostgreSQL/Flyway, authenticated API and real LM Studio acceptance remain NOT_RUN. Keep PR Draft; no merge.
 
 - Follow-up at final review: added a separate PlatformAiRuntime streaming-path regression test to ensure a drifted Provider version is rejected before upstream stream creation. Final PR HEAD is now `a4150793e203a3a12500ab3f69dab4e78c1511da`; latest exact-head CI has not materialized yet. Prior CI run #8003 does not cover this last test.
+
+
+## E.18 AI Dev Provider snapshot pins immutable row identity + version（2026-12-04）
+
+- Draft Backend PR #1288: https://github.com/jake1012wj/onevue-webflux/pull/1288
+- Branch `fix/ai-dev-provider-version-snapshot-20261204`; latest exact HEAD `e1e122a6a9fffbb44ae9022ff3de335c8211ae32`; base main `45773444f3047ac9a69c2800ce5b839abf7f10df`, 45 ahead / 0 behind.
+- Closed the version-only identity hole: a Provider could be deleted and recreated with the same providerKey and same version number. V4 task stage-route snapshots now capture both `providerId` and `providerVersion`; both null means no Provider existed at task creation.
+- Shared `TenantProviderRegistry` now returns the persisted Provider row ID. `StageModelRouteService` resolves the frozen ID/version pair, `StageAwareAiRuntime` propagates both, and `PlatformAiRuntime` requires an exact match for both completion and streaming inference. Update, delete, and same-key/same-version recreation all fail closed with HTTP 409.
+- Snapshot validator requires both V4 fields and enforces paired-null semantics, positive Provider ID, and nonnegative Provider version. Secret refs/secret material remain excluded.
+- Added/updated unit tests for exact identity+version, ID mismatch, version drift, missing binding, stream fail-closed and metadata propagation. PostgreSQL IT now exercises Provider v7 -> update v8 -> delete/recreate at v7 with a new row ID, and proves the original task binding cannot resolve the replacement.
+- Repaired two failures observed in previous exact-head CI #8004 / run `47275301219`: `SessionTaskParentAdmissionPostgresIT` expected snapshot schema v3 after the implementation had bumped it to v4; assertion now expects v4. Unit test compilation referenced deleted `ChatProviderHttpClientFactory` and `ChatProviderModelCatalog`; removed that obsolete test file, while current shared-provider selection remains covered by `ChatProviderSelectionValidatorTest`.
+- Prior CI #8004 result: alert security smoke PASS; unit tests FAIL at chat test compilation; PostgreSQL migration and preceding suites PASS, AI Dev parent admission suite FAIL on expected 3 vs actual 4 snapshot version. These results apply to old HEAD `a4150793e203a3a12500ab3f69dab4e78c1511da`, not current HEAD.
+- Latest exact-head CI #8017 / run `47276939341` is pending. Focused Maven/JUnit, full AI Dev suite, PostgreSQL/Flyway, authenticated API and real LM Studio acceptance remain NOT_RUN. Keep PR Draft; no merge.
+- Limitation remains: Provider storage is still latest-row mutable, not historical revision storage. This is safe identity/version pinning with fail-closed behavior, not historical replay. Full replay requires immutable Provider revision storage and secret-version retention.
