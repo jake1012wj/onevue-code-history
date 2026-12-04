@@ -1,0 +1,44 @@
+# ComfyUI 脱敏运行环境摘要接口
+
+日期：2026-12-04
+
+## 背景与目标
+
+ComfyUI 版本化运行配置已有只读管理 API。版本详情会返回 endpoint URL、连接参数及凭据是否配置等实例级信息，不适合作为通用环境卡片的查询来源。本次新增独立摘要接口，供管理页面展示活动版本与资源概况，避免概览场景读取实例连接信息。
+
+## 变更范围
+
+- 后端分支：`feat/comfyui-runtime-safe-summary-20261204`
+- 基线：`onevue-webflux/main`，提交 `cadaf069fb10b7cdbdc7a2ddea6744f14c125dc6`
+- 新增 `GET /ai/v1/studio/comfyui/runtime-config/summary`。
+- 复用 `ai:config:comfyui:runtime:read` 权限，不新增权限或扩大现有授权。
+- Repository 通过 R2DBC 聚合查询活动版本的实例总数、启用实例数和已配置凭据引用数量。
+- 响应仅包含活动版本 ID / 版本号、generation、实例统计和更新时间。
+- SQL 不查询 endpoint_url、secret_ref 原文、secret_version 或 runtime_options。
+- DTO 不包含 endpoint、Secret 引用、运行参数字段；版本详情 API 保持原有管理读取语义。
+
+## 测试设计
+
+新增 `ComfyUiRuntimeConfigurationControllerTest.returnsEnvironmentSummaryWithoutEndpointOrSecretReferenceFields`：
+- 验证摘要响应映射。
+- 反射断言摘要 DTO 不含 endpointUrl、secretRef、runtimeOptions、secretVersion 字段。
+- 验证摘要接口使用 `ai:config:comfyui:runtime:read` 权限。
+
+## 验收状态
+
+| 检查项 | 状态 | 说明 |
+|---|---|---|
+| Controller / Repository 静态回读 | PASS（静态审阅） | 核对接口、SQL 查询列、DTO 与权限 |
+| Maven 编译 | NOT_RUN | 当前会话无本地仓库 checkout / Maven 执行环境 |
+| Controller 单测 | NOT_RUN | 已新增测试，未执行 |
+| PostgreSQL / R2DBC 集成 | NOT_RUN | 未连接专用测试数据库 |
+| JWT 权限联调 | NOT_RUN | 未连接认证运行环境 |
+| CI | PENDING / 待 PR 触发 | 尚未创建 PR 前不宣称执行通过 |
+| 前端接入 | NOT_RUN | 本次只提供后端安全摘要接口，后续单独接入 |
+
+## 安全与后续边界
+
+- 该摘要是环境概览接口，不替代受限的版本详情和审计接口。
+- 本次不开放配置写入、候选验证、发布、回滚或 ComfyUI 网络探测。
+- endpoint URL 数据格式校验不等同 SSRF 防护；未来发布/探测服务仍必须完成 DNS 全答案校验、连接目标 pinning、DNS rebinding 防护和重定向策略。
+- 未执行的测试继续标记 NOT_RUN；PR 保持 Draft，等待 exact-HEAD CI 与本地验收。
