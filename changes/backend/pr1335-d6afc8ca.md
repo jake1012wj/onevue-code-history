@@ -83,3 +83,15 @@
 - 当前 PR HEAD：`40c344caf8969c411a4a57a4055f69c8ddf436b1`，17 commits ahead / 0 behind，OPEN / DRAFT / 未合并。
 - exact-head Workflow Run `47338709879` 为 PENDING，Jobs API 返回空数组；Maven、R2DBC PostgreSQL IT、Flyway 实际结果均 NOT_RUN。
 - 生产 `migrate()` 仍使用全量 `.collectList()`；Keyset 目前仅在真实数据库测试中被执行，尚未替换生产迁移路径。REPEATABLE_READ、V5 租约/Fencing/Checkpoint/Attempt Audit、页级原子提交和断点恢复仍未实现。
+
+
+## 2026-12-04 后续推进：只读 REPEATABLE_READ 分页快照摘要
+
+- `ProviderMigrationExecutor` 增加独立源端 `R2dbcTransactionManager`，创建 `ISOLATION_REPEATABLE_READ`、只读事务。
+- 新增 `inspectSourceSnapshot(pageSize)`：在同一源事务中递归读取 Keyset 分页，按页消费记录并通过 `ProviderMigrationFingerprint.Accumulator` 增量计算摘要，不将全部 Provider 记录收集到内存。
+- 摘要协议复用原有每字段长度前缀 SHA-256 算法，返回记录数与 64 位十六进制 checksum。
+- 新增 PostgreSQL IT：分别以 pageSize=1 和 pageSize=2 读取相同数据，断言记录数相同且 checksum 与分页大小无关。
+- 功能提交：`30a19518df876f8b36eb8dfc343a279cebc74172`；PostgreSQL IT：`954313682fc71248a258320d95854656faeb6a35`；验收文档：`eb807b1fda6855ca5a1a102877f872abbe432320`。
+- 当前 PR #1335 HEAD：`eb807b1fda6855ca5a1a102877f872abbe432320`，OPEN / DRAFT / 未合并。该 SHA 暂无 Workflow Run。
+- Maven、PostgreSQL IT 和 Flyway 实际执行仍为 NOT_RUN。
+- 重要边界：此提交只增加只读快照核验能力，生产 `migrate()` 仍保留全量 `.collectList()`；尚未实现分页迁移、V5 lease/fencing/checkpoint/attempt audit、页级目标事务、断点恢复。不得标记生产迁移完成。
