@@ -35,7 +35,7 @@
 - 会话模型选择读取：`GET /ai/v1/chat/sessions/{sessionId}/model-selection`；服务按当前用户/租户查找会话偏好。
 - Chat 侧 Provider 列表/模型目录采用脱敏只读接口，不应向浏览器暴露 Provider endpoint、Secret 引用/版本或 runtime options。
 - Chat 消费共享 Provider/Core 运行时，不拥有 Provider 管理菜单；AI Studio 媒体创作和 AI Dev 开发任务均不属于 Chat。
-- 当前代码源基线：Backend main `ccef2184ab86982d6abf764ab731fa2955f28133`，`ChatController.java` blob `178b25ad098a49d282741683a85cad6c20c62abb`，`ChatOrchestrator.java` blob `961803e4a17f4718d957bfaa9fe47ca24f32cc96`。
+- 当前代码源基线：Backend main `964229da7c01119952fe0f4b7b44790997cbb01d`，`ChatController.java` blob `178b25ad098a49d282741683a85cad6c20c62abb`，`ChatOrchestrator.java` blob `961803e4a17f4718d957bfaa9fe47ca24f32cc96`。
 - 本轮未运行本地 Maven、服务启动或真实 SSE/Provider 联调；运行验收保持 NOT_RUN。
 
 
@@ -45,5 +45,5 @@
 - 会话模型选择读取：GET /ai/v1/chat/sessions/{sessionId}/model-selection；服务按当前用户/租户查找会话偏好。
 - Chat 侧 Provider 列表/模型目录采用脱敏只读接口，不应向浏览器暴露 Provider endpoint、Secret 引用/版本或 runtime options。
 - Chat 消费共享 Provider/Core 运行时，不拥有 Provider 管理菜单；AI Studio 媒体创作和 AI Dev 开发任务均不属于 Chat。
-- 当前代码源基线：Backend main ccef2184ab86982d6abf764ab731fa2955f28133；ChatController.java blob 178b25ad098a49d282741683a85cad6c20c62abb；ChatOrchestrator.java blob 961803e4a17f4718d957bfaa9fe47ca24f32cc96。
+- 当前代码源基线：Backend main 964229da7c01119952fe0f4b7b44790997cbb01d；ChatController.java blob 178b25ad098a49d282741683a85cad6c20c62abb；ChatOrchestrator.java blob 961803e4a17f4718d957bfaa9fe47ca24f32cc96。
 - 本轮未运行本地 Maven、服务启动或真实 SSE/Provider 联调；运行验收保持 NOT_RUN。
