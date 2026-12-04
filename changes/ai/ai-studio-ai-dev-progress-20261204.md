@@ -122,3 +122,18 @@
 
 - 修复后的 Surefire/Failsafe selector 逻辑在临时目录做 8 个用例的隔离重放，8/8 PASS。
 - 该隔离结果不等于仓库 exact-HEAD unittest；后者仍 NOT_RUN。Backend PR #1346 的新 CI Run 仍需等待并核对 Job。
+
+
+## 最新主线复核（2026-12-04 15:53）
+
+### 前端 AI Studio / AI Dev
+- Frontend main 当前 HEAD：`eedbecce132814cd990202e964f75a42efd9d0e0`。
+- 新增 AI Dev 七个页面标题、阶段路由新增按钮和模型任务资源画像页面的中英文国际化，变更已在 main。
+- exact-SHA Run #2696（`47369115365`）FAILURE。Typecheck/build Job `145166902577` 创建与结束间隔约 2 秒，`steps=[]`、`runner_id=0`、无 runner_name；两个认证 E2E SKIPPED。未得到源码执行日志，不能归因于 TypeScript/ESLint/Vite。
+- 当前结论：Runner/Job 初始化或调度失败，根因未明；源码 lint/build 与 E2E 均不可判 PASS。下一步需恢复 runner 可观测性和执行环境，再对精确 SHA 执行本地 TypeScript、ESLint、Build、认证 Playwright。
+
+### 后端共享 PostgreSQL 测试
+- PR #1346 已合并，merge commit `903ed4746d52442869f2968b57367b1d3b1ad7b8`；主线 HEAD 后续为 `6a8a317751f25c6729e39bdb2cd14a98e42c27e5`。
+- 合并不等于验收：exact-HEAD unittest、全仓 Suite 扫描、Maven 编译、PostgreSQL IT、生产依赖树均 NOT_RUN。PR #1346 的 CI Run #8320 仍没有可用 Job 结果。
+- 合并后的验收文档发现一个 Markdown 表格行包含字面量 `\\n`，已创建文档修复 Draft PR #1347，head `87ea9b73ee7743b8f3e5f061b000606088ece854`。该 PR 只修表格换行，不改变验收状态。
+- AI Studio #1192 的七菜单部署 HTTP 500、ComfyUI staging #982 的 OneVue 租户上传与真实工作流消费仍未闭环；AI Dev #975/#1193 的可信 Runner、Worker v2 outbox claim/lease/retry 仍未完成。两条产品线继续独立推进。
