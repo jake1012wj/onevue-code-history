@@ -85,3 +85,16 @@
 - 为记录 #2669 结果，前端验收文档追加提交 `9dd14df4c29f662faab787b7cf378348db8dc67d`；此提交只更新验收记录，不改变业务代码。该文档提交目前尚无可见 workflow run。
 - 因此业务代码 CI #2669 仍是初始化阻塞；TypeScript、ESLint、Vite、Playwright 本地和可见 CI 执行结果均 NOT_RUN。
 - Frontend PR #370 当前保持 OPEN / DRAFT / 未合并。
+
+
+## AI Dev 部署环境自动发现
+
+- 后端 PR #1341 新增 `GET /ai-dev/v1/runtime/diagnostics`，只返回配置存在性和执行开关状态，不返回任何敏感配置原文。
+- 前端 AI 配置 → AI 供应商页新增「AI Dev 部署环境自动发现」区块，展示模型服务 / Planner Route 配置状态、Worker 与 Test Execution 安全开关、Secret Ref / Key ID 是否配置。
+- 前端新增 `AiDevRuntimeDiagnostics` 类型和 API 客户端；诊断接口失败或未部署时不阻断其他配置域加载。
+- E2E 增加诊断响应 mock、敏感值不显示的相关断言。
+- 前端代码提交：`11d841c9ebf55d1f8d54e2f8623dccea6a06a6cf`（API 客户端）、`03df7e068ea2e5f79ac1eab00b4e8a184889d40a`（页面）、`b008cfe2bb27582e929f6e8719d81d30c3658426`（E2E）、`214220afbe56697707b84655c7faa9beb641c0d9`（E2E 断言修正）。
+- 前端验收文档提交：`3893bfaacc4d28c96b2e5ad2af4fbe06ade833c1`。
+- 后端实现与权限测试见 `changes/backend/ai-dev-runtime-diagnostics-pr1341.md`。
+- 前端 PR #370 仍 OPEN / DRAFT；最新 HEAD `3893bfaacc4d28c96b2e5ad2af4fbe06ade833c1`。
+- 前端 TypeScript / ESLint / Vite / Playwright：NOT_RUN；后端 Maven / 单测 / 权限联调：NOT_RUN。
