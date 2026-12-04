@@ -366,3 +366,11 @@ Backend Issue #1193 已添加复核评论（ID `7417591730`）。这只是源码
 **后续执行顺序：**先新增并运行 DispatchService 组合单测；再在专用 PostgreSQL IT DB 上运行 Grant Lifecycle 与 Acceptance Receipt IT；随后执行 Ops Linux bubblewrap Runner；最后做 Backend↔Ops V2 联合验收。ACCEPTANCE_ANALYSIS 的既有实现不再作为“未实现”重复开发，转为精确 SHA 验收与必要缺陷修复。AI Studio #982 的 authenticated staging → I2I/Inpaint 仍独立推进，不等待 AI Dev。
 
 本轮仅完成源码/测试静态复核与文档纠偏；未运行 Maven、JUnit、PostgreSQL、Ops Runner 或真实 ComfyUI。所有对应验收继续为 NOT RUN，PR #8 保持 Draft。
+
+
+### 文档更新后的 exact-commit CI 状态（2026-12-05 00:55 +0800）
+
+- Backend main 文档提交 `412dbc41b8e280d909b09613059b4606a0aa76da` 对应 Run #8328 / `47378438382`：当前 pending；Jobs API 返回空数组。Maven/JUnit/PostgreSQL 尚无执行证据，继续 NOT RUN。
+- Ops main 文档提交 `4a9d1f7ab2227998c421a8a5db2e53914c35ae2c` 对应 Run #1185 / `47378447435`：结论 FAILURE；Python unit tests、Bash deployment regression、JSON schema、Python compile 四个 Job 均无 steps（steps=null）。仍按 Runner/Job 初始化或调度阶段失败归类，根因 UNKNOWN；不能归因于源码测试断言。
+- 本轮新增 Code-history #8 提交 `d280b680bcfe67a10a784d3dc2d0f601b8ee2d90`；PR #8 保持 OPEN / Draft，未合并。
+- 以上是 GitHub workflow 调度元数据复核，不是本地验收。后端本地 Maven/PG 与 Ops 本地 Linux unittest/py_compile 仍 NOT RUN。
