@@ -4,7 +4,7 @@
 - module：onevue-ai-chat
 - API 根路径：/ai/v1
 - 状态：PARTIAL（非流式/SSE 对话入口与会话模型偏好 API 已存在；本地与真实 Provider 验收未完成）
-- Backend main：ccef2184ab86982d6abf764ab731fa2955f28133
+- Backend main：964229da7c01119952fe0f4b7b44790997cbb01d
 
 ## 功能范围
 
