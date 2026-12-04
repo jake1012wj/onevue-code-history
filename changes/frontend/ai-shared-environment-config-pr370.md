@@ -106,3 +106,10 @@
 - Build Job `145107030144` steps=[]；AI Studio E2E `145107056541` 和 AI Dev E2E `145107056640` SKIPPED；无 TypeScript / ESLint / Vite / Playwright 执行证据。
 - 前端验收文档更新提交：`782b38c6cf40727365618ebf79f392fbcc1351b4`。
 - 本地前端验收仍 NOT_RUN；PR 保持 Draft。
+
+
+## 最新前端 exact-HEAD CI #2676
+
+- 前端 PR #370 最新验收文档 HEAD：`782b38c6cf40727365618ebf79f392fbcc1351b4`。
+- Run #2676：`47352294004`，FAILURE；Build Job `145107594450` steps=[]；AI Dev / AI Studio E2E Jobs `145107617910` / `145107618636` 均 SKIPPED。
+- 没有 TypeScript / ESLint / Vite / Playwright 执行证据，按 CI 初始化阻塞记录；本地验收 NOT_RUN。
