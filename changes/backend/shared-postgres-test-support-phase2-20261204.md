@@ -56,3 +56,12 @@ Phase 3 应先设计 tenant / actor / project / task / evidence 的可复用 fix
 - 覆盖 Surefire/Failsafe 的等号和空格参数、全限定类名、通配符、缺失/陈旧清单、自动发现新模块目录。
 - 该结果只证明本轮隔离重放逻辑通过，不等于从真实仓库 checkout 对 exact HEAD 执行 unittest；后者仍 NOT_RUN。
 - 全仓扫描、Maven 编译、PostgreSQL IT、生产依赖树仍 NOT_RUN。
+
+
+## PR #1346 合并后的验收状态更正（2026-12-04）
+
+- PR #1346 已合并，merge commit：`903ed4746d52442869f2968b57367b1d3b1ad7b8`。
+- 主线提交 `6a8a317751f25c6729e39bdb2cd14a98e42c27e5` 包含 selector 正则修复、8 项测试和审计文档。
+- 隔离 selector 回归重放 8/8 PASS；真实仓库 exact-HEAD unittest、全仓扫描、Maven 编译、PostgreSQL IT、生产依赖树仍 NOT_RUN。
+- 审计 Markdown 中 PASS/NOT_RUN 表格行的字面量换行问题已单独修复，Draft PR #1347，head `87ea9b73ee7743b8f3e5f061b000606088ece854`。
+- PR 合并不代表验收通过；不能关闭共享 PostgreSQL 测试基础设施的验收工作。
