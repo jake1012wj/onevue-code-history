@@ -5,7 +5,7 @@
 - service：onevue-ai-studio，默认端口 8087
 - menu root：/ai/studio
 - 状态：PARTIAL（媒体工作流、执行账本、资产与版本模块存在；真实 ComfyUI/模型生成和本地全链路验收需独立证据）
-- Backend main：ccef2184ab86982d6abf764ab731fa2955f28133
+- Backend main：964229da7c01119952fe0f4b7b44790997cbb01d
 - Frontend main：35ac8ff8c4dcee98c6dd2ebe46859e58fbf14312
 
 ## 功能页面
