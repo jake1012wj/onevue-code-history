@@ -1,0 +1,39 @@
+# 后端：共享 PostgreSQL 集成测试支持 Phase 2
+
+日期：2026-12-04
+
+## 目标
+
+将 System 与 AI Test Support 中重复的 PostgreSQL 环境读取、JDBC URL 校验、测试数据库白名单及 R2DBC 工厂初始化委托给全仓共享模块，避免每次新增业务功能都复制数据库初始化逻辑。
+
+## 变更范围
+
+- Backend PR：[#1346](https://github.com/jake1012wj/onevue-webflux/pull/1346)
+- Phase 1 依赖 PR：[#1345](https://github.com/jake1012wj/onevue-webflux/pull/1345)
+- 分支：`refactor/shared-test-support-compat-phase2-20261204`
+- Phase 2 HEAD：`0f4323b78385f4cda2be13130eb7c4a61840f99d`
+- Phase 1 基线：`67fd3bcb1bcff87dc805c3718644f35769620373`
+
+## 功能记录
+
+1. 扩展 `PostgresIntegrationTestEnvironment` 统一 API：环境变量读取、JDBC URL 解析、专用测试库校验、R2DBC 工厂创建。
+2. System 测试适配器将 PostgreSQL 操作委托给共享模块，保留 Redis 与隔离文件存储路径校验、删除前复核。
+3. AI Test Support 测试适配器将 PostgreSQL 与 disposable 数据库校验委托给共享模块，保留 Redis 与文件存储安全边界。
+4. System 通过 test scope 引入共享模块；AI Test Support 的适配器位于 main source，需 compile scope 引入共享模块。
+5. 新增非法端口、重复数据库路径、query 参数等边界测试。
+6. 新增中文验收记录：`doc/acceptance/SHARED_POSTGRES_TEST_SUPPORT_PHASE2_20261204.md`。
+
+## 验收与风险
+
+- 静态检查：PASS（仅代表代码结构与委托关系已提交）。
+- Maven reactor 编译：NOT_RUN。
+- 公共工具单测：NOT_RUN。
+- System / AI Test Support 集成测试：NOT_RUN。
+- 生产依赖树与打包检查：NOT_RUN。
+- PR #1346 保持 Draft，且以 Phase 1 分支为 base，避免重复包含 Phase 1 变更；需先验收并落地 Phase 1，再验收 Phase 2。
+- 尚未完成 fixture builder、tenant namespace 生命周期、CI suite manifest/Failsafe 自动发现及其他数据库类型统一。
+- 未删除 Redis、文件存储适配器，也未开放整库清理能力。
+
+## 下一阶段
+
+Phase 3 应先设计 tenant / actor / project / task / evidence 的可复用 fixture builder 与唯一 namespace 清理契约；CI suite manifest 独立推进，自动核对发现数、执行数、跳过数和失败数。任何 suite 缺失或未执行均不得标记 PASS。
