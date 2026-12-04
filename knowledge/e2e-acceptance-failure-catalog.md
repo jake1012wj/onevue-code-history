@@ -1,3 +1,349 @@
+# E2E 验收失败与根因目录（2026-12-03）
+
+> 用途：同一功能复验时先查本目录，按“现象 → 根因 → 固定修复 → 验证”直接匹配，避免反复从零排查。
+> 范围：React/Playwright E2E、Runner manifest、AI Dev/AI Studio 前置数据。
+> 记录原则：只记录已实际观察到的失败；未复验通过的事项标 `NOT_RUN` / `NOT_VERIFIED`。
+
+## A. Playwright 选择器与 AntD 语义
+
+### A1. 两字中文按钮实际可访问名带空格
+
+- 现象：`getByRole('button', { name: '编辑' })` 超时；DOM 文本是 `编 辑`、`确 定`、`收 藏`、`刷 新`。
+- 根因：AntD 对两个中文字符的按钮自动插入空格。
+- 固定修复：使用 `/^编\s*辑$/`、`/确\s*定/`、`/收\s*藏/`；不要用无空格 exact 文本。
+- 证据：Frontend #322、#329、#335 验收日志。
+- 状态：已修复；后续新按钮默认按正则验收。
+
+### A2. AntD v6 Select 的已选项 class 变化
+
+- 现象：`.ant-select-selection-item` 找不到，页面实际显示已选模型。
+- 根因：AntD 6 使用 `.ant-select-content`，不是旧版 `.ant-select-selection-item`。
+- 固定修复：定位 `.ai-model-picker .ant-select-content` 或使用 `[title]`；下拉项用 `.ant-select-item-option-content`。
+- 证据：Frontend #323。
+- 状态：已修复。
+
+### A3. 下拉项“元素在视口外”导致 click 超时
+
+- 现象：locator 已解析到 `.ant-select-item-option`，但 `element is outside of the viewport`。
+- 根因：AntD 下拉浮层在 720p 视口中超出可点击区域，Playwright 自动滚动仍无法命中。
+- 固定修复：对选项使用 `evaluate((el) => (el as HTMLElement).click())`；或键盘选择；不要反复 `.click()`。
+- 证据：Frontend #330、#331、#333/#335 的工作台项目/会话选择。
+- 状态：测试侧已修复；产品布局仍建议后续优化下拉定位。
+
+### A4. strict mode violation：同一文本命中多个元素
+
+- 现象：`getByText('收藏执行')` / `FAIL` / `PASS` / `tests.test_requirement` 命中 2–4 个元素。
+- 根因：筛选器已选值、下拉选项、表格固定列克隆、验收明细同时渲染同一文本。
+- 固定修复：限定 row/dialog 范围；对状态标签用 `.first()`；筛选下拉用 `.ant-select-item-option-content`，不要全局文本。
+- 证据：Frontend #329、#335、#337。
+- 状态：已修复；属于高频问题。
+
+### A5. 表格 ID 截断导致 exact 文本失败
+
+- 现象：`getByText(execution.id)` 不可见；单元格显示 `exec-lin…`。
+- 根因：列宽省略号截断 DOM 文本。
+- 固定修复：用 workflowId/row 过滤，或断言 `row` 可见；必要时读 `title` 属性。
+- 证据：Frontend #332、#337。
+- 状态：已修复。
+
+### A6. 隐藏弹窗仍留在 DOM，`ant-modal-close` 多匹配
+
+- 现象：`locator('.ant-modal-close')` strict violation，命中 2–3 个；点击被遮罩/旧弹窗阻塞。
+- 根因：AntD Modal 关闭后 DOM 保留；测试连续打开快照、计划、测试设计弹窗。
+- 固定修复：`.ant-modal-close:visible` 或 `.ant-modal-wrap:visible .ant-modal-close`；关闭后等待目标弹窗出现。
+- 证据：Frontend #335（`任务运行配置快照`、`AI 任务计划预览`、测试设计）。
+- 状态：测试侧已修复；#335 仍有状态刷新问题未验收。
+
+## B. 测试结构与 React 生命周期
+
+### B1. test 被放在 describe 外，beforeEach 未执行
+
+- 现象：页面 `about:blank#/aiDevAgents`，body 为空，随后 `getByTitle('收藏执行')` 超时；无登录请求。
+- 根因：文件中 describe 被提前 `})` 关闭，新增 test 落在顶层；beforeEach 不执行。
+- 固定修复：新增 test 前检查 `npx playwright test --list <spec>` 的 describe 归属；确保只保留一个文件末尾 `})`。
+- 证据：Frontend #328 首次运行。
+- 状态：已修复；**新增 test 必须先 `--list` 验证数量与层级**。
+
+### B2. page.route 回调少一个 `}` / `)`
+
+- 现象：`SyntaxError: Unexpected token (287:0)`、`'}' expected`、`No tests found`。
+- 根因：嵌套 `page.route(..., async route => { return condition ? route.fulfill({...}) : ... })` 闭合数量错误；或 ternary 对象工厂多/少括号。
+- 固定修复：用 TypeScript parser 先验：
+  `node -e "const fs=require('fs'),ts=require('typescript');const f=ts.createSourceFile('x',fs.readFileSync('spec','utf8'),99,true);console.log(f.parseDiagnostics)"`
+  然后 `npx playwright test --list <spec>`。
+- 证据：Frontend #335 复验多次。
+- 状态：已修复。
+
+### B3. 规划成功弹窗未关闭，后续按钮被遮挡
+
+- 现象：点击“测试设计”超时，页面快照显示“AI 任务计划预览”仍打开。
+- 根因：生成计划成功后 product 打开 preview modal，测试未关闭就操作表格行。
+- 固定修复：断言预览内容后关闭可见 modal，再继续。
+- 证据：Frontend #335。
+- 状态：测试侧已加关闭；状态刷新仍未通过。
+
+### B4. 规划后任务行状态未刷新为“待执行”
+
+- 现象：`toContainText('待执行')` 实际 `待规划`；计划 modal 已显示计划 JSON。
+- 根因：plan 成功后 `refreshTasks()` 返回旧状态并覆盖本地状态；仅靠刷新 GET 不能反映 mocked plan 结果。
+- 固定修复（建议）：plan 成功后使用返回的 `planned` task 做本地 upsert，且在 refresh 完成后再合并，避免旧响应覆盖。
+- 证据：Frontend #333/#335 多轮复验；#335 head `4e228df9` 仍在关闭计划弹窗后被后续 refresh 覆盖回 CREATED，`测试设计` 按钮随之消失。
+- 状态：`NOT_VERIFIED`；#335 仍 open。修复方向：计划成功后以返回 task 做权威 upsert，并让 refresh 结果与本地版本/status 合并，禁止旧响应回退状态。
+
+### B5. 多次本地 LLM 推理共用短测试超时
+
+- 现象：需求分析/计划 E2E 在模型推理阶段可能出现 Playwright 等待超时；同一条长流程连续执行两次需求分析和一次计划生成。
+- 已确认的测试配置风险：Frontend #331 原测试总时限为 120 秒；模型接口使用默认 `page.waitForResponse` 等待时间（30 秒）。这不足以稳定覆盖慢速本地模型推理，但仅凭配置不能断言它就是某次超时的唯一根因。
+- 已有环境根因记录：优先检查本目录 C1-C4。特别是 C2：容器到宿主 Ollama 的 HTTP 路径不可达；宿主机 curl 成功不能证明容器内请求可用。503 / provider endpoint unavailable 是环境链路故障，不应通过单纯增加 Playwright timeout 掩盖。
+- 固定修复：模型推理请求单独使用 180 秒 response timeout；包含三次模型推理的完整流程使用 480 秒 test timeout；HTTP 非 2xx 时输出阶段名、状态码和响应体；等待超时时输出阶段名并指向 C1-C4。普通登录、CRUD 和审核请求继续使用默认超时。
+- 验收前置：从 AI Dev 容器内部对配置的 Provider endpoint 做 HTTP 探测；分别确认连接、响应状态和模型可用。若收到 503，先修复容器网络/Provider 配置，不要继续盲目重跑。
+- 证据：Frontend #331 原始 E2E spec；最终修复 HEAD `74db918459727f84fafbd8958816c49ddfd0bf0a`（模型阶段超时、错误诊断、AntD 下拉和可见 Modal 修复）。
+- 状态：代码修复已提交；Playwright 复验 `NOT_RUN`。当前 GitHub CI #47058190843 的 E2E jobs 是 `SKIPPED`，该 run 本身没有执行 E2E，因此不能把它记作 E2E timeout 或 PASS。
+
+## C. AI Dev 前置环境与接口
+
+### C1. 要求分析 409：无启用模型供应商
+
+- 现象：`/requirements/analyze` 返回 409，服务日志 `No enabled model provider configured for route ollama`。
+- 根因：租户未配置 provider，或 provider 缓存/配置未生效。
+- 固定修复：为验收租户配置 `OLLAMA` provider（`/api/chat`），重启 ai-dev 使配置缓存失效。
+- 证据：Frontend #331 复验。
+- 状态：配置后转为 C2。
+
+### C2. 要求分析 503：provider endpoint unavailable
+
+- 现象：`503 Model provider endpoint is unavailable`；宿主 `curl 127.0.0.1:11434` 正常。
+- 根因：容器到宿主 Ollama 的 HTTP 路径不可达（Ollama 仅监听 IPv6 `*:11434`；`host.docker.internal` 解析/路由不稳定）。
+- 固定修复：优先让 Ollama 监听 `0.0.0.0:11434`，或增加容器可达的 IPv4 端口转发；验收前先做容器内 HTTP 探测，不能只看宿主 curl。
+- 证据：Frontend #331；容器内 TCP 可连但 HTTP 仍失败。
+- 状态：`NOT_VERIFIED`；#331 open。
+
+### C3. 任务快照 agentProfiles 非法/重复
+
+- 现象：`500 Task runtime configuration snapshot is invalid: Agent profile snapshot entry is invalid or has duplicate roles`。
+- 根因：历史 E2E 留下的 `e2e-developer-*` profile 的 `model_route` 为空；并非真正重复，校验消息是聚合的。
+- 固定修复：清理租户测试 profile；或 snapshot 生成时排除非法 route 并保留可诊断原因。
+- 证据：Backend 验收环境，Frontend #331 首次分析。
+- 状态：测试数据已清理；产品错误信息仍建议拆分。
+
+### C4. 阶段路由缺失 409
+
+- 现象：`Task runtime snapshot has no enabled route for stage REQUIREMENT_ANALYSIS`。
+- 根因：任务创建时快照没有 stage route；事后补路由不影响旧任务快照。
+- 固定修复：在创建任务前配置 `REQUIREMENT_ANALYSIS` / `PLAN_DESIGN` 路由；旧任务需新建。
+- 证据：Frontend #331。
+- 状态：已配置；被 C2 阻断。
+
+## D. Runner / 证据
+
+### D1. manifest 分支名与本地分支不一致
+
+- 现象：Runner `NOT_RUN`，`preflight_error=current branch does not match manifest`。
+- 根因：只把远端分支 push 成带后缀名，本地仍是无后缀分支。
+- 固定修复：`git checkout -B <manifest.branch> <exact-sha>` 后再跑；manifest 用 40 位 SHA。
+- 证据：Frontend #322 首跑。
+- 状态：已修复。
+
+### D2. 非管理员验收凭据缺失导致 SKIPPED
+
+- 现象：`ai-studio-e2e` 返回 `ok=true` 但 `skipped=["missing env: E2E_NON_ADMIN_USERNAME,..."]`。
+- 根因：workflow 将缺凭据视为 SKIPPED，不能当 PASS。
+- 固定修复：运行前显式提供专用非管理员凭据；Runner/报告必须把 skipped 标为 NOT_RUN，不得计 PASS。
+- 证据：Ops #101 首跑。
+- 状态：已修复；后续必须区分 SKIPPED 与 PASS。
+
+## E. 复验建议顺序
+
+1. `node`/TS parser 检查 spec 语法。
+2. `npx playwright test --list <spec>` 确认 test 数量与 describe。
+3. 只跑失败用例，确认选择器/DOM，再跑完整 spec。
+4. 产品/接口阻塞先查后端日志的 cause，不要用修改测试掩盖 4xx/5xx。
+5. 任何 PASS 必须绑定精确 40 位 HEAD + 实际命令 + 证据目录；不同 SHA 只能标历史证据。
+
+
+## B5 复核补充（2026-12-04）：浏览器 Axios 客户端超时早于模型 E2E 等待
+
+- 新发现：Frontend #354/#357 的 `src/api/http.ts` Axios 全局 timeout 为 15 秒，而 `analyzeAiDevTaskRequirements()` 和 `planAiDevTask()` 没有单独覆盖 timeout。Playwright 虽为模型响应等待 180 秒，Axios 仍会先在 15 秒主动终止请求。
+- 该问题与 C1-C4 是不同层次：C1-C4 解释 Provider 配置/网络/快照路由错误；15 秒 Axios timeout 是前端客户端主动中止，不能靠增加 Playwright 等待时间解决。
+- 固定修复：模型推理 API 使用独立 180 秒 Axios timeout；普通 API 保留全局 15 秒。E2E response wait 使用 185 秒，确保能观察客户端 timeout 后的失败响应/transport failure，并记录 request 是否已发出与 requestfailed 原因。
+- 代码修复已在 Frontend PR #357 提交；TypeScript、ESLint、Vite build、Playwright --list、容器内 Provider 探测及真实模型 E2E 仍 NOT_RUN。不可将代码提交当作验收 PASS。
+
+
+## E.3 Shared AI configuration pagination E2E mocks retired API routes (2026-12-04)
+
+- 现象：AI 配置中心已从 AI Dev 私有配置页面迁移到共享 `AiConfigurationPage`，但历史分页 E2E 仍 mock `/ai-dev/v1/{mcp-servers,plugins,vector-stores,...}`，页面实际调用 `/ai/v1/config/{providers,mcp-servers,plugins,vector-stores}` 和 per-server `/tools`。
+- 另一个漂移点：历史用例导航到 `aiDevAgents`，但断言 AI 配置中心标题；Agent 团队与 AI 配置中心是不同页面职责。配置测试应使用 `aiDevConfiguration` 兼容路由。
+- 固定修复：按当前 API wrapper 路径 mock Provider、MCP Server、MCP Tool Manifest、Plugin、Vector Store 五组数据；每组 11 行，逐表验证 10→1 分页、页码切换；断言所有五组新 API 请求均实际发生，且没有请求旧 `/ai-dev/v1/` 配置路径。
+- 证据：Frontend Draft PR #359，head `b17c05d57a388fdbe13434139fa37ab903b3e80b`。
+- 验收：exact-head CI #2569 (run `47260973437`) failed before visible steps, Build Job steps=null, Logs BlobNotFound, no artifacts, authenticated E2E skipped. Local parser/typecheck/lint/build/Playwright remain NOT_RUN. This is test fixture correction only, not PASS.
+- 复验：先 `npx playwright test --list e2e/ai-dev-workbench-menu.spec.ts`，再运行该 spec 的配置中心用例，最后完整 spec；检查实际 route 是否为 `aiDevConfiguration`，并绑定精确 SHA 和原始报告。
+
+
+## E.4 Provider model catalog lookup stale-response race (2026-12-04)
+
+- 现象：共享 AI 配置页 Provider「读取模型」复用通用 refresh request ID，但 finally 无条件清空单一 loading key。刷新/请求交错时旧请求可能覆盖模型目录、清除新请求 loading 或弹出过期错误。
+- 修复：使用独立单调 request sequence 和 providerKey → request ID 映射；只允许当前请求更新结果/提示/清理 loading；完整 refresh 使在途目录请求失效；同一时间只允许读取一个 Provider。
+- 代码：Frontend 分支 `fix/ai-config-provider-catalog-race-20261204`，提交 `da191600cecc019c6fd329af48d9769e9f46c647`。
+- 验收记录：`doc/acceptance/AI_CONFIGURATION_PROVIDER_CATALOG_RACE_20261204.md`；TypeScript/ESLint/Build/Playwright/真实 Provider 仍 NOT_RUN，不能标记 PASS。
+- 复验重点：慢响应 Provider A → 刷新 → Provider B；确认 A 不更新目录、不弹旧错误、不清除 B 的 loading；B 返回后只更新 B 的模型目录。
+
+
+### E.4 CI status update
+
+- Provider catalog race fix exact code/E2E head `e10bbde30583dbc4abec6546e1e83af00c59972f` triggered frontend-ci #2573 (`47261646448`): build Job steps=null, Logs BlobNotFound, no artifacts, authenticated E2E skipped.
+- No command execution is evidenced; local exact-head checks and the new delayed-response Playwright scenario remain NOT_RUN. Do not classify as code failure or PASS.
+- Frontend Draft PR #360 now includes the CI observation; latest docs-only PR head is `3896ed81ab2b1147c553a0276b775ba393b254ad`.
+## F. AI Dev 需求分析请求无响应（2026-12-04）
+
+- 现象：`POST /ai-dev/v1/tasks/{id}/requirements/analyze` 进入 `TaskController` 后 180s 无响应；无 `ai_dev_task_stage_analysis` 记录。
+- 已排除：
+  - 端点不存在：部署新 jar 后已映射。
+  - Spring 构造器：`ModelProviderService` 需 `@Autowired` 标注 `DatabaseClient` 构造器。
+  - 容器网络：ai-dev → `192.168.2.6:1234` 可连接，出现 TIME_WAIT。
+- 关键变量：需求分析 prompt 约 732 字符，中文 JSON 约束；`max_output_tokens` 原为 2048。
+- 实测 LM Studio `google/gemma-4-e4b`：
+  - 短 prompt + 256 tokens：约 6s。
+  - 732 字符需求分析 prompt + 256 tokens：约 31s（直接 curl）。
+  - 同 prompt + 2048 tokens：>120s 未返回。
+- 结论：长输出上限与本地模型推理速度不匹配；默认 `ProviderTimeoutPolicy` 90s 会先超时。
+- 处置建议：
+  1. 为 REQUIREMENT_ANALYSIS 显式设置 `max_output_tokens<=512`，并实测返回完整 JSON。
+  2. provider `runtimeOptions.timeoutMs` 与模型速度匹配，且不得高于测试等待预算。
+  3. 备选模型（本环境实测短请求）：`qwen/qwen3.5-9b` 约 25s/256 tokens；`deepseek-v4-pro-qwen3.5-9b-mtp` 待测。
+  4. LM Studio 为单队列时，被放弃的长请求会阻塞后续请求；复验前应等待队列清空或重启模型服务。
+- 证据：Backend `eb0fd7ec`、Frontend #354 `c57a5e6c`；ai-dev 调试日志 `AI_DEBUG_BODY`.
+
+
+## E.5 AI Configuration menu split acceptance (2026-12-04)
+
+- 需求：AI 配置作为独立目录，拆分 AI 供应商、MCP Server、功能插件、AI 向量库、工具清单、ComfyUI 配置六个子菜单；AI Studio 与 AI Dev 保持独立业务边界。
+- 前端实现：Frontend Draft PR #361；子页复用共享配置 API，工具清单独立呈现；ComfyUI 页隐藏 Ollama，并跳过 Ollama inventory / AI Studio model-agent 数据请求。新增菜单树和路由隔离 E2E。
+- 后端实现：Backend Draft PR #1282，Flyway V269；把 /ai/configuration 变为目录并创建六个叶子节点，补齐 ai:config 权限和旧权限映射，附 SQL verification。
+- 验收：Frontend exact code head `d2afbcedb7eba8a58057caadc7d3c8e1e688c0d8` 的 CI #2575 (`47263740013`) 在可见步骤前失败：Build Job steps=null、Logs BlobNotFound、无 artifacts，认证 E2E 跳过。未证明源码命令执行；TypeScript/ESLint/Vite/Playwright 本地检查 NOT_RUN。
+- Backend V269 Flyway PostgreSQL、菜单角色树、权限映射与 Maven 验收 NOT_RUN；不能因 migration 文件已提交而标记通过。
+- 重要边界：ComfyUI 当前页仅展示部署配置来源的状态/GPU/模型资源，服务地址和凭据尚无 UI 写 API；创作工作流与生成资产仍属 AI Studio。
+- 复验：先在 V268 PostgreSQL 基线应用 V269，再运行 `doc/sql/ai-configuration-menu-v269-verification.sql`；验证角色菜单树和权限隔离；前端执行 `npx playwright test --list e2e/ai-configuration-menu.spec.ts` 后运行完整 spec，最后 TypeScript/ESLint/Vite build。
+
+
+- Latest docs-only PR #361 head `a83fe44a62dbbf521103d9d85f37b31130bb2a6f` also triggered frontend-ci #2576 (`47263820433`): Build Job steps=null, Logs BlobNotFound, no artifacts, authenticated E2E skipped. It repeats the pre-step observability failure and does not establish a source-level failure or PASS.
+
+
+- Follow-up frontend refinements after CI #2576: corrected section-selector rendering, legacy `aiConfiguration` bookmark alias, and asserted ComfyUI route does not request Ollama inventory while AI Studio still renders Ollama. Implementation source commit `7d6f16f5524fb636e75ffcb36234e722719d84e0`; latest acceptance-doc commit `33f683ba1c320391d85afd59ea36de58f64592ef`. No exact-head local validation evidence; NOT_RUN.
+
+
+- Follow-up exact docs head `33f683ba1c320391d85afd59ea36de58f64592ef` triggered frontend-ci #2580 (`47264243183`): Typecheck/build Job steps=null, Logs BlobNotFound, no artifacts; authenticated AI Studio and AI Dev E2E skipped. No build/test command execution is evidenced; local checks remain NOT_RUN.
+
+
+- ComfyUI route was further isolated from AI Studio operations: it skips Ollama inventory, Provider capacity API, Model Agent APIs and model-agent/model-asset admin panels; AI Studio engine view retains those panels. Regression E2E now asserts the separation. Code commit `f9490e9d6b6b775a255c64ef4c476174e0640682`, E2E commit `b70fd3f87fd77edd267e81fef40cfd7058563a2d`; execution remains NOT_RUN.
+
+
+- Backend PR #1282 CI #7979 (`47263762279`) progressed: PostgreSQL job successfully initialized the empty schema and applied all migrations including V269 to `onevue_it_ci`; Flyway empty/upgrade integration test was still in progress at last check, with remaining PostgreSQL and unit suites pending. Record migration application as PASS for this CI run only; full backend acceptance remains NOT_VERIFIED.
+
+
+- Backend CI #7979 PostgreSQL job `144809298806` completed **Flyway empty/upgrade IT** successfully (step 14), confirming the CI V268 database upgrades through V269. Other PostgreSQL suites remained in progress and Unit tests queued at the time of observation; full backend acceptance remains pending.
+### F.1 追加根因（2026-12-04 复验）
+
+- Axios 全局 timeout 15s，`analyzeAiDevTaskRequirements`/`planAiDevTask` 未覆盖，浏览器会在模型返回前主动中止；PR #357 已加 180s 独立 timeout。
+- 后端解析只接受纯 JSON；本地 gemma/qwen 返回 ```json ... ``` markdown 围栏，导致 502 `does not match the required JSON contract`。
+- 修复：`TaskStageAnalysisService.unwrapJsonOutput` 提取首个 `{` 到最后一个 `}`；Backend #1281 合并 `e7dd8990`，单测 570/0。
+- 复验：首次需求分析已成功落库；完整用例仍受单阶段约 4m37s 的模型时延影响，第二次分析+审阅+规划超出 720s 测试预算。
+- 备选模型：`qwen/qwen3.5-9b` 仍输出 reasoning_content；`deepseek-v4-pro-qwen3.5-9b-mtp` 未实测。
+
+
+- Backend V269 follow-up added database-level assertions to FlywayMigrationIT: a role seeded with legacy read permissions must receive only the six shared read capabilities/menu pages and both ancestors, no write grants, while global ADMIN receives all 11 configuration permissions. AI Studio, AI Dev and AI Configuration sibling boundaries are asserted. Test head `4ca3beac9bcf312ccb24ae7eaffd16b6eb09ef57`; backend CI #7982 pending. Earlier #7979 Flyway IT PASS did not include these new assertions.
+
+
+## E.6 Backend CI #7979 exposed stale AI Chat test compilation failure (2026-12-04)
+
+- Backend CI #7979 (`47263762279`) applied V269 and passed Flyway empty/upgrade IT; PostgreSQL report contained 301 tests with 0 failures/errors, but job failed downstream. Unit report contained 598 tests with 0 failures/errors, but Maven testCompile failed in onevue-ai-chat.
+- Root cause: obsolete `ChatProviderModelCatalogTest.java` referenced removed production types `ChatProviderHttpClientFactory` and `ChatProviderModelCatalog`. Current Chat implementation persists providerKey/modelId through `ChatProviderSelectionValidator` and `ChatSessionModelPreferenceService`; existing `ChatProviderSelectionValidatorTest` covers that current behavior.
+- Repair: deleted the stale test file, added dedicated V269 menu/permission migration assertions to FlywayMigrationIT, and wrote `doc/acceptance/AI_CONFIGURATION_MENU_V269_20261204.md`.
+- Repair code head `513e416e4d14b53888bf0f65d9ce518d4b6a668d`; CI #7982 (`47265292426`) pending. Do not mark backend acceptance PASS until new exact-head Flyway, PostgreSQL and Unit suites complete.
+
+
+- Latest frontend code head `df39fdd2d335431ee5ba63a23574e6f5721bb1d9` CI #2585 (`47265798821`) repeats the pre-step failure: Build Job steps=null, Logs BlobNotFound, no artifacts, authenticated E2E skipped. No TypeScript/ESLint/Vite/Playwright execution evidence; local checks remain NOT_RUN.
+
+
+- Backend CI #7984 update: Unit tests job `144816456635` PASS (Maven BUILD SUCCESS, 1,945 tests, 0 failures/errors, 5 skipped); Alert adapter security smoke PASS. PostgreSQL integration job remains queued; V269 FlywayMigrationIT role/menu assertions are not yet verified on the latest head.
+
+
+- Frontend menu split added five independently lazy-loaded wrapper pages (AI Providers, MCP Servers, Plugins, Vector Stores, Tool Manifest) over the shared CRUD implementation, each with its own heading and data-fetch scope. Latest source/E2E head `8e14f9d5b344e256763d7573161b65012b947c3e`; CI #2593 (`47266154115`) repeated the pre-step failure: steps=null, Logs BlobNotFound, no artifacts, authenticated E2E skipped. Local TypeScript/ESLint/Vite/Playwright remain NOT_RUN.
+
+
+## E.5 AI Configuration menu directory split (2026-12-04)
+
+- 需求：将 AI 配置从聚合页拆为独立目录及 AI 供应商、MCP Server、功能插件、AI 向量库、工具清单、ComfyUI 配置六个子页面；AI Studio、AI Dev、AI 对话仍为独立业务域。
+- 前端分支 `jake1012wj/onevue-admin:feat/ai-config-menu-pages-20261204`：六个路由/页面、按 section 只加载对应配置 API、工具清单从 MCP Server 页面拆出、ComfyUI 状态页、菜单国际化及专项 E2E。
+- 后端分支 `jake1012wj/onevue-webflux:feat/ai-config-menu-pages-20261204`：Flyway `V269__ai_configuration_navigation_pages.sql` 建立 AI 配置父目录和六个子菜单，复用现有读取权限与角色菜单授权。
+- ComfyUI 目前只有状态和节点元数据读取 API，没有安全配置写入 API；页面明确只读，不伪造可编辑配置。需后续单独实现后端配置 API。
+- 验收：前端 TypeScript/ESLint/Build/Playwright、后端 Flyway/PostgreSQL IT 均 NOT_RUN；不标记 PASS，不合并。
+
+
+- Hardened the V269 least-privilege FlywayMigrationIT fixture from role ID 3 to reserved test ID 990004 to avoid baseline collisions; production migration remains ID-independent. Backend test commit `2258395187c675476d70d5df8015e3a65f6f47af`.
+
+
+- Frontend CI #2594 (`47266358804`) on acceptance-doc head `781a34a8978614db06d7c109c7355a0a348f68f8` repeated the pre-step failure: Build Job steps=null, Logs BlobNotFound, no artifacts; authenticated E2E skipped. No frontend build/test execution evidence; local checks remain NOT_RUN.
+
+
+- Backend CI #7984 PostgreSQL job `144816457131`: V269 migration application and Flyway empty/upgrade IT passed (step 14); AI Redis shared-state IT also passed (step 26), clearing the prior #7979 compile blocker after stale test deletion. File object staging/cleanup IT was still running. Latest fixture-ID hardening commit `2258395187c675476d70d5df8015e3a65f6f47af`; exact-head CI #7987 pending.
+
+
+### E.5 CI status update
+
+- Frontend PR #362 exact code head `25bd80d35d7114f23c1f0b64f5f1bd05be57e53f` triggered CI #2597 (`47266778945`): typecheck/build Job steps=null, Logs BlobNotFound, no artifacts, authenticated E2E skipped. No commands are evidenced; local checks remain NOT_RUN.
+- Backend PR #1283 CI #7988 (`47266707891`) was queued when checked; unit, PostgreSQL IT and security smoke jobs were still queued. No backend test result yet.
+- Both PRs remain Draft and must not merge before local migration, frontend checks and role-based menu acceptance.
+
+
+- Backend CI #7984 (`47265631888`) completed all jobs PASS: Unit 1,945 tests / 0 failures / 0 errors / 5 skipped; PostgreSQL 400 tests / 0 failures / 0 errors / 0 skipped, including FlywayMigrationIT 1/1; Alert adapter smoke 18/18. The stale ChatProviderModelCatalogTest compile blocker is resolved. Exact latest fixture-ID hardening (role ID 990004) is pending CI #7987.
+
+
+- Frontend docs-head CI #2596 (`47266755692`) on `3b8100861f5fa1d0c0140301841b4f919a1a8916`: Build Job `144819146181` failed with steps=null, Logs BlobNotFound, no artifacts; authenticated AI Studio/AI Dev E2E skipped. Same pre-step observability failure, no source diagnostic or build/test execution evidence; local checks remain NOT_RUN.
+
+
+### E.5 backend migration CI progress
+
+- Backend PR #1283 run #7988 (`47266707891`), migration source head `fcd519cd85139c33eeddd620f2928482feeffe01`.
+- Flyway migration apply and Flyway empty/upgrade IT passed; Ollama model lifecycle PostgreSQL IT and Auth persistence/MFA concurrency IT also passed.
+- Tenant role isolation IT was in progress at last check; remaining PostgreSQL suites and Unit tests not complete. Do not mark backend CI PASS yet.
+
+
+- Latest backend acceptance-document head `48be97c3d7a72813d4c3326d66c9faa4e648b86c` triggered CI #7990 (`47267009343`), currently pending. Earlier #7984 passed all jobs; #7990 confirms the final role-ID hardening and latest docs on exact head.
+
+
+### E.5 duplicate branch consolidation
+
+- During parallel implementation review, found a more complete existing frontend PR #361 and backend PR #1282. #361 has six page modules, ComfyUI/Ollama separation and menu/API E2E; #1282 has V269 shared permission migration, legacy grant mapping, FlywayMigrationIT assertions, SQL verification and architecture docs.
+- The duplicate PRs created in this turn (#362 and #1283) were closed rather than keeping competing route names and duplicate V269 migrations.
+- Transferred the hidden legacy `aiConfiguration` route guard and its regression assertion to Frontend PR #361 (commits `db5196b6`, `a55f14e8`).
+- Continue on Frontend #361 + Backend #1282. ComfyUI dynamic write configuration is a separate follow-up Backend issue #1284; current UI remains read-only/deployment-managed.
+- Backend #1282 exact-head CI #7990 (`47267009343`) remains pending; Frontend #361 has no successful exact-head CI evidence yet. Do not merge.
+
+
+### E.5 frontend exact-head CI update
+
+- Consolidated Frontend PR #361 source head `a55f14e8a7fb66c7ca2796ed43bac02f6e2f6636` triggered CI #2602 (`47267664030`): build job steps=null, Logs BlobNotFound, no artifacts, authenticated E2E skipped.
+- No commands are evidenced; TypeScript/ESLint/Build/Playwright remain NOT_RUN. Keep PR #361 Draft and do not interpret this as a source-level failure or PASS.
+
+
+### E.5 latest consolidated branch heads
+
+- Frontend PR #361 latest source head `c3c2a28c208880563bf688862fecf0a7561f6a8d` includes the legacy-route compatibility regression and ComfyUI deployment-property boundary notice. Docs head `c4c013077b691c04f824bd170403334645b48d95`. No workflow run is attached to the latest code head; previous #2602 remains a pre-step BlobNotFound failure.
+- Backend PR #1282 latest exact source/test head `48be97c3d7a72813d4c3326d66c9faa4e648b86c`; CI #7990 (`47267009343`) is pending and has not started visible jobs. Earlier #7984 passed all jobs, but #7990 is required for exact latest-head fixture hardening.
+- Follow-up ComfyUI runtime config API issue #1284 is open; the menu PR remains read-only and does not claim dynamic editing.
+
+
+### E.5 frontend exact-head CI #2604
+
+- Consolidated Frontend PR #361 source head `c3c2a28c208880563bf688862fecf0a7561f6a8d` triggered CI #2604 (`47268110335`): typecheck/build job `steps=null`, Logs BlobNotFound, no artifacts, authenticated E2E skipped.
+- No command execution is evidenced; local TypeScript/ESLint/Build/Playwright remain NOT_RUN. Keep Draft; do not treat this as a source diagnostic or PASS.
+
+
+### E.5 superseded backend CI #7988 final result
+
+- Closed duplicate Backend PR #1283 run #7988 (`47266707891`) completed with PostgreSQL integration job FAILURE at `AI Redis shared-state IT` and Unit job FAILURE at `Run unit tests`; Alert adapter smoke passed.
+- The superset Backend PR #1282 documents and repairs the stale AI Chat testCompile blocker by removing obsolete `ChatProviderModelCatalogTest`, and adds V269-specific FlywayMigrationIT assertions. Earlier #1282 run #7984 passed all jobs (Unit 1,945 tests, PostgreSQL 400 tests, Alert smoke 18/18); exact latest head awaits #7990.
+- Do not use #1283's partial migration/Flyway success as full acceptance evidence.
 
 # E.5 CI Runner / workflow 复核补充（2026-12-04）
 
