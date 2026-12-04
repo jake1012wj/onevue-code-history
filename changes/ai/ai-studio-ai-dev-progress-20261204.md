@@ -320,3 +320,49 @@ Backend Issue #1193 已添加复核评论（ID `7417591730`）。这只是源码
 - Ops main `ea76eff9b76df5111b4d8213d4e067765e0e581c` push workflow run `47369122306`：Python unit tests、Bash deployment regression、Python compile、JSON schema 四个 Job 均 FAILURE；Jobs API 的 steps 为 null，逐 Job steps 查询也为空。没有 Python 命令实际执行证据，不能把它记成代码测试 FAIL。
 - 该证据只能归类为 Actions job/runner 初始化或调度阶段失败/取消，具体根因 UNKNOWN。Ops py_compile、unittest、Linux bubblewrap 和 Backend/Ops 联调均仍 NOT RUN。
 - 不以空步骤的失败/取消触发代码回滚或修改业务实现；保持生产 Runner 禁用，转本地 Linux + PostgreSQL 精确 SHA 验收。
+
+
+## AI Dev ACCEPTANCE_ANALYSIS / TEST_EXECUTION 再核对与历史结论纠偏（2026-12-05 00:55 +0800）
+
+本轮沿 Backend 当前 main 的代码提交父节点核对真实实现。Backend main 当前 HEAD 为 `412dbc41b8e280d909b09613059b4606a0aa76da`，其代码父提交为 `9d8bdfe10dc2d37b955c74e18957fd7b893b5bcb`；本轮读取的业务源码与测试均来自该父提交，main 最新提交本身是验收文档更新。
+
+### 重要纠偏：ACCEPTANCE_ANALYSIS 持久化适配器已经存在
+
+此前记录“ACCEPTANCE_ANALYSIS 读取 TEST_EXECUTION 持久化证据的适配器尚未完成”不准确，现更正为**已实现源码，尚待精确 SHA 本地验收**：
+
+- `AcceptanceAnalysisReceiptService` 直接从 tenant-scoped task、TEST_DESIGN stage analysis、`ai_dev_task_test_execution_evidence` 读取持久化记录；不是读取 LLM 自报文本。
+- 通过 `AiDevTestExecutionResultVerifier` 验证 Runner 签名，并交叉绑定 tenant/task/project/workspace/target SHA/profile、runnerId、grantId、requestId、exitCode、testsRun、status、report SHA。
+- `AcceptanceDesignCoverageResolver` 将 TEST_DESIGN 的 requirement/testCase/executionSelector 映射到 Runner `testCases[].testId`；映射不完整时返回 NOT_RUN，不猜测测试覆盖。
+- `AcceptanceEvidenceEvaluator.evaluateRunnerTestCases` 依据映射与已验证 Runner case 结果评估 PASS/FAIL/NOT_RUN。
+- 回执保存 evaluatorVersion、design/evidence IDs、target SHA、plan/design/report SHA、逐需求 lineage、verdict 和回执 SHA-256；采用事务、任务 advisory lock、唯一键幂等和冲突时原回执摘要校验。
+- `latest` 查询按 tenant/task 隔离；Controller 分别要求 task:write 与 task:read 权限。失败回执的 rework 另有服务路径，不把 PASS/NOT_RUN 当作失败重做。
+
+### 已存在测试源码（不代表已运行）
+
+- `AcceptanceAnalysisReceiptServicePostgresIT` 覆盖签名 PASS、签名 FAIL、未签名/不可验证报告 NOT_RUN、最新回执 tenant scope、相同输入幂等、计划变更冲突、并发相同输入收敛、失败回执重做幂等，以及 PASS/NOT_RUN 不可创建重做任务。
+- `AcceptanceAnalysisReceiptLineageTest` 覆盖需求 → TEST_DESIGN case → Runner selector 的 lineage，以及设计缺失/过期时不虚构覆盖。
+- `AcceptanceAnalysisReceiptPostgresIT` 覆盖数据库唯一键、append-only trigger 和跨租户外键约束；注意该类的固定 evaluatorVersion=1 fixture 与当前服务 evaluatorVersion=2 不完全等价，不能把它当作当前服务完整验收。
+- 以上 PostgreSQL IT 均未在本轮执行；其源码存在只说明测试已编写。
+
+### TEST_EXECUTION 剩余真实缺口收敛
+
+- `AiDevTestExecutionDispatchService` 已实现 claim → 子进程执行 → V2 签名/绑定验证 → consumeAndPersist；异常进入 OUTCOME_UNKNOWN 记录路径。
+- Backend 测试树中仍没有独立 `AiDevTestExecutionDispatchServiceTest`。现有 ProcessTransport、RequestSigner、ResultVerifier 单测和 Grant Lifecycle PostgreSQL IT 不能代替 DispatchService 的组合编排测试。
+- 下一项测试应注入 lifecycle、signer、transport、verifier、registry、secret provider，覆盖：成功结果完整消费并持久化；Runner 非零退出；超时/进程异常；伪造/错误签名；request/grant/runner 关联不一致；consume/persist 失败后的 UNKNOWN 与审计；tenant context 缺失；开关关闭时 Bean/API 不可用。测试断言不得泄漏 secret 或 stderr。
+- 需要先检查实际 lifecycle API 与 fixture，再按项目 Mockito/Reactor 测试规范实现；本轮不凭空创建测试桩。
+
+### 当前状态与处置
+
+| 工作项 | 源码状态 | 本轮验收 |
+|---|---|---|
+| ACCEPTANCE_ANALYSIS 持久化读取与回执 API | 已实现 | NOT RUN |
+| Runner V2 签名、目标绑定和逐 case 映射 | 已实现 | NOT RUN |
+| 回执 tenant scope / 幂等 / append-only / rework IT | 测试源码存在 | NOT RUN |
+| DispatchService 组合编排测试 | 缺失 | NOT RUN |
+| Backend exact-SHA Maven/JUnit/PostgreSQL | 未执行 | NOT RUN |
+| Backend ↔ Ops Linux Runner 联合验收 | 未执行 | NOT RUN |
+| TEST_EXECUTION 生产执行开关 | 保持关闭 | BLOCKED |
+
+**后续执行顺序：**先新增并运行 DispatchService 组合单测；再在专用 PostgreSQL IT DB 上运行 Grant Lifecycle 与 Acceptance Receipt IT；随后执行 Ops Linux bubblewrap Runner；最后做 Backend↔Ops V2 联合验收。ACCEPTANCE_ANALYSIS 的既有实现不再作为“未实现”重复开发，转为精确 SHA 验收与必要缺陷修复。AI Studio #982 的 authenticated staging → I2I/Inpaint 仍独立推进，不等待 AI Dev。
+
+本轮仅完成源码/测试静态复核与文档纠偏；未运行 Maven、JUnit、PostgreSQL、Ops Runner 或真实 ComfyUI。所有对应验收继续为 NOT RUN，PR #8 保持 Draft。
