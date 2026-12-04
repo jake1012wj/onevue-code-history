@@ -4,10 +4,10 @@
 - 后端 PR：#1346（依赖 Phase 1 PR #1345）
 - 分支：`refactor/shared-test-support-compat-phase2-20261204`
 - 本阶段新增：
-  - `scripts/acceptance/check-postgres-suite-coverage.py`：扫描 PostgreSQL 测试类并对比 backend-ci 显式 `-Dtest` 声明，输出 MISSING / STALE。
-  - `scripts/acceptance/tests/test_check_postgres_suite_coverage.py`：标准库 unittest，覆盖漏登记、陈旧登记、多命令解析。
-  - `doc/acceptance/POSTGRES_SUITE_COVERAGE_AUDIT_20261204.md`：中文验收说明与范围边界。
+  - `scripts/acceptance/check-postgres-suite-coverage.py`：自动发现仓库所有 `src/test/java`，识别 PostgreSQL 测试类，解析 backend-ci `-Dtest`，输出 MISSING / STALE。
+  - `scripts/acceptance/tests/test_check_postgres_suite_coverage.py`：覆盖漏登记、陈旧引用、多命令、通配符和新增模块自动发现。
+  - `doc/acceptance/POSTGRES_SUITE_COVERAGE_AUDIT_20261204.md`：中文验收说明与扫描边界。
+- 本轮修正：初版扫描目录硬编码 5 个模块，存在漏扫风险；改为自动发现仓库全部 Java 测试目录。
 - 安全边界：脚本只读源文件和 workflow，不连接数据库、不执行 SQL、不修改 workflow。
-- 后端本轮最新提交：`daadd7afbfee82266d85e9973fc36aecbab6b53f`。
 - 验收：脚本与单测已提交；Python unittest、真实仓库扫描和 CI 执行均 NOT_RUN，不能标记 PASS。
-- 下一步：在实际 checkout 执行审计，逐项分类漏登记测试，再补齐 CI suite 与 XML 报告核对。
+- 下一步：在实际 checkout 执行审计，分类漏登记测试并核对 XML 执行报告。
