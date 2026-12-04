@@ -44,3 +44,14 @@
 - Backend API / permission integration：NOT_RUN。
 - CI 需按 exact HEAD 复核，未有执行证据前不标 PASS。
 - AI Dev 运行时部署配置的安全只读诊断 API 尚未实现；ComfyUI 版本化运行配置也尚未接入统一环境视图。
+
+
+## Exact-HEAD CI 更新
+
+- 验收文档更新提交：`564aa7ed5d3180972b810d2e22f044a767978dc5`。
+- Frontend PR #370 当前 OPEN / DRAFT / 未合并；HEAD `564aa7ed5d3180972b810d2e22f044a767978dc5`；compare 7 commits ahead / 0 behind。
+- Exact-HEAD frontend-ci Run #2664：`47350248545`，结论 FAILURE。
+- Build Job `145100454898` 创建后约两秒结束，Jobs API `steps=[]`，日志下载返回 BlobNotFound；没有可见步骤或命令输出。
+- AI Dev isolation E2E Job `145100476662` 与 AI Studio/video E2E Job `145100477338` 均 SKIPPED。
+- 当前归类为 CI job 初始化 / 日志可观测性阻塞；不能证明 TypeScript、ESLint、Vite 或 Playwright 执行，也不能作为源代码失败诊断。
+- 本地 TypeScript、ESLint、Vite Build、Playwright 均 NOT_RUN；PR 保持 Draft。
