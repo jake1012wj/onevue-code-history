@@ -259,3 +259,6 @@
 - Root cause: obsolete `ChatProviderModelCatalogTest.java` referenced removed production types `ChatProviderHttpClientFactory` and `ChatProviderModelCatalog`. Current Chat implementation persists providerKey/modelId through `ChatProviderSelectionValidator` and `ChatSessionModelPreferenceService`; existing `ChatProviderSelectionValidatorTest` covers that current behavior.
 - Repair: deleted the stale test file, added dedicated V269 menu/permission migration assertions to FlywayMigrationIT, and wrote `doc/acceptance/AI_CONFIGURATION_MENU_V269_20261204.md`.
 - Repair code head `513e416e4d14b53888bf0f65d9ce518d4b6a668d`; CI #7982 (`47265292426`) pending. Do not mark backend acceptance PASS until new exact-head Flyway, PostgreSQL and Unit suites complete.
+
+
+- Latest frontend code head `df39fdd2d335431ee5ba63a23574e6f5721bb1d9` CI #2585 (`47265798821`) repeats the pre-step failure: Build Job steps=null, Logs BlobNotFound, no artifacts, authenticated E2E skipped. No TypeScript/ESLint/Vite/Playwright execution evidence; local checks remain NOT_RUN.
