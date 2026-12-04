@@ -212,3 +212,14 @@
   3. 备选模型（本环境实测短请求）：`qwen/qwen3.5-9b` 约 25s/256 tokens；`deepseek-v4-pro-qwen3.5-9b-mtp` 待测。
   4. LM Studio 为单队列时，被放弃的长请求会阻塞后续请求；复验前应等待队列清空或重启模型服务。
 - 证据：Backend `eb0fd7ec`、Frontend #354 `c57a5e6c`；ai-dev 调试日志 `AI_DEBUG_BODY`.
+
+
+## E.5 AI Configuration menu split acceptance (2026-12-04)
+
+- 需求：AI 配置作为独立目录，拆分 AI 供应商、MCP Server、功能插件、AI 向量库、工具清单、ComfyUI 配置六个子菜单；AI Studio 与 AI Dev 保持独立业务边界。
+- 前端实现：Frontend Draft PR #361；子页复用共享配置 API，工具清单独立呈现；ComfyUI 页隐藏 Ollama，并跳过 Ollama inventory / AI Studio model-agent 数据请求。新增菜单树和路由隔离 E2E。
+- 后端实现：Backend Draft PR #1282，Flyway V269；把 /ai/configuration 变为目录并创建六个叶子节点，补齐 ai:config 权限和旧权限映射，附 SQL verification。
+- 验收：Frontend exact code head `d2afbcedb7eba8a58057caadc7d3c8e1e688c0d8` 的 CI #2575 (`47263740013`) 在可见步骤前失败：Build Job steps=null、Logs BlobNotFound、无 artifacts，认证 E2E 跳过。未证明源码命令执行；TypeScript/ESLint/Vite/Playwright 本地检查 NOT_RUN。
+- Backend V269 Flyway PostgreSQL、菜单角色树、权限映射与 Maven 验收 NOT_RUN；不能因 migration 文件已提交而标记通过。
+- 重要边界：ComfyUI 当前页仅展示部署配置来源的状态/GPU/模型资源，服务地址和凭据尚无 UI 写 API；创作工作流与生成资产仍属 AI Studio。
+- 复验：先在 V268 PostgreSQL 基线应用 V269，再运行 `doc/sql/ai-configuration-menu-v269-verification.sql`；验证角色菜单树和权限隔离；前端执行 `npx playwright test --list e2e/ai-configuration-menu.spec.ts` 后运行完整 spec，最后 TypeScript/ESLint/Vite build。
