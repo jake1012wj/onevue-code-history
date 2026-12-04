@@ -95,3 +95,14 @@
 - 当前 PR #1335 HEAD：`eb807b1fda6855ca5a1a102877f872abbe432320`，OPEN / DRAFT / 未合并。该 SHA 暂无 Workflow Run。
 - Maven、PostgreSQL IT 和 Flyway 实际执行仍为 NOT_RUN。
 - 重要边界：此提交只增加只读快照核验能力，生产 `migrate()` 仍保留全量 `.collectList()`；尚未实现分页迁移、V5 lease/fencing/checkpoint/attempt audit、页级目标事务、断点恢复。不得标记生产迁移完成。
+
+
+## 2026-12-04 主线同步与替代验收 PR
+
+- 原 PR #1335 在本轮 PR 描述更新过程中意外关闭（未合并）。按“不重开已关闭 PR”的项目约束，未重开该 PR。
+- 重新核对当前 main：`d1d23cdae1646ec793a1c191831e8303ba35fe5a`。将只读快照核验变更重新基于当前 main 建立分支，避免旧分支 15 commits behind / diverged 的历史基线。
+- 新 Draft PR #1336：`https://github.com/jake1012wj/onevue-webflux/pull/1336`。
+- 新 PR HEAD：`6504d532e87df87b6962662b42099959ee17e390`，基于当前 main，1 commit ahead / 0 behind。
+- PR 只包含三个文件：Executor 增量、PostgreSQL IT、中文验收报告；保留了当前 main 上已有的 CI 和其他测试更新。
+- exact-head 尚无 Workflow Run；Maven、PostgreSQL、Flyway 均 NOT_RUN。PR 保持 Draft，未合并。
+- 之前误写入 main 的测试文件已通过后续提交删除，当前 main 的文件树不保留该临时新增内容；该误操作的提交历史仍可见。后续对只存在于 PR 分支的文件，改用基于精确 base commit 的 Git Tree/Commit/Ref 流程，避免 Contents API 回退到默认分支。
