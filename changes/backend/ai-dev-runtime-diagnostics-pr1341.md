@@ -62,3 +62,10 @@
 - 最新 Backend PR #1341 HEAD：`c71b4d2ac79ee9e193a2b08e13f8537846510528`。
 - Run #8285：`47352267063`，PENDING；Jobs API 返回 0 jobs，暂无测试步骤。
 - 不标 PASS；Maven 编译、单测和权限联调仍 NOT_RUN。
+
+
+## 2026-12-04 联合验收状态更新
+
+- 前端 PR #370 已消费本诊断接口，后端 PR #1341 仍 OPEN / DRAFT / 未合并。
+- 后端 exact-HEAD Run #8285（`47352267063`）为 PENDING，Jobs API 返回 0 jobs；Maven / 单测 / JWT 权限联调没有执行证据。
+- 诊断接口仅返回布尔状态，MCP 执行和 Worker 写入能力仍未开放。
