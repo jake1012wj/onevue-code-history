@@ -373,3 +373,6 @@
 - Frontend #361 最新分支 head 已更新为上述 docs-only commit；TypeScript/ESLint/Vite/Playwright 本地验收仍 NOT_RUN，PR 保持 Draft。
 - Backend #1282 CI #7990（run `47267009343`）复查后仍有三个 queued jobs：Unit `144825847035`、PostgreSQL `144825847157`、Alert smoke `144825846778`，均 `steps=null`。Backend workflow 三个 job 使用 `[self-hosted, macOS, ARM64, onevue-mac]`，并配置同 ref concurrency group + `cancel-in-progress: false`；当前不能区分是同 ref 队列还是 runner 容量问题。
 - 不重复盲目 rerun，不取消未知资源所有权的任务；继续通过 #363 / #1286 诊断。前后端均不合并，旧 SHA 的历史 PASS 不替代最新 SHA 验收。
+
+
+- Follow-up docs-only head `2e9d67a278474e1b05c1bb22bbec0612de3aa076` triggered Frontend CI #2607 (run `47269872861`): Build Job `144829576718` again concluded failure with `steps=null`, `logs_url=null`, and no artifacts; authenticated AI Studio/video and AI Dev isolation E2E jobs were skipped. This reproduces the same pre-step observability failure even for the docs-only correction; it provides no evidence of source/build/test command execution. Do not keep editing the frontend acceptance document solely to record each recurrence, as every docs commit retriggers the same workflow; keep the detailed recurring incident history here and in issue #363.
