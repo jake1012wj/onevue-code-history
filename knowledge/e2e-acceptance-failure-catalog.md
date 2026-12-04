@@ -268,3 +268,12 @@
 
 
 - Frontend menu split added five independently lazy-loaded wrapper pages (AI Providers, MCP Servers, Plugins, Vector Stores, Tool Manifest) over the shared CRUD implementation, each with its own heading and data-fetch scope. Latest source/E2E head `8e14f9d5b344e256763d7573161b65012b947c3e`; CI #2593 (`47266154115`) repeated the pre-step failure: steps=null, Logs BlobNotFound, no artifacts, authenticated E2E skipped. Local TypeScript/ESLint/Vite/Playwright remain NOT_RUN.
+
+
+## E.5 AI Configuration menu directory split (2026-12-04)
+
+- 需求：将 AI 配置从聚合页拆为独立目录及 AI 供应商、MCP Server、功能插件、AI 向量库、工具清单、ComfyUI 配置六个子页面；AI Studio、AI Dev、AI 对话仍为独立业务域。
+- 前端分支 `jake1012wj/onevue-admin:feat/ai-config-menu-pages-20261204`：六个路由/页面、按 section 只加载对应配置 API、工具清单从 MCP Server 页面拆出、ComfyUI 状态页、菜单国际化及专项 E2E。
+- 后端分支 `jake1012wj/onevue-webflux:feat/ai-config-menu-pages-20261204`：Flyway `V269__ai_configuration_navigation_pages.sql` 建立 AI 配置父目录和六个子菜单，复用现有读取权限与角色菜单授权。
+- ComfyUI 目前只有状态和节点元数据读取 API，没有安全配置写入 API；页面明确只读，不伪造可编辑配置。需后续单独实现后端配置 API。
+- 验收：前端 TypeScript/ESLint/Build/Playwright、后端 Flyway/PostgreSQL IT 均 NOT_RUN；不标记 PASS，不合并。
