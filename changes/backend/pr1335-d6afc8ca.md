@@ -5,9 +5,11 @@
 - 分支：`fix/provider-migration-source-schema-guard-20261204`
 - PR：[#1335](https://github.com/jake1012wj/onevue-webflux/pull/1335)（OPEN / DRAFT / 未合并）
 - Base：`aaa7d84c8f45dd7cc3ff453f4b60d131ee97f57e`
-- 最新代码 HEAD：`d6afc8ca92ba571729639b1c4d8c53f154c176a2`
+- 双库 IT 代码提交：`d6afc8ca92ba571729639b1c4d8c53f154c176a2`
+- 验收报告更新提交：`617f4278e20527c86a924a3f65d111527876fa1a`（当前 PR HEAD）
 - Compare：12 commits ahead / 0 behind；6 files changed
-- exact-head Workflow Run：`47338079810`（backend-ci，PENDING；Jobs API 暂无 Job 记录）
+- 最近已观察到的 Workflow Run：`47338234421`（backend-ci，PENDING；对应前一文档 HEAD `b1254ea439b58bc2f0e9b9daf040939dc781f710`，Jobs API 暂无 Job 记录）
+- 当前 HEAD `617f4278e20527c86a924a3f65d111527876fa1a` 尚未返回新的 Workflow Run；不得沿用前一 SHA 的 pending 作为当前 HEAD 验收结果
 
 ## 本轮新增实现
 
@@ -37,6 +39,7 @@
 - Flyway history / 双库断言修订：`275284ba7c30a899a9895a8357889982d622d9c0`
 - 参数绑定修订：`d6afc8ca92ba571729639b1c4d8c53f154c176a2`
 - 验收文档状态更新：`b1254ea439b58bc2f0e9b9daf040939dc781f710`
+- 验收报告精确状态修订：`617f4278e20527c86a924a3f65d111527876fa1a`
 
 ## 验收状态
 
@@ -44,7 +47,7 @@
 |---|---|
 | 测试源码静态回读 | PASS（静态，不等于编译） |
 | CI workflow 步骤静态回读 | PASS（静态） |
-| exact-head backend-ci | PENDING，Run 47338079810，Jobs 暂无记录 |
+| exact-head backend-ci | 当前 HEAD 暂无运行记录；前一 HEAD Run 47338234421 为 PENDING |
 | Maven compile / test | NOT_RUN |
 | ProviderMigrationPostgresIT | NOT_RUN |
 | 双 PostgreSQL 实际执行 | NOT_RUN |
