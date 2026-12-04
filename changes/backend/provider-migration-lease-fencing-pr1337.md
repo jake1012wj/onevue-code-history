@@ -252,3 +252,26 @@
 - Run 与三个 Job 均为 QUEUED，conclusion=null；不构成 PASS 证据。
 - 本地 Maven / 单元测试 / PostgreSQL / Flyway 仍为 NOT_RUN。
 - PR #1340 最新元数据仍为 OPEN / DRAFT / 未合并，GitHub mergeable=true。
+
+
+## 2026-12-04 页事务结果单次订阅修正（Backend PR #1340）
+
+### 代码修正
+- PR：https://github.com/jake1012wj/onevue-webflux/pull/1340
+- 分支：`feat/provider-migration-page-commit-outcome-20261204)
+- 最新 HEAD：`c62f69d1d0977148e27eff80f1c2ac510ca6c097)
+- 保留 `ProviderMigrationLeaseStore.commitPage(..., Mono<Void>)` 原有签名，内部通过 `thenReturn(Boolean.TRUE)` 兼容包装新方法。
+- 新增泛型 `commitPageWithOutcome(..., Mono<T>))：在同一个 TransactionalOperator 事务订阅中执行页业务写入、检查点 CAS、PAGE_COMMITTED 审计，并返回业务结果。
+- `ProviderMigrationPageCommit` 直接返回 `commitPageWithOutcome`，移除上一版 `Mono.cache()` 和提交后第二次订阅，避免缓存订阅与事务取消/回滚时序脱离。
+- 更新单元测试源码，验证适配器只订阅页写入一次，提交错误不会向上游发出结果。
+- 中文验收文档已同步更新：`doc/acceptance/AI_CONFIG_PROVIDER_MIGRATION_PAGE_COMMIT_OUTCOME_20261204.md)。
+
+### 验收状态
+- 静态源码回读：PASS（只代表已回读三个目标文件的源码结构，不代表编译或事务集成运行通过）。
+- exact-HEAD backend-ci：Run `47348008374`（#8275），status=PENDING、conclusion=null；Jobs API 当前返回空数组，不能标记 PASS。
+- Maven 编译 / 单元测试 / PostgreSQL / Flyway：NOT_RUN。
+- 生产执行器接入：NOT_IMPLEMENTED；`migrate()` 全量读取和两处 `collectList()` 仍未移除。
+- 源端固定 REPEATABLE_READ 快照、Lease acquire/heartbeat/complete/fail 生产接入、checkpoint 恢复：NOT_IMPLEMENTED。
+- PR #1340：OPEN / DRAFT / 未合并；GitHub 当前 mergeable=true（不代表验收通过）。
+- PR #1339：OPEN / DRAFT / 未合并。
+- 迁移开关继续关闭。
