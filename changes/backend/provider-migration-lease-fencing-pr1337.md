@@ -72,3 +72,11 @@
 - PR 新增的 `ProviderMigrationLeaseStore` 未被生产执行器调用。当前代码不能被描述为生产已具备 Lease Fencing、页级原子迁移或断点恢复。
 - 下一阶段实现应以生产调用链为主线，将固定源快照、Keyset 分页、目标 Provider/Mapping/Conflict 同事务写入、Lease Epoch/Checkpoint CAS、计数闭合及批次终态连接起来；补充进程中断后恢复和重复执行验证。
 - 迁移开关继续关闭；所有运行时验收保持 NOT_RUN，直到本地 PostgreSQL 与 Maven 验收提供可追溯结果。
+
+
+## 记录校准（提交验收文档后）
+
+- 本次验收文档更新形成的新分支 HEAD：`3f098ad8ab28d302380e5d4948f7bdae72f37885`。
+- 该精确 HEAD 的 backend-ci Run：`47344248338`（run #8263），当前 status=PENDING，conclusion=null。
+- 因此上文提及的 Run `47343026033` 是前一代码 HEAD 的运行记录，不再作为最新 HEAD 的 CI 依据。
+- 最新 HEAD 对应 Jobs 尚未确认通过；Maven / PostgreSQL / Flyway 仍 NOT_RUN。
