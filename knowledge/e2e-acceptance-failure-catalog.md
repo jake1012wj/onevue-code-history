@@ -385,3 +385,16 @@
 - 已在 Backend issue #1284 留下实现边界/API 契约评审：部署端点 profile/egress allowlist、Vault secret 不回传、全局权限、乐观并发、版本状态机、原子激活、last-known-good rollback、执行 affinity 保留/旧快照 drain。
 - 该动作属于设计评审，不是功能实现；未创建运行时 API、数据库迁移或前端写控件。Frontend ComfyUI 页继续只读，直到后端完整实现并完成本地验收与浏览器 E2E。
 - Frontend #361/#2607 最新复核仍为 build job failure、steps/logs/artifacts 不可用，认证 E2E skipped；Backend #1282/#7990 三个 self-hosted jobs 仍 queued。没有新增 PASS 证据。
+
+
+## E.9 Backend AI configuration exact-code CI acceptance recovered（2026-12-04）
+
+- 复查 Backend branch 所有 workflow runs 后发现，#7990 并非唯一有效证据：#7987（run `47266580035`）已对 PR #1282 的 head `f0a459c0c941b44f2b3cbaed3160890f2c66a3e5` 完整执行并三个 Job 全部 PASS。
+- Unit Job `144819530899`：Maven `./mvnw -B -ntp test`，BUILD SUCCESS；合计 1,945 tests、0 failures、0 errors、5 skipped。
+- PostgreSQL Job `144819531304`：BUILD SUCCESS；合计 400 tests、0 failures、0 errors、0 skipped；V269 `FlywayMigrationIT` 明确报告 `tests=1 failures=0 errors=0 skipped=0`，包含 V269 菜单、角色授权/最小权限断言。
+- Alert smoke Job `144819531310`：18/18 PASS。
+- Runner 证据：三个 job 日志可读取；Runner name `onevue-mac-webflux-2`，machine `Daveys-Mac-mini`。这证明 self-hosted runner 在 #7987 执行时可用；不代表当前时刻 runner 仍在线。
+- Run #7987 artifacts：`unit-test-diagnostics`、`postgres-integration-diagnostics`、`alert-adapter-diagnostics`，均已上传且未过期（检查时）。
+- 对比已测 head `f0a459c0...` 与 PR 当前 head `48be97c3...`：GitHub compare 显示 ahead_by=2，但变更文件仅 `doc/acceptance/AI_CONFIGURATION_MENU_V269_20261204.md`，新增 14 行、无代码/测试文件变化。因此当前 PR 代码和测试与 #7987 通过时一致；#7990 是随后 docs-only head 的队列运行，不需要把它当作代码测试未通过。
+- #7990（run `47267009343`）仍 queued，三个 jobs 尚未分配步骤；保留为文档头 workflow/队列诊断，不取消未知任务，也不重复 rerun。Issue #1286 增补此结论。
+- 重要边界：这是 GitHub self-hosted CI 证据，不等于用户要求的本地验收。当前对话执行环境没有项目本地 checkout；用户本地 Maven/Flyway/角色菜单验收仍 NOT_RUN。PR #1282 继续 Draft，直到用户本地验收完成。
