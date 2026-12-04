@@ -76,3 +76,12 @@
 - 后端验收文档更新后，PR #1341 当前业务 HEAD 为 `268d209fe5a94056363a3a24a19ffea577bccf8c`。
 - exact-HEAD Backend CI Run #8286：`47352878398`，PENDING，Jobs API 0 jobs。
 - 没有 Maven / 单测 / 权限测试执行证据，PR #1341 保持 Draft。
+
+
+## Backend CI #8287 最新复核
+
+- 后端 PR #1341 exact HEAD：`0f0f6a30a170d6663fa8ab97592c6d4514a9130e`。
+- Run #8287 `47353178217` 持续 PENDING，Jobs API 返回 0 jobs，没有 Maven / 单测 / 权限联调执行记录。
+- 本地 Maven / 单测 / JWT 权限联调：NOT_RUN。此状态按 CI 调度 / Job 初始化阻塞记录，不视为 PASS 或源码失败。
+- 诊断接口继续仅返回只读布尔状态，不开放 Worker / MCP 实际执行。
+- 验收文档提交：`049f7ccc27bf583273c24f828f2da18385559d7c`。
