@@ -116,3 +116,9 @@
 - Phase 2 兼容适配与 namespace 相关代码通过 main 提交 `86997f57e67d67b7c638bf5004035a22fd4deb33` 进入主线；PR #1346 后续关闭/重开并改为 main base 后，当前差异只剩 Suite 覆盖审计器三文件，不能再把它描述为 Phase 2 实现 PR。
 - Suite 审计器复核发现 Failsafe selector 正则转义错误：原实现不能正确识别 `-Dit.test` 及空格分隔形式。本轮已修正正则并补充空格分隔 Failsafe 测试；当前 8 项 unittest、全仓扫描、Maven/PostgreSQL 验收均 NOT_RUN。
 - PR #1346 重新对齐 main，当前保持 Draft；不因代码已进入 main 而补记验收 PASS。
+
+
+### Suite selector 修复回归补充
+
+- 修复后的 Surefire/Failsafe selector 逻辑在临时目录做 8 个用例的隔离重放，8/8 PASS。
+- 该隔离结果不等于仓库 exact-HEAD unittest；后者仍 NOT_RUN。Backend PR #1346 的新 CI Run 仍需等待并核对 Job。
