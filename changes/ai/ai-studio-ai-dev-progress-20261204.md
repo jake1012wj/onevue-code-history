@@ -163,3 +163,40 @@
 - 静态扫描 16 个 Table：pagination 缺失 0、pagination=false 0、scroll 缺失 0；四个 section 页面容器具备纵向滚动。
 - 旧代码 HEAD `121712cd0bfe46628109c343c7f89dd9ab38c9d1` 的 Run #2697（`47370762940`）FAILURE：Typecheck/build 无 steps，AI Dev 与 AI Studio 认证 E2E SKIPPED。
 - 验收文档提交后最新 HEAD 尚无 check-run；TypeScript/ESLint/Build/Playwright 均 NOT_RUN。PR 保持 Draft。
+
+
+## 最新精确 SHA 复核（2026-12-05）
+
+### PR 与 CI 状态刷新
+
+| 仓库/PR | 精确 HEAD | 当前状态 | 本轮核验 |
+|---|---|---|---|
+| Frontend #372 AI Dev 表格分页/滚动 | `a08e72a4b4bd65f27d7c663446e17291075945ca` | OPEN / Draft | Run #2698（`47371018847`）FAILURE；Typecheck/build Job `145173632538` 无执行步骤（steps=[]）；AI Studio/video 与 AI Dev isolation E2E 均 SKIPPED |
+| Backend #1347 PostgreSQL 审计报告排版修复 | `87ea9b73ee7743b8f3e5f061b000606088ece854` | OPEN / Draft | Run #8322（`47369758318`）仍 QUEUED；Unit、Alert security smoke、PostgreSQL IT 三个 Job 均 QUEUED |
+| Backend #1348 XML 执行报告核验器 | `a8215a2326138f6ba061410c5847a92710ee353c` | OPEN / Draft | Run #8323（`47370340899`）仍 QUEUED；PostgreSQL IT、Unit、Alert security smoke 三个 Job 均 QUEUED |
+| Code-history #7 | `bcad0c127083fde29935164ac9998ea2e2b3f4fc` | OPEN / Draft | 当前 HEAD 无 workflow run |
+| Code-history #8 | `8d5c0ee88ac2503f4afa0f229f23bff800c6ab8c` | OPEN / Draft | 当前 HEAD 无 workflow run |
+
+### 结论与验收边界
+
+- Frontend #372 的最新精确 HEAD 已有 CI Run，但失败 Job 没有任何步骤记录；不能将其归因为 TypeScript、ESLint、Vite 或表格实现错误，也不能记为构建通过。两个认证 E2E 因构建前置失败而跳过。
+- Backend #1347/#1348 的 CI 仍排队，没有开始执行；不将 QUEUED 写成 PASS 或 FAIL。#1348 的 9/9 仅是此前隔离 harness 结果，不是仓库 exact-HEAD 测试结果。
+- 五个 PR 均保持 Draft；本轮未合并任何尚未取得本地验收证据的变更。
+- Code-history #7/#8 仍是开放草稿；其最新提交没有 CI 运行记录，不代表文档内容已通过验收。
+
+### AI Studio / AI Dev 阻塞项再确认
+
+- Backend #1192、#982、#1284、#975、#1193、#1303 均仍 OPEN。
+- #1192 的七菜单真实目标环境 HTTP 回归与 Gateway readiness 仍 NOT RUN；不得把前端导航变更或模拟 E2E 当成修复证据。
+- #982 的真实 ComfyUI staging 上传、租户资产关联/清理幂等和 I2I/Inpaint workflow readback 仍未验收；稳定错误分类的历史实现不代表真实 provider 闭环通过。
+- #1284 的运行时 ComfyUI 配置仍必须保持只读展示，直到平台级授权、审计、版本并发、Secret Vault、SSRF/egress、last-known-good 和执行 affinity 保护具备真实验收。
+- #975/#1193 的可信 Runner、持久化证据适配和 Worker v2 claim/lease/retry 仍未完成；不开放 MCP 任意工具执行、工作区自动写入或自动晋升。
+- #1303 的 AI Configuration、Chat、Studio、Dev 独立 schema/Flyway/权限隔离仍未完成。通用环境变量与公共配置继续集中到 AI Configuration，Studio 媒体配置与 Dev 执行配置不得混域。
+
+### 本轮执行记录
+
+1. 刷新 Frontend #372、Backend #1347/#1348、Code-history #7/#8 的 PR 元数据与精确 HEAD。
+2. 按每个 PR 当前 HEAD 查询 workflow runs，并展开最新失败/排队 Job。
+3. 对 Frontend #372 失败 Job 再次读取步骤摘要，确认返回空数组；当前没有可用构建步骤证据。
+4. 刷新 AI Studio / AI Dev 六项关键 Issue，确认均保持 OPEN，验收边界未改变。
+5. 以上均为 GitHub 元数据与源码/流程状态复核；未执行本地 Maven、PostgreSQL、ComfyUI、浏览器或前端构建，相关项目保持 NOT RUN。
