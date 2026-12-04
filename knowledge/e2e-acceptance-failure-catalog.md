@@ -408,3 +408,15 @@
 - 对应 CI #2560/#2561/#2562/#2563（runs `47256564374`, `47256595803`, `47256626543`, `47256671650`）全部在 3 秒左右结束 failure；每次 Build Job 均 `steps=null`、`logs_url=null`，两个认证 E2E jobs skipped。无法证明 npm ci、tsc、eslint、vite 或 Playwright 已启动；这是共享 Frontend GitHub-hosted job pre-step 可观测性阻塞，不是 #357 的代码诊断，也不能标 PASS。
 - 该代码修复目前没有任何有效的 TypeScript/ESLint/Vite/Playwright 结果；本地验收 NOT_RUN。下一步先恢复 Frontend CI build job 初始化/日志可读性，随后对最新代码 head 执行 parser/typecheck/lint/build、Playwright --list、容器内 Provider HTTP 探测及真实模型 E2E。
 - 重要 E2E 时间预算：完整 spec 有两次需求分析和一次计划生成，单个 Axios 模型请求上限 180s，完整测试 720s。必须实测模型端到端延迟和后端 ProviderTimeoutPolicy；不得仅通过无限放大 Playwright timeout 掩盖服务端超时、Provider 503 或容器网络故障。
+
+
+## E.10 Backend #1282 exact-head CI #7990 continued execution（2026-12-04）
+
+- 更正本目录 E.9 对 #7990 的旧状态描述：run `47267009343` 后续已开始执行，不再是“三个 jobs 均 queued”。
+- 精确 PR head：`48be97c3d7a72813d4c3326d66c9faa4e648b86c`。该 head 相对已完整通过代码/测试 CI 的 `f0a459c0c941b44f2b3cbaed3160890f2c66a3e5` 只增加验收文档 14 行，无源码/测试变更（见 E.9 的 compare 记录）。
+- Unit Job `144825847035`：completed SUCCESS；Maven unit tests、OneVue model Agent tests、WAL retention regression、summary 与 diagnostics steps 均成功，artifact `unit-test-diagnostics`（`15810862324`）可用。
+- Alert adapter security smoke Job `144825846778`：completed SUCCESS；smoke、result publish 与 diagnostics steps 均成功。
+- PostgreSQL Job `144825847157`：截至本次检查仍 IN_PROGRESS。已成功完成数据库空库检查、schema 初始化、全部迁移（含 V269）、Flyway empty/upgrade IT、Ollama lifecycle、Auth/MFA concurrency、tenant role isolation、PostgreSQL routing、Redis session multi-instance/limiter、AI Studio workflow persistence、AI Studio model resource estimate review、AI Studio convergence/probe fencing、AI Dev snapshot lease/parent admission、AI Dev acceptance receipt、AI Redis shared-state 等步骤。
+- 当前运行中的最后一个业务测试步骤为 `File object staging and cleanup IT`；后续仍需 Stop CI dependencies、publish per-suite summaries、preserve diagnostics 和 job cleanup。
+- 本次可将 Unit 与 Alert smoke 记录为 CI PASS；PostgreSQL 已完成的单独步骤为 SUCCESS，但整个 PostgreSQL job 仍 NOT_COMPLETE，不能将集成套件整体标记 PASS。
+- 用户要求的本地 Maven/Flyway/角色菜单验收仍 NOT_RUN；PR #1282 保持 Draft，不合并。等待 PostgreSQL job 最终结论和测试汇总，再更新验收状态。
