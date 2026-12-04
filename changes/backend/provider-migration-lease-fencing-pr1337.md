@@ -80,3 +80,32 @@
 - 该精确 HEAD 的 backend-ci Run：`47344248338`（run #8263），当前 status=PENDING，conclusion=null。
 - 因此上文提及的 Run `47343026033` 是前一代码 HEAD 的运行记录，不再作为最新 HEAD 的 CI 依据。
 - 最新 HEAD 对应 Jobs 尚未确认通过；Maven / PostgreSQL / Flyway 仍 NOT_RUN。
+
+
+## 生产执行器接入前置审查（2026-12-04）
+
+### 已确认的代码边界
+
+- `ProviderMigrationExecutor.migrate()` 仍执行全量源表查询、`.collectList()` 和 `migrateSnapshot()`。
+- `readSourcePage()` 仅提供 Keyset SQL 与单页读取，不管理源端事务快照生命周期。
+- `ProviderMigrationLeaseStore` 的 `commitPage()` 接受调用方提供的 `Mono<Void> pageWrites`，并在本类目标事务内执行 pageWrites、检查点 CAS 与审计；调用方仍必须确保 pageWrites 使用同一目标 ConnectionFactory。
+- `commitPage()` 尚未由生产执行器调用；`complete()` / `fail()` 同样未接入生产迁移生命周期。
+
+### 接入方案的强制不变量
+
+1. 一个批次绑定唯一的源 Schema、源快照边界和快照摘要；恢复时不得悄悄切换到新的源快照。
+2. 源端 Keyset 页读取必须在同一 REPEATABLE_READ 事务快照中完成；不得在每页新事务中读取后声称快照一致。
+3. 每页只允许有界数量记录，排序键固定为 `(tenant_id, provider_key, id)`；下一检查点必须来自该页最后一条实际读取记录。
+4. Provider、Mapping、Conflict 的写入与 Lease Epoch / 旧检查点 CAS / PAGE_COMMITTED 审计必须在同一目标库事务中。
+5. 每页结果计数只能在页事务成功提交后累计；不能先推进内存计数再依赖最终批次更新补偿。
+6. 只有所有页提交且分类计数闭合后才能调用 `complete()`；异常路径只允许当前有效 Epoch 调用 `fail()`。
+7. 恢复时必须从数据库已提交检查点继续；旧 Epoch 任何写入都必须随 CAS 失败整体回滚。
+8. 源快照固定、目标端页提交、恢复重放和中断测试完成前，迁移开关保持关闭。
+
+### 当前状态
+
+- 生产执行器改造：NOT_IMPLEMENTED。
+- 源端固定快照分页端到端集成：NOT_IMPLEMENTED。
+- 目标端 Provider / Mapping / Conflict 页事务编排：NOT_IMPLEMENTED。
+- 恢复调度与中断恢复验收：NOT_IMPLEMENTED。
+- Maven / PostgreSQL / Flyway 实际执行：NOT_RUN。
