@@ -50,3 +50,11 @@ ComfyUI 版本化运行配置已有只读管理 API。版本详情会返回 endp
 - Backend CI Run #8290：`47356885036`，状态 QUEUED。
 - Alert adapter security smoke Job `145123686663`、PostgreSQL integration tests Job `145123686895`、Unit tests Job `145123687117` 均 QUEUED，尚未出现执行步骤和测试结果。
 - 本地 Maven / 单测 / PostgreSQL / JWT 权限联调：NOT_RUN；PR 保持 Draft。
+
+
+## 验收文档同步后的最新分支状态（2026-12-04）
+
+- 为保持仓库验收记录完整，分支追加验收记录提交：`04fb90926b9799c59ad500d53a727b3ed142f5bb`；这是当前 PR #1342 最新 HEAD。
+- Run #8290（`47356885036`）对应此前业务代码 HEAD `697a033aff86f6e2e11c139d0191767bda708361`，三个 Job 当时均 QUEUED，不能视为最新 HEAD 的验收结果。
+- 对最新 HEAD `04fb90926b9799c59ad500d53a727b3ed142f5bb` 查询 pull_request workflow runs 暂无记录；当前 exact-HEAD CI 状态为未见触发记录，不得沿用旧 HEAD 的排队状态作为新 HEAD 结果。
+- Maven / 单测 / PostgreSQL R2DBC / JWT 权限联调仍 NOT_RUN。
