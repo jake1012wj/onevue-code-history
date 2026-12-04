@@ -137,3 +137,12 @@
 - 合并不等于验收：exact-HEAD unittest、全仓 Suite 扫描、Maven 编译、PostgreSQL IT、生产依赖树均 NOT_RUN。PR #1346 的 CI Run #8320 仍没有可用 Job 结果。
 - 合并后的验收文档发现一个 Markdown 表格行包含字面量 `\\n`，已创建文档修复 Draft PR #1347，head `87ea9b73ee7743b8f3e5f061b000606088ece854`。该 PR 只修表格换行，不改变验收状态。
 - AI Studio #1192 的七菜单部署 HTTP 500、ComfyUI staging #982 的 OneVue 租户上传与真实工作流消费仍未闭环；AI Dev #975/#1193 的可信 Runner、Worker v2 outbox claim/lease/retry 仍未完成。两条产品线继续独立推进。
+
+
+## 本轮新增工作（2026-12-04 15:56）
+
+- 后端 PR #1346 已 merged；发现并单独修复其审计报告表格换行错误，PR #1347 Draft，head `87ea9b73ee7743b8f3e5f061b000606088ece854`。
+- 为避免“源码已登记但 CI 实际未执行”继续成为盲区，新增 PostgreSQL Surefire/Failsafe XML 报告核验器 PR #1348，head `a8215a2326138f6ba061410c5847a92710ee353c`。
+- 核验器按真实 testcase classname 与源码 PostgreSQL IT 集合对照，并将失败、错误、跳过、缺类、空报告视为非完整执行；不输出失败正文和测试日志。
+- 独立临时 harness 9/9 PASS；仓库 exact-HEAD unittest、真实 XML 报告对照、Maven/PostgreSQL IT 仍 NOT_RUN。PR #1348 保持 Draft，不接入阻断型 CI。
+- Frontend exact-main Run #2696 仍 FAILURE 且无执行步骤；AI Studio / AI Dev 认证 E2E SKIPPED。AI Studio #1192/#982 与 AI Dev #975/#1193 按各自产品边界继续推进，不相互等待。
