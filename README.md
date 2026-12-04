@@ -64,3 +64,5 @@
 - `code/backend/auth.md`、`gateway.md`、`framework.md`、`fencing.md`、`ai-test-support.md`：认证、网关、框架、fencing 与 AI 测试支撑模块代码历史。
 
 - `code/backend/system.md`、`file.md`、`bpm.md`：平台系统、文件和 BPM 模块代码历史。
+
+- `code/ops/agentctl.md`：onevue-ops 本地验收、受控交付、DSH 派发和证据中心功能说明。
