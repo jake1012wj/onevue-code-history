@@ -155,3 +155,11 @@
 - 需求追踪明细表此前关闭分页，本轮改为统一分页，避免明细量增加时无限拉长页面。
 - 已静态确认六个工作台 section 容器本身具备纵向滚动布局；未叠加重复全局 CSS。
 - TypeScript、ESLint、Build、组件测试、认证 Playwright 均 NOT_RUN；PR 保持 Draft。Frontend main Run #2696 仍因 Runner/Job 初始化阶段失败，不能替代本 PR exact-head 验收。
+
+
+### AI Dev 工作台表格分页/滚动 exact-head 更新（2026-12-04）
+
+- PR #372 增加中文验收记录，最新 HEAD：`a08e72a4b4bd65f27d7c663446e17291075945ca`。
+- 静态扫描 16 个 Table：pagination 缺失 0、pagination=false 0、scroll 缺失 0；四个 section 页面容器具备纵向滚动。
+- 旧代码 HEAD `121712cd0bfe46628109c343c7f89dd9ab38c9d1` 的 Run #2697（`47370762940`）FAILURE：Typecheck/build 无 steps，AI Dev 与 AI Studio 认证 E2E SKIPPED。
+- 验收文档提交后最新 HEAD 尚无 check-run；TypeScript/ESLint/Build/Playwright 均 NOT_RUN。PR 保持 Draft。
