@@ -309,3 +309,12 @@
 
 
 - Latest backend acceptance-document head `48be97c3d7a72813d4c3326d66c9faa4e648b86c` triggered CI #7990 (`47267009343`), currently pending. Earlier #7984 passed all jobs; #7990 confirms the final role-ID hardening and latest docs on exact head.
+
+
+### E.5 duplicate branch consolidation
+
+- During parallel implementation review, found a more complete existing frontend PR #361 and backend PR #1282. #361 has six page modules, ComfyUI/Ollama separation and menu/API E2E; #1282 has V269 shared permission migration, legacy grant mapping, FlywayMigrationIT assertions, SQL verification and architecture docs.
+- The duplicate PRs created in this turn (#362 and #1283) were closed rather than keeping competing route names and duplicate V269 migrations.
+- Transferred the hidden legacy `aiConfiguration` route guard and its regression assertion to Frontend PR #361 (commits `db5196b6`, `a55f14e8`).
+- Continue on Frontend #361 + Backend #1282. ComfyUI dynamic write configuration is a separate follow-up Backend issue #1284; current UI remains read-only/deployment-managed.
+- Backend #1282 exact-head CI #7990 (`47267009343`) remains pending; Frontend #361 has no successful exact-head CI evidence yet. Do not merge.
