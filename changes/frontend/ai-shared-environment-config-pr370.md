@@ -139,3 +139,12 @@
 - 修复后 PR HEAD：`3940d235f872b45f54ab88c0b23923ba335a59d2`；exact-HEAD Run #2679 `47353009621` FAILURE。
 - Build Job `145110109174` Steps API 为空数组；两个认证 E2E Job 均 SKIPPED。CI 没有执行步骤，不能验证 ESLint 修复，分类为 Job 初始化阻塞。
 - 本地 TypeScript / ESLint / Vite / Playwright：NOT_RUN；PR 保持 Draft。
+
+
+## 运行环境 URL 凭据脱敏补充（2026-12-04）
+
+- 统一 AI 配置页仅展示 Ollama 服务 URL 的安全 Origin；移除 userinfo、路径、查询参数和 hash，解析失败/非 HTTP(S) 不回显原文。
+- E2E 使用包含账号、密码、token 查询参数和片段的恶意样例，检查页面不显示敏感片段。
+- 页面修复提交：`7d380ac340f64375efbf90aa00d04a182e845f89`；E2E 提交：`86ad67745ce9c75e97eabe9b01bae64d7042afec`。
+- 新增验收文档提交：`7a9f3fc2f0ad29a617a66405a137a81aae5f6d71`。
+- TypeScript / ESLint / Playwright 仍 NOT_RUN，待 exact-HEAD CI / 本地验收。
