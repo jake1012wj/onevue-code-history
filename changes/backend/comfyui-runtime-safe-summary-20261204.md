@@ -88,3 +88,12 @@ ComfyUI 版本化运行配置已有只读管理 API。版本详情会返回 endp
 - 修复提交：`bd436952852d8c82e69ea623df87cec15fbc6b06`。
 - 旧 Run #8294（`47358352174`）最终状态为 cancelled、Jobs 为空，head 仍是前一提交 `f141c8dab271dddf9fdd915ba9d82cb6589b967d`。
 - 最新 workflow 修改 exact-HEAD CI 尚待触发和执行；测试仍 NOT_RUN，不能标记 PASS。
+
+
+## 接入修复后的最新 CI 状态（2026-12-04）
+
+- 工作流接入修复后当前 PR HEAD 为 `ffb7306d3e8b966c892b784ebdf0e745b8f86ced`。
+- 对应 Backend CI Run #8296：`47358926989`，状态 `pending`；Jobs API 当前返回空数组，没有可核验 Job / Step / 测试结果。
+- Run #8294 已确认 cancelled，不能记为失败测试或成功测试。
+- 最新 HEAD 已包含专用 PostgreSQL IT 执行步骤，但该步骤尚无实际执行证据。
+- Maven / Controller 单测 / PostgreSQL Repository IT / JWT 权限联调：NOT_RUN。
