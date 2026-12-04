@@ -232,3 +232,6 @@
 
 
 - Follow-up exact docs head `33f683ba1c320391d85afd59ea36de58f64592ef` triggered frontend-ci #2580 (`47264243183`): Typecheck/build Job steps=null, Logs BlobNotFound, no artifacts; authenticated AI Studio and AI Dev E2E skipped. No build/test command execution is evidenced; local checks remain NOT_RUN.
+
+
+- ComfyUI route was further isolated from AI Studio operations: it skips Ollama inventory, Provider capacity API, Model Agent APIs and model-agent/model-asset admin panels; AI Studio engine view retains those panels. Regression E2E now asserts the separation. Code commit `f9490e9d6b6b775a255c64ef4c476174e0640682`, E2E commit `b70fd3f87fd77edd267e81fef40cfd7058563a2d`; execution remains NOT_RUN.
