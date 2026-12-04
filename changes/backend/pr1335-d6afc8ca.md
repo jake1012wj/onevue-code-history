@@ -67,3 +67,19 @@
 4. 在目标端按页原子提交 Provider、Mapping、Conflict、Checkpoint、计数和 lease fencing。
 5. 覆盖并发租约、页事务回滚、中断恢复、checksum 变化拒绝。
 6. 在所有 exact-head 验收通过前保持迁移关闭和 PR Draft。
+
+
+## 2026-12-04 后续推进：真实 PostgreSQL Keyset 续页用例
+
+- Executor 的 `ProviderSnapshot` 由 private nested record 调整为 package-private nested record，供同包集成测试读取 cursor 字段；没有新增 public API。
+- `ProviderMigrationPostgresIT` 新增真实 R2DBC/PostgreSQL 测试 `readsSourceRowsAcrossBoundedKeysetPagesWithoutDuplicates`：
+  - pageSize=1 首屏返回 `provider-a`；
+  - 使用首条记录的租户、Provider Key、ID 生成 SourceCursor；
+  - 第二页返回 `provider-b`；
+  - 第三次查询返回空页。
+- 该测试覆盖实际 PostgreSQL 行值比较、排序、LIMIT 和游标推进，不只是检查 SQL 字符串。
+- 代码提交：`9ac8c4acfa2d592d96d1ca7e8530a227d06583e4`（Executor 包内可见性）；`7d82764e6b531782777ead15afe24ad4165bf768`（PostgreSQL IT）。
+- 验收报告更新：`40c344caf8969c411a4a57a4055f69c8ddf436b1`。
+- 当前 PR HEAD：`40c344caf8969c411a4a57a4055f69c8ddf436b1`，17 commits ahead / 0 behind，OPEN / DRAFT / 未合并。
+- exact-head Workflow Run `47338709879` 为 PENDING，Jobs API 返回空数组；Maven、R2DBC PostgreSQL IT、Flyway 实际结果均 NOT_RUN。
+- 生产 `migrate()` 仍使用全量 `.collectList()`；Keyset 目前仅在真实数据库测试中被执行，尚未替换生产迁移路径。REPEATABLE_READ、V5 租约/Fencing/Checkpoint/Attempt Audit、页级原子提交和断点恢复仍未实现。
