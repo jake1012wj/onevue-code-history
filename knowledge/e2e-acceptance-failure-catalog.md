@@ -193,3 +193,22 @@
 - Provider catalog race fix exact code/E2E head `e10bbde30583dbc4abec6546e1e83af00c59972f` triggered frontend-ci #2573 (`47261646448`): build Job steps=null, Logs BlobNotFound, no artifacts, authenticated E2E skipped.
 - No command execution is evidenced; local exact-head checks and the new delayed-response Playwright scenario remain NOT_RUN. Do not classify as code failure or PASS.
 - Frontend Draft PR #360 now includes the CI observation; latest docs-only PR head is `3896ed81ab2b1147c553a0276b775ba393b254ad`.
+## F. AI Dev 需求分析请求无响应（2026-12-04）
+
+- 现象：`POST /ai-dev/v1/tasks/{id}/requirements/analyze` 进入 `TaskController` 后 180s 无响应；无 `ai_dev_task_stage_analysis` 记录。
+- 已排除：
+  - 端点不存在：部署新 jar 后已映射。
+  - Spring 构造器：`ModelProviderService` 需 `@Autowired` 标注 `DatabaseClient` 构造器。
+  - 容器网络：ai-dev → `192.168.2.6:1234` 可连接，出现 TIME_WAIT。
+- 关键变量：需求分析 prompt 约 732 字符，中文 JSON 约束；`max_output_tokens` 原为 2048。
+- 实测 LM Studio `google/gemma-4-e4b`：
+  - 短 prompt + 256 tokens：约 6s。
+  - 732 字符需求分析 prompt + 256 tokens：约 31s（直接 curl）。
+  - 同 prompt + 2048 tokens：>120s 未返回。
+- 结论：长输出上限与本地模型推理速度不匹配；默认 `ProviderTimeoutPolicy` 90s 会先超时。
+- 处置建议：
+  1. 为 REQUIREMENT_ANALYSIS 显式设置 `max_output_tokens<=512`，并实测返回完整 JSON。
+  2. provider `runtimeOptions.timeoutMs` 与模型速度匹配，且不得高于测试等待预算。
+  3. 备选模型（本环境实测短请求）：`qwen/qwen3.5-9b` 约 25s/256 tokens；`deepseek-v4-pro-qwen3.5-9b-mtp` 待测。
+  4. LM Studio 为单队列时，被放弃的长请求会阻塞后续请求；复验前应等待队列清空或重启模型服务。
+- 证据：Backend `eb0fd7ec`、Frontend #354 `c57a5e6c`；ai-dev 调试日志 `AI_DEBUG_BODY`.
