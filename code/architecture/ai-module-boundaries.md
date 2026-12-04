@@ -1,7 +1,7 @@
 # OneVue AI 模块边界与依赖约束
 
 日期：2026-12-04
-Backend main：ccef2184ab86982d6abf764ab731fa2955f28133
+Backend main：964229da7c01119952fe0f4b7b44790997cbb01d
 Frontend main：35ac8ff8c4dcee98c6dd2ebe46859e58fbf14312
 
 ## 模块职责矩阵
