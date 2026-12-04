@@ -287,3 +287,15 @@
 - Maven 编译、单元测试、PostgreSQL / Flyway 本地运行：NOT_RUN。不能把测试源码修改视为测试通过。
 - PR #1340 保持 OPEN / DRAFT / 未合并；PR #1339 仍 OPEN / DRAFT / 未合并。迁移开关继续关闭。
 - 当前生产执行器仍未使用页写入与页提交 API；全量读取、源端 REPEATABLE_READ 快照、Lease 生命周期和 checkpoint 恢复尚未完成。
+
+
+## 2026-12-04 PR 状态突变复核（重要）
+
+- 最新 GitHub 元数据复核：PR #1339 已 CLOSED，`merged=false`；PR #1340 已 CLOSED，`merged=false`。
+- 这两个 PR 的关闭不是合并，不能把其中代码描述为已进入主分支。
+- 本轮没有执行 reopen，也没有创建合并操作；遵循已关闭 PR 不重开的项目规则。
+- PR #1340 对应分支最新提交 `fb1168a65bde854a4293e7fc83ee0b4369302674` 仍包含页结果事务实现和 PostgreSQL 集成测试源码更新；该代码尚未通过运行验收。
+- exact-HEAD backend-ci Run `47348365649`（#8277）状态 PENDING、conclusion=null；Jobs API 返回空数组。
+- Maven 编译、单元测试、PostgreSQL / Flyway 本地运行均 NOT_RUN。
+- 后续继续开发应从已知 HEAD `fb1168a65bde854a4293e7fc83ee0b4369302674` 创建新的独立分支和 PR；不要依赖已关闭 PR 的可合并状态。
+- 生产执行器仍有全量 `collectList()`，页级写入未接入；源端固定快照、Lease 生命周期和断点恢复仍未实现。迁移开关继续关闭。
