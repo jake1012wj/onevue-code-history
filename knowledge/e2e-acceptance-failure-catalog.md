@@ -226,3 +226,6 @@
 
 
 - Latest docs-only PR #361 head `a83fe44a62dbbf521103d9d85f37b31130bb2a6f` also triggered frontend-ci #2576 (`47263820433`): Build Job steps=null, Logs BlobNotFound, no artifacts, authenticated E2E skipped. It repeats the pre-step observability failure and does not establish a source-level failure or PASS.
+
+
+- Follow-up frontend refinements after CI #2576: corrected section-selector rendering, legacy `aiConfiguration` bookmark alias, and asserted ComfyUI route does not request Ollama inventory while AI Studio still renders Ollama. Implementation source commit `7d6f16f5524fb636e75ffcb36234e722719d84e0`; latest acceptance-doc commit `33f683ba1c320391d85afd59ea36de58f64592ef`. No exact-head local validation evidence; NOT_RUN.
