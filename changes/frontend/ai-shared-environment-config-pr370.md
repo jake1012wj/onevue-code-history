@@ -182,3 +182,11 @@
 - 两次 attempt 均没有实际 npm / tsc / eslint / vite / Playwright 命令证据，归类为 CI Job 初始化 / 日志不可观测阻塞，不认定为源码失败。
 - 停止对同一无步骤 Job 连续重跑，等待 CI Runner 恢复或本地验收。
 - 验收文档最新提交：`a4c7fdb45bbb4b3293493c55974ca86a3ab8788d`；本地验收仍 NOT_RUN。
+
+
+## Exact-HEAD Run #2687
+
+- PR #370 HEAD `8e924b1c20ee6e1ccf98f2462d894e66382ae202` 的 Run #2687 `47354612437` FAILURE。
+- Build Job `145115707852` 无可见 steps / 日志；AI Dev E2E `145115735187`、AI Studio/video E2E `145115735390` 均 SKIPPED。
+- 无任何 npm / tsc / eslint / vite / Playwright 执行证据，归类为 CI 初始化 / 可观测性阻塞，非源码失败诊断。
+- 验收文档提交：`f46ba3b8bfd0eec507c94d349940e28d52f18a33`；本地验收 NOT_RUN。
