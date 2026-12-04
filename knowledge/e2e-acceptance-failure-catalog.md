@@ -248,3 +248,6 @@
 - 修复：`TaskStageAnalysisService.unwrapJsonOutput` 提取首个 `{` 到最后一个 `}`；Backend #1281 合并 `e7dd8990`，单测 570/0。
 - 复验：首次需求分析已成功落库；完整用例仍受单阶段约 4m37s 的模型时延影响，第二次分析+审阅+规划超出 720s 测试预算。
 - 备选模型：`qwen/qwen3.5-9b` 仍输出 reasoning_content；`deepseek-v4-pro-qwen3.5-9b-mtp` 未实测。
+
+
+- Backend V269 follow-up added database-level assertions to FlywayMigrationIT: a role seeded with legacy read permissions must receive only the six shared read capabilities/menu pages and both ancestors, no write grants, while global ADMIN receives all 11 configuration permissions. AI Studio, AI Dev and AI Configuration sibling boundaries are asserted. Test head `4ca3beac9bcf312ccb24ae7eaffd16b6eb09ef57`; backend CI #7982 pending. Earlier #7979 Flyway IT PASS did not include these new assertions.
