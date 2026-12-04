@@ -481,3 +481,14 @@
 - Exact-head Backend CI #7998 / run `47273642412` is pending and currently has zero materialized jobs; do not infer tests started. Focused Maven, full AI Dev suite, PostgreSQL, local acceptance and real LM Studio inference remain NOT_RUN.
 - Provider configuration version/runtimeOptions still are not pinned into task snapshots; issue #975 tracks that separate production change.
 - PR remains Draft. No merge.
+
+
+## E.17 AI Dev task snapshot pins shared Provider version（2026-12-04）
+
+- Draft Backend PR #1288: https://github.com/jake1012wj/onevue-webflux/pull/1288
+- Branch `fix/ai-dev-provider-version-snapshot-20261204`; latest exact HEAD `760681f355942be4c75ae3f3daf0d9e4b04047a7`; base main `45773444f3047ac9a69c2800ce5b839abf7f10df`, 20 ahead / 0 behind.
+- New task snapshot schema is v4. Every captured stage route contains a `providerVersion` marker sourced from tenant-scoped shared `ai_model_provider_config`. A JSON null means no Provider existed at task creation; the secret reference is never copied into task snapshot JSON.
+- `StageModelRouteService.resolveForTask` reads the frozen provider version; `StageAwareAiRuntime` propagates it; `PlatformAiRuntime` requires an exact current Provider version for both completion and streaming inference. Missing or drifted versions fail closed with HTTP 409, preventing old tasks from silently switching to newly edited endpoint/model/runtimeOptions/credential metadata.
+- Added unit coverage for exact-version resolution, drift rejection, missing binding, metadata propagation, and v4 snapshot validation. Extended PostgreSQL IT to capture Provider v7, update registry to v8, confirm the task snapshot remains v7, and reject runtime resolution.
+- Important limitation: shared Provider storage is latest-row mutable, not historical revision storage. This implementation safely blocks on drift; it does not replay old endpoint configurations. Historical execution requires immutable Provider revision storage and credential-version retention.
+- Exact-head Backend CI #8003 / run `47275132904` is pending. Focused Maven/JUnit, full AI Dev tests, PostgreSQL/Flyway, authenticated API and real LM Studio acceptance remain NOT_RUN. Keep PR Draft; no merge.
