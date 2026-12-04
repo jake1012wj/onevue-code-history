@@ -278,3 +278,37 @@ Backend main exact SHA 本轮只做源码检查；未运行 Maven/JUnit/PostgreS
 **关键安全语义：** expired lease 当前进入 outbox DEAD / intent OUTCOME_UNKNOWN，不自动 RETRY。这避免 Worker 已产生副作用但 ACK 丢失时重复投递。需要 verified receipt reconciliation，不得擅自恢复为自动重试。
 
 Backend Issue #1193 已添加复核评论（ID `7417591730`）。这只是源码/文档一致性修复；exact-main Maven、隔离 PostgreSQL IT、真实 Backend↔Ops stdio 联合运行仍 NOT RUN。IT 会清空专用库的 stage outbox/intent，必须使用独立 `onevue_it_worker_stage`，不可复用开发/生产库或与其他 IT 并行共享。Worker 自动派发、active workspace 写入、自动应用/晋升继续 BLOCKED。
+
+
+## AI Dev TEST_EXECUTION 当前主线双仓对账（2026-12-05）
+
+本轮发现旧 acceptance 文档仍停留在 2026-11-28 的 V227/V229 早期阶段，称尚无 Grant issuer、审批 API、dispatch 和服务端结果持久化。该描述已不符合当前主线，已重新核对并追加纠正记录。
+
+### 精确源码基线
+- Backend main：`4672506fd9f26ec36447e2f4bd7d8027814649d2`
+- Ops main：`ea76eff9b76df5111b4d8213d4e067765e0e581c`
+- Ops Runner 源码 blob：`efc9d9ef10ceb6572a0a88bde5437fab50eb6b55`
+- Ops Runner 测试 blob：`89c8a6f414240226fffc667dae7bae956a639776`
+
+### 当前已实现源码
+- Backend immutable Runner registry、服务端 Grant issuer、权限化 issue/approve/expire/revoke API。
+- Grant 基于 tenant/task/runtime snapshot/project/workspace/唯一 APPLIED patch attempt 派生；expected HEAD 由服务端读取，不接受客户端伪造。
+- 独立 dispatch API 和 service：多重部署配置门禁、独立权限、持久化 claim、Linux-only bounded stdio、allowlist 子进程环境、签名结果验证、grant 单次消费和结果证据持久化。
+- Backend/Ops 结果协议已对齐 V2：`ONEVUE_AI_DEV_TEST_EXECUTION_RESULT_V2\\n`，逐条 testCases 签名；整体 PASS 必须有真实 PASS case、无 FAIL、exit code 0。
+- Ops Runner 固定 python-unittest profile、DISPOSABLE workspace、exact clean HEAD、一次性 grant、bubblewrap/no-network、资源/输出限制；缺少 sandbox fail closed。
+
+### 本轮文档修正
+- Backend `doc/acceptance/AI_DEV_TRUSTED_TEST_EXECUTION_EVIDENCE_V227_LOCAL_ACCEPTANCE_20261128.md` 追加当前实现和缺口，commit `412dbc41b8e280d909b09613059b4606a0aa76da`。
+- Ops `docs/acceptance/TEST_EXECUTION_RUNNER_V1_LOCAL_ACCEPTANCE_20261128.md` 追加当前 V2 协议状态，commit `4a9d1f7ab2227998c421a8a5db2e53914c35ae2c`。
+- Backend Issue #975 已添加当前主线对账评论（ID `7417773759`）。
+
+### 仍未完成的真实验收
+- Backend exact-main Maven/JUnit、Grant issuer/lifecycle PostgreSQL IT：NOT RUN。
+- Ops exact-main py_compile / unittest：NOT RUN。
+- Linux bubblewrap 真实 PASS/FAIL、timeout/process-tree、resource-limit、恶意 workspace：NOT RUN。
+- Backend↔Ops V2 HMAC + grant replay + signed result + evidence persistence 联合运行：NOT RUN。
+- 当前源码树没有独立 `AiDevTestExecutionDispatchServiceTest`；应补服务层组合测试，覆盖 claim → process → verify → consume/persist 的成功、非零退出、超时、无效签名和持久化失败。
+- ACCEPTANCE_ANALYSIS 读取 TEST_EXECUTION 持久化证据的适配器，以及 TEST_DESIGN case ID 到 Runner test ID 的审核映射尚未完成。
+- TEST_EXECUTION 仍关闭，不能因为 dispatch 源码存在就开放生产执行。
+
+本轮只做双仓源码/文档对账，不代表任何测试 PASS。AI Studio #982 的 authenticated staging → I2I/Inpaint 真实 workflow 仍为独立验收任务，不被 AI Dev 进展替代。
