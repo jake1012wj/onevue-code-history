@@ -62,3 +62,5 @@
 
 - `code/backend/common-module.md`、`common-core.md`、`common-database.md`、`common-file.md`：公共基础模块代码历史。
 - `code/backend/auth.md`、`gateway.md`、`framework.md`、`fencing.md`、`ai-test-support.md`：认证、网关、框架、fencing 与 AI 测试支撑模块代码历史。
+
+- `code/backend/system.md`、`file.md`、`bpm.md`：平台系统、文件和 BPM 模块代码历史。
