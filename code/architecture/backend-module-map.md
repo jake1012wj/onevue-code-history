@@ -15,7 +15,7 @@ onevue-common 聚合模块下包含 onevue-common-core、onevue-common-database�
 |---|---|---|
 | 公共基础 | code/backend/common-core.md、common-database.md、common-file.md | 记录跨模块共享类型、数据库/文件 Port 与依赖方向；不得把业务实体放入 common |
 | 平台安全 | code/backend/auth.md、gateway.md、framework.md | 记录认证授权、网关过滤器、租户上下文、统一响应和服务间安全链 |
-| 平台业务 | system / file / bpm | 以菜单 feature_key 为入口，逐项登记 Controller/API/DTO/表/迁移/权限/状态机 |
+| 平台业务 | code/backend/system.md、file.md、bpm.md | 以菜单 feature_key 为入口，逐项登记 Controller/API/DTO/表/迁移/权限/状态机 |
 | AI 基础 | ai-core / ai-config / ai-test-support | Core 提供稳定协议；Config 拥有配置数据；test-support 只提供测试设施 |
 | AI 产品 | ai-chat / ai-studio / ai-dev | 三个产品分别拥有对话、媒体创作、软件开发业务；不得互相依赖业务实现 |
 | 并发基础 | fencing | 单独核对 fencing token、租约和防旧持有者写入语义；未读源码前不推断具体能力 |
