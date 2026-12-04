@@ -324,3 +324,10 @@
 
 - Consolidated Frontend PR #361 source head `a55f14e8a7fb66c7ca2796ed43bac02f6e2f6636` triggered CI #2602 (`47267664030`): build job steps=null, Logs BlobNotFound, no artifacts, authenticated E2E skipped.
 - No commands are evidenced; TypeScript/ESLint/Build/Playwright remain NOT_RUN. Keep PR #361 Draft and do not interpret this as a source-level failure or PASS.
+
+
+### E.5 latest consolidated branch heads
+
+- Frontend PR #361 latest source head `c3c2a28c208880563bf688862fecf0a7561f6a8d` includes the legacy-route compatibility regression and ComfyUI deployment-property boundary notice. Docs head `c4c013077b691c04f824bd170403334645b48d95`. No workflow run is attached to the latest code head; previous #2602 remains a pre-step BlobNotFound failure.
+- Backend PR #1282 latest exact source/test head `48be97c3d7a72813d4c3326d66c9faa4e648b86c`; CI #7990 (`47267009343`) is pending and has not started visible jobs. Earlier #7984 passed all jobs, but #7990 is required for exact latest-head fixture hardening.
+- Follow-up ComfyUI runtime config API issue #1284 is open; the menu PR remains read-only and does not claim dynamic editing.
