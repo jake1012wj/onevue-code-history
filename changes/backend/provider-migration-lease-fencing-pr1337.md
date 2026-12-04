@@ -9,7 +9,7 @@
 - 分支：`feat/provider-migration-lease-fencing-20261204`
 - 当前 HEAD：`86caa356a7cad3e9719c2677f136769451ccca63`
 - 基线 main：`d1d23cdae1646ec793a1c191831e8303ba35fe5a`
-- 差异：10 commits ahead / 0 behind（以 2026-12-04 最新 compare 回读为准）
+- 差异：12 commits ahead / 0 behind（以 2026-12-04 最新 compare 回读为准）
 
 ## 功能契约
 
@@ -32,7 +32,7 @@
 
 #### 批次终态
 - `complete` 要求结果分类计数之和与 `scanned_count`、`processed_count` 同时一致，并通过 owner + epoch + 未过期租约条件 CAS 更新终态。
-- `fail` 同样执行 owner + epoch + 未过期租约 Fencing，记录异常类型和时间。
+- `fail` 同样执行 owner + epoch + 未过期租约 Fencing，记录异常类型和时间；批次级失败不增加源记录 `failed_count`，避免将执行器故障误算成失败数据行。
 - 完成或失败状态更新、租约释放、终态审计追加处于同一目标事务。
 
 ## 数据库结构
