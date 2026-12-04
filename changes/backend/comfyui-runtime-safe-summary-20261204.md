@@ -69,3 +69,12 @@ ComfyUI 版本化运行配置已有只读管理 API。版本详情会返回 endp
 - 与基线比较共 5 个提交，PR 变更只涉及 Controller、Repository、Controller 测试和验收文档，没有修改既有 V270 migration。
 - 静态复核确认摘要 SQL 没有读取 endpoint_url、secret_ref 原文、secret_version、runtime_options；权限仍复用 `ai:config:comfyui:runtime:read`。
 - 仍需核实基础迁移中的表/列定义并执行专用 PostgreSQL/R2DBC 测试。Maven、单测、PG 集成、JWT 权限联调均 NOT_RUN；PR 保持 Draft。
+
+
+## PostgreSQL Repository 集成测试补充（2026-12-04）
+
+- 新增 `ComfyUiRuntimeConfigurationRepositoryIT`，通过项目既有 `IntegrationTestEnvironment.r2dbc` 连接专用测试数据库。
+- 测试执行 `findSummary()` 并检查摘要计数的非负性、启用数/凭据引用数不超过实例总数，以及无活动版本时的零计数语义。
+- 测试只读，不修改 V270 不可变版本/实例数据或全局活动指针。
+- 提交：`1297c2b18d68ad0aa5a3a7fd1528f977f974d625`。
+- 测试尚未执行，PostgreSQL/R2DBC 仍为 NOT_RUN；必须等待最新 HEAD 的 PostgreSQL integration job 提供执行证据。
