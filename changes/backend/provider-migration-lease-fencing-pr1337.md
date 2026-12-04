@@ -175,3 +175,36 @@
 - 在没有验证跨 ConnectionFactory 的事务上下文传播、源快照会话生命周期和目标事务边界前，不提交猜测性的执行器重构。
 - 下一项代码改造必须将页内 Provider / Mapping / Conflict 写入抽成同一目标事务可组合的写入操作，并在同一提交事务内完成 Lease Epoch 校验、checkpoint CAS 与审计；随后再以固定源快照和有界页流接入执行器。
 - PR 继续保持 OPEN / DRAFT；迁移开关保持关闭。
+
+## 2026-12-04 页级业务写入组合阶段（Backend PR #1339）
+
+### 变更位置
+- Backend PR：[#1339](https://github.com/jake1012wj/onevue-webflux/pull/1339)，OPEN / DRAFT / 未合并。
+- 分支：`feat/provider-migration-page-write-composition-20261204`。
+- PR 基线：`feat/provider-migration-lease-fencing-20261204`，基线 SHA：`417f539dbf19b7fcd38c4a83cc96cf0abc7a687e`。
+- 本次提交 HEAD：`1b9e3fae28ec395518578a2d6fe2b292cae0bd29`。
+- 相对基线：5 commits ahead / 0 behind；差异 3 个文件（执行器、边界测试、中文验收文档）。
+
+### 本轮实现
+- 将单条业务操作拆分为 `migrateOneWithinTargetTransaction()`，执行 Provider 查询/指纹比较，以及 ID Mapping 或 Conflict 写入；该方法本身不创建事务。
+- 保留 `migrateOne()` 旧入口，由其包装目标事务，降低本轮对既有执行路径的行为影响。
+- 新增 `writePage()`，限制 1–1000 条记录，使用 `concatMap` 顺序执行页内写入并通过 `PageOutcome` 汇总 imported / conflicts / skipped。
+- `writePage()` 不创建事务，明确要求后续作为 `ProviderMigrationLeaseStore.commitPage()` 的 `pageWrites` 使用，从而使页业务写入与 Epoch Fencing、检查点 CAS、PAGE_COMMITTED 审计共享目标事务。
+- `PageOutcome` 使用 `Math.addExact` 防止计数溢出；新增分类累计和溢出单测源码。
+
+### 当前限制
+- `writePage()` 尚未接入生产 `migrate()`，现有全量 `collectList()` 路径仍在。
+- 固定源端 REPEATABLE_READ 快照、Lease acquire/heartbeat/complete/fail 生产生命周期、持久化 checkpoint 恢复尚未实现。
+- 目前只验证了源码结构和纯计数边界；页级 PostgreSQL 事务回滚、旧 Epoch 真实业务写入回滚仍未在本 PR 验收。
+
+### 验收状态
+- exact-head backend-ci：Run `47346533843`（#8269），状态 QUEUED，conclusion=null。
+- Jobs API / Workflow 仍未提供成功结果，CI 不得标记 PASS。
+- Maven 编译：NOT_RUN。
+- 单元测试：NOT_RUN（仅新增测试源码）。
+- PostgreSQL / Flyway / 进程中断恢复：NOT_RUN。
+- 生产分页与断点恢复：NOT_IMPLEMENTED。
+- 迁移开关保持关闭；PR 保持 Draft，不合并。
+
+### 相关验收文档
+- `onevue-webflux/doc/acceptance/AI_CONFIG_PROVIDER_MIGRATION_PAGE_WRITE_COMPOSITION_20261204.md`
