@@ -60,3 +60,5 @@
 维护要求：功能契约记录功能定义、模块归属、实现状态和未完成项；变更流水记录某次 SHA/PR 改了什么；每日 history 汇总跨仓库推进。三者不可互相替代。
 
 - changes/ops/main-036a99e2.md：onevue-ops 当前主线模块基线与验收证据语义。
+
+- `code/frontend/admin-module-map.md`：React 管理端路由、页面功能域、权限与 API 组织方式。
