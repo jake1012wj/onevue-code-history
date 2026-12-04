@@ -223,19 +223,19 @@
 - 分支：`feat/provider-migration-page-commit-outcome-20261204`
 - 基线：`feat/provider-migration-page-write-composition-20261204`
 - HEAD：`121c210f2a98204deb3db6fea3a14d2d36b5e7c9`
-- PR：OPEN / DRAFT / 未合并；当前 GitHub mergeable=false，尚不能据此判断具体冲突原因。
-- 新增 `ProviderMigrationPageCommit`：将 `Mono<T>` 页写入结果适配到 `ProviderMigrationLeaseStore.commitPage(..., Mono<Void>))。
+- PR：OPEN / DRAFT / 未合并；最新复核 GitHub mergeable=true（仅表示可合并性检查结果，不代表验收通过）。
+- 新增 `ProviderMigrationPageCommit`：将 `Mono<T>` 页写入结果适配到 `ProviderMigrationLeaseStore.commitPage(..., Mono<Void>)。
 - 使用 `Mono.cache()` 确保页业务写入只执行一次；先等待 `commitPage`（业务写入、Epoch Fencing、检查点 CAS、PAGE_COMMITTED 审计）完整成功，再向上游发出原始页结果。
 - 提交失败时，结果不会被发布给批次累计逻辑。
 - 新增 `ProviderMigrationPageCommitTest`，覆盖成功提交后返回结果及提交失败不返回结果的测试源码。
-- 新增中文验收文档：`doc/acceptance/AI_CONFIG_PROVIDER_MIGRATION_PAGE_COMMIT_OUTCOME_20261204.md)。
+- 新增中文验收文档：`doc/acceptance/AI_CONFIG_PROVIDER_MIGRATION_PAGE_COMMIT_OUTCOME_20261204.md`。
 
 ### PR #1340 验收
 - 静态源码回读：PASS（仅源码结构与调用顺序，不代表编译或运行）。
-- exact-HEAD Workflow：截至本次查询尚无 Run（HEAD 查询结果为空）。
+- exact-HEAD backend-ci：Run `47347416949`（#8271），status=QUEUED、conclusion=null；Unit tests、PostgreSQL integration tests、Alert adapter security smoke 三个 Job 均 QUEUED。
 - Maven 编译 / 单元测试：NOT_RUN。
 - PostgreSQL / Flyway：NOT_RUN。
-- 生产执行器接入：NOT_IMPLEMENTED；`ProviderMigrationExecutor.migrate()` 仍然全量读取并 `collectList())，`writePage()) 尚未进入生产生命周期。
+- 生产执行器接入：NOT_IMPLEMENTED；`ProviderMigrationExecutor.migrate()` 仍然全量读取并 `collectList()`，`writePage()` 尚未进入生产生命周期。
 - 源端固定 `REPEATABLE_READ` 快照、Keyset 页调度、Lease 生命周期接入、checkpoint 恢复：NOT_IMPLEMENTED。
 - 迁移开关继续关闭；PR #1340 保持 Draft，不合并。
 
@@ -245,3 +245,10 @@
 3. 在同一目标库事务中完成页业务写入、Epoch Fencing、checkpoint CAS 和审计。
 4. 接入 acquire / heartbeat / complete / fail，并从数据库检查点恢复。
 5. 去除全量读取和全量结果聚合，增加 PostgreSQL 中断、重放、旧 Epoch 回滚与计数闭合验收。
+
+
+### PR #1340 CI 状态补充（13:49）
+- 对 HEAD `121c210f2a98204deb3db6fea3a14d2d36b5e7c9` 查询到 backend-ci Run `47347416949`（#8271）。
+- Run 与三个 Job 均为 QUEUED，conclusion=null；不构成 PASS 证据。
+- 本地 Maven / 单元测试 / PostgreSQL / Flyway 仍为 NOT_RUN。
+- PR #1340 最新元数据仍为 OPEN / DRAFT / 未合并，GitHub mergeable=true。
