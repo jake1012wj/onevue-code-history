@@ -146,3 +146,12 @@
 - 核验器按真实 testcase classname 与源码 PostgreSQL IT 集合对照，并将失败、错误、跳过、缺类、空报告视为非完整执行；不输出失败正文和测试日志。
 - 独立临时 harness 9/9 PASS；仓库 exact-HEAD unittest、真实 XML 报告对照、Maven/PostgreSQL IT 仍 NOT_RUN。PR #1348 保持 Draft，不接入阻断型 CI。
 - Frontend exact-main Run #2696 仍 FAILURE 且无执行步骤；AI Studio / AI Dev 认证 E2E SKIPPED。AI Studio #1192/#982 与 AI Dev #975/#1193 按各自产品边界继续推进，不相互等待。
+
+
+## AI Dev 工作台表格体验改进（2026-12-04 15:58）
+
+- 新建前端 PR #372：`https://github.com/jake1012wj/onevue-admin/pull/372`，当前 HEAD `121712cd0bfe46628109c343c7f89dd9ab38c9d1`。
+- 将工作台表格的横向/纵向滚动配置统一为共享 `AI_DEV_TABLE_SCROLL`，限制长表格视口高度；保留已有服务端分页回调。
+- 需求追踪明细表此前关闭分页，本轮改为统一分页，避免明细量增加时无限拉长页面。
+- 已静态确认六个工作台 section 容器本身具备纵向滚动布局；未叠加重复全局 CSS。
+- TypeScript、ESLint、Build、组件测试、认证 Playwright 均 NOT_RUN；PR 保持 Draft。Frontend main Run #2696 仍因 Runner/Job 初始化阶段失败，不能替代本 PR exact-head 验收。
