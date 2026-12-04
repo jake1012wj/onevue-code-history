@@ -97,3 +97,22 @@
 5. MCP、插件、向量库先完成配置/权限/审计契约；Worker 沙箱、审批、网络策略验收前不开放实际工具执行。
 6. 推进 AI Configuration / Chat / Studio / Dev 数据域拆分，保持 V269 等已发布 migration 不可变。
 7. 所有验收绑定 exact SHA，失败、跳过、未执行分别记录；不以 PR 合入替代验收。
+
+
+## 最新复核补充（2026-12-04 15:48）
+
+### Frontend exact-main CI 深入诊断
+
+- Run #2695（`47364789587`）仍为 FAILURE，精确 SHA 为 `56e0a356e2677940711abd7a275ee07ed405a30b`。
+- Typecheck/build Job `145151528790`：创建于 15:26:10，完成于 15:26:12；GitHub Jobs API 返回 `steps=[]`、`runner_id=0`、无 runner_name。
+- 两个认证 E2E Job 均因 `needs: build` 前置失败而 SKIPPED。
+- Job 日志下载返回 BlobNotFound，Run Artifacts 列表为空；workflow 虽配置 always 上传诊断日志，但本次没有 Artifact 可供分析。
+- 因此当前根因只能归类为 **Runner/Job 初始化或调度阶段失败（证据不足）**，不能归因于 TypeScript、ESLint 或 Vite 源码。Typecheck/build 本身没有可核验执行记录。
+- 下一步：修复/确认 GitHub Actions Runner 初始化与日志产物可观测性，再对相同代码 SHA 触发可诊断构建；在获得真实步骤日志前，不做猜测性业务代码改动。
+
+### PostgreSQL 基础设施主线状态更正
+
+- Phase 1 PR #1345 已 merged，main 包含共享 `onevue-test-support` 基础模块；其 Maven、单测、PostgreSQL IT、生产依赖树验收仍 NOT_RUN。
+- Phase 2 兼容适配与 namespace 相关代码通过 main 提交 `86997f57e67d67b7c638bf5004035a22fd4deb33` 进入主线；PR #1346 后续关闭/重开并改为 main base 后，当前差异只剩 Suite 覆盖审计器三文件，不能再把它描述为 Phase 2 实现 PR。
+- Suite 审计器复核发现 Failsafe selector 正则转义错误：原实现不能正确识别 `-Dit.test` 及空格分隔形式。本轮已修正正则并补充空格分隔 Failsafe 测试；当前 8 项 unittest、全仓扫描、Maven/PostgreSQL 验收均 NOT_RUN。
+- PR #1346 重新对齐 main，当前保持 Draft；不因代码已进入 main 而补记验收 PASS。
