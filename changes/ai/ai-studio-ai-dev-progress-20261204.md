@@ -260,3 +260,21 @@
 Backend main exact SHA 本轮只做源码检查；未运行 Maven/JUnit/PostgreSQL。历史 2026-11-29 测试 PASS 不自动外推到当前 SHA。清理能力继续禁止猜测文件路径或直接删除 provider 输入文件。
 
 已将同样的源码状态更正和验收边界评论到 Backend Issue #982（评论 ID `7417436946`），Issue 继续 OPEN。下一步优先在真实部署环境用一次性 tenant asset 调用 OneVue authenticated staging endpoint，记录 assetId/provider filename/SHA，再执行同一 filename 的 I2I 与 Inpaint workflow readback；清理作为独立 provider contract 决策，不阻塞这条可验证链路。
+
+
+## AI Dev Worker v2 状态机源码与文档一致性修复（2026-12-05）
+
+本轮复核 Backend main `6a8a317751f25c6729e39bdb2cd14a98e42c27e5` 中的：
+- `AiDevWorkerStageOutboxDispatcher`
+- `AiDevWorkerStageOutboxDispatcherTest`
+- `AiDevWorkerStageOutboxDispatcherPostgresIT`
+
+确认已存在的状态机能力：原子 `SKIP LOCKED` claim、owner/token/expiry/attempt_count、owner+token+未过期 fencing、lease renew、retry release、确定性执行前拒绝、expired lease quarantine、unknown outcome receipt reconciliation、verified STAGED receipt 与失败回滚。PostgreSQL IT 源码包含 9 个测试场景。
+
+发现两份 AI Dev 文档与当前实现漂移：旧文档把 expired lease 描述为自动 RETRY，并误称 PostgreSQL IT 不存在/缺少 receipt 测试。已按源码修订：
+- `doc/ai-dev/WORKER_V2_STAGE_OUTBOX_DISPATCHER.md` -> commit `b5dcd7981fd2ff2df8557a3dd51f67856abd023a`
+- `doc/ai-dev/WORKER_V2_STAGE_OUTBOX_POSTGRES_IT.md` -> commit `66ac73d184c839a8e0f483526e4ba0a8ec3e053f`
+
+**关键安全语义：** expired lease 当前进入 outbox DEAD / intent OUTCOME_UNKNOWN，不自动 RETRY。这避免 Worker 已产生副作用但 ACK 丢失时重复投递。需要 verified receipt reconciliation，不得擅自恢复为自动重试。
+
+Backend Issue #1193 已添加复核评论（ID `7417591730`）。这只是源码/文档一致性修复；exact-main Maven、隔离 PostgreSQL IT、真实 Backend↔Ops stdio 联合运行仍 NOT RUN。IT 会清空专用库的 stage outbox/intent，必须使用独立 `onevue_it_worker_stage`，不可复用开发/生产库或与其他 IT 并行共享。Worker 自动派发、active workspace 写入、自动应用/晋升继续 BLOCKED。
