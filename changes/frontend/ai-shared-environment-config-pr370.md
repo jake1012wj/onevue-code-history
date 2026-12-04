@@ -98,3 +98,11 @@
 - 后端实现与权限测试见 `changes/backend/ai-dev-runtime-diagnostics-pr1341.md`。
 - 前端 PR #370 仍 OPEN / DRAFT；最新 HEAD `3893bfaacc4d28c96b2e5ad2af4fbe06ade833c1`。
 - 前端 TypeScript / ESLint / Vite / Playwright：NOT_RUN；后端 Maven / 单测 / 权限联调：NOT_RUN。
+
+
+## AI Dev 诊断接入 exact-HEAD CI
+
+- 前端 PR #370 latest code HEAD：`3893bfaacc4d28c96b2e5ad2af4fbe06ade833c1`；exact-head Run #2675 `47352136119` FAILURE。
+- Build Job `145107030144` steps=[]；AI Studio E2E `145107056541` 和 AI Dev E2E `145107056640` SKIPPED；无 TypeScript / ESLint / Vite / Playwright 执行证据。
+- 前端验收文档更新提交：`782b38c6cf40727365618ebf79f392fbcc1351b4`。
+- 本地前端验收仍 NOT_RUN；PR 保持 Draft。
