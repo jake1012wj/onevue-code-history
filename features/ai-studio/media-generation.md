@@ -150,3 +150,11 @@
 - Adds a focused ComfyUI dependency service test with provider enabled/reachable, checkpoint present in live object_info, and a tenant-scoped LoadImage asset that returns authoritative not-found. It asserts the final report contains a missing `INPUT_ASSET` dependency and blocks execution independently of model dependency failure.
 - This does not introduce a new public error code: the existing execution submit path reports blocked dependencies as `AI_STUDIO_MODEL_DEPENDENCY_NOT_READY` with the detailed report.
 - Exact-head workflow run `46819223197` is QUEUED. Local Maven NOT_RUN. Keep Draft until unit CI passes and local evidence is recorded.
+
+
+## 2026-12-04 Studio / Configuration 运行时归属更新
+
+- ComfyUI 配置入口当前位于 AI Configuration 的 /ai/configuration/comfyui，但 Provider 状态、节点信息、运行时版本和审计 API 仍由 onevue-ai-studio 提供。
+- ComfyUI 运行时配置 Controller 当前只读；页面不得展示浏览器端编辑 endpoint/Secret 的能力。写入/发布/回滚需单独的版本化事务服务。
+- Ollama 旧独立菜单 hash 已规范化到 AI Studio 统一模型中心；Ollama 不归 AI Configuration Provider 凭证管理。
+- 当前 Frontend main 35ac8ff8c4dcee98c6dd2ebe46859e58fbf14312、Backend main ccef2184ab86982d6abf764ab731fa2955f28133。真实 ComfyUI 生成、运行时配置发布回滚和本地 E2E 均 NOT_RUN。
