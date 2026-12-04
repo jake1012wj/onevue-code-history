@@ -398,3 +398,13 @@
 - 对比已测 head `f0a459c0...` 与 PR 当前 head `48be97c3...`：GitHub compare 显示 ahead_by=2，但变更文件仅 `doc/acceptance/AI_CONFIGURATION_MENU_V269_20261204.md`，新增 14 行、无代码/测试文件变化。因此当前 PR 代码和测试与 #7987 通过时一致；#7990 是随后 docs-only head 的队列运行，不需要把它当作代码测试未通过。
 - #7990（run `47267009343`）仍 queued，三个 jobs 尚未分配步骤；保留为文档头 workflow/队列诊断，不取消未知任务，也不重复 rerun。Issue #1286 增补此结论。
 - 重要边界：这是 GitHub self-hosted CI 证据，不等于用户要求的本地验收。当前对话执行环境没有项目本地 checkout；用户本地 Maven/Flyway/角色菜单验收仍 NOT_RUN。PR #1282 继续 Draft，直到用户本地验收完成。
+
+
+## F.2 Frontend #357 requirement-analysis timeout repair follow-up（2026-12-04）
+
+- 已确认旧 Frontend #331 已关闭并由 #354 → #357 主线重建替代；不要重新启用旧 #331 分支。当前有效 PR 为 #357，head `79b232ad34ada947b4eb19a4e97d74f85a62444b`，Draft/open/mergeable。
+- #357 代码在 `src/api/aiDevWorkbench.ts` 为需求分析与计划生成两个模型 POST 设置独立 Axios timeout 180s，普通 API 仍保持全局 15s；Playwright 模型阶段等待 185s，并记录 request/requestfailed、elapsed/status/requestId。
+- exact code commits：`d57a34afab2d1337b5c68ca280ab8031e7bc6a0d`、`c4b770c30ce6ac818848aee6eba0c42771ba3818`、`4f66b6506d8fcc58eb60bb0415290539113b30ba`；最新 docs head `79b232ad...`。
+- 对应 CI #2560/#2561/#2562/#2563（runs `47256564374`, `47256595803`, `47256626543`, `47256671650`）全部在 3 秒左右结束 failure；每次 Build Job 均 `steps=null`、`logs_url=null`，两个认证 E2E jobs skipped。无法证明 npm ci、tsc、eslint、vite 或 Playwright 已启动；这是共享 Frontend GitHub-hosted job pre-step 可观测性阻塞，不是 #357 的代码诊断，也不能标 PASS。
+- 该代码修复目前没有任何有效的 TypeScript/ESLint/Vite/Playwright 结果；本地验收 NOT_RUN。下一步先恢复 Frontend CI build job 初始化/日志可读性，随后对最新代码 head 执行 parser/typecheck/lint/build、Playwright --list、容器内 Provider HTTP 探测及真实模型 E2E。
+- 重要 E2E 时间预算：完整 spec 有两次需求分析和一次计划生成，单个 Axios 模型请求上限 180s，完整测试 720s。必须实测模型端到端延迟和后端 ProviderTimeoutPolicy；不得仅通过无限放大 Playwright timeout 掩盖服务端超时、Provider 503 或容器网络故障。
