@@ -331,3 +331,9 @@
 - Frontend PR #361 latest source head `c3c2a28c208880563bf688862fecf0a7561f6a8d` includes the legacy-route compatibility regression and ComfyUI deployment-property boundary notice. Docs head `c4c013077b691c04f824bd170403334645b48d95`. No workflow run is attached to the latest code head; previous #2602 remains a pre-step BlobNotFound failure.
 - Backend PR #1282 latest exact source/test head `48be97c3d7a72813d4c3326d66c9faa4e648b86c`; CI #7990 (`47267009343`) is pending and has not started visible jobs. Earlier #7984 passed all jobs, but #7990 is required for exact latest-head fixture hardening.
 - Follow-up ComfyUI runtime config API issue #1284 is open; the menu PR remains read-only and does not claim dynamic editing.
+
+
+### E.5 frontend exact-head CI #2604
+
+- Consolidated Frontend PR #361 source head `c3c2a28c208880563bf688862fecf0a7561f6a8d` triggered CI #2604 (`47268110335`): typecheck/build job `steps=null`, Logs BlobNotFound, no artifacts, authenticated E2E skipped.
+- No command execution is evidenced; local TypeScript/ESLint/Build/Playwright remain NOT_RUN. Keep Draft; do not treat this as a source diagnostic or PASS.
