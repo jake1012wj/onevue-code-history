@@ -229,3 +229,6 @@
 
 
 - Follow-up frontend refinements after CI #2576: corrected section-selector rendering, legacy `aiConfiguration` bookmark alias, and asserted ComfyUI route does not request Ollama inventory while AI Studio still renders Ollama. Implementation source commit `7d6f16f5524fb636e75ffcb36234e722719d84e0`; latest acceptance-doc commit `33f683ba1c320391d85afd59ea36de58f64592ef`. No exact-head local validation evidence; NOT_RUN.
+
+
+- Follow-up exact docs head `33f683ba1c320391d85afd59ea36de58f64592ef` triggered frontend-ci #2580 (`47264243183`): Typecheck/build Job steps=null, Logs BlobNotFound, no artifacts; authenticated AI Studio and AI Dev E2E skipped. No build/test command execution is evidenced; local checks remain NOT_RUN.
