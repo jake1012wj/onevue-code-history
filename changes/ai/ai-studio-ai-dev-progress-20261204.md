@@ -224,3 +224,12 @@
 - 前端 #372 最新 HEAD 再次出现无步骤、无 Runner ID 的快速失败；后端 #1347/#1348 仍停留在 Runner 分配前。
 - 优先恢复可执行验收环境：本地 exact-SHA TypeScript/ESLint/Build/Playwright 与 Maven/PostgreSQL 验收；远程 Actions 仅作辅助证据。
 - AI Studio #1192（七菜单目标部署 HTTP 回归）与 #982（OneVue 租户 staging、I2I/Inpaint workflow 消费）仍分别 OPEN；AI Dev #975/#1193 的可信 Runner/Worker v2 仍分别 OPEN。两条产品线继续独立推进。
+
+
+### Frontend CI workflow 配置级诊断补充（2026-12-05）
+
+- 读取 PR #372 对应 Run #2698 的完整 run 元数据：workflow 为 `.github/workflows/frontend-ci.yml`，触发事件 `pull_request`，run 只持续约 4 秒（16:00:06 至 16:00:10 UTC），目标 SHA 与 PR HEAD 完全一致。
+- 读取该 workflow 当前 main 版本：Typecheck/build Job 使用 GitHub 托管的 `ubuntu-latest`；两个认证 E2E Job 才使用私有 macOS self-hosted runner（labels: `self-hosted, macOS, ARM64, onevue-mac`）。因此本次构建 Job 在分配 runner 前失败，不能把原因归咎于私有 macOS runner，也不能将 E2E skipped 误判为 E2E 自身失败。
+- workflow 已配置 Runner diagnostics、各阶段 tee 日志，以及 `if: always()` 的诊断 Artifact 上传；但 Run #2698 的 Artifact API 返回 `total_count=0`，Jobs API 返回空 steps。因为没有任何 step 启动，现有 step 级日志和 Artifact 上传步骤也没有机会执行。
+- Workflow 本身状态为 active。当前可证实的范围是：**GitHub 托管 ubuntu-latest 构建 Job 在 runner/Job 初始化或调度阶段失败，根因未知**。无法从现有权限/证据确认 GitHub 平台侧原因；不做猜测性 workflow 或业务源码变更。
+- 处置：保留 PR #372 Draft；改以可用本地环境对 exact SHA 执行 `npm ci`、`npx tsc -b --pretty false`、受影响文件 ESLint、`npx vite build` 和认证 Playwright。当前会话没有该仓库 checkout 与本地依赖/认证环境，因此这些命令均记为 NOT RUN，需在项目本机执行后回填 exact-SHA 证据。
