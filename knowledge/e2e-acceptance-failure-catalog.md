@@ -492,3 +492,5 @@
 - Added unit coverage for exact-version resolution, drift rejection, missing binding, metadata propagation, and v4 snapshot validation. Extended PostgreSQL IT to capture Provider v7, update registry to v8, confirm the task snapshot remains v7, and reject runtime resolution.
 - Important limitation: shared Provider storage is latest-row mutable, not historical revision storage. This implementation safely blocks on drift; it does not replay old endpoint configurations. Historical execution requires immutable Provider revision storage and credential-version retention.
 - Exact-head Backend CI #8003 / run `47275132904` is pending. Focused Maven/JUnit, full AI Dev tests, PostgreSQL/Flyway, authenticated API and real LM Studio acceptance remain NOT_RUN. Keep PR Draft; no merge.
+
+- Follow-up at final review: added a separate PlatformAiRuntime streaming-path regression test to ensure a drifted Provider version is rejected before upstream stream creation. Final PR HEAD is now `a4150793e203a3a12500ab3f69dab4e78c1511da`; latest exact-head CI has not materialized yet. Prior CI run #8003 does not cover this last test.
