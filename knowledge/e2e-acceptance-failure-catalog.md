@@ -238,3 +238,6 @@
 
 
 - Backend PR #1282 CI #7979 (`47263762279`) progressed: PostgreSQL job successfully initialized the empty schema and applied all migrations including V269 to `onevue_it_ci`; Flyway empty/upgrade integration test was still in progress at last check, with remaining PostgreSQL and unit suites pending. Record migration application as PASS for this CI run only; full backend acceptance remains NOT_VERIFIED.
+
+
+- Backend CI #7979 PostgreSQL job `144809298806` completed **Flyway empty/upgrade IT** successfully (step 14), confirming the CI V268 database upgrades through V269. Other PostgreSQL suites remained in progress and Unit tests queued at the time of observation; full backend acceptance remains pending.
