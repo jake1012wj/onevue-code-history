@@ -450,3 +450,13 @@
 - Source-level contract gap: stage route is snapshot-bound, but provider configuration version, runtimeOptions, adapter/model/endpoint and credential version are resolved live at inference time. Existing tasks may therefore observe provider changes after creation. This conflicts with strict immutable task runtime configuration semantics.
 - Follow-up posted to Backend issue #975: capture redacted provider version/runtime policy into task snapshot; resolve exact provider version or fail closed; record effective timeout/provider version/token/latency/first-token/failure evidence; add mock rotation/timeout/cancel tests and separate real LM Studio E2E.
 - This is a source audit and issue refinement only. No source behavior changed; local Maven, PostgreSQL, authenticated API, browser E2E and real model inference remain NOT_RUN.
+
+
+## E.14 AI Dev Provider 180s timeout regression test PR #1287（2026-12-04）
+
+- Created Draft PR #1287: https://github.com/jake1012wj/onevue-webflux/pull/1287
+- Branch `test/ai-dev-provider-timeout-180s-20261204`; exact current head `852ba6295b118ed08bfea0993845171506b13c7d`.
+- One test-only change to `onevue-ai-dev/src/test/java/com/onevue/ai/dev/runtime/PlatformAiRuntimeTest.java`: virtual-time test exercises the real AI Dev `PlatformAiRuntime.inference()` chain using LM Studio `runtimeOptions.timeoutMs=180000`; asserts it is still pending beyond the old 90s default boundary and returns sanitized 504 at the configured 180s deadline.
+- No global timeout default change; no production code change. Test fixture JSON was reviewed and corrected in the second commit.
+- Exact-head Backend CI run `47273137372` is pending at last check. Focused Maven, full AI Dev tests, PostgreSQL and real LM Studio E2E remain NOT_RUN. PR Draft.
+- This regression test does not solve the separate task snapshot gap: provider config version/runtimeOptions are still resolved live rather than pinned in the task snapshot. That gap is tracked in Issue #975.
