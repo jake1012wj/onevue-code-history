@@ -42,3 +42,11 @@ Ollama Provider、模型库存储、平台模型供应商/凭证解析；本地 
 - The old `AiStudioOllamaPage` exposed unique model detail fields: capabilities, modified time, parameters, Modelfile and license. The initial route consolidation would have lost these.
 - Frontend PR #310 now fetches `fetchOllamaModelDetails` from the unified Model Center and renders all those fields in the model detail modal. An authenticated E2E fixture checks Modelfile and license output.
 - This parity check is a required gate before retiring the standalone page. Latest exact frontend SHA is recorded in the daily history; workflow/local E2E evidence remains pending.
+
+
+## 2026-12-04 当前主线菜单与能力核对
+
+- 当前 React 正式路由仅保留 `aiStudioModels` 作为统一模型中心；历史 `aiStudioOllama` hash 被规范化到 `aiStudioModels`，不再作为独立 canonical route。
+- 统一模型中心承载 LLM/模型库存与 Ollama 本地模型操作的入口；Ollama 模型详情、Modelfile、License 等字段保留在模型详情能力中。
+- AI 配置目录中的“AI供应商”负责共享 LLM Provider 凭证/端点/模型目录管理；AI Studio 模型中心负责面向创作的模型库存与资源状态，两者不是同一个页面，也不应复制凭证 CRUD。
+- 当前前端 main：`35ac8ff8c4dcee98c6dd2ebe46859e58fbf14312`；Backend main：`ccef2184ab86982d6abf764ab731fa2955f28133`。精确页面行为仍需对应 E2E/真实 Ollama 验收证据。
