@@ -177,3 +177,12 @@
 - 证据：Frontend Draft PR #359，head `b17c05d57a388fdbe13434139fa37ab903b3e80b`。
 - 验收：exact-head CI #2569 (run `47260973437`) failed before visible steps, Build Job steps=null, Logs BlobNotFound, no artifacts, authenticated E2E skipped. Local parser/typecheck/lint/build/Playwright remain NOT_RUN. This is test fixture correction only, not PASS.
 - 复验：先 `npx playwright test --list e2e/ai-dev-workbench-menu.spec.ts`，再运行该 spec 的配置中心用例，最后完整 spec；检查实际 route 是否为 `aiDevConfiguration`，并绑定精确 SHA 和原始报告。
+
+
+## E.4 Provider model catalog lookup stale-response race (2026-12-04)
+
+- 现象：共享 AI 配置页 Provider「读取模型」复用通用 refresh request ID，但 finally 无条件清空单一 loading key。刷新/请求交错时旧请求可能覆盖模型目录、清除新请求 loading 或弹出过期错误。
+- 修复：使用独立单调 request sequence 和 providerKey → request ID 映射；只允许当前请求更新结果/提示/清理 loading；完整 refresh 使在途目录请求失效；同一时间只允许读取一个 Provider。
+- 代码：Frontend 分支 `fix/ai-config-provider-catalog-race-20261204`，提交 `da191600cecc019c6fd329af48d9769e9f46c647`。
+- 验收记录：`doc/acceptance/AI_CONFIGURATION_PROVIDER_CATALOG_RACE_20261204.md`；TypeScript/ESLint/Build/Playwright/真实 Provider 仍 NOT_RUN，不能标记 PASS。
+- 复验重点：慢响应 Provider A → 刷新 → Provider B；确认 A 不更新目录、不弹旧错误、不清除 B 的 loading；B 返回后只更新 B 的模型目录。
