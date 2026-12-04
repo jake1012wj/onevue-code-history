@@ -156,3 +156,11 @@
 - 对 exact HEAD 查询 pull_request workflow runs 返回空列表，当前没有新 CI 执行记录。
 - URL 凭据脱敏 E2E 已提交但未执行；TypeScript / ESLint / Vite / Playwright 均 NOT_RUN。
 - 最新中文验收文档提交：`b259b6c1bd3d47f1df4b453bff00f03795d091e8`。
+
+
+## 来源声明与 E2E 语法修复补充
+
+- 移除无来源字段支撑的“环境变量 / Nacos / YAML 生效值”断言，改为如实显示“服务端当前生效值（未提供来源明细）”；AI Dev 说明同步明确接口未返回来源信息。
+- 回读发现 E2E 文件中出现字面量 `\\n`，导致测试语法无效；已修复为真实换行。
+- 页面提交：`e27b216641b792031bab6c6b3afc0d8ed4645ab9`；E2E 修复：`829a20cf830bd9597001e6d23886c263cee09592`。
+- 验收文档提交：`99c9091ffc1f02fd3bbb9481de15a02efb808487`。所有执行类验收仍 NOT_RUN，等待 CI 实际运行。
