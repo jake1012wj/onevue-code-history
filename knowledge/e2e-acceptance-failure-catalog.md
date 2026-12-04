@@ -159,3 +159,11 @@
 3. 只跑失败用例，确认选择器/DOM，再跑完整 spec。
 4. 产品/接口阻塞先查后端日志的 cause，不要用修改测试掩盖 4xx/5xx。
 5. 任何 PASS 必须绑定精确 40 位 HEAD + 实际命令 + 证据目录；不同 SHA 只能标历史证据。
+
+
+## B5 复核补充（2026-12-04）：浏览器 Axios 客户端超时早于模型 E2E 等待
+
+- 新发现：Frontend #354/#357 的 `src/api/http.ts` Axios 全局 timeout 为 15 秒，而 `analyzeAiDevTaskRequirements()` 和 `planAiDevTask()` 没有单独覆盖 timeout。Playwright 虽为模型响应等待 180 秒，Axios 仍会先在 15 秒主动终止请求。
+- 该问题与 C1-C4 是不同层次：C1-C4 解释 Provider 配置/网络/快照路由错误；15 秒 Axios timeout 是前端客户端主动中止，不能靠增加 Playwright 等待时间解决。
+- 固定修复：模型推理 API 使用独立 180 秒 Axios timeout；普通 API 保留全局 15 秒。E2E response wait 使用 185 秒，确保能观察客户端 timeout 后的失败响应/transport failure，并记录 request 是否已发出与 requestfailed 原因。
+- 代码修复已在 Frontend PR #357 提交；TypeScript、ESLint、Vite build、Playwright --list、容器内 Provider 探测及真实模型 E2E 仍 NOT_RUN。不可将代码提交当作验收 PASS。
