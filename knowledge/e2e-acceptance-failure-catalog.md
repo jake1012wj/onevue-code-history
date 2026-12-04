@@ -318,3 +318,9 @@
 - Transferred the hidden legacy `aiConfiguration` route guard and its regression assertion to Frontend PR #361 (commits `db5196b6`, `a55f14e8`).
 - Continue on Frontend #361 + Backend #1282. ComfyUI dynamic write configuration is a separate follow-up Backend issue #1284; current UI remains read-only/deployment-managed.
 - Backend #1282 exact-head CI #7990 (`47267009343`) remains pending; Frontend #361 has no successful exact-head CI evidence yet. Do not merge.
+
+
+### E.5 frontend exact-head CI update
+
+- Consolidated Frontend PR #361 source head `a55f14e8a7fb66c7ca2796ed43bac02f6e2f6636` triggered CI #2602 (`47267664030`): build job steps=null, Logs BlobNotFound, no artifacts, authenticated E2E skipped.
+- No commands are evidenced; TypeScript/ESLint/Build/Playwright remain NOT_RUN. Keep PR #361 Draft and do not interpret this as a source-level failure or PASS.
