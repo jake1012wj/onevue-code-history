@@ -13,3 +13,6 @@
 - 本轮验证：5 项单测覆盖漏登记、陈旧引用、多命令解析、通配符和新模块自动发现，均通过。
 - 最新后端 HEAD：`eda7fcb57a8a1b57bf89807294b8c1d51ed66610`。
 - 下一步：在实际 checkout 执行审计，分类漏登记测试并核对 XML 执行报告。
+
+- 新增生命周期审计发现：根 POM 定义 integration Profile + Failsafe（integration-test/verify），但 backend-ci PostgreSQL 命令显式使用 `-Dtest=...` 并执行 `test`，没有显式启用 Profile 或 `verify`。这是执行路径差异，不直接等于测试漏执行；需要 XML 报告确认实际执行引擎。
+- 生命周期迁移尚未开始，禁止在对照验收前改动现有 CI 执行方式。
