@@ -696,3 +696,10 @@ Backend Issue #1193 已添加复核评论（ID `7417591730`）。这只是源码
 - 修正 exact task profile admission 与 provider instance admission 测试：允许前置 compile，断言 stage submission 未开始且 Provider prompt 未提交。清除两处重复的 Compiler 无交互断言。
 - PR #1351 最新 HEAD：c77e979f5d0efad0710699e26a42bf21fb931f1d。本次提交后尚未观察到 exact-SHA workflow run，CI 暂记 NOT_RUN / 待触发；本地 Maven/JUnit 和真实 ComfyUI E2E 均 NOT_RUN。PR body 已同步。
 - 该修正避免将“禁止外部副作用”错误扩大为“禁止前置纯编译”；验收边界明确为：输入回读失败时不得编译/提交；提交围栏失败时允许前置 compile，但不得提交 Provider prompt 或接受 stage submission。
+
+
+## 2026-12-05：AI Studio 精确 SHA 验收队列刷新
+
+- PR #1351 最新 HEAD c77e979f5d0efad0710699e26a42bf21fb931f1d 已触发 CI Run #8358（ID 47457585113），当前 PENDING，尚无 Job 结果；此前 NOT_RUN 仅指提交后尚未观察到 workflow 的短暂窗口，现更新为 PENDING。
+- PR #1353 最新 HEAD 2956f8608d0f4cbdd1f39ea8b6755a4473c2b542 对应 Run #8356（ID 47457329620）仍 PENDING，当前 jobs 列表为空。
+- 两条 PR 均 OPEN / Draft，均未合并；本地 Maven/JUnit 仍 NOT_RUN，真实 ComfyUI E2E 仍 NOT_RUN。下一步继续追踪各自精确 SHA 的 Job 启动、步骤、退出码与日志。
