@@ -257,3 +257,32 @@ Acceptance detail for Ops exact HEAD `12be133641f87cde7aabee7daa5f1bb973760584`:
 - AI Studio 媒体生成链路与 AI Dev Apply 继续分离；本轮未将任何 AI Studio 运行时验收标记为通过。
 
 所有上述 CI 均不能替代本地验收。Frontend TS/ESLint/Vite/Playwright、Backend Maven/JUnit/PostgreSQL、Ops Python/schema/Bash/temporary-Git 当前仍无本地 PASS 证据。
+
+
+## Backend Apply 通信边界第一阶段（2026-12-05 15:35 +0800）
+
+### 新增 Draft PR #1379
+
+- PR: https://github.com/jake1012wj/onevue-webflux/pull/1379
+- Branch: `feat/ai-dev-worker-promotion-apply-codec-20261205`
+- Latest HEAD: `a07f283f61f0320fa01629b8f0d0dd2fe511d6b0`
+- Base main: `4a924302305f136d0b00c4c54d42ca9825c6c61d`
+- Compare: 11 commits ahead / 0 behind; 6 files changed.
+- 新增 Apply 请求 strict JSONL 编码，校验 protocol v2、canonical UUID、project/workspace、目标 ref、expected HEAD、candidate ref/commit/tree、120 秒内 TTL 和 auth 字段。
+- 新增 Apply Receipt strict bounded decode，按 APPLIED/CONFLICT/UNKNOWN 检查必需字段、promotion/attempt identity、拒绝额外字段；APPLIED 必须 readbackVerified=true 且 target commit/tree 与 candidate commit/tree 相等。
+- 新增 `AiDevWorkerProcessTransport.exchangePromotionApply` 和独立 Apply transport seam。
+- 新增 `AiDevWorkerPromotionApplyResponseVerifier`：采用 Worker 侧相同的独立 domain separator `ONEVUE_AI_DEV_WORKER_PROMOTION_APPLY_RESPONSE_V2\n`、trusted keyId、HmacSHA256、constant-time signature compare，并对 immutable expected binding 做检查。
+- 新增 Codec 与 verifier 测试源码，覆盖 Apply request 编码/无效 target/TTL、APPLIED readback、UNKNOWN、attempt identity、extra field、无效 HMAC、candidate/target binding mismatch。
+- PR 明确不包含生产 Apply coordinator、不从不可信 task/HTTP payload 生成请求、不包含 durable Apply Intent/Outbox、不包含 parent APPLIED persistence。下一阶段仍需先实现 durable authorized intent/outbox，再由其构造请求并调用 transport，之后独立读取 target HEAD/tree 并协调。
+
+### #1379 验收状态
+
+- Exact-head backend-ci Run #8460 / `47493859786` 已创建，状态 PENDING；Jobs API 当前返回空，Artifacts 为空。
+- 本地 Maven/JUnit/PostgreSQL 未执行（NOT_RUN）。
+- 源码回读确认分支无落后 main 的提交；没有运行通过证据，不合并，保持 Draft。
+
+### 同期状态刷新
+
+- Admin main push Run #2712 / `47492211948` 仍 FAILURE：Typecheck and build；AI Dev 与 AI Studio 认证 E2E 均 SKIPPED，Jobs API 无 logs/steps，Artifacts 为空。
+- Backend PR #1378 Run #8457 / `47491696551` 仍 PENDING，Jobs API 无 jobs。
+- Ops PR #104 Run #1211 / `47490445526` 四个 Job 均 FAILURE；Ops base main Run #1185 同样四个 Job 均 FAILURE。不能将基线红灯当作 PR 通过。
