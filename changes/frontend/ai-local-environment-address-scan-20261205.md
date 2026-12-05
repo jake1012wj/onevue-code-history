@@ -461,3 +461,9 @@ AI 配置页需要新增“本地环境地址”管理：用户先配置地址�
 - 已静态确认 onevue-ai-dev 通过 test scope 引用 onevue-test-support；未执行 Maven/JUnit 或 PostgreSQL 测试（NOT_RUN）。
 - exact-head backend-ci Run #8424（ID `47475595328`）QUEUED，尚无 PASS；PR #1370 保持 Draft。
 - 该公共抽象只统一生命周期机制，不推断业务表、不生成通用 SQL、不做整库清理。后续将按模块逐步迁移 tenant IT，确保每个清理动作均具备明确数据边界。
+
+## 2026-12-05 PostgreSQL Fixture Scope 第二个消费者与清理边界收紧
+- PR #1370 在原 AI Dev `GitConnectionStatusPostgresIT` 迁移基础上，新增 `PluginRegistryPostgresIT` 使用共享 `IntegrationTestFixtureScope`。
+- 对插件 Registry 清理进一步收紧为 `tenant_id + project_id`，父项目清理为 `tenant_id + id`，避免同租户不同项目间的测试数据互相误删。
+- 最新提交 HEAD `fa7a8340dd3822416e40b8187dbd568134ad9a55`；PR #1370 保持 Draft。上一 HEAD 的 Run #8426（ID `47475756549`）PENDING 且 Jobs API 空；最新 HEAD workflow 查询尚未返回结果。
+- 本地 Maven/JUnit、PostgreSQL 集成测试均 NOT_RUN。此次仅完成源码迁移与静态 patch 审查，未宣称通过。
