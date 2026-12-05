@@ -225,3 +225,23 @@
 - Admin PR #380：OPEN / Draft，HEAD `99a74816c461d0aeb46a4c573cebb2082236e14e`；Run #2726 failed before runner assignment（runner_id=0、无 steps/logs，E2E skipped），本地 TypeScript/ESLint/Vite/Playwright NOT_RUN。AI Studio Versions 页面已存在，不重复开发。
 - Code History PR #11：OPEN / Draft，HEAD `3e42de4aed3d7572d7fa8565cfa920e3933e97dd`。
 - 所有上述分支继续保持 Draft；未取得本地验收通过证据，不合并。TEST_EXECUTION 保持 disabled。
+
+
+## 最新推进：Admin 分支重建与 Ops Git ref 校验补齐（2026-12-05 22:35 +0800）
+
+### Admin AI Studio 菜单去重重建
+- 复核发现旧 PR #380 基于 d0e05fb6d0861d2199e4f38143ce57238eef49bd，相对最新 main ca6926457e3848c51b9b448e7c701cf0572172fa 为 7 ahead / 3 behind。
+- 从最新 main 新建分支 fix/ai-studio-model-center-menu-dedup-rebase-20261205，迁移 primary buildGroups() canonical AdminRoute 去重、Ollama path/name 的统一 i18n 映射、Playwright 回归测试，并将测试加入最新 main 的 ESLint 与 authenticated AI Studio workflow。保留 main 新增的前端诊断日志和其他工作流改动。
+- 新 PR #381：https://github.com/jake1012wj/onevue-admin/pull/381；HEAD 55503b889f458f44713daedb7a31bf178de904e7，4 ahead / 0 behind，OPEN / Draft / mergeable。旧 PR #380 已关闭且未合并，仅作为被替代分支。
+- Exact-head Run #2729 / ID 47528919547：Typecheck/build failure，但 job steps=null、无 logs；两个 authenticated E2E jobs skipped。不能据此诊断源码失败，也不能算通过。Local TypeScript project-reference build、ESLint、Vite、authenticated Playwright：NOT_RUN。
+
+### Ops TEST_EXECUTION target-ref parity hardening
+- 对照 Backend main CanonicalGitTargetRef 后发现 Ops validate_repository_provenance() 尚有三处不一致：接受 ref 中间的 ..、空格/Unicode whitespace、C1/DEL ISO control 字符。
+- Ops runner 现在拒绝 .. 子串、空白字符、C0/C1/DEL 控制字符及 surrogate；新增测试覆盖 main..next、ASCII 空格、DEL、U+0085、U+2003。规则与 Backend 的 contains("..")、Character.isWhitespace、Character.isISOControl 对齐。
+- Ops PR #107 HEAD ff62b3944441d68d321a5cc385a9eaed38f7a61c，27 ahead / 0 behind，OPEN / Draft。最新提交后尚无 exact-head workflow run；Python compile/unit、JSON schema、Bash local acceptance：NOT_RUN。
+- TEST_EXECUTION 仍 disabled；Ops PR 仍需与 Backend 配套协议一起验收，不可独立部署。
+
+### 本轮 release gate
+- Admin #381 和 Ops #107 均保持 Draft；不合并。
+- 本轮没有本地 runner 执行权限，所有相关本地测试均明确记为 NOT_RUN。
+- 不重复触发此前无 runner steps 的失败 Actions；等待新的 exact-head workflow 自然产生并检查实际 steps/logs。
