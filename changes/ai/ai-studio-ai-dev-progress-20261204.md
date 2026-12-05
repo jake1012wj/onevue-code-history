@@ -652,3 +652,21 @@ Backend Issue #1193 已添加复核评论（ID `7417591730`）。这只是源码
 - PR #1351、#1353：OPEN / Draft；各自最新 exact-HEAD workflow pending；本地 Maven/JUnit NOT_RUN；不合并、不标记完成。
 - AI Studio 真实 ComfyUI 工作流和媒体输出持久化仍未验收；AI Dev PostgreSQL 共享入口迁移与 TEST_EXECUTION 可信执行闭环仍未验收。两条产品线继续并行，不互相阻塞。
 - 下一批：先追踪 #1351/#1353 精确 SHA 的 workflow Job/steps 与失败日志；同步盘点剩余 PostgreSQL IT 的连接工厂形态并继续安全迁移；补齐 #1350 当前 main 的 dispatch 单测与可信 Runner 证据链；AI Studio 独立推进真实 ComfyUI staging/readback/生成/资产持久化。所有新功能继续登记中文 code-history，逐项写明仓库、分支、SHA、命令、退出码、原始日志及 NOT_RUN/FAIL/PASS。
+
+
+## 2026-12-05 13:42 +0800：AI Dev 数据库 IT 累计十二项迁移；Dispatch PR 已合并
+
+- PR #1353 第三批迁移：`GitConnectionStatusPostgresIT`、`SessionTaskParentAdmissionPostgresIT`、`TaskPlanningPauseCancelPostgresIT`。
+- 第四批迁移：`TaskAgentProfileSnapshotDriftPostgresIT`、`TaskTestDesignReviewPostgresIT`、`AiDevPatchApprovalLifecyclePostgresIT`。
+- 当前 PR #1353 最新 HEAD `390ba4ebef348901bceb792de3c56f254e1e4f68`，累计十二个 AI Dev PostgreSQL IT 使用 `IntegrationTestEnvironment.r2dbc(...)`。迁移保留原事务管理器、数据库函数 DDL、静态 ConnectionFactory、DatabaseClient、Fixture、清理和租户隔离。
+- 最新 Run #8352（ID `47457129229`）精确匹配该 HEAD，状态 PENDING，无 Job；前序 #8351 因新提交取消，不计验收。本地 Maven/JUnit 未执行。
+
+### TEST_EXECUTION Dispatch PR 状态纠正
+- PR #1350 已于 `2026-12-05T00:46:29Z` 合并，merge commit `211d80c622849c374e74aa9ef3ad77caf996a3cb`。此前报告 closed/unmerged 是过期状态，现纠正为 MERGED。
+- 该 PR 初始 Run #8331 的 Unit Job 在架构守卫处失败，Maven/JUnit 0 tests；PostgreSQL IT Job 成功。Provider 边界修复随后进入 main，因此旧失败不代表 Dispatch 单测失败或通过。
+- 当前 DispatchServiceTest 有四类 fail-closed 测试：缺 TenantContext、空 Grant ID、Runner tenant 不匹配、Grant digest mismatch。成功消费/持久化、runner structured failure、timeout、invalid HMAC、correlation mismatch 和状态持久化故障仍待补充。TEST_EXECUTION 生产门禁继续关闭。
+
+### AI Studio PR #1351 验收阻塞根因
+- Run #8342 Unit Job 失败不是 Hybrid ComfyUI 测试断言失败，而是 PR merge checkout 仍包含旧 `AiDevProviderConfiguration.java`，架构守卫报告 Provider 数据库实现直接构造违规；Maven/JUnit 随后跳过，0 tests。
+- PR #1351 基于旧 main SHA `3a5bb2d9...`，未同步 Provider fallback 边界修复。需要更新分支基线后重跑 exact-head CI；不能把该失败归因于 Hybrid 业务代码，也不能把 PostgreSQL Job PASS 当作 Unit PASS。
+- Run #8343（HEAD `13cecbb5...`）三个 Job queued；真实 ComfyUI E2E 仍 NOT_RUN。
