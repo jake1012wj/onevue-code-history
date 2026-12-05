@@ -151,3 +151,37 @@ PR #1382 当前仍 OPEN / Draft；Run #8491 仍 PENDING、Jobs=0、Artifacts=0�
 - Backend #1382：OPEN / Draft / 未合并。
 - Backend #1383：OPEN / Draft / 未合并。
 - Code History #11：OPEN / Draft。
+
+
+---
+
+# OneVue AI Studio / AI Dev 并行推进补充（2026-12-05 19:45 +0800）
+
+## 最新验收状态复查
+
+- Admin #377：确认 CLOSED / MERGED，merge commit `d0e05fb6d0861d2199e4f38143ce57238eef49bd`。PR 元数据仍保留 draft=true（已关闭合并），不可据此误判为未合并。main merge commit workflow 查询仍返回空数组；Issue #378 继续 OPEN 跟踪 post-merge build/E2E。
+- Backend #1383：Run #8493（ID `47501586435`）仍 QUEUED；Unit tests、PostgreSQL integration tests、Alert adapter security smoke 三个 jobs 仍 queued，steps=null，没有日志或 artifacts。
+- Backend #1382：Run #8491 仍 PENDING（此前 Jobs=0）；Maven/Flyway/PostgreSQL 全链路验收 NOT_RUN。
+- Ops #104：Run #1216 FAILURE；Bash regression、Python compile、Python unit tests、JSON schema validation 四个 jobs 均 FAILURE，steps=null，Artifacts=0。无法从这些 job 记录推断具体源码失败原因，因为没有实际 steps/logs。
+
+## Ops signer 边界测试继续加强
+
+在 Ops PR #104 的同一分支追加测试提交：
+- Commit `6d3015dd78602a80183bbd2da78e7674880358c0`
+- 文件：`tests/test_ai_dev_worker.py`
+- 新增 `test_applied_receipt_signer_rejects_invalid_object_ids_and_false_readback`
+- 对 expectedHead、candidateCommit、candidateTree、targetCommit、targetTree 五个字段逐一注入非法 Git OID，要求 signer 返回 `INVALID_PROMOTION_RECEIPT`。
+- 另验证 `readbackVerified=false` 必须被 signer 拒绝。
+- 已重新读取 signer 生产代码，确认其对 APPLIED receipt 独立检查必需字段、OID 格式、safe targetRef、targetCommit=candidateCommit、targetTree=candidateTree 和 readbackVerified=true。
+- 已复核既有测试：unsafe branch ref、缺少 readback、commit mismatch、tree mismatch 均有负向覆盖。
+- PR #104 和 Issue #105 已追加评论，说明新增测试与验收缺口。
+- exact commit 的 push workflow 查询返回空数组；本地 Python compile/unittest/JSON Schema/temp-Git CAS 仍 NOT_RUN。
+
+## 合并门槛
+
+- Admin #377：已合并，post-merge acceptance 未证实。
+- Ops #104：OPEN / Draft / 未合并。
+- Backend #1382：OPEN / Draft / 未合并。
+- Backend #1383：OPEN / Draft / 未合并。
+- Code History #11：OPEN / Draft。
+- 本轮没有把静态测试代码新增当成测试通过，也没有合并任何仍缺少验收证据的 PR。
