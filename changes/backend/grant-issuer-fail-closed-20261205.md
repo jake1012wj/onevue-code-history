@@ -383,3 +383,23 @@ AI Studio 媒体生成与 AI Dev Worker Apply 仍是独立工作线；静态实�
 - 新 Draft PR #1381：https://github.com/jake1012wj/onevue-webflux/pull/1381
 - 新分支与 main 比较结果：ahead 6 / behind 0，六个文件均为预期变更；#1380 已关闭（未合并），作为旧分支归档。
 - PR #1381 exact-head Run #8475 / ID 47495936709 已进入 QUEUED；不得标记 PASS。PostgreSQL migration、rollback、Maven/JUnit、并发、租户隔离和 temporary-Git E2E 仍 NOT_RUN。
+
+
+## V260 重复 SQL 定义清理与候选绑定冻结（2026-12-05 16:25 +0800）
+
+### 本轮发现与修复
+
+- 对 PR #1381 的 V260 做完整文本结构审查时，发现 Apply Intent / Outbox SQL 块被重复写入 8 次；该文件此前的“迁移静态检查”没有覆盖定义重复问题，因此不能认为迁移可执行。
+- 已重建 V260 文件：保留单份 Stage Receipt digest ALTER + Stage update trigger，并仅保留一份 Apply Intent table、insert/update trigger functions 和 Apply Outbox table。文件从约 120 KB 收敛到约 17.7 KB。
+- 修复 Stage candidate tuple 的另一个不可变性缺口：candidate_ref/commit/tree 只能从全 NULL 在 CLAIMED 或 OUTCOME_UNKNOWN -> STAGED 的同一可信转换中一次性写入，且必须同时存在已验证 Receipt Digest；此后 candidate tuple 和 digest 均不可变。
+- 静态迁移测试增加唯一性断言：Apply Intent table、Outbox table、insert trigger function、update trigger function 均必须在 SQL 中只出现一次；增加 candidate binding immutable 断言。
+- 当前 GitHub 源码结构核对结果：Intent table 1、Outbox table 1、insert function 1、update function 1、Stage update function 1；Stage Receipt 正则未发现之前的截断拼接残留。
+
+### PR 与验收
+
+- Backend PR #1381 最新 HEAD：d55468e9c3941012d800f5435ba6af7dde5eb77e；Draft，GitHub 当前显示 mergeable=true。
+- Exact-head Run #8478 / ID 47496349023 为 PENDING，Jobs API 暂时为空；此前 Run #8475 是更早 HEAD，不能替代本次验收。
+- 本轮未执行 PostgreSQL/Flyway、Maven/JUnit 或本地 SQL parser；静态结构检查不是数据库迁移验收。
+- Admin Run #2712 仍 Typecheck/build FAILURE，AI Studio 与 AI Dev E2E SKIPPED；Ops Run #1211 四个 Job 均 FAILURE。Jobs API 未提供 steps/log URLs，artifacts 为空。
+
+本轮阻断继续扩展 Apply Service：先让 V260 在 PostgreSQL 真实执行，并补上合法/非法状态和租户隔离集成测试。
