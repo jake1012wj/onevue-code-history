@@ -508,3 +508,23 @@ Backend Issue #1193 已添加复核评论（ID `7417591730`）。这只是源码
 ### 本轮执行约束
 - 因同一分支连续提交触发 CI concurrency cancellation，本轮停止继续向这两个分支追加小提交，先等待最新稳定 HEAD 的验收结果，避免继续制造被取消的重复 Run。
 - 所有 PR 仍 Draft，未合并；AI Studio 与 AI Dev 仍并行推进，真实 provider 与 Runner 环境缺失的验收继续标 NOT_RUN。
+
+
+## 2026-12-05 10:35 +0800：最新验收复核与测试断言修正
+
+### AI Dev PR #1352
+- 复核 Provider fallback 的生产配置与条件：`LegacyProviderFallbackConfiguration` 导入三个带 `LegacyProviderFallbackCondition` 的 Core 组件；条件要求 datasource URL/user/password 与 Flyway URL/user/password 六项全部非空，才关闭旧回退。AI Dev 应用显式 `@Import` 配置，仍维持 `scanBasePackages=com.onevue.ai.dev`。
+- Run `47454070500`（#8333）对应事件 SHA `dde9eeae96ed63b8bc02cb24feb7179d93b5a0bf`，架构守卫与 Maven module reference 检查均 SUCCESS；Unit tests Job 已开始执行 `Run unit tests`，结果尚未返回。此事件 SHA 早于当前 PR HEAD `e7ab55e6d52d4ff80e074ab8282ecb85da918d44`，因此只能作为旧提交的局部证据，不能标记最新 PR 验收通过。
+- 当前 PR HEAD exact Run `47454333943`（#8335）仍 pending，未取得其 jobs/steps 结果。最新 Provider fallback 测试源码直接导入生产配置，覆盖无配置、仅 datasource、仅 Flyway、六项完整、逐项空白及两个应用 Port 的唯一 Bean。
+
+### AI Studio PR #1351
+- 复核 `rehydratesPinnedOneVueImageIntoComfyUiFilenameWithoutChangingAssetMetadata`：该测试调用 `resolveInputAssets` 两次以证明 retry 稳定性，但原 Mockito verify 仍按一次下载/上传/回读断言，存在测试自身必然次数不匹配的缺陷。
+- 已修正为下载、上传、回读各验证两次，并用 ArgumentCaptor 验证两次上传得到相同 staged filename；新提交 `13cecbb51ad4511bbe91c76ec4a5c2c493f0fc0b`。这项修正避免把正确的两次 retry 行为误判为失败，也真正验证了稳定命名。
+- 最新 HEAD `13cecbb51ad4511bbe91c76ec4a5c2c493f0fc0b` 对应 Run `47454838258`（#8343），当前 pending；此前 HEAD `656fa9f...` 的 Run #8342 queued。最新测试尚未运行，不能标 PASS。
+- Worker 生产实现已核对：`DataBufferUtils.join(..., 20 MiB)` 限制聚合大小，30 秒 timeout；成功聚合后 `DataBufferUtils.release`，比较长度和 SHA-256；limit/timeout 映射为明确失败，发生在替换节点输入名之前。仍需 CI 验证 DataBuffer mock 与 Reactor 行为。
+
+### 验收口径
+- AI Dev 旧提交 architecture guard PASS；旧提交 Unit tests IN_PROGRESS；最新提交待运行。
+- AI Studio 最新提交 CI PENDING；重试次数断言修复后尚无编译/测试证据。
+- 真实 ComfyUI workflow、TEST_EXECUTION Runner 联合验收仍 NOT_RUN；相关生产门禁不变。
+- 两个功能 PR 继续 Draft，不合并未验收代码。
