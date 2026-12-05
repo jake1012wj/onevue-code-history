@@ -749,3 +749,20 @@ Backend Issue #1193 已添加复核评论（ID `7417591730`）。这只是源码
 - 合入后 exact-head Run #8363（ID `47458730766`）当前 PENDING；旧 Run #8358（ID `47457585113`）对应更早 SHA，也仍 PENDING。不得将旧 SHA 的状态当作新 SHA 的验收结论。
 - 合并状态不等于本地验收完成：Maven/JUnit exact-main SHA、真实 ComfyUI upload/readback/prompt/I2I/Inpaint、资产持久化 E2E 仍 NOT_RUN；需要补齐本地或可审计 Runner 的原始命令、退出码、日志与产物。
 - PR #1354 AI Dev 全量 PostgreSQL IT 迁移保持 OPEN / Draft，HEAD `1002d4784429bf916b230a8458fd12b81b7b4300`；提交后尚未观察到 exact-SHA workflow run，Maven/JUnit NOT_RUN。主线已前进到 `1e258a9ab717a1d711f79e49d06a5bfdbc704fe0`，需关注 PR 是否落后/冲突，不得直接合并。
+
+
+## 2026-12-05：AI Dev PostgreSQL IT 迁移编译风险静态复核
+
+### 发现并修复的源码问题
+- 对 PR #1354 的 11 个迁移文件进行逐文件复核时，发现删除旧 `required(...)` 辅助方法时，有 6 个文件残留了方法体尾部的 `return value;` 和右花括号，属于明确的 Java 语法错误风险。
+- 已修复文件：GitConnectionStatusPostgresIT、SessionTaskParentAdmissionPostgresIT、TaskAgentProfileSnapshotDriftPostgresIT、TaskPlanningPauseCancelPostgresIT、TaskTestDesignReviewPostgresIT、AiDevPatchApprovalLifecyclePostgresIT、AiDevProjectWorkspaceBindingLookupPostgresIT、AiDevProjectWorkspaceBindingStorePostgresIT、AiDevPromotionPersistencePostgresIT、AiDevTestExecutionGrantIssuerPostgresIT、AiDevWorkerStageOutboxDispatcherPostgresIT。
+- 其中 WorkerStageOutboxDispatcher 文件先修复一次，再与其他迁移文件一起复核；总计清理 11 个迁移文件中发现的孤立方法尾部。该问题说明此前“源码迁移完成”不能等价于编译通过。
+- 对 11 个迁移文件执行 Java 花括号结构扫描：11/11 平衡；孤立 `return value;` helper 尾部扫描：0；直接 `ConnectionFactories.get` / `ConnectionFactoryOptions.builder` / `URI.create` 连接构造：0。
+- 对 AI Dev 全部 18 个 `*PostgresIT` 做全量盘点：18/18 使用共享 PostgreSQL helper，18/18 无直接连接构造。
+
+### PR #1354 当前状态
+- 最新 HEAD：`2174db88c3837fefe01c2c6190941486165b75eb`。
+- PR 描述已更新静态复核范围和验收边界。
+- 旧 SHA Run #8361（ID `47458705519`）为 CANCELLED；最新 HEAD 尚无可见的 PR workflow run。
+- 本地 Maven/JUnit NOT_RUN，PostgreSQL integration NOT_RUN。静态括号检查不替代 Java 编译、测试或数据库运行。
+- PR 保持 OPEN / Draft，不合并；下一步应获取 exact HEAD 的编译和 PostgreSQL 集成测试结果，再处理实际失败项。
