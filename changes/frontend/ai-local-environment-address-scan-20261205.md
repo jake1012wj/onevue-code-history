@@ -370,3 +370,9 @@ AI 配置页需要新增“本地环境地址”管理：用户先配置地址�
 - PR #1366 body 与 Issue #1361 已同步记录。
 - 最新 HEAD 暂无 workflow run；此前 Run #8414 属于旧 SHA，不能计入当前验收。
 - 本地 Maven/JUnit、PostgreSQL/Flyway、WebFlux authenticated integration、真实 Ollama/ComfyUI：NOT_RUN。
+
+
+### Exact-head CI refresh
+- PR #1366 HEAD `a5fd743bbed95c9c41e345707b6fa24a5f057add` 已触发 backend-ci Run #8416（ID `47473492982`），状态 PENDING；Jobs API 当前为空，尚无 job 级结果，不能标记 PASS。
+- Admin PR #374 HEAD `58591c6cee11f4d2f12fae121f21db44e188d750` 对应 Run #2706（ID `47473053375`）仍 FAILURE；认证 AI Dev / AI Studio E2E SKIPPED，CI 日志 Azure BlobNotFound，尚未执行本地前端验收。
+- AI Studio PR #1351 已 MERGED，但 Issue #982 仍 OPEN；OneVue authenticated I2I/Inpaint E2E 仍 NOT_RUN。
