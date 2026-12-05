@@ -398,3 +398,40 @@ Ops main Worker 的当前 `SUPPORTED_OPERATIONS` 仍仅列出 workspace inspect/
 - Backend verifier merge push Run #8494: PENDING; Jobs API empty; artifacts empty.
 - Admin #377 merge push Run #2719: Typecheck/build FAILURE, both authenticated E2E jobs SKIPPED, no job steps/artifacts.
 - Local Ops Python/schema/temp-Git, Backend Maven/Flyway/PostgreSQL and Admin TS/ESLint/Vite/Playwright all NOT_RUN.
+
+
+# TEST_EXECUTION source-of-truth correction and paired audit (2026-12-05 17:52 +0800)
+
+## Correction: implementation exists, acceptance does not
+
+The earlier statement that TEST_EXECUTION Runner was not implemented was too broad and is superseded by this exact source reconciliation.
+
+- Backend PR #1022 is CLOSED / MERGED at `978ae79230fc09f9e0f116750f03b079020288c1`. It adds deployment-gated dispatch configuration/controller/service, a strict no-shell Backend→Ops process transport, request HMAC signing, registered Runner identity binding, atomic APPROVED→DISPATCHED claim, and V232 privileged dispatch permission. The PR body explicitly says NOT ACCEPTED / NOT ENABLED pending exact-head Maven/JUnit, V231/V232 PostgreSQL, Ops Python, real Linux bubblewrap and paired HMAC/evidence acceptance.
+- Ops main has a separate `ai_dev_test_runner.py`, blob SHA `efc9d9ef10ceb6572a0a88bde5437fab50eb6b55`, and `tests/test_ai_dev_test_runner.py`, blob SHA `89c8a6f414240226fffc667dae7bae956a639776`. This separation is intentional: `test.execute` is not added to the generic workspace `ai_dev_worker.py` operation allowlist.
+- Ops PR #71 is CLOSED / MERGED at `29c412846361c12e26e122e5cc5468dce4c7ef85`; it adds protocol-v2 signed per-test PASS/FAIL/SKIPPED outcomes, rejects missing/duplicate/mismatched test outcomes and rejects an all-skipped suite as overall PASS. Request and grant remain protocol v1; result is protocol v2 with a separate HMAC domain.
+- Ops PR #104 remains OPEN / Draft / unmerged and is a distinct Git Promotion Apply CAS feature. Do not conflate it with TEST_EXECUTION.
+
+## Static source audit (not execution acceptance)
+
+- Ops Runner has one fixed `python-unittest` profile, fixed `/usr/bin/python3`, disposable registered workspace requirement, exact clean HEAD check, separate request/grant/result HMAC domains, one-use SQLite grant consumption, no unsandboxed fallback, bubblewrap `--unshare-net` and `--unshare-pid`, bounded output/runtime and OS resource limits.
+- Per-test outcomes come from a trusted in-sandbox `unittest.TestResult` harness written to a structured result file; project stdout is not parsed as evidence. Output digest covers the full stream while only a bounded prefix is retained. All-skipped and zero-test outcomes cannot PASS.
+- Backend verifier requires protocolVersion 2, exact registered Runner identity and task/project/workspace/HEAD/profile binding, validates signed per-test outcomes and rejects PASS for nonzero exit, zero tests, no PASS case, any FAIL case, or truncated output.
+- Backend dispatch claims the persisted grant before launching the process, validates stored grant digest/provenance and Runner registration, verifies the signed result, then transactionally consumes the DISPATCHED grant and stores immutable evidence. Ambiguous failures remain DISPATCHED with an OUTCOME_UNKNOWN audit event; no automatic replay.
+- These are static code observations only. They do not establish bubblewrap behavior, process isolation, DB transaction semantics under concurrency, or cross-language runtime interoperability.
+
+## Exact acceptance evidence rechecked
+
+- Backend #1022 merge commit push run #6378 (`46146352036`) is CANCELLED; Jobs API returned no jobs and artifacts are empty.
+- Ops paired main commit `c785c3bf9b01ea67909fdf92d42509a371dbcc62` run #299 (`46144071193`) is FAILURE across three jobs; every job has `steps=null`, `logs_url=null`; artifacts=0. No test commands can be inferred to have run.
+- Ops PR #71 exact merge-head push run #924 (`46780046224`) is CANCELLED.
+- Local Python compile/unit, Linux bubblewrap exit-0/exit-nonzero/timeout/resource tests, Backend Maven/JUnit, Flyway V231/V232, PostgreSQL, cross-language HMAC and live paired evidence ingestion remain NOT_RUN.
+
+## Remaining AI Dev execution/evidence work
+
+1. Keep dispatch/trust/Runner gates disabled until exact paired acceptance is produced.
+2. Implement ACCEPTANCE_ANALYSIS as a separate deterministic evidence consumer: bind evidence to exact repository/ref/SHA, consume trusted Runner report and review artifacts, preserve PASS/FAIL/NOT_RUN, and never mutate TaskStatus.
+3. Add a reviewed server-side mapping from TEST_DESIGN acceptance criteria to signed Runner test IDs. A Runner PASS for arbitrary test identifiers must not automatically satisfy a plan criterion.
+4. Define operator-approved recovery for grants stranded in DISPATCHED/OUTCOME_UNKNOWN after process loss; do not auto-replay or issue another grant while ambiguity remains.
+5. Expand beyond the only supported `python-unittest` profile only through separate fixed reviewed profiles and matching sandbox acceptance; no model-provided shell or command.
+
+Issue updates: Backend #975 and #1023, Ops #33 now record the corrected source truth and exact CI/NOT_RUN boundary. No PR was merged and no acceptance was marked PASS in this pass.
