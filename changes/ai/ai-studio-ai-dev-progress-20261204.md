@@ -476,3 +476,10 @@ Backend Issue #1193 已添加复核评论（ID `7417591730`）。这只是源码
 - 根因定位：`AiDevApplication` 明确将组件扫描限定为 `com.onevue.ai.dev`，所以 Core 的兼容 Provider 组件不会自动扫描；`AiDevProviderConfiguration` 为补 Bean 手工 `new TenantProviderConfigurationStore(DatabaseClient)` 和 `new TenantProviderRegistry(DatabaseClient)`，违反架构守卫中业务域不得直接构造 Core 数据库实现的规则。不能通过把该文件登记为历史债务或放宽守卫掩盖。
 - 新建 Draft PR #1352：https://github.com/jake1012wj/onevue-webflux/pull/1352。移除 AI Dev 直接构造配置，在 AI Core 新增 `LegacyProviderFallbackConfiguration` 集中导入 Store/Registry/Management Adapter；AI Dev 应用显式 Import Core 配置，仍保持窄范围组件扫描，不引入 AI Studio。兼容 Bean 仍受已有 `LegacyProviderFallbackCondition` 各自控制。
 - PR #1352 仍需 CI 验证 architecture guard、AI Dev Spring Bean wiring 与 Maven/JUnit；尚未标记 PASS。PR #1350 继续 Draft，待 #1352 修复合并或将等效修复整合到其验收基线后重新运行。PostgreSQL Job 的 SUCCESS 不能替代 Unit Job 的失败门禁。
+
+
+## 2026-12-05 09:48 +0800：本轮 PR 验收队列复核
+
+- AI Studio PR #1351 exact HEAD `2973b38c10b5d2f648ba06699911a210658aa220` 已触发 backend-ci Run `47453866789`（Run #8332），当前 QUEUED；目前没有编译、单测或真实 provider 结果。PR 继续 Draft。
+- AI Dev 架构修复 PR #1352 exact HEAD `dde9eeae96ed63b8bc02cb24feb7179d93b5a0bf` 暂未返回 workflow run；架构守卫和 Bean wiring 均待验收。PR 继续 Draft。
+- AI Dev PR #1350 Run `47453189537` PostgreSQL Job SUCCESS，但 Unit tests Job 因架构守卫失败而未运行 Maven/JUnit。已在 PR #1350 留言说明根因和 PR #1352 修复路径；DispatchServiceTest 仍 NOT_RUN。
