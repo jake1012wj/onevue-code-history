@@ -889,3 +889,27 @@ Backend Issue #1193 已添加复核评论（ID `7417591730`）。这只是源码
 - 与 main 比较：ahead 8 / behind 0；仍仅 7 个变更文件。
 - 上一 HEAD `e4cc52d...` 对应 Run #8378（ID `47461577994`）QUEUED，不适用于当前 HEAD；当前 exact HEAD 尚未观察到 workflow run。
 - PR #1356 保持 Draft / mergeable；本地 Maven/JUnit 与 PostgreSQL integration NOT_RUN。
+
+
+
+## 2026-12-05：PostgreSQL JDBC URL 查询凭据防护补强与 PR 基线收敛
+
+### 发现与修复
+- 对共享 `PostgresIntegrationTestEnvironment.parseJdbcUrl` 做二次安全审查：此前拒绝 URL authority 中的 user-info（如 `user:password@`），但允许 query 参数形式的 `?user=...` / `?password=...`，与“数据库凭据必须通过独立参数传入”的约定不一致。
+- 新增私有方法 `hasCredentialQueryParameter(URI)`，检查 URI 解码后的 query 参数名，大小写不敏感地拒绝 `user`、`password`；编码参数名 `%75ser` 也会被识别。
+- 保留合法连接参数（如 `sslmode`、`application_name`）。
+- 单测新增普通 user/password、编码 user 参数拒绝，以及合法 query 参数仍可解析的覆盖。
+- 不记录或输出 URL 查询值、用户名或密码。
+
+### PR #1356 收敛与替代
+- 复核当前 main 后，发现原 PR #1356 分支已落后 main 15 个提交；原 7 个变更文件中有 5 个文件内容与当前 main 完全一致，实际只剩共享 helper 和单测的 query 凭据防护增量尚未进入 main。
+- 为避免重复提交和过期分支，基于当前 main 新建 `test/postgres-url-query-credentials-guard`，仅提交 2 个文件。
+- Backend PR #1357：`https://github.com/jake1012wj/onevue-webflux/pull/1357`，Draft，HEAD `a16dfc690d92b2485892aa3cd0348e9c88817168`，与 main ahead 2 / behind 0，变更文件仅 helper 与单测。
+- exact-HEAD Run #8381（ID `47462167349`）QUEUED，Jobs 尚未启动；本地 Maven/JUnit NOT_RUN。
+- 原 Backend PR #1356 已 CLOSED / 未合并，明确由 #1357 替代；旧 Run #8379 不适用于 #1357。
+
+### 其他验收状态
+- Backend PR #1354 已合并，merge commit `f2f540b9a137e9c47975052d4046d843be72e0ee`；合并后 exact HEAD Run #8377（ID `47461185683`）仍 PENDING，Jobs 为空。
+- AI Dev 的 18 个 PostgreSQL IT 共享入口迁移已进入 main；但不能以合并代替 CI、Maven/JUnit 或真实 PostgreSQL 验收。
+- AI Studio 的真实 ComfyUI upload/readback/prompt/I2I/Inpaint 持久化 E2E 仍 NOT_RUN。
+- 详细状态继续按源码提交、静态复核、CI、Maven/JUnit、真实服务 E2E 分层记录。
