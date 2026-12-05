@@ -992,3 +992,25 @@ Backend Issue #1193 已添加复核评论（ID `7417591730`）。这只是源码
 ### 旧 HEAD 的验收边界
 - Run #8385 的 Alert adapter security smoke 曾成功，但它对应旧 HEAD `a92a178a8e1b91c6833e386faa4fcd0683512da0`，不能替代最新 HEAD #8386 的 CI。
 - Run #8385 的 PostgreSQL integration tests 与 Unit tests 仍排队时，新提交已触发 #8386；旧 Job 状态不用于当前提交验收。
+
+
+
+## 2026-12-05：AI Dev 前端表格主线静态复核与合并后验收纠正
+
+### 主线状态
+- Frontend PR #372 已合并，merge commit `7131f6e3b8c0ce6469554c1bd71b5aff7c018b58`。
+- 当前 main 的 `AiDevWorkbenchPage.tsx` SHA `6d608f4fdc810c9147a99e3ea2982ce18ea9f4dd` 静态复核：16 个 Table；缺少 pagination 0；`pagination=false` 0；缺少 scroll 0；12 个使用共享滚动配置、4 个使用显式独立配置；4 个页面 section 纵向滚动容器。
+- 静态检查按每个 `<Table` 标签到下一个 `<Table` 标签的源码范围检查多行 JSX 属性，避免简单单行正则误判。
+- 以上仅是源码静态检查，不代表 TypeScript、ESLint、Vite 或浏览器验收通过。
+
+### 合并后 CI 问题
+- 合并提交 push Run #2699（ID `47378253438`）FAILURE。
+- Typecheck and build Job（ID `145199034064`）失败但 GitHub Job steps 返回空数组；日志下载返回 BlobNotFound，缺少可诊断的源码执行日志。
+- AI Studio/video E2E、AI Dev isolation E2E 均 SKIPPED。
+- 本地 TypeScript、ESLint、Build、认证 Playwright NOT_RUN。
+- 已在 onevue-admin main 的 `doc/acceptance/AI_DEV_WORKBENCH_TABLE_SCROLL_20261204.md` 追加主线静态复核与合并后验收记录；PR 合并不能代替验收。
+
+### Backend PostgreSQL URL 凭据防护
+- Backend PR #1358 最新 HEAD `ae2d534927ca5fdd34a8218a03dae852f046e965`，ahead 3 / behind 0，Draft。
+- 删除 main 原有重复 `assertThatCode` 静态导入，并增加编码 password 参数名、非法百分号编码的拒绝测试。
+- exact-HEAD Run #8386（ID `47463201764`）PENDING，Jobs 暂无返回；本地 Maven/JUnit 和真实 PostgreSQL IT NOT_RUN。
