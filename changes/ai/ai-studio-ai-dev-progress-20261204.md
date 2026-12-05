@@ -1023,3 +1023,24 @@ Backend Issue #1193 已添加复核评论（ID `7417591730`）。这只是源码
 - 重试日志下载仍返回 BlobNotFound，无法获得源码执行日志。当前继续归类为 Job/Runner 初始化或调度阶段无可观测失败，不能推断 TypeScript/ESLint/Vite 源码根因。
 - 已追加至 onevue-admin main 的 `doc/acceptance/AI_DEV_WORKBENCH_TABLE_SCROLL_20261204.md`。
 - Backend #1358 exact HEAD Run #8386 仍 PENDING，Jobs 暂无返回；Maven/JUnit 与 PostgreSQL IT NOT_RUN。
+
+
+
+## 2026-12-05：PostgreSQL URL 防护 PR 重叠收敛为测试单文件增量
+
+### 最新 main 事实
+- Backend main HEAD 已推进到 `ae713017490605e0e550a53e08bbcff56682d439`，提交标题为 `test(database): reject credentials in PostgreSQL URL query (#1357)`。
+- 当前 main 的共享 helper 已包含 query 参数 user/password 检测（raw query 拆分、仅解码参数名）；对应测试也已包含普通 user/password、大写 PASSWORD、编码 user 参数、合法连接参数和编码参数值不误判。
+- PR #1357 元数据当前为 CLOSED / merged=false，但提交 `ae713017...` 已在 main。记录以实际 main 源码和 SHA 为准，不把 PR 状态推断为合并状态。
+
+### PR #1358 关闭
+- 由于 #1358 的 helper 与 main 内容完全重复，且分支比较 main ahead 0? 最新 compare 显示 ahead 3 / behind 6、GitHub mergeable_state=dirty，关闭 #1358（未合并）。
+- 关闭说明已记录：不再重复提交生产 helper，只保留尚未进入 main 的单测增量。
+- Run #8386（ID `47463201764`）对应旧 HEAD `ae2d534927ca5fdd34a8218a03dae852f046e965`，不用于后续 PR 验收。
+
+### 新 PR #1359
+- 从最新 main HEAD `ae713017490605e0e550a53e08bbcff56682d439` 创建分支 `test/postgres-url-query-credential-edge-cases-main-20261205`。
+- Backend PR #1359：`https://github.com/jake1012wj/onevue-webflux/pull/1359`，HEAD `7577ca2ced30484d1e463be02b8359b2c2c774c2`，ahead 1 / behind 0，mergeable=true，Draft。
+- 仅修改 `PostgresIntegrationTestEnvironmentTest.java` 一个文件；删除重复 `assertThatCode` 静态导入，增加编码 password 参数名 `%70assword`、无等号 `?user` 和非法百分号编码 `%ZZ` 三项拒绝测试。
+- exact-HEAD Run #8388（ID `47463909469`）QUEUED，三个 Job 均 QUEUED：Unit tests `145495838952`、Alert adapter security smoke `145495839172`、PostgreSQL integration tests `145495839205`。
+- 本地 Maven/JUnit 与真实 PostgreSQL IT NOT_RUN；保持 Draft，不合并。
