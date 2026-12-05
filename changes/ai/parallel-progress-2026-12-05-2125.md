@@ -194,3 +194,9 @@
 - Ops PR #107 exact HEAD `549089ea22dd04774a8f148118d2b8c0b695b0b9`, 25 commits ahead / 0 behind, OPEN/Draft. Exact-head Run #1237 failed before steps; all four jobs have `steps=null` and no logs. Python compile/unit, schema and Bash local acceptance NOT_RUN.
 - Backend PR #1405 was closed without merge. The Java regression update was retained on its branch at `0bfaa14a10982d51034da84451a3765332d3b158`; opened replacement Draft PR #1406 from that branch. PR #1406 is 5 commits ahead / 0 behind, 2 files changed, mergeable. No workflow run yet at the time of recording. Maven/JUnit and PostgreSQL/Flyway local acceptance NOT_RUN.
 - AI Dev TEST_EXECUTION remains disabled. Neither PR is merged; no acceptance pass is claimed.
+## AI Studio creation-version page status correction (2026-12-05)
+
+- Re-inspected Admin `AiStudioVersionsPage.tsx` on `main`: the page is implemented, not a missing placeholder. It uses server-side version-marker pagination (`page`, `pageSize`, `kind`), a bounded scrollable table, favorite/final markers, execution lineage inspection, model-dependency comparison, and integrity-checked workflow restore using canonical snapshot SHA-256 validation.
+- Existing E2E coverage includes `ai-studio-version-list-load-race.spec.ts`, which verifies page-size propagation and prevents stale ALL responses overwriting newer FAVORITES results. Also found dedicated version restore and lineage inspector specs.
+- Therefore no duplicate version-management page or redundant API should be added. Keep Admin PR #380 scoped to the separate model-center menu deduplication change.
+
