@@ -167,3 +167,10 @@ Latest exact-head Ops run `47489087498` for `0576b828203f254309145063c3ac1b8bd2d
 Ops PR #104 latest head `f30c56c35bf756490776057e1a9f86c79fa8b232` adds `schemas/ai-dev-worker-promotion-apply-response-v2.schema.json`. The schema constrains v2 receipt identity, outcomes, Git object IDs, target refs, and responseAuth. APPLIED requires expected/candidate/target OIDs plus `readbackVerified=true`; CONFLICT and UNKNOWN have distinct required evidence. CI now validates the schema JSON and a Python unit test checks the outcome/readback contract.
 
 Exact-head run `47489434694` completed FAILURE in all four existing jobs (Bash deployment regression, Python unit tests, Python compilation, JSON Schema). All four job log downloads returned BlobNotFound 404. Local Python compile/unit/schema acceptance remains NOT_RUN. No apply handler dispatch, CAS invocation, or independent readback is claimed; PR #104 remains Draft.
+
+
+## APPLIED receipt derived from CAS readback — 2026-12-05
+
+Ops PR #104 latest head `4eeef27f210383107e097b57b507bce11de3f76a` adds `promotion_apply_receipt_from_cas`. The helper accepts only the existing CAS primitive's `REF_PROMOTED_READBACK_VERIFIED` result, verifies observed target commit/tree exactly match candidate commit/tree, validates full Git OIDs and a safe branch ref, and derives signed receipt targetCommit/targetTree from the observed readback. The APPLIED signer now rejects unsafe branch refs rather than accepting any `refs/*` string. Added tests for successful derivation, mismatched observed commit/tree, non-verified CAS state, and unsafe refs.
+
+Exact-head CI run `47489661963` was QUEUED at refresh; no pass claimed. Local Python compile/unit/temp-Git acceptance remains NOT_RUN. This is a receipt-construction guard only: no authenticated apply handler or protocol CAS dispatch is implemented. PR #104 remains Draft.
