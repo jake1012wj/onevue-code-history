@@ -766,3 +766,26 @@ Backend Issue #1193 已添加复核评论（ID `7417591730`）。这只是源码
 - 旧 SHA Run #8361（ID `47458705519`）为 CANCELLED；最新 HEAD 尚无可见的 PR workflow run。
 - 本地 Maven/JUnit NOT_RUN，PostgreSQL integration NOT_RUN。静态括号检查不替代 Java 编译、测试或数据库运行。
 - PR 保持 OPEN / Draft，不合并；下一步应获取 exact HEAD 的编译和 PostgreSQL 集成测试结果，再处理实际失败项。
+
+
+## 2026-12-05：数据库测试环境第三阶段跨模块统一
+
+### AI Dev PR #1354 源码问题修复
+- 逐个检查迁移后的 11 个 PostgreSQL IT，发现旧 `required(...)` helper 删除时残留孤立 `return value;` 和右花括号。
+- 已修复 11 个迁移文件中的残留方法尾部，避免编译语法错误；随后对 11 个文件执行括号结构平衡检查、孤立尾部扫描及直接 R2DBC 工厂构造扫描。
+- 全部 18 个 AI Dev PostgreSQL IT：18/18 引用共享 helper；18/18 不再直接调用 `ConnectionFactories.get`、`ConnectionFactoryOptions.builder` 或 `URI.create`。
+- 最新 PR #1354 HEAD：`2174db88c3837fefe01c2c6190941486165b75eb`；Run #8369（`47459357804`）PENDING，jobs 尚未出现；本地 Maven/JUnit 与 PostgreSQL integration NOT_RUN。PR 保持 Draft。
+
+### Backend PR #1355
+- 新分支：`test/postgres-it-shared-environment-phase3`；PR #1355 Draft。
+- 最新 HEAD：`5322a712da49641b11f1392f186ed72b65b9e83f`。
+- common-database 的 `IntegrationTestEnvironment` 将 PostgreSQL URL 解析、专用库校验、required 环境变量及 R2DBC 工厂构造委托给共享 `PostgresIntegrationTestEnvironment`；Redis 和文件存储验证保留在模块包装器中。
+- AI Config 的 ProviderMigrationPostgresIT 对 MASTER/SLAVE 两个数据库分别做专用测试库校验，R2DBC source/target 工厂统一经 shared helper 构造；双库、JDBC、Flyway、独立 schema 与清理行为保持不变。
+- System 的 OllamaModelLifecyclePostgresIT 使用 shared required 与 URL 数据库名校验，保留 admin 权限、独立 schema 和并发 advisory lock 测试。
+- PR #1355 变更 5 个文件；静态括号结构检查通过，未执行本地 Maven/JUnit。
+- Run #8370（ID `47459835944`）当前 QUEUED，PostgreSQL integration、Alert adapter security smoke、Unit tests 均 QUEUED；不得视为 PASS。PR 保持 Draft。
+
+### 全仓盘点
+- 主线当前 22 个 `*PostgresIT`；AI Dev 的 18 个已由 PR #1354 全量迁移（待运行验收），本 PR #1355 继续统一 common-database、AI Config、System 的 3 个测试环境入口。
+- common-database 的 RoutingConnectionFactoryDualPostgresIT 使用自定义双连接路由 Fixture，未机械迁移；保留其专用路由行为，后续单独审查。
+- 本轮仍未运行本地 Maven/JUnit，也未连接实际 PostgreSQL 环境。所有 PASS 仅指源码静态结构检查，不代表编译、数据库行为或真实 E2E 通过。
