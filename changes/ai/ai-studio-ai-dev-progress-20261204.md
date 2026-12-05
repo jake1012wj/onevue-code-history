@@ -820,3 +820,22 @@ Backend Issue #1193 已添加复核评论（ID `7417591730`）。这只是源码
 - 该检查能阻止相同连接身份，但不能识别 DNS 别名、代理或不同 hostname 背后的同一物理数据库实例；不扩大其保证范围。
 - 变更提交：`dedd6c3a9b77aaaf09ba74ff8db7283abfbc8a90`，位于 Backend PR #1355。
 - exact HEAD CI 尚未返回；本地编译、JUnit、双 PostgreSQL 实际迁移均 NOT_RUN。
+
+
+
+## 2026-12-05：双 PostgreSQL 数据库连接身份校验下沉到共享测试组件
+
+### Backend PR #1355
+- 将 ProviderMigrationPostgresIT 中内联的 source/target URL 比较下沉到 `onevue-test-support` 的 `PostgresIntegrationTestEnvironment.requireDistinctDatabaseUrls`。
+- 共享方法统一解析两个 JDBC URL，并按 host（忽略大小写）、port、database path 比较连接身份；相同则在创建 source schema 前 fail closed。
+- Provider IT 不再自行导入/解析 URI，也不再维护专属 assertFalse 判断；调用共享方法，后续双库迁移 IT 可以复用。
+- 新增 helper 单测：相同 host/database/port 拒绝；host 大小写不同但身份相同仍拒绝；仅 query 参数不同仍拒绝；database、host 或 port 不同则不抛异常。
+- 连接身份检查不推断 DNS alias、代理或负载均衡后的物理 PostgreSQL 实例是否相同，文档与 PR 描述明确保留该边界。
+- Backend PR #1355 最新 HEAD：`ebb30cd5350c0e0ac5217f6bf0159eaee51363f9`，OPEN / Draft。此前 Run #8372 对应旧 SHA `dedd6c3a9b77aaaf09ba74ff8db7283abfbc8a90`，不能用于新 HEAD 验收；新 SHA workflow 状态待刷新。
+- 本地 Maven/JUnit、PostgreSQL 双库迁移 IT、Ollama lifecycle IT 均 NOT_RUN；本次只完成源码提交与 diff 静态复核，不能记为测试 PASS。
+
+### 本轮静态复核范围
+- 共享 helper 已包含 distinct URL 方法；单测已使用 AssertJ `assertThatCode(...).doesNotThrowAnyException()` 验证正常分支，避免对 void 方法做错误的返回值断言。
+- ProviderMigrationPostgresIT 删除 `java.net.URI` 与内联比较，改为共享 helper 调用。
+- PR #1355 描述已同步最新 HEAD、测试覆盖范围和连接身份保证边界。
+- PR 保持 Draft，不合并，等待 exact-HEAD Unit 与 PostgreSQL integration 结果。
