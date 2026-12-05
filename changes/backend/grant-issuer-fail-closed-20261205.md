@@ -176,3 +176,10 @@ Ops PR #104 latest head `4eeef27f210383107e097b57b507bce11de3f76a` adds `promoti
 Exact-head CI run `47489661963` was QUEUED at refresh; no pass claimed. Local Python compile/unit/temp-Git acceptance remains NOT_RUN. This is a receipt-construction guard only: no authenticated apply handler or protocol CAS dispatch is implemented. PR #104 remains Draft.
 
 Exact-head follow-up: Ops run `47489661963` for `4eeef27f210383107e097b57b507bce11de3f76a` completed FAILURE in all four jobs (Bash deployment, Python compile, JSON Schema, Python unit). All job-log downloads returned BlobNotFound 404; cause and new-test execution are unknown. No CI pass claimed; local Python/temp-Git acceptance NOT_RUN. PR #104 remains Draft.
+
+
+## Worker v2 protocol-dispatched promotion apply handler — 2026-12-05
+
+Ops PR #104 exact head `1f501f33486085c5194c5a124dfb9bd3acc31159` adds a distinct HMAC request domain `ONEVUE_AI_DEV_WORKER_PROMOTION_APPLY_REQUEST_V2\n`, strict apply request validation, and dispatch for `workspace.promoteCandidateCas` without changing the isolated staging handler. The handler reserves `(promotionId, attemptId, request digest)` in the durable SQLite journal before side effects, invokes the existing `workspace_promote_candidate_cas` only for a new reservation, persists signed terminal receipts, returns exact terminal replays, and converts a pre-existing IN_PROGRESS attempt to UNKNOWN rather than automatically repeating CAS. Added apply request schema/CI JSON syntax validation and tests for successful CAS dispatch, terminal replay, IN_PROGRESS fail-closed behavior, and invalid signature rejection before journal/CAS.
+
+Exact-head run `47489982385` completed FAILURE in all four CI jobs (JSON Schema, Python unit tests, Bash deployment regression, Python compilation). All job log downloads returned BlobNotFound 404; root cause and test execution remain unknown. Local Python compile/unit/temp-Git acceptance remains NOT_RUN. Backend must sign this request only after durable authorized intent and independently verify target HEAD/tree before APPLIED; those Backend steps remain outstanding. Ops PR #104 remains Draft.
