@@ -539,3 +539,12 @@ AI 配置页需要新增“本地环境地址”管理：用户先配置地址�
 - 因此本轮明确不迁移该测试、不复制该清理方式。安全方向是将该测试放在一次性隔离的 PostgreSQL database/schema 生命周期中，整个隔离环境销毁来清除 append-only 事件；不能通过业务 DELETE 或全局 disable trigger 清理生产语义数据。
 - 另检查 `AiDevTestExecutionGrantIssuerPostgresIT`，其注释已说明 disposable DB + unique tenant，且会 disable/enable patch apply attempt 状态 guard；该类也不适合直接迁移为普通 DELETE callback，需先统一设计隔离 DB 生命周期。
 - PR #1371 最新 HEAD `9846b5f9baa3143eefc0a5da24203bac8de10a2a` 的 Run #8450（ID `47485015009`）仍 PENDING，Jobs API 当前空；Maven/JUnit、PostgreSQL IT NOT_RUN。
+
+
+## AI Studio 本地环境扫描并发版本保护（2026-12-05 17:25 +0800）
+
+- 新建 Admin PR #376：fix(ai-studio): discard stale local environment scan results。
+- 修复 AiLocalEnvironmentPanel 扫描竞态：扫描期间若保存或刷新得到更新的 target version/baseUrl，旧扫描响应不得用闭包捕获的旧 target 覆盖当前状态；保留最新 target，并将状态标记为 STALE，要求重新扫描。
+- 新增 Playwright E2E：先保存 version 1，挂起其扫描响应，再保存 version 2，最后释放 version 1 的扫描响应；断言页面仍保留 version 2 地址，并提示需重新扫描。
+- PR #376 基于 Admin main `7e62cf5993e0361e3d7430a08d7b5ba69b454349` 创建，HEAD `748ad7a96f2e06bdaf777e66b0c65b95121f0a53`，Draft/open，未合并。
+- TypeScript、ESLint、Vite、Playwright 本地验收 NOT_RUN；等待 exact-head CI。既有 Admin main 构建失败无 steps/logs/artifacts，不可视为此改动通过或失败。
