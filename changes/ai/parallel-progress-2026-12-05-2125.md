@@ -109,3 +109,5 @@
 - Confirmed main contains V279 migration and AI migration baseline 181.
 - At merge time, exact-head Run #8561 still had three jobs queued with `runner_id=0`, empty runner_name and no steps; local Maven/JUnit/Flyway/PostgreSQL acceptance was NOT_RUN. Therefore classify this as code merged but acceptance incomplete, not verified/pass.
 - Required post-merge acceptance: full Flyway replay on clean and upgrade DBs, PostgreSQL positive/negative target_ref constraint cases, Java unit tests including supplementary code-point boundaries and malformed surrogates. Keep TEST_EXECUTION disabled until these checks pass.
+
+- Post-merge main push workflow Run #8563 (`47523259313`) has been created with status PENDING; no jobs or artifacts are materialized yet. This is not acceptance evidence.
