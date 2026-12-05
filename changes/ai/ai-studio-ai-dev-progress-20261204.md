@@ -1101,3 +1101,25 @@ Backend Issue #1193 已添加复核评论（ID `7417591730`）。这只是源码
 - 继续检查 shared PostgreSQL test-support 的公共生命周期能力：隔离 schema/database 的创建与回收、失败清理、双库身份边界、连接池关闭与并发执行安全；优先复用现有实现，避免重复造轮子。
 - AI Dev 继续补齐 Runner/Worker 的授权执行与可信结果证据闭环；AI Studio 单独推进 ComfyUI 上传回读、生成和资产持久化真实 E2E，二者不互相阻塞。
 - 所有未实际运行的检查继续明确标注 NOT_RUN，不以静态源码或 PR 关闭/合并替代验收。
+
+
+## 2026-12-05：AI Dev TEST_EXECUTION Dispatch 服务层安全边界补强
+
+### 主线现状复核
+- Backend main 当前 SHA：`7cdcb50d027f568379731d9ccde8bdc4fe09b682`（本轮 main...main compare 返回）。该 SHA 的 push Run #8389（`47464078997`）仍 PENDING，Jobs API 暂无结果。
+- 已核对主线 `AiDevTestExecutionDispatchService`：持久化 Grant claim 后在 boundedElastic 执行 Runner；校验 Runner tenant/project/workspace/profile、Grant payload SHA-256 和 payload 字段绑定；签名请求、Runner 结果验签与 request/grant/runner 关联校验；结果消费/持久化失败或外部结果不确定时记录 UNKNOWN。
+- PR #1350 已合并，新增的 `AiDevTestExecutionDispatchServiceTest` 当前在 main，覆盖缺失 tenant、空 Grant ID、Runner tenant 不匹配、Grant digest 不匹配四类启动前拒绝。#1350 对应 Run #8331 的 Unit Job 因架构守卫失败，Maven/JUnit 后续 SKIPPED；不能把该 Run 当作新增测试通过。
+- PR #1352 已 CLOSED / merged=false，但其等效 Core fallback wiring 已可在当前 main 源码中核实：`LegacyProviderFallbackConfiguration` 位于 AI Core，`AiDevApplication` 显式 Import；PR #1352 对应 Run #8335（`47454333943`）最终三个 Job 均 SUCCESS（Unit、Alert smoke、PostgreSQL integration）。PR 关闭状态不推断为合并，主线源码以当前文件为准。
+
+### 新增服务层测试增量
+- 新建 Backend Draft PR #1360： https://github.com/jake1012wj/onevue-webflux/pull/1360 。
+- 分支 `test/ai-dev-dispatch-service-payload-failure-guards`，最新 HEAD `6e227f0e8e25276b3dbd3f1898657837d1eafd82`，基于 main `7cdcb50d027f568379731d9ccde8bdc4fe09b682`，ahead 1 / behind 0。
+- 仅改 `onevue-ai-dev/src/test/java/com/onevue/ai/dev/worker/AiDevTestExecutionDispatchServiceTest.java`，当前 76 additions / 1 deletion。
+- 新增：① Grant JSON 与持久化字段绑定不一致但 payload digest 正确时，必须在解析 Secret/启动 Runner/consume 前拒绝并记录 UNKNOWN；② request signing Secret 解析失败时记录 UNKNOWN，且不消费 Grant。
+- exact-HEAD `6e227f0...` 尚未观察到 workflow run；前一 HEAD `7e66131...` 的 Run #8390 不适用于最新提交。PR 保持 Draft / 不合并。
+- 本地 Maven/JUnit NOT_RUN；真实 Linux Runner 联合验收 NOT_RUN；TEST_EXECUTION 生产 feature gate 继续关闭。
+
+### 下一步
+- 先取得 #1360 exact HEAD 的 Unit Job 结果；如果编译/断言失败，按实际日志修复，不从静态推断 PASS。
+- 继续补齐 Dispatch 成功签名结果 → consume/persist 的组合路径，以及非零退出、超时、无效 HMAC/关联字段、持久化失败转 UNKNOWN 的组合覆盖；必要时用真实临时 Linux Runner fixture 做独立 acceptance lane。
+- AI Studio 与 AI Dev 独立并行：AI Studio authenticated staging→I2I/Inpaint graph persistence/readback 仍是单独真实验收，不等待 Runner 测试。
