@@ -925,3 +925,20 @@ GitHub 当前显示 Backend PR #1393、#1394、#1395 均已 merged：
 - 本次仅补充真实数据库边界验收，不启用 Git Provider，不执行远端 API 请求，不生成模拟分支/Commit/PR 数据。
 - Local PostgreSQL IT: NOT_RUN；exact-head hosted workflow 尚未返回；PR 保持 Draft / 不合并。
 - Admin Issue #287 已同步该增量。AI Dev Delivery 的 Provider 授权引用与只读适配器仍是后续功能切片，不能把本 PR 描述为已经实现真实 Provider 读取。
+
+
+### AI Studio 版本管理窄屏与滚动验收补强 — Admin PR #379
+
+- PR: https://github.com/jake1012wj/onevue-admin/pull/379
+- Branch: `test/ai-studio-version-page-scroll-20261205`
+- HEAD: `2a39396ebc8f34aec8a142e3a4c179fc480ed6e5`
+- 新增认证 Playwright 场景：在 1024×640 窄屏加载 45 条版本历史，断言页面容器纵向滚动、表格内部横向滚动、文档不产生横向溢出，并从第二页请求服务端分页数据。
+- 静态审查 PR patch；Playwright 本地 NOT_RUN。
+- exact-head Run #2720 / `47519884067`：Typecheck/build FAILURE，但 Job steps=null、logs_url=null；AI Dev authenticated E2E 与 AI Studio/video authenticated E2E 均 SKIPPED；Artifacts=0。没有可用证据将 Typecheck/build failure 归因到本次改动。
+- Admin Issue #378 已追加该次失败/缺日志状态。PR #379 保持 Draft，不合并。
+
+### 本轮 Backend #1398 与验收复核
+
+- Backend #1398 HEAD `f87cf2ce59b47961eff83c10f6220274efe79eb5` 的 Run #8553 / `47519530154` 仍 pending，Jobs API=[]，Artifacts=0；Local PostgreSQL IT NOT_RUN。
+- Backend #1396 Run #8551 pending、Jobs=[]；#1397 Run #8540 queued，三个 Job 仍无 steps/logs；Ops #107 Run #1220 四个 Job failure 但无 steps/logs/artifacts。
+- Admin Issue #287 已同步 #1398 租户隔离验收切片；Provider 授权与真实只读适配器尚未实现。
