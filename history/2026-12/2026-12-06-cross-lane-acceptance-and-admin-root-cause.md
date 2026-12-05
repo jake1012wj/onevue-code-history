@@ -78,3 +78,11 @@ No PR was merged. No local suite was represented as passed without execution. Ad
 - Admin Run #2751 / `47540947543` (latest head before evidence refresh `e8d3e136a962fb01eda42a6af5cd8719835a4143`): build FAILURE; both authenticated E2E jobs SKIPPED; every job has null steps/logs. Updated Admin acceptance doc commit: `2ba80d0e9f74f3bdbca33b55e7afcacd8de6b0b1`.
 - Ops Run #1271 / `47540952720` (latest head before evidence refresh `2d289947f1cd60ff9b7cbccdcf9d6d1a7053f5e6`): four jobs FAILURE; every job has null steps/logs. Updated Ops acceptance doc commit: `467ff197c3b1173b9af7243f5747f0ec15b1b3f5`.
 - These are CI_SUPPLEMENTAL non-diagnostic records; neither indicates source failure or PASS. Local suites remain NOT_RUN.
+
+
+### CI diagnostics escalation — 2026-12-06
+
+- Admin Run #2751 job `145738845325` has no steps/log URL; no artifacts were published; direct job-log retrieval returned GitHub `404 BlobNotFound`. Updated acceptance evidence: `94d6ce3aaf6a8f2dbb6644aff06a2bacd8641862`.
+- Ops Run #1271 jobs `145738861585`, `145738861739`, `145738861805`, `145738861839` have no steps/log URLs; no artifacts were published; direct log retrieval returned `404 BlobNotFound`. Updated acceptance evidence: `074d0a32f55e8cd2722391cbe792151ab2b94954`.
+- Backend Run #8643 was cancelled with zero jobs; no artifacts were published. Updated acceptance evidence: `06fab760ed5e0087ee9da1f9d89b32e200c5aae1`.
+- Escalation outcome: these GitHub Actions records cannot diagnose the source failures. Do not spend another cycle interpreting their FAILURE labels. Obtain local DSH raw command logs or run the documented local acceptance suites on exact PR heads. Until then all relevant local suites remain NOT_RUN, no PASS is claimed, product PRs stay Draft, TEST_EXECUTION/Vault stay disabled.
