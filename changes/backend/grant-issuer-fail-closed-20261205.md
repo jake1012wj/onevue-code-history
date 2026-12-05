@@ -195,3 +195,32 @@ Exact-head Ops CI update for `143e7bcb79cee779279ca7245beff2e34bd20772`: run `47
 Ops PR #104 now requires `candidateCommit` and `candidateTree` in the signed `ONEVUE_AI_DEV_WORKER_PROMOTION_APPLY_REQUEST_V2` envelope and strict request schema. The handler forwards those persisted authorization values to the existing Git CAS primitive, which compares the candidate ref's actual commit/tree before `update-ref`; mismatches fail closed without moving the target ref. Added temporary-Git regression coverage for candidate commit replacement and tree mismatch. Exact Ops HEAD `12be133641f87cde7aabee7daa5f1bb973760584`; run `47490445526` completed FAILURE in all four jobs and all logs returned BlobNotFound 404. Local Python compile/unit/temp-Git acceptance NOT_RUN. Backend must source candidate object IDs from the persisted AUTHORIZED promotion row; Backend apply request signing and independent post-apply target readback are still outstanding.
 
 Acceptance detail for Ops exact HEAD `12be133641f87cde7aabee7daa5f1bb973760584`: run `47490445526` completed FAILURE in JSON Schema, Python compile, Python unit and Bash deployment jobs. Every log download returned BlobNotFound 404; no failing command/test can be attributed. Local compile/unit/temp-Git NOT_RUN; no merge.
+
+
+## 跨仓库状态纠正与最新进展（2026-12-05 15:10 +0800）
+
+### AI Studio / AI 配置本地环境地址
+
+- Admin PR #374 已由 GitHub 显示为 MERGED，merge commit：`7e62cf5993e0361e3d7430a08d7b5ba69b454349`。本轮回读确认当前 main 已包含 `AiLocalEnvironmentPanel`（文件 blob SHA `85332913b0825fec3db31944714307fbac54cb38`）、API 类型/调用、AI 配置页挂载、保存后扫描 E2E 和 ESLint 目标。
+- PR #374 的 exact-head frontend-ci Run #2711（`47492012922`）Typecheck/build FAILURE，两个认证 E2E Job SKIPPED；base main commit `c4987f40a7d3e8856cf0c6b4f1a61d4c19cab7b7` 的 Run #2709（`47490738247`）同样 Typecheck/build FAILURE。两个 Run 的 Jobs API 无 steps/logs/artifacts，日志 BlobNotFound。不能据此归因于 PR 变更，也不能宣称通过。
+- 从旧 base 创建的重建 PR #375 已确认与合并后的 main 重复（main 已包含相同组件、API、页面、测试和 lint 变更），已关闭未合并。后续以 main 上代码为准，先恢复可诊断的 TS/ESLint/Vite 验收，再执行认证 E2E。
+- Backend 本地环境 API/controller/service/repository/probe 实现和 `AiLocalEnvironmentTargetRepositoryContextTest` 已存在于当前 Backend main。旧 PR #1366 仅剩一份落后 63 commits 的测试文件增量，main 已有同名测试且覆盖更多无效扫描元数据组合，故 #1366 已关闭未合并。此源码存在不等于 Maven/PostgreSQL/租户 A/B/SSRF 运行验收通过。
+
+### Backend AI Runtime 架构守卫
+
+- Backend PR #1378 当前 HEAD：`e33a232e44f1e4628908905d7fcde1446347b157`。修正了 AI Config fully-qualified import 检查正则，并将 V272 migration 写入目标校验收紧为精确目标集合。
+- exact-head Run #8457（`47491696551`）仍 PENDING，Jobs API 返回空；架构守卫、Maven、PostgreSQL 均没有 PASS 证据。PR 保持 Draft。
+
+### Ops Worker v2 Promotion Apply：前次差距描述已更新
+
+- Ops PR #104 当前 HEAD：`12be133641f87cde7aabee7daa5f1bb973760584`。当前源码已经包含独立的 `handle_promotion_apply_request`，并由 protocol v2 的 `workspace.promoteCandidateCas` 分发到该 handler；不再是“只有 journal primitives、没有 Apply Handler”。
+- 已有严格 Apply 请求字段校验、独立 HMAC 请求域、promotion/attempt/request digest 持久预留、调用既有 expected-old-HEAD CAS、candidate commit/tree 精确绑定、APPLIED/CONFLICT/UNKNOWN 终态持久化、独立签名响应域、终态回放和 IN_PROGRESS 防重放逻辑。
+- Ops 测试源码覆盖成功 CAS、终态回放、并发/IN_PROGRESS replay、candidate commit/tree mismatch、invalid signature、workspace lookup failure、journal identity conflict、readback receipt signing。源码静态检查不是 Python/临时 Git 运行验收。
+- PR #104 描述已更正为 Ops 侧 Apply Handler 实现；exact-head Run #1211（`47490445526`）四个 Job（JSON Schema、Python compile、Python unit、Bash deployment regression）全部 FAILURE。Base main Run #1185（`47378447435`）同样四个 Job 全部 FAILURE。两者均无 steps/logs/artifacts，不能归因于 PR，也不能标记通过；本地 Python/临时 Git NOT_RUN。
+- Backend Issue #1377 的剩余缺口明确为：持久化 AUTHORIZED apply intent/outbox、专用 authenticated apply transport、请求签名构造和 Worker 响应签名验证、独立可信 target HEAD/tree readback/reconciliation，以及保留 V255 通用写拒绝的窄路径 APPLIED 持久化。Worker 签名 receipt 本身不得直接将 parent attempt 标记为 APPLIED。
+
+### 验收总边界
+
+- Admin #374 合并、Ops #104 Handler 源码存在、Backend #1378 修改提交，均不代表相关构建/测试通过。
+- Frontend TypeScript/ESLint/Vite/Playwright、Backend Maven/JUnit/PostgreSQL、Ops Python/schema/Bash/temporary-Git 仍需获取可审计运行证据。
+- AI Studio 媒体工作流与 AI Dev Worker/开发工作台保持独立推进，不互相作为完成条件。
