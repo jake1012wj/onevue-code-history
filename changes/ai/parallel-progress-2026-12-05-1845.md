@@ -959,3 +959,18 @@ GitHub 当前显示 Backend PR #1393、#1394、#1395 均已 merged：
 - Backend PR #1396 当前 API 状态已变为 CLOSED / MERGED，merge commit `7d034b1dfd2c21eadcbf7e8ccc136573f9fcf508`。
 - 对应 Run #8551 / `47518428099` 仍 pending，Jobs API=[]、Artifacts=0；本地 Maven/PostgreSQL NOT_RUN。
 - 这属于代码已合并但验收证据未闭环，不得记为 acceptance-passed。需在 main merge commit 上补充可诊断的 Unit、PostgreSQL IT 和 migration replay 证据，并保持 Ops #107 配套协议修复未验收前不启用相关执行链路。
+### V278 数据库约束修复按最新 main 重建 — Backend PR #1400
+
+- PR: https://github.com/jake1012wj/onevue-webflux/pull/1400
+- Branch: `fix/ai-dev-repository-ref-db-constraint-parity-main-20261205`
+- Latest HEAD: `37d8ab3cefba13d87eabaa437bdac4da6f61d426`
+- Base: main `15de93e206a05bc5b43c984d1ba2e5488029b6f9`，已包含 #1397 merge commit `c67e2ec2bdf564d7a3dc124d4117458260a3e7dc`。
+- 当前 main 的 AI migration baseline 为 179；V278 增加后为 180。旧 #1399 的 178 基线相对当前 main 已过期，已关闭并标记由 #1400 替代。
+- V278 新增 Git 禁止字符、点开头/点结尾路径段、独立 @、大小写不敏感 .lock 段校验；同步增加 Java 非法 Ref 回归样例与 migration contract test。
+- 静态审查发现并修复一次 Java 测试源文件中的字面 `\\n` 转义问题；当前 HEAD 已使用真实换行，需以 CI 编译结果最终确认。
+- exact-head Run #8558 / `47520730706` pending；Jobs/Artifacts 需继续复查。Maven、PostgreSQL IT、Flyway replay、boundary guard 本地均 NOT_RUN。PR Draft，不合并。
+
+### Backend #1397 合并后验收状态
+
+- #1397 已合并，merge commit `c67e2ec2bdf564d7a3dc124d4117458260a3e7dc`；其 Run #8540 仍 queued，3 个 Job 仍 queued 且 steps/logs/artifacts 为空。
+- #1396 同样已合并，但 Run #8551 pending、Jobs=[]、Artifacts=0。二者均不得标记 acceptance-passed；main push Run #8556 也 pending，需补充可诊断主线验收。
