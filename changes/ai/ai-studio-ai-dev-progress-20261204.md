@@ -731,3 +731,13 @@ Backend Issue #1193 已添加复核评论（ID `7417591730`）。这只是源码
 - AI Studio PR #1351 HEAD `c77e979f5d0efad0710699e26a42bf21fb931f1d`，Run #8358（ID `47457585113`）仍 PENDING，jobs 尚未启动；本地 Maven/JUnit、真实 ComfyUI E2E 均 NOT_RUN。
 - AI Studio 提交围栏测试已修正：允许前置 compile，但禁止 Provider prompt 提交；输入回读失败时禁止 compile 和提交。
 - 本轮未对 Ops 生产行为做代码修改；继续保持 AI Studio、AI Dev、Ops 独立推进，不以仓库元数据或静态代码核对代替运行验收。
+
+
+## 2026-12-05：PR #1354 最终源码复核与验收状态
+
+- 复核 PR #1354 变更清单为 19 个文件：17 个 AI Dev PostgreSQL IT、AI Dev 测试环境 wrapper、共享 PostgreSQL helper 单测。
+- 发现并补回 PatchApprovalLifecyclePostgresIT 仍使用的 ConnectionFactory 类型 import，避免迁移删除连接构造 import 时留下编译错误；修正后的最新 HEAD 为 1002d4784429bf916b230a8458fd12b81b7b4300。
+- 18 个 AI Dev PostgreSQL IT 目标均使用 shared helper（既有 wrapper 入口已显式改名；其余 app/admin 工厂经共享入口构造）。WorkerStageOutbox 的 owner/admin 权限保留。
+- PR #1354 当前 OPEN / Draft；提交后尚未观察到 exact-SHA workflow run，CI 暂记 NOT_RUN / 待触发；本地 Maven/JUnit NOT_RUN。不得把静态源码盘点记为编译 PASS。
+- AI Studio #1351 HEAD c77e979f5d0efad0710699e26a42bf21fb931f1d 对应 Run #8358（47457585113）仍 PENDING 且 jobs 未启动；本地 JUnit、真实 ComfyUI E2E NOT_RUN。
+- Ops #101 已 CLOSED / 未合并，旧 Run #1144（47051384947）FAILURE，steps/logs 不可用且本地验收 NOT_RUN；Frontend #372 已合并，但 exact-head Run #2698（47371018847）FAILURE，TypeScript/ESLint/build/Playwright 本地验收仍 NOT_RUN。两者均不可宣告运行验收通过。
