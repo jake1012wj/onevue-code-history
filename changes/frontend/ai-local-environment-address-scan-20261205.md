@@ -217,3 +217,13 @@ AI 配置页需要新增“本地环境地址”管理：用户先配置地址�
 - AI Dev Dispatch：主线源码含安全测试；Maven/JUnit NOT_RUN。
 - AI Config PR #1362：OPEN / Draft；CI PENDING；Maven/JUnit、Flyway、PostgreSQL NOT_RUN。
 - Admin PR #374：exact-head Run #2705 FAILURE；本地前端 typecheck/build/Playwright NOT_RUN。
+
+
+## 2026-12-05 继续推进：Admin/Backend API 契约对齐
+- 再次刷新 Admin #374：OPEN / Draft，HEAD `c4c7200794e24e5b83ac6bfab5f0b0799997727c`；后端 #1362：OPEN / Draft，HEAD `8d0916ee2490bf6291fe50fd1db28f06021a58ee`。
+- #1362 exact-head Run #8395（ID `47468781450`）仍 PENDING，Jobs API 尚无可用执行结果；本地构建和测试未执行。
+- 发现并固定 API 契约映射要求：前端 serviceKey 大写 OLLAMA/COMFYUI，数据库白名单小写 ollama/comfyui；PUT 字段 baseUrl/version 映射到 target_origin/version；首次创建无版本，更新必须 expectedVersion CAS；读取响应需 baseUrl/status/errorCode/checkedAt/version，扫描响应需 targetVersion。
+- 状态映射要求：NOT_CONFIGURED/NOT_SCANNED/STALE 由查询层派生；INVALID_ADDRESS 在保存阶段返回结构化 400，不落扫描记录；DNS/IP 拒绝映射为 BLOCKED + DNS_REJECTED；ONLINE/UNREACHABLE/TIMEOUT/BLOCKED 才是持久化扫描状态。
+- 扫描并发要求：开始扫描时锁定 target version，结束写入前再次验证；目标版本变化时结果标记 TARGET_CHANGED，不能覆盖当前版本状态。
+- 已将上述契约审查添加到 Backend Issue #1361：https://github.com/jake1012wj/onevue-webflux/issues/1361#issuecomment-7430552102
+- 这轮完成 API 契约审查和需求记录；Repository/Service/Controller/Scanner 仍未实现，API 联调、Maven/JUnit、Flyway/PostgreSQL、前端本地 typecheck/build/E2E 均 NOT_RUN。
