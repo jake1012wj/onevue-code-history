@@ -332,3 +332,21 @@ AI 配置页需要新增“本地环境地址”管理：用户先配置地址�
 - PR #1366 最新 HEAD：`66f142abcfc541c88e6d54d89a580507330f0154`；5 个文件、308 additions、1 deletion，OPEN/Draft。
 - 最新 exact-head workflow 暂无可见 Run；此前 Run #8410 属于旧 HEAD `0dd32e...`，三个 Job 当时 QUEUED，不能当作最新 HEAD 验收。
 - 本地 Maven/JUnit、PostgreSQL/Flyway、真实鉴权与租户隔离、真实 Ollama/ComfyUI：NOT_RUN。
+
+
+## 2026-12-05 补强：AI Dev 扫描 API 版本闭环与 Admin 首次保存修复
+
+### Backend PR #1366
+- 最新分支 `feat/ai-local-environment-api`，HEAD `cc504d517f81bcb310e64875570a171a6d7ec065`，OPEN / Draft，5 个文件，415 additions、1 deletion。
+- 增加首次创建/后续 CAS 更新测试：首次保存不传 expectedVersion，后续更新必须传当前版本。
+- 增加扫描持久化版本测试：扫描结果必须绑定实际探测的 target ID/version。
+- 增加并发地址变更测试：旧版本 append 返回 false 后，API 返回 STALE/TARGET_CHANGED，并带回当前新版本。
+- 增加 `AiDevSecurityConfiguration` 的 `@EnableReactiveMethodSecurity` 装配契约断言。源码确认该配置处于 `com.onevue.ai.dev` 扫描范围，方法级权限不是仅靠 Controller 注解假设启用。
+- exact-head backend-ci Run #8414（ID `47473096662`）状态 PENDING，Jobs API 暂无 Job 明细；不是 PASS。
+- 本地 Maven/JUnit、PostgreSQL/Flyway、认证租户隔离、真实 Ollama/ComfyUI：NOT_RUN。
+
+### Admin PR #374
+- 最新分支 `feat/ai-local-environment-address-scan`，HEAD `58591c6cee11f4d2f12fae121f21db44e188d750`，OPEN / Draft。
+- 修复发现的首次保存 bug：Backend GET 对未配置服务返回 NOT_CONFIGURED 占位记录，version=0；此前 Admin 保存时因 target 对象存在而发送 version=0，触发后端 `@Positive Long version` 拒绝。现在仅当 current.version > 0 才发送 version，首次创建省略版本，更新仍保留 CAS。
+- exact-head frontend-ci Run #2706（ID `47473053375`）FAILURE；Typecheck/build job没有 step 详情，下载日志返回 Azure BlobNotFound 404，无法归因源码或CI日志基础设施。AI Dev isolation E2E 与 AI Studio/video E2E 均 SKIPPED。
+- 本地 TypeScript、ESLint、Vite build、Playwright：NOT_RUN。
