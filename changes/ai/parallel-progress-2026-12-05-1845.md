@@ -595,3 +595,9 @@ After a safe branch refresh, inspect the actual workspace-binding entity, reposi
 - New branch current head: `bee3f4740bb160eb05690689e96cf91e7e737c6b`; compare against main ahead 13 / behind 0; PR #1389 remains Draft, mergeable=true.
 - Exact-head run #8520, ID `47508723358`, was created for `bee3f4740bb160eb05690689e96cf91e7e737c6b`; run pending, jobs not yet populated, no artifacts. The previous #8519 is stale after this test commit and is not acceptance evidence.
 - Local Maven/JUnit/PostgreSQL NOT_RUN. No merge or execution gate enablement.
+## V275 target-ref constraint final tightening — 2026-12-05 18:27 +0800
+
+- Tightened the database constraint from minimum target_ref length 11 to 12 so the bare prefix `refs/heads/` cannot pass without a branch name.
+- Latest Backend PR #1389 HEAD: `78ada23a628ab1d8e4a66387d7b5238e5063dbcf`; PR remains Draft, mergeable=true; branch remains ahead of main with no behind commits.
+- Exact-head run #8521, ID `47508875953`, is pending for this exact SHA. Run metadata is present, but jobs have not yet populated and no artifacts are available. #8520 and earlier runs are stale.
+- Local Maven/JUnit/PostgreSQL remain NOT_RUN; no merge, deployment, or execution gate change.
