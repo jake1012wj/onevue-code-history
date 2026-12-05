@@ -480,3 +480,11 @@ AI Studio 媒体生成与 AI Dev Worker Apply 仍是独立工作线；静态实�
 - Migration test 改为明确区分 V273 schema owner 与 V274 trigger-only upgrade，并断言 V274 不重复 ADD COLUMN、CREATE TABLE、ADD CONSTRAINT 或 DROP state constraint。
 - PR #1382 HEAD `2bd870cbf99c909e110238764d7e89b5ed40eab9`，Run #8490 / ID `47499181086` 初始状态 QUEUED；PR Draft/open、未合并。Maven/JUnit、Flyway、PostgreSQL migration chain、constraint negative acceptance 仍 NOT_RUN。
 - 重要更正：此前文档曾把 V274 描述为补充 Stage digest / Git object / conflict constraints；对照当前 main V273 后，这些 schema 已在 V273 存在。新 PR #1382 是唯一修正后的候选，不要继续引用 PR #1381 旧版 V274。
+
+
+## PR #1382 latest acceptance status（2026-12-05 16:34 +0800）
+
+- PR #1382 exact HEAD `2bd870cbf99c909e110238764d7e89b5ed40eab9`；Run #8490 / `47499181086` 仍 QUEUED，Unit tests、PostgreSQL integration tests、Alert adapter security smoke 三项均 queued，Artifacts 0。
+- 静态对照再次确认 V273 已拥有 Stage Receipt Digest、Apply Intent/Outbox 表、RETRY 状态及 Git object format / CONFLICT evidence checks。V274 不重复 schema DDL，仅替换 Stage update、Apply insert、Apply update 三个已有 trigger functions。
+- 对比 V273 与 V274 的 Stage trigger function：V274 增加 Candidate Ref/Commit/Tree 与 verified receipt digest 同步转换保护；V273 原函数不包含同等完整 candidate tuple 约束。
+- Maven/JUnit、Flyway 全迁移链、PostgreSQL 正反例验收仍 NOT_RUN；PR 继续 Draft。
