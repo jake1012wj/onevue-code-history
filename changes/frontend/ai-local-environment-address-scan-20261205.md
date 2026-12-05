@@ -470,3 +470,9 @@ AI 配置页需要新增“本地环境地址”管理：用户先配置地址�
 
 - PR #1370 最新 HEAD `fa7a8340dd3822416e40b8187dbd568134ad9a55` 的 exact-head backend-ci Run #8427（ID `47475795213`）为 PENDING，Jobs API 暂无明细；上一 Run #8426 不覆盖最新提交。PR 描述已更新准确状态。
 - 同步复查 AI Studio #982：2026-12-02 的真实 ComfyUI Provider 上传/回读及 LoadImage→SaveImage 证据 PASS，但 OneVue tenant-authenticated staging、I2I/Inpaint/IP-Adapter 真实工作流和输入文件清理仍 NOT RUN/未验收；#1192 目标 Docker/Gateway 七菜单逐项部署验收仍 NOT RUN。Admin #374 Run #2706 FAILURE，日志缺失，不能推断源代码根因。
+
+## 2026-12-05 PostgreSQL Fixture 生命周期第三个消费者
+- Backend PR #1370 新增迁移 `onevue-ai-dev/.../VectorStoreRegistryPostgresIT` 到共享 `IntegrationTestFixtureScope`，最新 HEAD `667879edcd2be63a9864d51db1b9419b2dd0936c`。
+- 修复原清理逻辑按 tenant_id 删除该租户全部 vector config 的过宽范围；现改为 `tenant_id + project_id`，父项目按 `tenant_id + id` 删除。测试内 tenant-wide count 仅用于验证跨项目唯一性，不参与删除。
+- 静态 patch 检查确认共享 scope 逆序清理与当前迁移的注册/关闭 API 匹配；不代表编译通过。
+- Exact-head backend-ci Run #8428（ID `47475964813`）PENDING，Jobs API 返回空；本地 Maven/JUnit 与 PostgreSQL IT 均 NOT_RUN。PR #1370 保持 Draft。
