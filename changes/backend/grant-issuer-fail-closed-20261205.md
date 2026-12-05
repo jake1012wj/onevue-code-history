@@ -42,3 +42,21 @@ The successful TEST_EXECUTION grant issuance flow remains incomplete until a tru
 - PR #1373: MCP append-only audit fixture isolation; CI queued.
 - PR #1374: grant issuer fail-closed contract; new exact-head CI not yet visible.
 - AI Studio: unchanged and remains independent.
+
+
+## Additional fixture integrity finding — Backend PR #1375
+
+- PR: [#1375](https://github.com/jake1012wj/onevue-webflux/pull/1375)
+- Branch: `test/stage-outbox-grant-immutability-no-trigger-bypass-20261205`
+- Latest commit: `af542bb0638fc845e4beb6d0eefabdda29d9d5ce`
+- File: `onevue-ai-dev/src/test/java/com/onevue/ai/dev/worker/AiDevWorkerStageOutboxDispatcherPostgresIT.java`
+
+The stage-outbox PostgreSQL IT also disabled the consumed approval-grant immutable-binding trigger to manufacture mismatched grant snapshots. The old test changed `expected_head`, `patch_sha256`, and `changed_files` only after disabling the trigger, then re-enabled it. This bypassed the V239 database integrity boundary.
+
+PR #1375 removes all trigger toggles and the mutation helper. It instead:
+- Asserts direct updates to all three immutable binding fields are rejected.
+- Verifies the original grant snapshot remains unchanged.
+- Inserts a deliberately mismatched Stage Intent snapshot and asserts the database guard rejects it, with all triggers enabled.
+
+Static source review: no `DISABLE TRIGGER`, `ENABLE TRIGGER`, or `mutateGrantSnapshot` remains.
+Maven/JUnit and PostgreSQL integration: NOT_RUN. PR remains Draft pending exact-head CI.
