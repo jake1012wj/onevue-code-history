@@ -224,3 +224,36 @@ Ops PR #104 新 HEAD `6d3015dd78602a80183bbd2da78e7674880358c0` 已触发 Run #1
 - Admin PR #377：已合并；post-merge workflow evidence 仍缺。
 - 本轮没有合并任何新的 PR。
 - 本地 Ops Python compile/unittest/JSON Schema/temp-Git CAS、Backend Maven/JUnit/PostgreSQL、Admin typecheck/build/E2E 全部 NOT_RUN。
+
+
+---
+
+# Worker Apply receipt contract hardening（2026-12-05 20:15 +0800）
+
+## 本轮代码变更
+
+Ops PR #104 分支 `feat/ai-dev-promotion-attempt-journal-20261205`：
+- Worker signer 改为对 APPLIED / CONFLICT / UNKNOWN 三种回执执行精确字段集合校验，与 Backend `AiDevWorkerPromotionApplyResponseVerifier` 的严格字段契约对齐。
+- CONFLICT 要求有效 full Git OID expectedHead、安全 fully-qualified targetRef、非空且 bounded 的 reason。
+- UNKNOWN 要求非空、去首尾空白、无控制字符且不超过 2048 字符的 reason。
+- 三种 outcome 均拒绝未定义字段；协议版本必须是整数 2（拒绝 2.0）。
+- 新增测试覆盖有效 CONFLICT/UNKNOWN、额外字段、非法 OID/ref、reason 空值/控制字符、浮点协议版本和 APPLIED 额外字段。
+
+Commits:
+- Worker signer: `616fb591ec5c8d4144c244b8043515fc6fa5b203`
+- Tests: `ef9aaedb62dae4c984bfff14c83e41d9333eb8ac`
+
+## Exact-head CI evidence
+
+- Run #1218: `47502427968`, conclusion FAILURE.
+- Four jobs all FAILURE, but each has `steps=null`, `logs_url=null`; no executable-step evidence.
+- Same pre-step failure pattern as #1216/#1217; tracked in Ops Issue #106.
+- Do not attribute this failure to code and do not mark acceptance PASS.
+
+## Acceptance state
+
+- Static source review completed for Worker signer and Backend verifier field contract.
+- Local Python compile/unittest/temp-Git CAS acceptance: NOT_RUN.
+- Hosted exact-head run #1218: FAILURE with no steps/logs; effective execution result unavailable.
+- PR #104 remains OPEN / Draft, not merged.
+- Backend PR #1383 still requires actual Unit/PostgreSQL/security jobs.
