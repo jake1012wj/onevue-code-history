@@ -101,3 +101,53 @@ PR #1382 当前仍 OPEN / Draft；Run #8491 仍 PENDING、Jobs=0、Artifacts=0�
 - Backend V274：数据库迁移验收仍 NOT_RUN。
 - AI Studio/Admin：前端构建及 E2E 仍 NOT_RUN。
 - PR #104、#1382、#1383、#377 均 OPEN / Draft，均未合并。
+
+
+---
+
+# OneVue AI Studio / AI Dev 并行推进补充（2026-12-05 19:30 +0800）
+
+## Admin #377 已合并，但验收仍缺失
+
+最新 GitHub PR 状态显示 Admin PR #377 已于 2026-12-05 08:56Z 合并，merge commit：
+`d0e05fb6d0861d2199e4f38143ce57238eef49bd`
+
+已重新读取 Admin main 的 `src/pages/admin/AiLocalEnvironmentPanel.tsx`，确认 stale-scan guard 已进入 main（`targetsRef` 与 STALE 处理均存在）。
+
+但这不代表验收通过：
+- 原 Run #2718 仍为 FAILURE；Build job 没有有效 runner/steps，AI Studio 与 AI Dev E2E 被 SKIPPED。
+- merge commit 的 commit-runs 查询目前返回空数组，没有可见 post-merge CI。
+- TypeScript、ESLint、Vite build、authenticated Playwright E2E 仍未在本地执行（NOT_RUN）。
+- Admin Issue #378 已更新正文，纠正旧描述“PR #377 remains unmerged”，并要求为 main merge commit 提供新诊断 run、有效 runner/steps、build 结果、artifact 和 authenticated E2E。Issue 保持 OPEN。
+- 已在 PR #377 留下 post-merge acceptance follow-up comment。
+
+## AI Dev UI 分页/滚动静态审计
+
+重新读取 Admin main 中 AI Dev 页面源文件：
+
+- `AiDevWorkbenchPage.tsx`：发现 16 个 Ant Design Table；16/16 都配置了 pagination。长表格均设置 x/y scroll；各 section 的页面容器设置 `height: 100%; overflowY: auto; overflowX: hidden`。包括 proposal、审批历史/审计、runtime snapshot、验收追踪、Agent、Workflow、执行审计、Project、Session、Task 等表格。
+- `AiDevDeliveryPage.tsx`：项目表配置分页与横向滚动；页面外层 `height: 100%; overflow: auto`。
+- `AiDevOverviewPage.tsx`：无表格，外层页面支持纵向滚动。
+- MCP、Plugin、Vector Store 配置页本次读取均未发现 Ant Design Table，不存在遗漏分页表格证据。
+- 以上属于静态源码审计，不等于浏览器 UI 验收；桌面/窄屏滚动、分页交互仍 NOT_RUN。
+
+## AI Studio 版本与资产分页静态核对
+
+- `AiStudioVersionsPage.tsx` 使用服务端分页参数 `page/pageSize`，主表通过 `AdminTableFooter` 控制分页；主表的 Ant Design 内置 pagination 关闭是因为分页由 footer 控制，不是缺失分页。
+- `AiStudioAssetsPage.tsx` 使用服务端分页状态和 gallery API 的 page/total；图像/视频分页独立。
+- 这两项不应误报为“没有分页”。实际浏览器交互验收仍 NOT_RUN。
+
+## Backend / Ops 当前精确状态
+
+- Backend PR #1383 HEAD `52985775b2cbde7ded21770652951bd260eee5b7`，Run #8493（ID `47501586435`）仍 QUEUED；三个 jobs 已创建（Unit tests、PostgreSQL integration tests、Alert adapter security smoke），仍没有执行 steps/logs/artifacts。
+- Backend PR #1382 HEAD `c9d2c766fc9a1731415261af54cf76be2c6ca5d2`，Run #8491 仍 PENDING，Jobs=0。
+- Ops PR #104 HEAD `eb0a18ff83ec1ce14a14fea3e4ca119e5d832661`，Run #1216 FAILURE；四个 jobs 已结束 FAILURE，steps/logs 不可用，Artifacts=0。
+- 本地 Admin/Backend/Ops 验收继续全部标为 NOT_RUN，未将静态检查冒充运行结果。
+
+## PR / merge 状态
+
+- Admin #377：MERGED（代码合入，不代表 acceptance passed）。
+- Ops #104：OPEN / Draft / 未合并。
+- Backend #1382：OPEN / Draft / 未合并。
+- Backend #1383：OPEN / Draft / 未合并。
+- Code History #11：OPEN / Draft。
