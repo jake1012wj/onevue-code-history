@@ -170,3 +170,10 @@
 - Canonical repository locator validation now rejects any percent sign remaining after one strict UTF-8 decoding pass, preventing nested percent-encoding from being reinterpreted by later URL consumers.
 - Added negative cases for double-encoded `..`, slash traversal, backslash and encoded literal percent. This intentionally rejects percent-encoded percent signs to preserve a single canonical interpretation across providers.
 - Latest Ops PR #107 HEAD `72b01d59fddfe0a370d7b54a6f3d7786e2a3412f`, 20 commits ahead / 0 behind, OPEN/Draft. No workflow run associated with this exact HEAD at recording time. Local Python compile/unit, Bash and schema acceptance NOT_RUN.
+
+
+## Ops repository locator host/port ambiguity rejection (2026-12-05 23:10 +0800)
+
+- Extended canonical locator validation to reject percent-encoded hostnames and explicit empty port delimiters (for example `https://host:/org/repo.git`), avoiding host/authority ambiguity between URL consumers.
+- Added negative cases for empty port and percent-encoded hostname. Existing checks cover credentials, invalid port range/format, encoded and double-encoded path traversal/separators, malformed escapes, control bytes and invalid UTF-8.
+- Latest Ops PR #107 HEAD `141a40d7d60ca7a56c919bbaa23f4c2ef0e9c4c3`, 22 commits ahead / 0 behind, OPEN/Draft. No exact-head workflow run has been created at recording time. Local Python compile/unit, Bash/schema acceptance NOT_RUN.
