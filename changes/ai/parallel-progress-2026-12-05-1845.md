@@ -502,3 +502,11 @@ Recommended narrow fix: for overall FAIL, require nonzero exit and either at lea
 - Added `doc/architecture/AI_DEV_TEST_EXECUTION_REPOSITORY_PROVENANCE_CONTRACT.md` (documentation-only, 116 lines). It defines credential-free canonical repository identity + versioned SHA-256, server-selected fully qualified target ref, immutable propagation through workspace binding / APPLIED attempt / signed Backend↔Ops request-result / TEST_EXECUTION evidence / ACCEPTANCE_ANALYSIS receipt, protocol compatibility, migration rollout, and negative tests.
 - No runtime code or migration was changed; no dispatch, grant issuance or APPLIED transition was enabled. Maven/JUnit/Flyway/PostgreSQL/Ops Python/Linux bubblewrap/paired HMAC acceptance remains NOT_RUN. Keep PR #1385 Draft.
 - Backend Issue #975 updated with PR link and implementation/acceptance boundaries.
+## Canonical Git repository identity implementation slice — 2026-12-05
+
+- Backend Draft PR #1386: https://github.com/jake1012wj/onevue-webflux/pull/1386
+- Branch `feat/ai-dev-canonical-repository-identity-20261205`; exact latest HEAD `f70d8900240f539e86a27948dfe24fee9668c5d6`.
+- Added `CanonicalGitRepositoryIdentity` v1 and `CanonicalGitRepositoryIdentityTest`. HTTPS/SSH same-host/path equivalence, default ports, `.git`, host case/trailing DNS dot normalization; rejects credential-bearing URLs except SSH transport user `git`, query/fragment, local paths, unsupported schemes, encoded/ambiguous paths, malformed host/port/path, control/whitespace and oversized input. Constructor recomputes digest and validates locator.
+- Pure value-object slice only; not yet wired to workspace binding, patch attempts, signed Backend↔Ops protocol, evidence or receipts. No migration/gate/dispatch/APPLIED change.
+- Exact latest-head run #8499 (`47505243223`) is pending and jobs API currently returns an empty list; no artifacts. Prior run #8497 is for older HEAD `e0d27d0a948655bf1c0b812187f6949b4a1ac47c`, not latest.
+- Local Maven/JUnit NOT_RUN. Keep PR #1386 Draft; do not infer acceptance from source or queued/pending CI.
