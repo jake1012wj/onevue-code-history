@@ -687,3 +687,12 @@ Backend Issue #1193 已添加复核评论（ID `7417591730`）。这只是源码
 ### 当前验收纪律
 - 本轮只进行了 GitHub 源码、PR diff、分支 SHA 与 workflow 元数据核对及小范围源码/测试清理；没有可用的本地仓库执行环境，不能声称 Maven/JUnit 或真实 ComfyUI 已通过。
 - #1351、#1353 继续 Draft；不合并、不宣告完成。下一步以 #8356/#8357 精确 SHA 的 Job 和 step 结果为准，再处理实际编译或测试失败；数据库剩余 IT 继续按连接/事务形态分批迁移，不进行机械全仓替换。
+
+
+## 2026-12-05：AI Studio 提交围栏回归断言纠偏
+
+- 复查 PR #1351 的完整测试源码时发现：部分测试在已调用 compileSubgraph 的路径上被改成 verifyNoInteractions(compiler)，会把正确的“编译完成但禁止提交”流程误判为失败。
+- 修正 doesNotSubmitAfterStagedInputUploadLosesSubmissionFence：补齐四参数 uploadInputImage(..., overwrite=true) stub 与 /view?type=input 回读数据；保留对 Compiler 成功编译的验证，并恢复对 Provider submitPrompt 不发生调用的断言。
+- 修正 exact task profile admission 与 provider instance admission 测试：允许前置 compile，断言 stage submission 未开始且 Provider prompt 未提交。清除两处重复的 Compiler 无交互断言。
+- PR #1351 最新 HEAD：c77e979f5d0efad0710699e26a42bf21fb931f1d。本次提交后尚未观察到 exact-SHA workflow run，CI 暂记 NOT_RUN / 待触发；本地 Maven/JUnit 和真实 ComfyUI E2E 均 NOT_RUN。PR body 已同步。
+- 该修正避免将“禁止外部副作用”错误扩大为“禁止前置纯编译”；验收边界明确为：输入回读失败时不得编译/提交；提交围栏失败时允许前置 compile，但不得提交 Provider prompt 或接受 stage submission。
