@@ -501,3 +501,11 @@ AI 配置页需要新增“本地环境地址”管理：用户先配置地址�
 - 新提交 `c9993da48cf3bb561e5a52cc4b61ed8f237167d0`，PR #1370 当前仍 Draft。
 - Exact-head backend-ci Run #8440（ID `47476590358`）PENDING，Jobs API 尚无 Job 明细；不能标记 PASS。Maven/JUnit 与 PostgreSQL IT 均 NOT_RUN。
 - 下一项复杂测试 `TaskAgentProfileSnapshotDriftPostgresIT` 仍有 tenant-wide provider / stage route 删除；`McpServerRegistryPostgresIT` 还涉及 trigger 和多张租户级清理，暂不直接迁移，先拆解并收紧数据边界。
+
+
+## 2026-12-05 PostgreSQL Fixture 生命周期第八个消费者与租户删除范围收紧
+- Backend PR #1370 新增迁移 `TaskAgentProfileSnapshotDriftPostgresIT`，使用共享 `IntegrationTestFixtureScope`，移除旧 List/ArrayList fixture 列表和手写 AfterEach 清理循环。
+- 修复原清理范围过宽的问题：Provider 删除限定 `tenant_id + provider_key='openai'`；Stage Model Route 限定 `tenant_id + stage_code='CODE_IMPLEMENTATION'`；Agent Profile 按 `tenant_id + profile_id`；Task/Event/Runtime Snapshot 按 tenant 与专属 project/task 子集；Session/Project 按 tenant 与精确主键。
+- Fixture 在每个资源创建成功后立即注册清理动作，避免后续资源创建失败时遗漏已创建资源；scope 逆序清理顺序为 runtime snapshots → task events → tasks → stage route → provider → profile → session → project。
+- 最新提交 `91739a1486994b3c90127db9af8cbc579abb57f3`；exact-head workflow 查询暂无 Run。此前 Run #8440 对应旧 HEAD，不能覆盖本次提交。
+- 静态检查确认两个新增消费者均使用共享 scope、没有旧 List/ArrayList 追踪结构，清理 SQL 已按 tenant 和专属资源收窄；这不代表 Java 编译或数据库测试通过。Maven/JUnit、PostgreSQL IT 均 NOT_RUN，PR #1370 继续 Draft。
