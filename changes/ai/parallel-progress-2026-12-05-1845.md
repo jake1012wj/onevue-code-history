@@ -911,3 +911,17 @@ GitHub 当前显示 Backend PR #1393、#1394、#1395 均已 merged：
 - Backend #1396 + Ops #107 必须配对验收，不能单边合并/部署。
 - #1397 仅为 migration baseline 计数修正，仍需 exact-head boundary guard、Unit、PostgreSQL IT 成功证据。
 - AI Studio 和 AI Dev UI 的开发可继续并行，但 Admin 主线仍缺 typecheck/build 和两组 authenticated E2E 的有效执行证据。
+
+
+### AI Dev Delivery 租户隔离验收增量 — Backend PR #1398
+
+- PR: https://github.com/jake1012wj/onevue-webflux/pull/1398
+- Branch: `test/ai-dev-git-query-tenant-isolation-20261205`
+- Latest HEAD: `f87cf2ce59b47961eff83c10f6220274efe79eb5`
+- 在 `GitConnectionStatusPostgresIT` 增加 `gitQueryUnavailable` 的 PostgreSQL 集成断言：
+  - 项目所属租户得到 `GIT_CONNECTION_NOT_ENABLED`，且消息不包含仓库 URL/token/secret；
+  - 跨租户项目 ID 返回 404；
+  - 不存在的项目 ID（`Long.MAX_VALUE`）返回 404。
+- 本次仅补充真实数据库边界验收，不启用 Git Provider，不执行远端 API 请求，不生成模拟分支/Commit/PR 数据。
+- Local PostgreSQL IT: NOT_RUN；exact-head hosted workflow 尚未返回；PR 保持 Draft / 不合并。
+- Admin Issue #287 已同步该增量。AI Dev Delivery 的 Provider 授权引用与只读适配器仍是后续功能切片，不能把本 PR 描述为已经实现真实 Provider 读取。
