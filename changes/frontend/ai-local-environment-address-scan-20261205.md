@@ -357,3 +357,16 @@ AI 配置页需要新增“本地环境地址”管理：用户先配置地址�
 - `docs/acceptance/evidence/20261202-comfyui-live-smoke` 有 provider upload/readback 与 LoadImage → SaveImage workflow PASS 记录。
 - 该证据仅证明 ComfyUI provider 接口级能力，不证明 OneVue tenant asset 授权、staging controller/Auth HMAC、OneVue workflow submit、I2I/Inpaint 消费、OneVue 输出资产持久化。
 - 已在 Issue #982 留言明确上述边界；OneVue authenticated E2E 仍 NOT_RUN，不能把 provider smoke 升级为 AI Studio 端到端 PASS。
+
+
+## 2026-12-05 AI Dev 租户上下文 fail-closed 测试补强
+- Backend PR #1366 最新 HEAD：`a5fd743bbed95c9c41e345707b6fa24a5f057add`，OPEN / Draft，6 files，493 additions、1 deletion。
+- 新增 `AiLocalEnvironmentTargetRepositoryContextTest`：
+  - list/find/create/update/appendScanResult 在缺少 Reactor TenantContext 时均失败；
+  - 验证失败发生在 DatabaseClient 交互之前，不允许无租户上下文退化为全表访问；
+  - tenant ID 存在但 authenticated user/actor 缺失时，写入返回 403；
+  - 非法扫描元数据在访问数据库前被拒绝。
+- 该测试使用 mock DatabaseClient，属于 repository context unit test；不代表真实 PostgreSQL 跨租户 A/B 集成验收。
+- PR #1366 body 与 Issue #1361 已同步记录。
+- 最新 HEAD 暂无 workflow run；此前 Run #8414 属于旧 SHA，不能计入当前验收。
+- 本地 Maven/JUnit、PostgreSQL/Flyway、WebFlux authenticated integration、真实 Ollama/ComfyUI：NOT_RUN。
