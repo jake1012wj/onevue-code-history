@@ -1,0 +1,58 @@
+# OneVue AI Studio / AI Dev 并行推进记录（2026-12-05 18:45 +0800）
+
+## 本轮开始时的精确验收复查
+
+- Admin PR #377：HEAD `256965b54e3b8e8bd475b56031c4f64a08fc5c0b`，Run #2718（ID `47499769697`）COMPLETED / FAILURE；Build job FAILURE，AI Dev isolation E2E 与 AI Studio/video E2E 均 SKIPPED；Artifacts=0。当前不能区分源码错误与 runner 初始化故障，之前观察到该 job `runner_id=0`、`steps=[]`。
+- Ops PR #104：HEAD `5c2aebadf51b66d82e5c4f79904156404b8b810f`，Run #1214（ID `47498283140`）COMPLETED / FAILURE；4 个 jobs FAILURE，Artifacts=0。历史记录显示 jobs 未获得 runner/steps。
+- Backend PR #1382：HEAD `c9d2c766fc9a1731415261af54cf76be2c6ca5d2`，Run #8491（ID `47500018828`）PENDING，Jobs=0、Artifacts=0。
+- Code History PR #11 保持 OPEN / Draft。
+
+## Ops / AI Dev：签名边界已修复到 PR 分支
+
+### 静态发现
+
+`promotion_apply_receipt_from_cas()` 原先校验 CAS readback commit/tree 与 candidate commit/tree 一致，但最终 signer `sign_promotion_apply_response()` 仅校验 readbackVerified、OID 格式和 targetRef 安全。直接调用 signer 仍可对语义不一致的 APPLIED receipt 签名。
+
+### 本轮代码变更
+
+PR #104 分支 `feat/ai-dev-promotion-attempt-journal-20261205`：
+
+- Worker commit：`eb855b58ed55610e7dad9b3ef2d436e73a921808`
+  - signer 独立强制 `targetCommit == candidateCommit`。
+  - signer 独立强制 `targetTree == candidateTree`。
+  - 任一不一致均抛出 `INVALID_PROMOTION_RECEIPT`，不签发 HMAC。
+- Tests commit：`eb0a18ff83ec1ce14a14fea3e4ca119e5d832661`
+  - 新增 candidate commit mismatch 负向测试。
+  - 新增 candidate tree mismatch 负向测试。
+  - 修正合法签名正向 fixture，使 target commit/tree 与 candidate commit/tree 一致。
+- 最新文件回读确认 worker blob `5413f213672d20ff49ac803bdd734bf258e404f2`，测试 blob `98eb228dfab870a06a706fb6a45c31c463a035cc`。
+
+已在 PR #104 留下变更说明。Ops issue #105 的核心 Worker signer 缺口已落实到 PR 分支；Backend verifier 对应拒绝测试仍未完成，需确认 Backend 当前 receipt verifier 的职责与实现后再补，不以 Ops 自测替代。
+
+### 新 HEAD 的 CI 结果
+
+精确 HEAD `eb0a18ff83ec1ce14a14fea3e4ca119e5d832661` 触发 Run #1216（ID `47501199262`），COMPLETED / FAILURE：
+
+- Bash deployment script regression：FAILURE
+- Compile Python sources：FAILURE
+- Python unit tests：FAILURE
+- Validate JSON schemas：FAILURE
+- Artifacts=0；Jobs 返回无可用 steps/logs。
+
+因此本轮代码修复已提交并回读，但**运行验收仍失败/不可诊断**。本地 Python compile、unit tests、JSON Schema、Bash regression、temporary-Git CAS acceptance 均为 NOT_RUN。PR #104 保持 Draft，不合并。
+
+## AI Studio / Admin
+
+PR #377 当前仍 OPEN / Draft。Run #2718 失败且 E2E 跳过，无 artifacts；本地 TypeScript、ESLint、Vite build、Playwright 均 NOT_RUN。Admin issue #378 跟踪 runner assignment/job initialization 故障。本轮没有将 AI Studio 标记为完成，也没有与 AI Dev 混合菜单或代码范围。
+
+## AI Dev / Backend
+
+PR #1382 当前仍 OPEN / Draft；Run #8491 仍 PENDING、Jobs=0、Artifacts=0。改动仅涉及 V274 trigger-only migration 与 migration source test。Maven/JUnit、Flyway、PostgreSQL migration chain 和负向约束验收均 NOT_RUN。迁移真实验收前不扩展 Apply Dispatcher/APPLIED 状态写入，不合并。
+
+## 当前结论与后续门槛
+
+1. Ops signer 结构性缺口已修复并补两项负向测试，但 exact-head Actions FAILURE 且无 steps/artifacts，本地权威验收 NOT_RUN。
+2. Admin 构建 Job 初始化/runner 分配问题仍未解决，E2E SKIPPED。
+3. Backend migration CI 仍无 Job，数据库验收 NOT_RUN。
+4. 三个产品 PR 均保持 OPEN / Draft，均未合并。
+5. 后续优先恢复可诊断的 CI runner/job 执行环境；Ops 继续补 Backend verifier 对应测试并执行本地 compile/unit/schema/temp-Git 验收；Backend 完成 PostgreSQL/Flyway 迁移链验收；Admin 恢复 build 后再跑认证 E2E。
