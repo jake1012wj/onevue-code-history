@@ -795,3 +795,16 @@ GitHub 当前显示 Backend PR #1393、#1394、#1395 均已 merged：
 - PR #1397 exact HEAD `2843df5fc072925f69f15648660a6d3ed4d46862`：尚未检索到对应 PR workflow run；不得视为未失败或通过。
 - Ops PR #107 Run #1219：仍 COMPLETED FAILURE，四个 jobs failure，日志/steps未返回，Artifacts=0；Local Python/schema/Bash NOT_RUN。
 - TEST_EXECUTION 保持 disabled；没有合并 #1396/#1397，也没有宣称端到端验收通过。
+
+
+### Backend PR #1396 后续完成：Evidence 与 Acceptance Receipt 身份链 — 2026-12-05 20:12 +0800
+
+- PR #1396 当前扩展到 14 个文件，最新 PR metadata HEAD：`3456d14385c77c5b2e5542253cf19046edeffb46`；OPEN / Draft / 未合并。
+- 新增 V277：`ai_dev_task_test_execution_evidence` 增加 repository_identity_version、canonical_repository_locator、repository_identity_sha256、target_ref 四列。历史 evidence 允许四列全 NULL；新 protocol-v3 evidence 必须四列完整、版本=1、digest lowercase 64-hex、target_ref 为有效 refs/heads 前缀。
+- GrantLifecycleService 只从已经验签的 VerifiedEnvelope 写入四个身份字段；证据行仍由原有 append-only trigger 保护。
+- AcceptanceAnalysisReceiptService 读取 evidence 的四字段，并用同一 tuple 构造 ResultVerifier ExpectedBinding；任何字段与 HMAC 报告不一致时不认定 RunnerEvidence。
+- 不可变 ReceiptPayload 现在包括四字段，receipt SHA-256 覆盖身份 lineage。
+- 更新 DispatchServiceTest、GrantLifecyclePostgresIT、AcceptanceAnalysisReceiptServicePostgresIT：protocol v3、正确 HMAC domain、有效身份 tuple；增加 evidence 持久化断言和 receipt payload tuple 断言。
+- V277 的 DB check 特意显式校验四列 NOT NULL / all-NULL-or-all-present，避免 SQL CHECK 对 NULL 三值逻辑放行半套身份字段。
+- 静态回读已核对关键 SQL、字段映射、ExpectedBinding 和 receipt payload；未运行本地 Maven/JUnit/PostgreSQL。
+- 最新 exact HEAD 尚未检索到新的 workflow run；此前 Run #8539 pending 且 Jobs API 为空，不能作为验收结果。保持 Draft 与 TEST_EXECUTION disabled。
