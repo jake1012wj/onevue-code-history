@@ -1,0 +1,70 @@
+# OneVue AI Studio / AI Dev 并行推进补充（2026-12-05 21:25 +0800）
+
+## AI Dev：Backend #1400 stale migration branch safely replaced
+
+### Latest-main review
+- Fresh compare showed current Backend main `61e0058ce60da23decd0d45970edfb304f629b00`.
+- Main already contains V278 and migration boundary baseline 180.
+- Old PR #1400 was based on `15de93e206a05bc5b43c984d1ba2e5488029b6f9`, 9 commits ahead / 8 behind, and attempted to add V278 again.
+- This would collide with an already-present Flyway migration version. Commented and closed #1400 as superseded, without merge.
+
+### New PR #1401
+- URL: https://github.com/jake1012wj/onevue-webflux/pull/1401
+- Branch: `fix/ai-dev-target-ref-v279-unicode-parity-20261205`
+- Base: `61e0058ce60da23decd0d45970edfb304f629b00`
+- HEAD: `c150ebdf3febccdc6b95cfe401f364a1e568e06c`
+- Compare: 5 commits ahead / 0 behind.
+- OPEN / Draft.
+
+### Code changes
+- New migration V279 adds a full replacement of the provenance CHECK and closes the V278 gap: V278 rejected exact `.` / `..` path segments but did not reject all dot-prefixed segments such as `.hidden`; V279 adds `target_ref !~ '(^|/)[.]'`.
+- AI-domain migration baseline advances 180 -> 181.
+- Java `CanonicalGitTargetRef` now uses `codePointCount(0, ref.length())` for the 512 limit, matching PostgreSQL `length()` for Unicode code points rather than Java UTF-16 code units.
+- Java rejects unpaired high/low surrogates before persistence.
+- Tests cover the exact 512/513 code-point boundary with supplementary-plane characters and malformed surrogate inputs.
+- Migration contract test covers V279's dot-prefix predicate and length bound.
+- Static re-read verified the final Java backslash literal is syntactically escaped correctly; this is source review, not compilation.
+
+### Exact-head acceptance
+- Run #8561 / ID `47522174412`: QUEUED.
+- Jobs materialized: PostgreSQL integration tests, Unit tests, Alert adapter security smoke; all queued with steps=null.
+- Artifacts=0.
+- Local Maven/JUnit, Flyway full replay, PostgreSQL positive/negative constraints, migration boundary guard: NOT_RUN.
+- PR #1401 remains Draft; no merge; TEST_EXECUTION remains disabled.
+
+## AI Studio：legacy Ollama menu deduplication
+
+### Static finding
+- `AI_MENU_COMPONENT_ROUTES` and `AI_MENU_PATH_ROUTES` already map both the legacy Ollama page/path and the canonical model center to `aiStudioModels`.
+- The fallback navigation builder deduplicates by canonical route key, but the primary backend menu-tree `buildGroups()` path did not.
+- If backend returns both legacy Ollama and canonical model-center nodes, primary navigation could render duplicate entries with the same route key.
+- `navI18n.ts` still mapped `/ai/studio/ollama` and `Ollama 模型管理` to a separate `nav.aiStudioOllama` translation key.
+
+### New PR #380
+- URL: https://github.com/jake1012wj/onevue-admin/pull/380
+- Branch: `fix/ai-studio-model-center-menu-dedup-20261205`
+- Base: Admin main `d0e05fb6d0861d2199e4f38143ce57238eef49bd`
+- HEAD: `f5b550de38adefb895e686c544c6de773735947a`
+- Compare: 2 commits ahead / 0 behind.
+- OPEN / Draft.
+- Primary menu-tree path now deduplicates by canonical AdminRoute key.
+- Legacy Ollama path/name now maps to the same `nav.aiStudioModels` i18n key.
+- Existing legacy route aliases remain, so bookmarks/backend menu records still route to the canonical Model Center.
+- AI Dev menu routing and grouping were not changed.
+
+### Exact-head acceptance
+- Run #2721 / ID `47522462080`: COMPLETED / FAILURE.
+- Typecheck and build: FAILURE, but steps=null and logs_url=null.
+- Authenticated AI Studio/video E2E and AI Dev isolation E2E: SKIPPED.
+- Artifacts=0.
+- No source-level failure diagnosis is possible from this job record; it does not prove the PR code failed or passed.
+- Local TypeScript, ESLint, Vite build and authenticated browser E2E: NOT_RUN.
+- PR #380 remains Draft.
+
+## Shared acceptance / release boundary
+- Old Backend #1400 closed as superseded, not merged.
+- Backend #1401 and Admin #380 are independent Draft PRs.
+- AI Studio and AI Dev remain separate route/menu domains.
+- No local runtime/build/test execution was available in this turn.
+- Do not merge either PR until exact-head CI provides populated steps/logs and required local acceptance is completed.
+- TEST_EXECUTION remains disabled.
