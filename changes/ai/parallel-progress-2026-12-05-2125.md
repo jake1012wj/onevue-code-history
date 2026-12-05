@@ -147,3 +147,11 @@
 - Tightened canonical locator validation: HTTPS requires no username or password; SSH allows only absent username or standard `git` username and always rejects passwords. Query strings/fragments remain rejected.
 - Added four negative cases (HTTPS token username, HTTPS user/password, arbitrary SSH username, SSH password) plus a positive standard `ssh://git@host/org/repo.git` case.
 - Ops PR #107 latest HEAD `77afb176d2ade3a4ba672497b21c60a5998a1244`, 13 commits ahead / 0 behind. Exact-head Run #1226 (`47524484918`) completed as failure but raw Jobs API confirms all four jobs had `runner_id=0`, empty runner_name and zero steps; artifacts=0. No Python tests/compile/schema/Bash steps executed. Local Python acceptance NOT_RUN. PR remains Draft.
+
+
+## Ops repository locator canonicalization hardening (2026-12-05 22:35 +0800)
+
+- Continued static review of Ops PR #107 after credential rejection exposed additional ambiguous URL forms: invalid/out-of-range ports and percent-encoded path traversal/separators could be interpreted inconsistently by URL consumers.
+- `validate_repository_provenance()` now validates numeric ports (1–65535), rejects malformed percent escapes, decodes path segments before checking traversal, and rejects encoded path separators/backslashes and control/surrogate characters. HTTPS still forbids all userinfo; SSH allows only absent user or standard `git` user and forbids passwords.
+- Added six negative cases: out-of-range port, nonnumeric port, encoded `..`, encoded slash traversal, encoded slash in a segment, malformed percent escape. Existing credential cases and standard SSH positive case remain.
+- Latest Ops PR #107 HEAD `190928e0832f2f39419e7acbc449f026aa024376`, 16 commits ahead / 0 behind, remains OPEN/Draft. Exact-head Run #1229 (`47524747363`) failed before runner assignment: all four jobs `runner_id=0`, empty runner_name, zero steps, artifacts=0. Local Python compile/unit, Bash/schema acceptance NOT_RUN. No merge.
