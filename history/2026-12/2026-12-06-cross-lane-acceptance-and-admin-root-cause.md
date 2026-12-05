@@ -86,3 +86,12 @@ No PR was merged. No local suite was represented as passed without execution. Ad
 - Ops Run #1271 jobs `145738861585`, `145738861739`, `145738861805`, `145738861839` have no steps/log URLs; no artifacts were published; direct log retrieval returned `404 BlobNotFound`. Updated acceptance evidence: `074d0a32f55e8cd2722391cbe792151ab2b94954`.
 - Backend Run #8643 was cancelled with zero jobs; no artifacts were published. Updated acceptance evidence: `06fab760ed5e0087ee9da1f9d89b32e200c5aae1`.
 - Escalation outcome: these GitHub Actions records cannot diagnose the source failures. Do not spend another cycle interpreting their FAILURE labels. Obtain local DSH raw command logs or run the documented local acceptance suites on exact PR heads. Until then all relevant local suites remain NOT_RUN, no PASS is claimed, product PRs stay Draft, TEST_EXECUTION/Vault stay disabled.
+
+
+### Exact-HEAD cross-lane source audit — 2026-12-06
+
+- Reconciled all four open Draft PR heads before further work. Admin #381 `94d6ce3aaf6a8f2dbb6644aff06a2bacd8641862`, Ops #107 `074d0a32f55e8cd2722391cbe792151ab2b94954`, Backend #1408 `06fab760ed5e0087ee9da1f9d89b32e200c5aae1` and Code History #11 `e6399265fe32648a0014060671c29f49fbfbd2c5` all matched their previously recorded evidence heads; no stale-doc mismatch was found.
+- Static source audit re-reviewed Admin authenticated menu fixtures, Ops provenance/structured-test-result runner, and Backend reactive credential cleanup. No new production defect was proven, so no speculative product-code change was made.
+- Admin audit found a remaining diagnostic weakness: login response is checked only at HTTP level before waiting for menu loading; a business-level login rejection could still present as a later menu-response timeout. This is recorded as a diagnostic gap, not asserted as the historical root cause.
+- Updated per-repository acceptance documents: Admin `cb0fe06f34eb83ac2d6f0d647679a7aab20c51ad`, Ops `1237f2d6b7a060abb23b4ec07aae3b75dd715b75`, Backend `28db3611903cdab10a0b887da6c487297fbdabe3`.
+- Exact-head local Admin TypeScript/ESLint/Vite/Playwright, Ops Python/compile/schema/Bash/bubblewrap, and Backend Maven/JUnit remain **NOT_RUN**. No PASS inferred. Product PRs remain Draft/unmerged; TEST_EXECUTION and Vault remain disabled.
