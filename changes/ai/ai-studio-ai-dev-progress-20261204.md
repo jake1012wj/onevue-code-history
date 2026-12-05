@@ -670,3 +670,20 @@ Backend Issue #1193 已添加复核评论（ID `7417591730`）。这只是源码
 - Run #8342 Unit Job 失败不是 Hybrid ComfyUI 测试断言失败，而是 PR merge checkout 仍包含旧 `AiDevProviderConfiguration.java`，架构守卫报告 Provider 数据库实现直接构造违规；Maven/JUnit 随后跳过，0 tests。
 - PR #1351 基于旧 main SHA `3a5bb2d9...`，未同步 Provider fallback 边界修复。需要更新分支基线后重跑 exact-head CI；不能把该失败归因于 Hybrid 业务代码，也不能把 PostgreSQL Job PASS 当作 Unit PASS。
 - Run #8343（HEAD `13cecbb5...`）三个 Job queued；真实 ComfyUI E2E 仍 NOT_RUN。
+
+
+## 2026-12-05：共享测试入口 API 收敛与 AI Studio 回归断言整理
+
+### AI Dev PostgreSQL 测试环境入口
+- 在 backend PR #1353 中，将无语义作用的 `fromEnvironment` 布尔参数移除，明确命名 `IntegrationTestEnvironment.r2dbcFromEnvironment(urlVariable, userVariable, passwordVariable)`；保留字面凭据入口 `r2dbc(urlName, user, password)`，避免两种凭据来源混用。
+- 12 个 PostgreSQL IT 统一使用显式环境变量入口；保留每个测试原有事务管理器、业务 Fixture、租户隔离、append-only 证据和清理逻辑。
+- 最新 PR #1353 HEAD：`2956f8608d0f4cbdd1f39ea8b6755a4473c2b542`；Run #8356（ID `47457329620`）PENDING，尚无 Job 结果。本地 Maven/JUnit NOT_RUN。PR body 已同步更新最新 SHA 和验收状态。
+- 共享入口继续要求显式合法端口、专用 `onevue_it*` 数据库和独立凭据；特殊 owner/admin 与 WorkerStageOutbox 多连接场景仍单独处理。
+
+### AI Studio ComfyUI 输入回读
+- 在 PR #1351 测试文件中删除一处重复的 `verifyNoInteractions(compiler)` 断言，避免冗余验证；其余成功、重试稳定命名、摘要不匹配、空回读、超时、20 MiB 上限和 pooled buffer 释放测试保持。
+- 最新 PR #1351 HEAD：`e2dc1d18f068afd0081b94f0fee168f48fe5dd65`；Run #8357（ID `47457371191`）PENDING，尚无 Job 结果。本地 Maven/JUnit NOT_RUN，真实 ComfyUI 端到端 NOT_RUN。PR body 已同步更新最新 SHA 和验收状态。
+
+### 当前验收纪律
+- 本轮只进行了 GitHub 源码、PR diff、分支 SHA 与 workflow 元数据核对及小范围源码/测试清理；没有可用的本地仓库执行环境，不能声称 Maven/JUnit 或真实 ComfyUI 已通过。
+- #1351、#1353 继续 Draft；不合并、不宣告完成。下一步以 #8356/#8357 精确 SHA 的 Job 和 step 结果为准，再处理实际编译或测试失败；数据库剩余 IT 继续按连接/事务形态分批迁移，不进行机械全仓替换。
