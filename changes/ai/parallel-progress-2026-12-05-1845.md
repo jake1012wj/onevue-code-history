@@ -185,3 +185,8 @@ PR #1382 当前仍 OPEN / Draft；Run #8491 仍 PENDING、Jobs=0、Artifacts=0�
 - Backend #1383：OPEN / Draft / 未合并。
 - Code History #11：OPEN / Draft。
 - 本轮没有把静态测试代码新增当成测试通过，也没有合并任何仍缺少验收证据的 PR。
+
+
+## Ops exact-head CI #1217 follow-up（19:47 +0800）
+
+Ops PR #104 新 HEAD `6d3015dd78602a80183bbd2da78e7674880358c0` 已触发 Run #1217（ID `47502015117`），结果仍为 COMPLETED / FAILURE。四个 jobs（Bash deployment script regression、Compile Python sources、Validate JSON schemas、Python unit tests）全部 FAILURE；每个 job 的 `steps=null`、`logs_url=null`，Artifacts=0。故这次仍然没有实际步骤级验收证据，不能将其解释为新增测试代码本身失败，也不能解释为通过。PR #104 继续 OPEN / Draft。
