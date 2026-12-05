@@ -307,3 +307,21 @@ AI 配置页需要新增“本地环境地址”管理：用户先配置地址�
 - 新增 503 + 300 KiB 错误响应测试，验证错误响应也不能绕过响应体上限。
 - PR #1365 最新 exact HEAD：`ccba505cde6a1bd88b2d1d3d05aa7802718137a4`；Run #8407（ID `47471527257`）PENDING，Jobs API 当前无 Job 明细，非 PASS。
 - 本地 Maven/JUnit、PostgreSQL/Flyway、真实 Ollama/ComfyUI 仍 NOT_RUN。
+
+
+## 2026-12-05 AI Dev API 接入独立 AI Config（Backend PR #1366）
+- 当前 Backend main 已确认包含此前本地环境基础代码：目标仓储、Origin parser、地址策略、DNS resolver、bounded probe client 及对应测试；PR #1365 后续被关闭/未合并，但这些基础文件已实际出现在 main，不能再按“未进入主线”描述。
+- 当前 main SHA：`7c0b7bcad5df0d68ef4c530492fa51fed78e1b45`。
+- 新建分支 `feat/ai-local-environment-api`，Draft PR：https://github.com/jake1012wj/onevue-webflux/pull/1366
+- HEAD：`0dd32e474a6cae75068ae496d9f5e0d96dc9b9e1`，4 个文件、270 additions、1 deletion。
+- `AiDevApplication` 显式导入条件式 `AiLocalEnvironmentTargetRepository` 与 `LocalEnvironmentProbeClient`，保持只扫描 `com.onevue.ai.dev`。
+- 新增 `AiLocalEnvironmentConfigurationService`：
+  - 独立 AI Config DB 未配置时，GET 返回 Ollama/ComfyUI 两个 NOT_CONFIGURED 占位，不 fallback 到业务数据库。
+  - PUT 严格规范化 Origin；首次创建，后续 expectedVersion CAS 更新。
+  - 扫描读取目标版本、执行固定探测、仅在目标版本未变化时追加扫描记录；并发修改则返回 STALE/TARGET_CHANGED。
+  - 映射 BLOCKED 为前端兼容的 UNREACHABLE + DNS_REJECTED。
+- 新增 `AiLocalEnvironmentController`，提供 Admin 已使用的 GET/PUT/POST 路径，并校验独立 read/write 权限。
+- 新增 service 单测：独立数据库缺失时的 GET 占位、写入 fail-closed、非法路径 Origin 拒绝。
+- exact-head backend-ci Run #8410（ID `47472451455`）当前 QUEUED；Unit tests、PostgreSQL integration tests、Alert adapter security smoke 三个 Job 均 QUEUED，非 PASS。
+- 本地 Maven/JUnit、PostgreSQL/Flyway、认证 API 权限与租户隔离、真实 Ollama/ComfyUI：NOT_RUN。
+- PR #1366 保持 Draft。下一步重点是检查实际 Spring ApplicationContext 装配、控制器权限/租户上下文、真实 PostgreSQL 持久化和 Admin 联调。
