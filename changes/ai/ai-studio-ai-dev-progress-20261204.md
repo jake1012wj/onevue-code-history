@@ -880,3 +880,12 @@ Backend Issue #1193 已添加复核评论（ID `7417591730`）。这只是源码
 - Provider source/target 双库连接身份检查、URL fragment 拒绝、空凭据拒绝及相应单测均保留。
 - 新 PR #1356 已刷新 exact HEAD 与 Run #8378 状态；旧 PR #1355 的 Run #8375 不再作为验收依据。
 - PR #1356 初始元数据曾短暂返回 mergeable=false，随后重新 fetch 已返回 mergeable=true；仍保持 Draft，等待 CI。
+
+
+
+### Backend PR #1356 后续提交（2026-12-05）
+- 复核新增 AssertJ 静态 import 顺序后，将 `assertThatCode` 调整到 `assertThatThrownBy` 之前，避免格式/导入顺序检查风险。
+- 新提交：`7c9d95c4a53404eaab00551f26695ba87c8c45e4`；PR #1356 当前 HEAD 已更新为该 SHA。
+- 与 main 比较：ahead 8 / behind 0；仍仅 7 个变更文件。
+- 上一 HEAD `e4cc52d...` 对应 Run #8378（ID `47461577994`）QUEUED，不适用于当前 HEAD；当前 exact HEAD 尚未观察到 workflow run。
+- PR #1356 保持 Draft / mergeable；本地 Maven/JUnit 与 PostgreSQL integration NOT_RUN。
