@@ -138,3 +138,10 @@ Commits: `44cefb83f9b973b1e257b4af23b3f2890808ce20`, `fb792098df2225e821a9e7f990
 The exact head `fb792098...` run `47488311246` failed at Typecheck and build; authenticated E2E jobs were skipped. Runner logs/artifacts could not be retrieved, so no root cause is asserted. Follow-up head `1feda7b...` had no workflow run visible at documentation time. Local TypeScript/ESLint/Vite/Playwright remain NOT_RUN. PR #374 remains Draft.
 
 Admin PR #374 follow-up exact-head run `47488352931` on `1feda7b57ac7e53aa4e7c56132b680ae4493fabd` also failed Typecheck and build; authenticated AI Studio and AI Dev E2E jobs were skipped. Logs/artifacts remain unavailable; root cause is unknown. Local acceptance remains NOT_RUN.
+
+
+## Ops durable promotion-attempt journal groundwork — 2026-12-05
+
+Created Draft [onevue-ops PR #104](https://github.com/jake1012wj/onevue-ops/pull/104), head `7ce54e21ae7fefbc5476ca98271f09e0ab554ebf`. Added SQLite journal primitives keyed by `promotionId + attemptId`, binding identity to signed-request SHA-256, reserving before side effects, persisting APPLIED/CONFLICT/UNKNOWN terminal receipts, and permitting only identical terminal receipt replay. Added four unit tests for durable reservation, digest conflict, terminal replay, missing reservation and invalid terminal state.
+
+This is groundwork only: it is not connected to protocol v2 dispatch and does not execute the existing Git CAS helper. Exact-head run `47488672608` failed all four jobs (JSON Schema, Bash deployment regression, Python unit tests, Python compilation). All four job-log downloads returned BlobNotFound 404; failure root cause and whether new tests executed are unknown. Local Python compile/unit/temp-Git acceptance remains NOT_RUN. PR #104 remains Draft.
