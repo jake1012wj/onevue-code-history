@@ -423,3 +423,12 @@ Backend Issue #1193 已添加复核评论（ID `7417591730`）。这只是源码
 - AI Dev PR #1350 与 Code-history PR #8 均保持 Draft；未合并。
 - Backend exact-HEAD Maven/JUnit/PostgreSQL、Ops Linux Runner 和双端 V2 联合验收仍 NOT RUN；CI 若没有步骤/Runner 证据，只记录调度异常，不归因业务源码。
 - AI Studio live provider / workflow 继续与 AI Dev 独立并行，不因 TEST_EXECUTION 阻塞而停工。
+
+
+## 2026-12-05 08:45 +0800：PR #1350 CI 首次启动与测试源码复核
+
+- PR #1350 HEAD 仍为 `4df9e02cad26a8d5a1792a664a84e8944d10e2a6`，base main 精确 SHA `3a5bb2d94a795ee6113fe2460b3abf630f430535`，PR Draft、未合并。
+- 对新增 `AiDevTestExecutionDispatchServiceTest` 与主线 DispatchService / GrantLifecycle / RunnerRegistry / Properties 逐项核对：DispatchClaim 构造字段顺序与类型匹配；RunnerRegistration 以 runnerId 为注册索引，测试 claim 与 registry 均使用 `onevue-bwrap-v1`；租户上下文缺失时使用框架 `TENANT-CONTEXT-MISSING` 错误路径；Grant digest 校验发生在 Secret resolve 和 transport 之前。当前测试用例的断言与服务实现顺序一致。
+- 精确 PR workflow Run `47453189537` 已启动。PostgreSQL integration tests Job `145459932956` 正在执行，Job 步骤已进入 Auth persistence/MFA concurrency IT；Flyway empty/upgrade IT 与 Ollama model lifecycle PostgreSQL IT 已显示成功。Unit tests Job `145459933382` 与 Alert adapter security smoke Job `145459933358` 仍 QUEUED，尚无步骤。
+- 因 Unit tests Job 尚未运行，新增 DispatchServiceTest 尚未取得编译/执行结果；不能因同一 workflow 的 PostgreSQL 其他套件通过而标记该单测 PASS。PostgreSQL 当前套件也不是 TEST_EXECUTION Grant Lifecycle IT 的替代证据。
+- 下一步等 exact-HEAD Unit tests Job 实际开始并检查 DispatchServiceTest 结果；如编译/测试失败，按真实日志修复并更新 PR。PR 继续 Draft。
