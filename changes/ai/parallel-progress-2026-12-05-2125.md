@@ -101,3 +101,11 @@
 - `PlatformAiDevSecretResolver` validates opaque secret references and positive immutable versions, derives tenant from `TenantContext`, blocks platform-admin resolution, and fixes the purpose server-side. It currently tries `AI_MODEL_PROVIDER` then falls back to `AI_DEV_MODEL_PROVIDER` on any error.
 - The product-neutral `PlatformSecretResolver` SPI currently exposes only `Mono<String>` and has no typed missing-secret/not-found signal. Therefore the fallback can mask permission, revocation, timeout, or backend outage errors. Do not implement the provider auth adapter by interpreting all errors as missing secrets. Required prerequisite: introduce a typed not-found exception/result at the platform secret SPI and fallback only on that exact missing-purpose/reference condition; preserve all other failures.
 - This is static source review only; no code change or runtime acceptance claimed. Next AI Dev slice remains tenant/project-scoped provider authorization reference + read-only provider port, with secret refs only (no plaintext), explicit 401/403/409/502 mapping, and tests for missing vs denied vs unavailable secret backend.
+
+
+## Post-merge alert: Backend #1401 merged before acceptance evidence
+
+- Recheck observed Backend PR #1401 is now MERGED at `2026-12-05T13:07:13Z`; merge commit `698b6f32151260f051dc5b13f244e4cf2b87c243`; main HEAD `b5771e927bd865b850a5a2034fef3a9f3b65da0e`. This merge was not initiated by the assistant in this turn.
+- Confirmed main contains V279 migration and AI migration baseline 181.
+- At merge time, exact-head Run #8561 still had three jobs queued with `runner_id=0`, empty runner_name and no steps; local Maven/JUnit/Flyway/PostgreSQL acceptance was NOT_RUN. Therefore classify this as code merged but acceptance incomplete, not verified/pass.
+- Required post-merge acceptance: full Flyway replay on clean and upgrade DBs, PostgreSQL positive/negative target_ref constraint cases, Java unit tests including supplementary code-point boundaries and malformed surrogates. Keep TEST_EXECUTION disabled until these checks pass.
