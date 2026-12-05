@@ -237,3 +237,16 @@ AI 配置页需要新增“本地环境地址”管理：用户先配置地址�
 - 已将模块依赖、显式配置导入、六项凭据齐全/缺失的 ApplicationContext 装配测试要求提交到 Issue #1361：https://github.com/jake1012wj/onevue-webflux/issues/1361#issuecomment-7430588159
 - 本轮没有擅自改 pom/启动配置：单纯添加依赖不足以解决组件扫描和条件 bean 缺失，必须先设计 API 在 AI Config 数据库未启用时的装配策略。
 - 后端 API/Scanner 仍未实现；Maven、应用上下文、Flyway/PostgreSQL、SSRF与前端联调均 NOT_RUN。
+
+
+## 2026-12-05 实施 AI Config 独立数据库运行时装配（PR #1363）
+- 从 main `c64e41f737133137743ba7c3ebd26e166ee11fd2` 创建分支 `feat/ai-config-runtime-module-wiring`。
+- 提交 SHA：`43019d4171f039a04e882307318fe59ae9563f90`。
+- 新建 Draft PR：https://github.com/jake1012wj/onevue-webflux/pull/1363
+- 变更 3 个文件：
+  - `onevue-ai-dev/pom.xml` 显式依赖 `onevue-ai-config`。
+  - `AiDevApplication` 显式 Import 独立 `AiConfigDatabaseConfiguration` 与 `AiConfigFlywayConfiguration`，保留原有受限组件扫描，不将 AI Studio 组件带入 AI Dev。
+  - 新增 `AiConfigModuleWiringTest`，覆盖六项独立凭据全缺失和仅 datasource 三项部分配置时，独立 ConnectionFactory/DatabaseClient/Flyway 均不创建，避免默认业务数据库回退。
+- PR #1363 exact-head Run #8396（ID `47470083436`）当前 QUEUED；不是通过。
+- 本地 Maven/JUnit、应用启动、真实独立 PostgreSQL/Flyway：NOT_RUN。测试代码已提交但尚未执行。
+- 本 PR 仅完成运行时模块装配，不代表本地环境地址 CRUD API、租户隔离、SSRF Scanner 已实现；相关任务继续跟踪 Issue #1361。
