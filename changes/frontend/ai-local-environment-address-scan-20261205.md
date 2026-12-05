@@ -284,3 +284,19 @@ AI 配置页需要新增“本地环境地址”管理：用户先配置地址�
 - exact-head Run #8396（ID `47470083436`）仍 QUEUED，三个 Job（Unit tests、PostgreSQL integration tests、Alert adapter security smoke）均 QUEUED；没有验收通过证据。
 - 因 PR #1363 未合并，`onevue-ai-dev` 对 `onevue-ai-config` 的 Maven 依赖和 `AiDevApplication` 显式 Import 尚未进入 main。PR #1364 当前仅在 AI Config 模块内增加仓储/解析策略，不能宣称 AI Dev API 已可运行。
 - PR #1364 exact-head Run #8404（ID `47470735032`）状态 PENDING，Jobs API 当前返回空数组；本地 Maven/JUnit、PostgreSQL/Flyway 仍 NOT_RUN。
+
+
+## 2026-12-05 实现本地环境 DNS pinning 探测传输（Backend PR #1365）
+- 新建 Draft PR：https://github.com/jake1012wj/onevue-webflux/pull/1365
+- 分支 `feat/ai-local-environment-probe-transport`，HEAD `d0afb282157f71f8a91c9787354a14827af3da47`。
+- 该 PR 从 #1364 exact head `62eff2e52a91491fc8fb05c06d07fc4f3f686d8b` 创建，完整包含 #1364 的租户隔离仓储、Origin parser、地址策略和单测，再叠加探测传输实现。PR #1364 已 CLOSED/未合并，避免重复重叠验收；#1365 为 superset lane。
+- 新增 `LocalEnvironmentAddressResolverGroup`，复用 ai-core 的 `ValidatedProviderAddressResolverGroup`。该共享 resolver 对 DNS 所有解析结果执行策略判断，并返回已解析的 socket 地址供 Reactor Netty 直接连接，避免预检查后再次解析主机名。
+- 新增 `LocalEnvironmentProbeClient`：
+  - 固定 Ollama `/api/tags`、ComfyUI `/system_stats`，调用方不能指定 path/query。
+  - 每次使用新连接，不复用连接池；禁用重定向。
+  - connect timeout 3 秒、response timeout 5 秒、总 timeout 8 秒。
+  - WebClient 响应聚合上限 256 KiB；只返回状态、白名单错误码和耗时，不返回/保存响应体。
+- 新增 Reactor Netty 本地 HTTP server 测试：固定路径、Ollama 成功响应、重定向不跟随、超大响应拒绝。
+- exact-head backend-ci Run #8405（ID `47471333954`）状态 QUEUED；三个 Job（Unit tests、PostgreSQL integration tests、Alert adapter security smoke）均 QUEUED，不是 PASS。
+- 本地 Maven/JUnit、真实 PostgreSQL/Flyway、真实 Ollama/ComfyUI：NOT_RUN。
+- 仍待实现：Controller/Service/API 权限入口、仓储与扫描结果写入的事务/版本闭环、AI Dev 运行时接入（PR #1363 CLOSED/merged=false）。因此不能声称用户页面扫描功能已端到端可用。
