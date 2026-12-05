@@ -548,3 +548,11 @@ AI 配置页需要新增“本地环境地址”管理：用户先配置地址�
 - 新增 Playwright E2E：先保存 version 1，挂起其扫描响应，再保存 version 2，最后释放 version 1 的扫描响应；断言页面仍保留 version 2 地址，并提示需重新扫描。
 - PR #376 基于 Admin main `7e62cf5993e0361e3d7430a08d7b5ba69b454349` 创建，HEAD `748ad7a96f2e06bdaf777e66b0c65b95121f0a53`，Draft/open，未合并。
 - TypeScript、ESLint、Vite、Playwright 本地验收 NOT_RUN；等待 exact-head CI。既有 Admin main 构建失败无 steps/logs/artifacts，不可视为此改动通过或失败。
+
+
+## PR #376 exact-head CI recheck（2026-12-05 17:27 +0800）
+
+- Exact-head Run #2713 / ID `47498524397` completed FAILURE：Typecheck/build FAILURE；Authenticated AI Studio/video E2E SKIPPED；AI Dev isolation E2E SKIPPED。
+- Jobs API 三个 Job 均 steps=null、logs_url=null，Artifacts 0。无法取得 TypeScript 或 Vite 具体错误，也没有 Playwright 执行证据。
+- 该状态与当前 Admin main Run #2712 的无 steps/无 artifacts 失败形态一致，暂时归类为 CI execution evidence unavailable，不将其当作本 PR 源码错误，也不标记通过。
+- PR #376 保持 Draft；本地 TypeScript/ESLint/Vite/Playwright NOT_RUN。
