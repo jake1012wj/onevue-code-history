@@ -190,3 +190,37 @@ PR #1382 当前仍 OPEN / Draft；Run #8491 仍 PENDING、Jobs=0、Artifacts=0�
 ## Ops exact-head CI #1217 follow-up（19:47 +0800）
 
 Ops PR #104 新 HEAD `6d3015dd78602a80183bbd2da78e7674880358c0` 已触发 Run #1217（ID `47502015117`），结果仍为 COMPLETED / FAILURE。四个 jobs（Bash deployment script regression、Compile Python sources、Validate JSON schemas、Python unit tests）全部 FAILURE；每个 job 的 `steps=null`、`logs_url=null`，Artifacts=0。故这次仍然没有实际步骤级验收证据，不能将其解释为新增测试代码本身失败，也不能解释为通过。PR #104 继续 OPEN / Draft。
+
+
+---
+
+# OneVue AI Dev / AI Studio 并行推进补充（2026-12-05 20:00 +0800）
+
+## Ops CI workflow 静态审计与 Runner 问题跟踪
+
+复核 PR #104 精确分支 `feat/ai-dev-promotion-attempt-journal-20261205` 的 `.github/workflows/ci.yml`：
+- PR 分支 schema job 已显式加入 Worker v2 promotion apply request schema 校验。
+- PR 分支 schema job 已显式加入 Worker v2 promotion apply response schema 校验。
+- 生产 Worker signer 和负向测试均在该分支。
+- Ops main 的 CI workflow 仍没有 apply-v2 response schema 校验；该差异属于 PR #104 的预期变更，不能误判为 PR 分支遗漏。
+
+针对 runner 初始化失败新建 Ops Issue #106：
+`https://github.com/jake1012wj/onevue-ops/issues/106`
+- Run #1216、#1217 四 jobs 全 FAILURE，但都没有 steps/logs/artifacts。
+- Run #1217 job log API 返回 BlobNotFound。
+- 要求诊断 hosted runner 分配、提供非零 runner 和真实步骤日志，再对 exact HEAD 重跑。
+- PR #104 已留言关联 Issue #106，继续 OPEN / Draft。
+
+## Backend 当前队列状态
+
+- PR #1383 Run #8493：Unit tests、PostgreSQL integration、Alert adapter security smoke 三 jobs 仍 QUEUED，steps=null。
+- PR #1382 Run #8491：PENDING，Jobs=0。
+- Backend/Maven/JUnit/Flyway/PostgreSQL 本地验收仍 NOT_RUN。
+- 不通过重复 rerun 伪造验收进度；需要有效 runner 执行或本地权威验收环境。
+
+## 重要验收边界
+
+- Ops PR #104：HEAD `6d3015dd78602a80183bbd2da78e7674880358c0`，Run #1217 FAILURE，但无执行步骤；不能归因源码或判定通过。
+- Admin PR #377：已合并；post-merge workflow evidence 仍缺。
+- 本轮没有合并任何新的 PR。
+- 本地 Ops Python compile/unittest/JSON Schema/temp-Git CAS、Backend Maven/JUnit/PostgreSQL、Admin typecheck/build/E2E 全部 NOT_RUN。
