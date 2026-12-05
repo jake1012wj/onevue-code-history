@@ -483,3 +483,10 @@ Backend Issue #1193 已添加复核评论（ID `7417591730`）。这只是源码
 - AI Studio PR #1351 exact HEAD `2973b38c10b5d2f648ba06699911a210658aa220` 已触发 backend-ci Run `47453866789`（Run #8332），当前 QUEUED；目前没有编译、单测或真实 provider 结果。PR 继续 Draft。
 - AI Dev 架构修复 PR #1352 exact HEAD `dde9eeae96ed63b8bc02cb24feb7179d93b5a0bf` 暂未返回 workflow run；架构守卫和 Bean wiring 均待验收。PR 继续 Draft。
 - AI Dev PR #1350 Run `47453189537` PostgreSQL Job SUCCESS，但 Unit tests Job 因架构守卫失败而未运行 Maven/JUnit。已在 PR #1350 留言说明根因和 PR #1352 修复路径；DispatchServiceTest 仍 NOT_RUN。
+
+
+## 2026-12-05 10:02 +0800：PR #1351 CI 运行中状态
+
+- AI Studio PR #1351 Run `47453866789`：PostgreSQL integration Job `145462255506` 正在执行，Flyway empty/upgrade、Ollama model lifecycle、Auth/MFA、租户隔离、PostgreSQL routing、Redis session/limiter 已成功；当前执行到 AI Studio workflow persistence IT。Unit tests Job `145462255891` 与 Alert adapter security smoke Job `145462255896` 仍 QUEUED。
+- PR #1351 的 worker 单测尚未执行；PostgreSQL Job 即使最终成功也不能替代 Worker JUnit。继续等待 Unit Job 实际开始并检查 compile/test 结果。
+- AI Dev PR #1352 暂无 workflow run；不得提前判断架构守卫通过。PR #1350 原 Run 的架构守卫失败根因已确认，JUnit 仍 NOT_RUN。
