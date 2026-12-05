@@ -58,3 +58,17 @@ AI 配置页需要新增“本地环境地址”管理：用户先配置地址�
 - 本地 TypeScript / ESLint / Vite / Playwright：NOT_RUN。
 - 后端 API、租户隔离、SSRF、真实 Ollama / ComfyUI 扫描：NOT_RUN，依赖 onevue-webflux#1361。
 - PR 保持 Draft，不合并。CI 的失败状态已记录，不能作为通过证据。
+
+
+## 现有后端配置源复核
+在 onevue-webflux main `7cdcb50d027f568379731d9ccde8bdc4fe09b682` 确认：
+- Ollama 相关服务地址可存在于共享 LLM Provider 注册表 `/ai/v1/config/providers` 的 `baseUrl`。
+- ComfyUI 已有版本化运行时配置 `/ai/v1/studio/comfyui/runtime-config`，当前 Controller 提供只读 summary/active/versions/audit；ProviderClientImpl 使用 ComfyUiProperties.baseUrl 调用固定健康端点 `/system_stats`。
+- 因此新增本地扫描目标不得悄悄成为第二套运行时生效地址；扫描目标与运行时地址必须区分。若未来需要更新生效地址，应走现有 Provider 版本更新或 ComfyUI Runtime Config 发布流程。
+- 已将此架构约束补充到 onevue-webflux#1361 issue 评论。
+
+## PR #374 最新验收
+- 最新 HEAD：`c08e1b09a022713e50486247a37d04ffc9f666f5`。
+- exact-HEAD Run #2704（ID `47467042527`）：FAILURE；Typecheck/build Job #145506291579 FAILURE，steps 为空，下载日志返回 BlobNotFound 404；AI Dev 与 AI Studio 认证 E2E 均 SKIPPED。
+- 因日志不可获取，不能判断源码错误还是 CI 日志基础设施故障；本地 TypeScript / ESLint / Vite / Playwright 仍 NOT_RUN。
+- PR #374 保持 OPEN / Draft / mergeable true，不合并。Run #2702 是更早 HEAD 的失败，不能替代最新 Run #2704。
