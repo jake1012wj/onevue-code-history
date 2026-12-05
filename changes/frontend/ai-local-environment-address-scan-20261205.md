@@ -227,3 +227,13 @@ AI 配置页需要新增“本地环境地址”管理：用户先配置地址�
 - 扫描并发要求：开始扫描时锁定 target version，结束写入前再次验证；目标版本变化时结果标记 TARGET_CHANGED，不能覆盖当前版本状态。
 - 已将上述契约审查添加到 Backend Issue #1361：https://github.com/jake1012wj/onevue-webflux/issues/1361#issuecomment-7430552102
 - 这轮完成 API 契约审查和需求记录；Repository/Service/Controller/Scanner 仍未实现，API 联调、Maven/JUnit、Flyway/PostgreSQL、前端本地 typecheck/build/E2E 均 NOT_RUN。
+
+
+## 2026-12-05 模块装配核查：发现 AI Config DB 尚未接入 AI Dev 进程
+- 核查主线 SHA `c64e41f737133137743ba7c3ebd26e166ee11fd2` 的 Maven 模块与应用装配。
+- `onevue-ai-config` 独立定义 `aiConfigDatabaseClient` 与 `aiConfigFlyway`，但 `onevue-ai-dev/pom.xml` 当前未依赖 `onevue-ai-config`。
+- `AiDevApplication` 将扫描范围限制为 `com.onevue.ai.dev`，未 import AI Config 的数据库/Flyway配置，因此迁移即使进入数据库，也不会自动在 AI Dev 应用上下文中提供对应 bean。
+- `AiConfigConnectionsReadyCondition` 要求 datasource 与 flyway 六项独立凭据全部存在；API 必须对未配置状态做条件化/受控降级，禁止改注入默认业务 DatabaseClient。
+- 已将模块依赖、显式配置导入、六项凭据齐全/缺失的 ApplicationContext 装配测试要求提交到 Issue #1361：https://github.com/jake1012wj/onevue-webflux/issues/1361#issuecomment-7430588159
+- 本轮没有擅自改 pom/启动配置：单纯添加依赖不足以解决组件扫描和条件 bean 缺失，必须先设计 API 在 AI Config 数据库未启用时的装配策略。
+- 后端 API/Scanner 仍未实现；Maven、应用上下文、Flyway/PostgreSQL、SSRF与前端联调均 NOT_RUN。
