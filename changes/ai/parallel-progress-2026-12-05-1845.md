@@ -364,3 +364,13 @@ Ops main Worker 的当前 `SUPPORTED_OPERATIONS` 仍仅列出 workspace inspect/
 - 所有本地验收保持 NOT_RUN。
 - PR #104 保持 Draft；不因签名器静态审计通过而合并。
 - 后续独立推进 AI Dev Delivery UI（Issue #287）和 TEST_EXECUTION Runner（Issue #33），不等待 Hosted Actions，但仍需真实本地验收。
+
+
+## AI Dev Delivery UI 静态复核（2026-12-05 17:24 +0800）
+
+- Admin main AiDevDeliveryPage.tsx 当前 SHA 2a9b5744b21c264a6f2c343ea308e37a8c0db886。
+- 页面已具备项目列表、服务端 Git connection status 查询、请求序号防止过期响应覆盖、错误/未配置/未启用状态、分页（10/20/50）、横向表格滚动及页面纵向滚动。
+- aiDevWorkbench.ts SHA c2240ec96cf565b9ce3dd1828451656a945b70ea 对连接状态响应执行 projectId/state/providerAuthorized/repositoryConfigured 一致性校验；不符合契约则停止展示远端数据。
+- 页面明确说明 repositoryUrl/defaultBranch 仅是项目元数据；Provider 授权未启用时分支、Commit、PR 查询保持禁用。当前无远端 Git 交付查询 UI/API，未展示虚构数据。
+- 因此 Issue #287 仍是未完成能力，而不是当前页面存在已证明的安全漏洞。本轮没有凭空增加远端查询按钮或伪造分支数据。后续先检查 Backend 是否提供 tenant/project-scoped read-only provider API，再实现真实数据表与空/错误态；所有写操作仍需审批与审计。
+- 这是静态源码审计；浏览器布局、分页交互、窄屏和后端权限隔离验收均 NOT_RUN。
