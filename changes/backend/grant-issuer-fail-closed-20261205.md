@@ -160,3 +160,10 @@ Scope remains intentionally bounded: no apply protocol handler dispatches this r
 
 
 Latest exact-head Ops run `47489087498` for `0576b828203f254309145063c3ac1b8bd2d9b2f9` completed FAILURE in all four jobs: Bash deployment regression, JSON Schema, Python compilation and Python unit tests. Run exposes zero artifacts; job log downloads return BlobNotFound 404 and job-step details are empty. No root cause can be asserted; local Python acceptance remains NOT_RUN. Admin PR #374 latest exact-head run `47488352931` still has Typecheck/build failure and authenticated E2Es skipped; despite tee logs and an always-run artifact upload in the workflow, no artifacts or step details are available. Local frontend acceptance remains NOT_RUN.
+
+
+## Promotion apply v2 receipt schema — 2026-12-05
+
+Ops PR #104 latest head `f30c56c35bf756490776057e1a9f86c79fa8b232` adds `schemas/ai-dev-worker-promotion-apply-response-v2.schema.json`. The schema constrains v2 receipt identity, outcomes, Git object IDs, target refs, and responseAuth. APPLIED requires expected/candidate/target OIDs plus `readbackVerified=true`; CONFLICT and UNKNOWN have distinct required evidence. CI now validates the schema JSON and a Python unit test checks the outcome/readback contract.
+
+Exact-head run `47489434694` completed FAILURE in all four existing jobs (Bash deployment regression, Python unit tests, Python compilation, JSON Schema). All four job log downloads returned BlobNotFound 404. Local Python compile/unit/schema acceptance remains NOT_RUN. No apply handler dispatch, CAS invocation, or independent readback is claimed; PR #104 remains Draft.
