@@ -35,3 +35,9 @@ AI 配置页需要新增“本地环境地址”管理：用户先配置地址�
 - 页面/后端 CRUD 与扫描实现：NOT_RUN（本轮未修改产品代码）。
 - TypeScript / ESLint / Vite / Playwright / Maven / 真实 Ollama、ComfyUI 联调：NOT_RUN。
 - 后续按独立前后端 PR 实现；不得将此文档或 issue 误报为功能完成。
+
+
+## Issue 跟踪
+- 前端页面与交互：onevue-admin#373（OPEN）：https://github.com/jake1012wj/onevue-admin/issues/373
+- 后端持久化与安全扫描 API：onevue-webflux#1361（OPEN）：https://github.com/jake1012wj/onevue-webflux/issues/1361
+- 两项需求分别跟踪，前端和后端可并行推进；接口联调阶段再按统一契约对齐。
