@@ -741,3 +741,11 @@ Backend Issue #1193 已添加复核评论（ID `7417591730`）。这只是源码
 - PR #1354 当前 OPEN / Draft；提交后尚未观察到 exact-SHA workflow run，CI 暂记 NOT_RUN / 待触发；本地 Maven/JUnit NOT_RUN。不得把静态源码盘点记为编译 PASS。
 - AI Studio #1351 HEAD c77e979f5d0efad0710699e26a42bf21fb931f1d 对应 Run #8358（47457585113）仍 PENDING 且 jobs 未启动；本地 JUnit、真实 ComfyUI E2E NOT_RUN。
 - Ops #101 已 CLOSED / 未合并，旧 Run #1144（47051384947）FAILURE，steps/logs 不可用且本地验收 NOT_RUN；Frontend #372 已合并，但 exact-head Run #2698（47371018847）FAILURE，TypeScript/ESLint/build/Playwright 本地验收仍 NOT_RUN。两者均不可宣告运行验收通过。
+
+
+## 2026-12-05：AI Studio PR #1351 合入主线后的验收追踪
+
+- Backend PR #1351 已 CLOSED / MERGED；合入提交：`1e258a9ab717a1d711f79e49d06a5bfdbc704fe0`（`fix(ai-studio): verify hybrid ComfyUI input staging readback (#1351)`）。PR head 最终为 `10ddf1147e0818d994c1d6423b62829b7a084982`。
+- 合入后 exact-head Run #8363（ID `47458730766`）当前 PENDING；旧 Run #8358（ID `47457585113`）对应更早 SHA，也仍 PENDING。不得将旧 SHA 的状态当作新 SHA 的验收结论。
+- 合并状态不等于本地验收完成：Maven/JUnit exact-main SHA、真实 ComfyUI upload/readback/prompt/I2I/Inpaint、资产持久化 E2E 仍 NOT_RUN；需要补齐本地或可审计 Runner 的原始命令、退出码、日志与产物。
+- PR #1354 AI Dev 全量 PostgreSQL IT 迁移保持 OPEN / Draft，HEAD `1002d4784429bf916b230a8458fd12b81b7b4300`；提交后尚未观察到 exact-SHA workflow run，Maven/JUnit NOT_RUN。主线已前进到 `1e258a9ab717a1d711f79e49d06a5bfdbc704fe0`，需关注 PR 是否落后/冲突，不得直接合并。
