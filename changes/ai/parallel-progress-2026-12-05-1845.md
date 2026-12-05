@@ -533,3 +533,16 @@ Fresh GitHub PR lookup supersedes the earlier pending status:
 ### Next implementation boundary
 
 After a safe branch refresh, inspect the actual workspace-binding entity, repository, provisioning/creation service and migration ownership on current main. Only then add the frozen repository identity tuple and fully qualified target ref to the server-owned binding. Do not backfill historical values from mutable project repository/default-branch metadata. Follow with transactional copy to patch attempts, then coordinate the Backend/Ops signed protocol version change. TEST_EXECUTION dispatch/grant/APPLIED gates remain disabled until paired acceptance.
+
+
+## Canonical repository identity branch reconciliation — 2026-12-05 17:58 +0800
+
+- Previous Backend PR #1386 was **closed unmerged** because its branch diverged from current main (8 ahead / 6 behind; merge base `e13ef6e1a96b6734bfb574ad7394312a1ab69c71`). No force update or merge was attempted.
+- Created fresh branch `feat/ai-dev-canonical-repository-identity-mainline-20261205` from current main `9a3429060faa342ccc34899e107192891d5bbda7`.
+- Opened Draft PR #1387: https://github.com/jake1012wj/onevue-webflux/pull/1387
+- Commits: implementation `5f3c4ea5fe3674faa81ab0fdaec609f989a41ec2`; test `44793ac26112b27711471cdb8c3b94f402fc9778`.
+- The test now rejects an actual newline in a URL (not just a literal backslash+n), and adds invalid leading-hyphen host / port 65536 cases.
+- Changed files are limited to the canonical identity source and its JUnit test. No workspace binding, migration, patch attempt, signed protocol, evidence or receipt wiring yet.
+- Exact-head PR workflow lookup returned no runs for `44793ac26112b27711471cdb8c3b94f402fc9778` at this check. Local Maven/JUnit NOT_RUN. PR #1387 remains Draft and must not merge.
+- The old PR #1386 is closed without merge; PR #1387 is the sole active canonical-identity slice.
+- TEST_EXECUTION dispatch, grant issuance and APPLIED persistence remain disabled pending full paired acceptance.
