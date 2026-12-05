@@ -556,3 +556,10 @@ AI 配置页需要新增“本地环境地址”管理：用户先配置地址�
 - Jobs API 三个 Job 均 steps=null、logs_url=null，Artifacts 0。无法取得 TypeScript 或 Vite 具体错误，也没有 Playwright 执行证据。
 - 该状态与当前 Admin main Run #2712 的无 steps/无 artifacts 失败形态一致，暂时归类为 CI execution evidence unavailable，不将其当作本 PR 源码错误，也不标记通过。
 - PR #376 保持 Draft；本地 TypeScript/ESLint/Vite/Playwright NOT_RUN。
+
+
+## PR #376 server-version fence and latest run（2026-12-05 17:30 +0800）
+
+- 进一步补强扫描回执校验：除比较当前 UI target.version/baseUrl 与发起扫描时快照外，也要求 result.targetVersion 与发起扫描版本一致；任何一个版本不匹配都保留最新 target 并标记 STALE。
+- 最新 PR #376 HEAD `098e62ce1b07849b7ff5f7bb792f0bc8153c6e03`；Run #2714 / ID `47498644143` completed FAILURE，Typecheck/build FAILURE，AI Dev isolation E2E 与 AI Studio/video E2E SKIPPED。三个 Job 均 steps=null/logs_url=null，Artifacts 0。
+- 不能从该 run 推断 TS 错误；本地 TypeScript/ESLint/Vite/Playwright 仍 NOT_RUN。PR #376 保持 Draft。
