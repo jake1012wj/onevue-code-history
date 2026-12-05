@@ -584,3 +584,31 @@ Backend Issue #1193 已添加复核评论（ID `7417591730`）。这只是源码
 - AI Studio PR #1351 最新 HEAD `13cecbb51ad4511bbe91c76ec4a5c2c493f0fc0b` Run #8343（47454838258）仍 pending。
 - AI Dev Provider PR #1352 最新 HEAD `e7ab55e6d52d4ff80e074ab8282ecb85da918d44` Run #8335（47454333943）仍 queued。
 - 旧 SHA `dde9eeae96ed63b8bc02cb24feb7179d93b5a0bf` 的 Run #8333 已全量 PASS，不能替代当前 PR HEAD 验收。
+
+
+## 2026-12-05 13:10 +0800：AI Dev Provider 修复主线核实、PostgreSQL IT 第二批迁移
+
+### Provider fallback 状态纠正
+- PR #1352 已关闭且未合并（`merged=false`），不能继续显示为开放 Draft PR。
+- 但代码已经进入 `main`：Core 配置提交 `4faa4add1476a646bbf1560933d5935984c59a1b`；测试文件的最新提交 `e7ab55e6d52d4ff80e074ab8282ecb85da918d44`。主线 `AiDevApplication` 已显式 `@Import(LegacyProviderFallbackConfiguration.class)`，仍保持 `scanBasePackages="com.onevue.ai.dev"`。
+- PR #1352 原始最新 SHA 的 Run #8335 仍 QUEUED，未得到该提交 CI 结果；旧 SHA `dde9eeae...` 的全量 CI PASS 只证明旧提交。主线代码已落地，但 Provider 最新条件测试在 main 的独立 CI 证据仍待补齐。
+
+### PR #1353 第二批共享 R2DBC 迁移
+- 最新 HEAD `fb59ca99ba2ee45d53b87a903aad6ba925968020`，新增一个批次 commit，一次性迁移三个 registry IT，避免逐文件 push 造成多个 workflow cancellation：
+  - `McpServerRegistryPostgresIT`
+  - `PluginRegistryPostgresIT`
+  - `VectorStoreRegistryPostgresIT`
+- 三个测试原本各自解析 JDBC URL、从路径取数据库名、使用 ConnectionFactories/ConnectionFactoryOptions 组装连接并在类内读取环境变量。现统一使用 `IntegrationTestEnvironment.r2dbc(urlVar,userVar,passwordVar,true)`，删除各自重复的解析/工厂/必填变量实现。
+- 原实现对缺省端口默认 5432；共享入口要求显式端口。这是有意 fail-closed 收紧，避免测试 URL 不完整时隐式连向默认端口。需 CI 验证工作流 URL 已显式提供端口。
+- PR #1353 当前共迁移六个 IT；DatabaseClient、事务管理器、业务 Fixture 和数据清理仍留在各测试，未擅自统一不同事务语义。
+- 精确 HEAD Run #8349（ID `47456530984`）状态 PENDING，尚无 Job；本地 Maven/JUnit NOT_RUN。此前 HEAD `3f6c3285...` 的 Run #8348 同样 pending，不能作为测试通过证据。
+
+### AI Dev PostgreSQL IT 剩余迁移盘点
+- `onevue-ai-dev/src/test` 当前共 126 个 Java 测试文件，其中识别到 18 个 `*PostgresIT`。
+- 已有 `AcceptanceAnalysisReceiptServicePostgresIT` 直接使用共享 `PostgresIntegrationTestEnvironment`；本 PR 迁移的六个之外，仍有 MCP/Plugin/Vector 以外的 GitConnectionStatus、SessionTaskParentAdmission、TaskAgentProfileSnapshotDrift、TaskPlanningPauseCancel、TaskTestDesignReview、PatchApprovalLifecycle、WorkspaceBinding Lookup/Store、PromotionPersistence、GrantIssuer、WorkerStageOutboxDispatcher 等测试保留各自重复连接工厂实现。
+- 后续应按相同连接构造形态分组迁移，保留特殊测试的 DDL helper、owner/admin 数据库连接和事务边界；不能机械替换所有 `ConnectionFactory`，尤其 WorkerStageOutboxDispatcher 使用额外 owner 连接。
+
+### 当前 AI Studio / AI Dev CI
+- AI Studio PR #1351 HEAD `13cecbb51ad4511bbe91c76ec4a5c2c493f0fc0b` Run #8343 仍 PENDING，无 Job；真实 ComfyUI E2E 仍 NOT_RUN。
+- AI Dev Dispatch PR #1350 的旧 Run #8331 因架构守卫失败、JUnit 0 tests；架构边界修复现已在 main，需基于当前 main 重新触发精确 HEAD 验收，不能将旧失败等同于测试用例失败。
+- PR #1353 继续 Draft；未合并。TEST_EXECUTION 生产门禁保持关闭。
