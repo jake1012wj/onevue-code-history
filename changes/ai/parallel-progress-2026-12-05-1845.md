@@ -942,3 +942,20 @@ GitHub 当前显示 Backend PR #1393、#1394、#1395 均已 merged：
 - Backend #1398 HEAD `f87cf2ce59b47961eff83c10f6220274efe79eb5` 的 Run #8553 / `47519530154` 仍 pending，Jobs API=[]，Artifacts=0；Local PostgreSQL IT NOT_RUN。
 - Backend #1396 Run #8551 pending、Jobs=[]；#1397 Run #8540 queued，三个 Job 仍无 steps/logs；Ops #107 Run #1220 四个 Job failure 但无 steps/logs/artifacts。
 - Admin Issue #287 已同步 #1398 租户隔离验收切片；Provider 授权与真实只读适配器尚未实现。
+
+### AI Dev TEST_EXECUTION 仓库目标 Ref 数据库约束一致性 — Backend PR #1399
+
+- PR: https://github.com/jake1012wj/onevue-webflux/pull/1399
+- Branch: `fix/ai-dev-repository-ref-db-constraint-parity-20261205`
+- HEAD: `7ea04930126aa2720c0ab7ffddea6900fb00cce3`
+- 静态审查发现 V277 的 PostgreSQL CHECK 对 `target_ref` 少于 Java `CanonicalGitTargetRef` 的约束：未排除 Git 禁止字符、独立 `@` 路径段、中间段尾点及大小写不敏感的 `.lock` 段。
+- V278 重建 provenance CHECK，新增 Java 非法 Ref 回归样例和迁移契约测试；历史四列全 NULL 的记录继续允许，完整 tuple 仍需满足 version=1。
+- AI-domain migration baseline 调整为 178（既有 177 项含 V277 + V278）。此计数包含尚未合并的 #1397 对 174→177 修正，合并顺序需先协调 #1397，避免基线冲突。
+- exact-head Run #8555 / `47520290736` queued；本地 Maven、PostgreSQL、Flyway migration replay 和 boundary guard NOT_RUN。PR Draft，不合并。
+- 该补丁只强化已合并 V277 的数据库持久化边界，不启用 Runner、不执行命令，也不启用 TEST_EXECUTION。
+
+### #1396 合并状态纠正与验收风险
+
+- Backend PR #1396 当前 API 状态已变为 CLOSED / MERGED，merge commit `7d034b1dfd2c21eadcbf7e8ccc136573f9fcf508`。
+- 对应 Run #8551 / `47518428099` 仍 pending，Jobs API=[]、Artifacts=0；本地 Maven/PostgreSQL NOT_RUN。
+- 这属于代码已合并但验收证据未闭环，不得记为 acceptance-passed。需在 main merge commit 上补充可诊断的 Unit、PostgreSQL IT 和 migration replay 证据，并保持 Ops #107 配套协议修复未验收前不启用相关执行链路。
