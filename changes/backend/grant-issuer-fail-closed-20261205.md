@@ -37,26 +37,36 @@ The successful TEST_EXECUTION grant issuance flow remains incomplete until a tru
 4. Add PostgreSQL integration coverage that reaches `APPLIED` only through that production boundary.
 5. Restore successful grant issuance, grant dispatch lifecycle, and evidence binding tests.
 
-## Related queue
-- PR #1371: ordinary fixture cleanup; CI pending.
-- PR #1373: MCP append-only audit fixture isolation; CI queued.
-- PR #1374: grant issuer fail-closed contract; new exact-head CI not yet visible.
-- AI Studio: unchanged and remains independent.
-
-
-## Additional fixture integrity finding — Backend PR #1375
-
+## Fixture integrity follow-up — Backend PR #1375
 - PR: [#1375](https://github.com/jake1012wj/onevue-webflux/pull/1375)
 - Branch: `test/stage-outbox-grant-immutability-no-trigger-bypass-20261205`
 - Latest commit: `af542bb0638fc845e4beb6d0eefabdda29d9d5ce`
 - File: `onevue-ai-dev/src/test/java/com/onevue/ai/dev/worker/AiDevWorkerStageOutboxDispatcherPostgresIT.java`
 
-The stage-outbox PostgreSQL IT also disabled the consumed approval-grant immutable-binding trigger to manufacture mismatched grant snapshots. The old test changed `expected_head`, `patch_sha256`, and `changed_files` only after disabling the trigger, then re-enabled it. This bypassed the V239 database integrity boundary.
+The stage-outbox PostgreSQL IT disabled the consumed approval-grant immutable-binding trigger to manufacture mismatched grant snapshots. PR #1375 removes all trigger toggles and the mutation helper. It asserts direct updates to `expected_head`, `patch_sha256`, and `changed_files` are rejected, verifies the original grant snapshot remains unchanged, and inserts a mismatched Stage Intent snapshot to prove the database guard rejects it with triggers enabled.
 
-PR #1375 removes all trigger toggles and the mutation helper. It instead:
-- Asserts direct updates to all three immutable binding fields are rejected.
-- Verifies the original grant snapshot remains unchanged.
-- Inserts a deliberately mismatched Stage Intent snapshot and asserts the database guard rejects it, with all triggers enabled.
+Static source review: no `DISABLE TRIGGER`, `ENABLE TRIGGER`, or `mutateGrantSnapshot` remains. Maven/JUnit and PostgreSQL integration: NOT_RUN. PR remains Draft pending exact-head CI.
 
-Static source review: no `DISABLE TRIGGER`, `ENABLE TRIGGER`, or `mutateGrantSnapshot` remains.
-Maven/JUnit and PostgreSQL integration: NOT_RUN. PR remains Draft pending exact-head CI.
+## Worker v2 execution boundary trace — Backend PR #1376
+- PR: [#1376](https://github.com/jake1012wj/onevue-webflux/pull/1376)
+- Branch: `docs/ai-dev-worker-v2-execution-gap-20261205`
+- Commit: `f3a6a12a1f703a1e22eccc768c247a29936aed7c`
+- Acceptance follow-up issue: [#1377](https://github.com/jake1012wj/onevue-webflux/issues/1377)
+
+Static source trace confirmed:
+- Backend has atomic Stage Outbox claim/lease/recovery, a one-shot dispatch service, a coordinator that invokes the real process transport, and signed STAGED receipt verification.
+- Dispatch is operator-triggered only through the feature-gated `POST /ai-dev/v1/worker/stage-dispatch/once`; no in-process scheduler/background polling is enabled.
+- Ops `workspace_promote_candidate_cas` performs expected-old-OID CAS and target readback but is deliberately not protocol-dispatched.
+- Backend `AiDevWorkerPromotionReceiptAcceptanceService` persists AUTHORIZED only; it explicitly does not move a Git ref or mark the parent attempt APPLIED.
+- V255 continues to reject generic APPLIED writes until a trusted apply receipt and independent repository HEAD/tree readback path exist.
+
+PR #1376 records the exact gap and safe implementation sequence. It is documentation only; no promotion executor was implemented. Maven/JUnit, PostgreSQL, Ops Python, and end-to-end temporary-Git acceptance: NOT_RUN.
+
+## Current PR state correction (refreshed 2026-12-05)
+- Backend #1371 is CLOSED **and MERGED**; merge commit `a0d2c1497d8f04483fa99614476a4705086aa34f`. Earlier note saying CI pending/open is stale.
+- Backend #1373 remains Draft/open; exact-head Run #8443 / 47485483701 has Alert adapter security smoke SUCCESS, Unit tests QUEUED, PostgreSQL integration tests QUEUED.
+- Backend #1374 remains Draft/open; exact-head Run #8445 / 47485754502 is PENDING and Jobs API currently returns no jobs.
+- Backend #1375 remains Draft/open; exact-head Run #8446 / 47486161276 has Unit tests, Alert adapter security smoke, PostgreSQL integration tests all QUEUED.
+- Backend #1376 is a new Draft documentation PR. It is not acceptance evidence.
+- Local Maven/JUnit/PostgreSQL/Ops Python and end-to-end acceptance remain NOT_RUN in this environment.
+- AI Studio remains independent; no new AI Studio code or acceptance was performed in this batch.
