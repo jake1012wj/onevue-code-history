@@ -1,0 +1,37 @@
+# AI 配置本地环境地址与扫描需求（2026-12-05）
+
+## 现状复核
+- AI 配置页面：`src/pages/admin/AiConfigurationPage.tsx` 已有“运行环境自动发现”只读区块，读取统一模型服务端当前 Ollama 信息；另有 AI Dev 只读部署诊断。
+- 页面目前没有本地服务地址 CRUD，也没有按用户填写地址执行扫描的交互。
+- 前端 API：`src/api/aiConfiguration.ts` 当前有 Provider、MCP、Plugin、Vector Store、AI Dev Diagnostics API，没有本地环境地址保存/读取/扫描接口。
+- 前端共享环境配置 PR #370 已合并（merge commit `abd6c1deb31fc6cce906441d6290b0194476fe5a`）；合并前后 TypeScript / ESLint / Vite / Playwright 均无有效执行证据，不能把合并视为验收通过。
+
+## 本次需求确认
+AI 配置页需要新增“本地环境地址”管理：用户先配置地址、保存，再显式发起扫描。不得默认扫描固定地址，也不得把服务端的 localhost 与浏览器用户电脑的 localhost 混为一谈。
+
+## 建议实现边界
+1. 通用 AI 配置层维护本地服务地址与扫描状态，至少覆盖 Ollama、ComfyUI；端口只作为可编辑建议值，不覆盖已有配置。
+2. UI 提供地址输入、保存、测试连接/扫描、刷新；状态区分未配置、未扫描、在线、不可达、超时、地址非法，并展示最近扫描时间。
+3. 地址变更后旧扫描状态失效；扫描失败不破坏已保存地址。
+4. 共享层只提供连接状态和安全摘要；AI Studio、AI Dev 各自独立消费，模块菜单与媒体/研发业务参数不合并。
+5. 必须明确执行位置：后端扫描时目标必须是后端可达地址；用户桌面 localhost 若不在后端主机上，必须通过受控本地 Agent/桌面桥接，不能伪称扫描成功。
+
+## 安全要求
+- 只允许 HTTP(S)，拒绝 userinfo、query、fragment 和任意自定义 path。
+- 后端 DNS 解析后校验目标 IP，限制 loopback / RFC1918 私网或明确授权的内网；阻止公网 SSRF 与 DNS rebinding。
+- 固定健康检查端点、短超时、小响应体、有限重定向；禁止跨主机重定向。
+- 不回显 Secret、API Key、环境变量、命令、工作目录或 Worker 标识。
+- 按用户/租户授权隔离配置和扫描操作。
+
+## 验收矩阵
+- Ollama / ComfyUI：在线、关闭、超时、非法 scheme、userinfo/query/fragment、公网 DNS、DNS rebinding、跨主机重定向、超大响应。
+- 配置回读、刷新持久化、地址修改后状态过期、失败扫描不丢失配置。
+- 多租户隔离和权限拒绝。
+- AI Studio / AI Dev 同时消费共享状态时互不阻断。
+- 前端单测/E2E、后端单测、真实本地服务集成测试均需有执行证据；未执行标记 NOT_RUN。
+
+## 当前状态
+- 需求与安全边界已记录。
+- 页面/后端 CRUD 与扫描实现：NOT_RUN（本轮未修改产品代码）。
+- TypeScript / ESLint / Vite / Playwright / Maven / 真实 Ollama、ComfyUI 联调：NOT_RUN。
+- 后续按独立前后端 PR 实现；不得将此文档或 issue 误报为功能完成。
