@@ -667,3 +667,37 @@ Main advanced from `5647b00ba9c3a4300e7d1bc8b126f2315c01b4cb` to `4221f08a4a64dc
 - All active PRs remain Draft. No merge or TEST_EXECUTION gate enablement.
 - Ops PR #104 remains open Draft with four failed hosted jobs lacking steps/logs/artifacts; local Ops compile/unit/schema/Bash/temp-Git acceptance NOT_RUN.
 - Admin #377 remains merged; post-merge run #2719 failure and missing diagnostics remain tracked by open issue #378.
+
+## TEST_EXECUTION wire-contract audit — 2026-12-05 19:00 +0800
+
+### Concrete cross-repository protocol gap confirmed from current Backend main
+
+Inspected Backend main 4221f08a4a64dc7638ccef0c4da2a034a69dc672 source for:
+
+- AiDevTestExecutionGrantSigner
+- AiDevTestExecutionGrantIssuerService
+- AiDevTestExecutionResultVerifier
+- AiDevProjectWorkspaceBindingStore
+
+Findings:
+
+1. Workspace Binding already models the frozen tuple: repositoryIdentityVersion, canonicalRepositoryLocator, repositoryIdentitySha256, targetRef. Its record constructor enforces all-null/all-present and delegates present tuples to CanonicalGitRepositoryIdentity and CanonicalGitTargetRef validation. The compatibility five-field constructor intentionally represents legacy NULL provenance.
+2. Current Grant signer still signs only grant/task/project/workspace/proposal/patch-attempt/expectedHead/profile/timestamps/keyId. It does not sign repository identity version, locator, digest or targetRef.
+3. Current result verifier exact RESULT_FIELDS, ExpectedBinding, and VerifiedResult bind workspaceId and expectedHead but omit repository identity/ref. Thus merely adding provenance to the issuer guard would not provide end-to-end binding.
+4. The protocol change must be paired with Ops Runner request validation + signed result contract/schema, Backend signer/verifier, durable TEST_EXECUTION evidence fields and ACCEPTANCE_ANALYSIS receipt lineage. Existing strict exact-field contracts make a one-sided additive payload incompatible and unsafe.
+
+### Implementation boundary / next concrete slice
+
+- Keep #1393 concurrency lock, #1394 legacy fail-closed gate, and #1395 V276 DB guard isolated pending exact-head acceptance.
+- Do not change only the Backend signer or relax exact-field validation to accept optional identity fields.
+- First locate and freeze the deployed Ops TEST_EXECUTION request/result contract and its schema version; then implement a coordinated protocol revision with a single exact required field set and matching canonical HMAC payload on both sides.
+- Add negative tests for altered locator, digest, identity version and targetRef, including a correctly signed but mismatched result; verify durable evidence and acceptance receipt retain the same tuple.
+- Keep execution gate disabled until the paired contract and persistence lineage are complete.
+
+### Exact-head acceptance refresh
+
+- PR #1393 HEAD 8c388c977aeebc2ed0e35968ae0b3d9e709d4e89, Run #8527 / 47511713645: 3 jobs QUEUED, no steps/logs, artifacts=0.
+- PR #1394 HEAD 4c1c78fb8f5d9be495546c60096488de511f3c66, Run #8528 / 47511850270: 3 jobs QUEUED, no steps/logs, artifacts=0.
+- PR #1395 HEAD d412c140058d89c2f5f4f93d57b31cb4cc108936, Run #8529 / 47511853992: 3 jobs QUEUED, no steps/logs, artifacts=0.
+- Local Maven/JUnit/PostgreSQL and Ops Python/schema/Bash acceptance remain NOT_RUN.
+- No merge, deployment, or TEST_EXECUTION gate enablement.
