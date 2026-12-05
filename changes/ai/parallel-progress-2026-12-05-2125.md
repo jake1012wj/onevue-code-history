@@ -177,3 +177,12 @@
 - Extended canonical locator validation to reject percent-encoded hostnames and explicit empty port delimiters (for example `https://host:/org/repo.git`), avoiding host/authority ambiguity between URL consumers.
 - Added negative cases for empty port and percent-encoded hostname. Existing checks cover credentials, invalid port range/format, encoded and double-encoded path traversal/separators, malformed escapes, control bytes and invalid UTF-8.
 - Latest Ops PR #107 HEAD `141a40d7d60ca7a56c919bbaa23f4c2ef0e9c4c3`, 22 commits ahead / 0 behind, OPEN/Draft. No exact-head workflow run has been created at recording time. Local Python compile/unit, Bash/schema acceptance NOT_RUN.
+
+
+## Backend project repository URL canonicalization (2026-12-05 22:30 +0800)
+
+- Created Backend PR #1403 (`fix/ai-dev-repository-url-canonicalization-20261205`) to align persisted AI Dev project repository URLs with the strict locator contract used by Ops Runner #107.
+- Static review found `ProjectRepositoryUrl.normalize()` previously called `URI.normalize()`, silently removing literal dot segments before validation, and did not reject encoded/double-encoded traversal/separators, percent-encoded hostnames or explicit empty ports.
+- Reworked validation to inspect raw path segments before persistence, reject ambiguous authority/path forms, reject malformed UTF-8 replacement and control characters, and retain valid safe encoded spaces and supplementary Unicode. Added regression tests.
+- Backend PR #1403 HEAD `14c7b32d74107f9809159caad593afe12c082966`, 4 commits ahead / 0 behind, OPEN/Draft. Exact-head backend-ci Run #8568 (`47525334547`) is QUEUED with PostgreSQL integration, security smoke and unit-test jobs; all jobs currently queued with `steps=null`, so no test execution result yet. Local Maven/JUnit and PostgreSQL/Flyway acceptance NOT_RUN.
+- Keep Draft; no merge until local acceptance is performed and passes. TEST_EXECUTION remains disabled.
