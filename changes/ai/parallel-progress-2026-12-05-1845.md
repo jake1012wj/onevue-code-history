@@ -640,3 +640,30 @@ After a safe branch refresh, inspect the actual workspace-binding entity, reposi
 - Backend PR #1390 exact-head Run #8522, ID `47511250198`, remains QUEUED with three jobs queued and artifacts=0.
 - Admin PR #377 is merged, but post-merge run #2719 remains FAILURE with missing diagnostics; Admin issue #378 remains open. No fresh successful push run observed.
 - No merges, deployment, or execution gate changes in this follow-up.
+
+
+## Fresh-mainline concurrency and legacy provenance follow-up — 2026-12-05 18:58 +0800
+
+### Backend PR refresh
+Main advanced from `5647b00ba9c3a4300e7d1bc8b126f2315c01b4cb` to `4221f08a4a64dc7638ccef0c4da2a034a69dc672`. Earlier PR branches #1390 and #1391 were behind/diverged and were closed as superseded; their changes were reapplied on fresh mainline branches rather than force-pushing stale history.
+
+- PR #1393: https://github.com/jake1012wj/onevue-webflux/pull/1393
+  - Exact HEAD `8c388c977aeebc2ed0e35968ae0b3d9e709d4e89`
+  - Grant issuance now calls tenant/project-scoped `findActiveForUpdate` rather than unlocked `findActive`, holding the binding and project row locks inside the reactive transaction while trust is evaluated.
+  - Added unit guard coverage for invalid tenant/project IDs on the locking lookup.
+  - Run #8538 (`47511713645`) QUEUED; three jobs QUEUED; no steps/logs/artifacts. Local Maven/JUnit/PostgreSQL NOT_RUN.
+
+- PR #1394: https://github.com/jake1012wj/onevue-webflux/pull/1394
+  - Exact HEAD `4c1c78fb8f5d9be495546c60096488de511f3c66`
+  - Reapplies fail-closed legacy provenance check: historical Workspace Binding without the complete frozen repository identity/ref tuple cannot receive a TEST_EXECUTION grant; includes a focused unit test.
+  - Run #8549 (`47511850270`) QUEUED; three jobs QUEUED; no steps/logs/artifacts. Local Maven/JUnit/PostgreSQL NOT_RUN.
+
+- PR #1395: https://github.com/jake1012wj/onevue-webflux/pull/1395
+  - Exact HEAD `d412c140058d89c2f5f4f93d57b31cb4cc108936`
+  - Reapplies V276 on current mainline without rewriting V275; adds a validated constraint rejecting bare `refs/heads/` and PostgreSQL negative test.
+  - Run #8550 (`47511853992`) QUEUED; three jobs QUEUED; no steps/logs/artifacts. Local Maven/JUnit/PostgreSQL NOT_RUN.
+
+- Superseded #1390/#1391 were closed after adding replacement links and exact acceptance states. Earlier #1392 concurrency branch was closed after detecting it had become 16 commits behind; #1393 is its fresh-mainline replacement.
+- All active PRs remain Draft. No merge or TEST_EXECUTION gate enablement.
+- Ops PR #104 remains open Draft with four failed hosted jobs lacking steps/logs/artifacts; local Ops compile/unit/schema/Bash/temp-Git acceptance NOT_RUN.
+- Admin #377 remains merged; post-merge run #2719 failure and missing diagnostics remain tracked by open issue #378.
