@@ -124,3 +124,6 @@ No tests are considered passed from these retries. Local Ops Python/Bash/schema,
 Created draft Ops PR [#103](https://github.com/jake1012wj/onevue-ops/pull/103), commit `353b435350898e96dfdb816e9bf4a8e1cac8581e`. It adds a temporary-Git regression test that takes a valid signed v2 staging request, changes the operation to `workspace.promoteCandidateCas`, re-signs it, and verifies the current v2 handler rejects it with `OPERATION_NOT_AVAILABLE` before creating a candidate ref/staging directory or moving the configured target ref.
 
 This is a fail-closed guard only. It does not implement the apply handler, durable promotion/attempt idempotency, signed apply result, or UNKNOWN reconciliation. Local Python unit tests and temporary-Git execution remain NOT_RUN. The PR is Draft and must not merge until exact-head CI and local acceptance are recorded.
+
+
+Ops PR #103 exact-head CI result: Run [47488016793](https://github.com/jake1012wj/onevue-ops/actions/runs/47488016793) completed FAILURE; Bash deployment regression, Python compilation, JSON schema validation, and Python unit tests all failed. This matches the already documented base-branch failure pattern. It does not establish a regression and does not prove the new test passes. Local Python/temporary-Git acceptance remains NOT_RUN; PR #103 remains Draft.
