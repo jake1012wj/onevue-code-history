@@ -345,3 +345,24 @@ Acceptance detail for Ops exact HEAD `12be133641f87cde7aabee7daa5f1bb973760584`:
 - Ops #104 Run #1211 仍四项 FAILURE（JSON Schema、Python compile、Python unit、Bash deployment regression），日志/steps/artifacts 不可用；本地验收 NOT_RUN。
 
 AI Studio 媒体生成与 AI Dev Worker Apply 仍是独立工作线；静态实现存在不等于运行验收通过。
+
+## Apply Intent V260 二次安全审查与 Stage Receipt Digest（2026-12-05 15:55 +0800）
+
+### 新增代码（Backend PR #1380，仍 Draft）
+
+- 最新已知 HEAD：008a8da52a7440c40c36decbe3352bee76ee5b51；PR #1380 当前 6 个文件变更。GitHub 对该最新 HEAD 尚未返回 workflow run；先前 Run #8465 对应更早提交，不能代表最新代码；Jobs API 返回空。
+- V260 新增 `staged_receipt_sha256` 到既有 `ai_dev_worker_stage_intent`。旧 STAGED 记录保持可读，但没有 receipt digest 的历史行不能直接授权新的 Apply Intent，必须经过可信回执重新验证/回填。
+- 新增 `AiDevWorkerVerifiedStageReceiptDigest`，使用长度前缀 UTF-8 字段和固定宽度数值编码，对 verifier 产出的完整 Stage Receipt 做确定性 SHA-256；包含请求/Promotion/attempt 身份、租户/任务/提案/项目/工作区/grant、target/expected HEAD、candidate ref/commit/tree、patch、changed paths、stagingId/diffStat 和时间戳。
+- 正常 Stage `markStaged` 成功路径与 OUTCOME_UNKNOWN 人工 reconciliation 成功路径都持久化同一 canonical digest；Apply intent INSERT trigger 必须验证 `stage_receipt_sha256 = NEW.staged_receipt_sha256`，并额外绑定 promotion.request_id = stage_request_id，防止同一 promotion/attempt 的错误 Stage request 被复用。
+- 修复 Apply Intent 状态机与 outbox 不一致：新增 RETRY，允许 CLAIMED -> RETRY -> CLAIMED；移除错误的 CLAIMED -> AUTHORIZED 回退路径。
+- 新增 Git object format 一致性约束：expected HEAD、candidate commit/tree、observed target commit/tree 必须使用相同长度（SHA-1 或 SHA-256）。
+- 新增 `AiDevWorkerVerifiedStageReceiptDigestTest`，验证 digest 确定性以及 request/candidate 变更会改变 digest；更新 migration static contract test 检查 request/digest/state/parent 绑定和不绕过 V255。
+
+### 当前真实验收边界
+
+- 以上为 GitHub 源码提交，未在本地运行 Maven/JUnit/PostgreSQL；digest 单测和迁移静态测试均 NOT_RUN。
+- 最新 HEAD `008a8da...` 尚无可见 workflow run；Run #8465 对应先前 HEAD，Jobs API 为空，不得标为 PASS。
+- V260 仍需在 disposable PostgreSQL 执行 migration、rollback/forward、租户隔离、错误 Stage digest 拒绝、request mismatch 拒绝、retry/lease 并发和历史 STAGED null digest 拒绝测试。
+- PR #1379 已 CLOSED，未合并；不得依赖它的代码已进入 main。Apply codec/transport/verifier 后续需从 main 重新整理为新的独立 PR，或者在新的后续分支内以可审查提交重新引入。
+
+此轮重点先把 Stage Receipt 的可信来源持久化，再开始 Apply Intent service；避免仅存 candidate IDs 而无法证明其对应哪个已验签回执。
