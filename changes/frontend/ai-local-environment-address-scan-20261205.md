@@ -126,3 +126,22 @@ AI 配置页需要新增“本地环境地址”管理：用户先配置地址�
 - Admin #374 exact HEAD Run #2705 仍 FAILURE，steps 为空；Job 日志下载仍返回 BlobNotFound 404；认证 E2E SKIPPED。
 - 后端 #1361：设计/架构复核完成，产品代码未修改。
 - AI Studio 真实 ComfyUI E2E、PostgreSQL 真实集成、前端本地 TypeScript/ESLint/Vite/Playwright、后端 Maven/JUnit 均 NOT_RUN。
+
+
+## 后端落点复核补充（2026-12-05 13:xx +0800）
+### 模块边界与双迁移体系
+- 复核 `onevue-ai-config/pom.xml`：模块已经包含 WebFlux、R2DBC、Flyway 与 PostgreSQL 驱动，具备承载配置 API 与持久化服务的基础依赖。
+- `AiConfigDatabaseConfiguration` 提供专属 `aiConfigDatabaseClient`；`AiConfigFlywayConfiguration` 固定使用 `classpath:db/ai-config-migration`、`ai_config` schema 和 `flyway_schema_history_ai_config`。该独立迁移链当前到 V6，扫描目标与扫描执行记录的业务表应顺延 V7。
+- 重要更正：平台授权表 `onevue_permission` / `onevue_role_permission` 不属于 ai_config 专属库。新增 `ai:config:local-environment:read/write` 必须在 `onevue-system` 的平台 Flyway 迁移链另行注册并按平台角色策略授权，不能把权限 SQL 塞入 ai_config V7。
+- 现有共享 AI Config API 路由模式由 onevue-ai-dev 的 MCP / Plugin / Vector Controller 提供，并由 `AiConfigControllerRouteContractTest` 守护双路径和权限兼容；本需求的数据所有权仍应归 onevue-ai-config，需确认组件扫描/模块装配边界后再选择 Controller 放置位置，不能把共享扫描数据写进 AI Dev 或 AI Studio 业务表。
+- ComfyUI 运行时版本配置由 onevue-system V270 建立，当前 `ComfyUiRuntimeConfigurationController` 是只读查询；Ollama Provider 有现存配置注册表。新扫描目标只作为显式探测目标，不得覆盖运行时地址或发布配置。
+
+### #1361 Issue 更新
+- 已追加后端结构核查评论，明确 AI Config V7 与平台权限迁移分属两套 Flyway；并要求 tenant 上下文从公共安全契约获取、扫描结果按 targetVersion 失效、DNS 解析结果 pin 到实际连接、底层强制超时/响应体上限和禁重定向。
+- 评论链接：https://github.com/jake1012wj/onevue-webflux/issues/1361#issuecomment-7430370628
+- #1361 仍 OPEN；本轮没有提交后端产品代码，也没有声称 API 已实现。
+
+### 最新状态复核
+- Admin #374 HEAD 仍为 `c4c7200794e24e5b83ac6bfab5f0b0799997727c`，exact-HEAD Run #2705 FAILURE；认证 AI Dev / AI Studio E2E SKIPPED；本地 TypeScript / ESLint / Vite / Playwright NOT_RUN。
+- Backend #1360 仍 CLOSED / unmerged；exact-HEAD Run #8392 PENDING，未发现新验收结果；不擅自重开。
+- 后端 #1361 的实体、Repository、Service、Controller、权限迁移和安全测试仍 NOT_RUN；真实 PostgreSQL、DNS rebinding / SSRF 集成测试仍 NOT_RUN。
