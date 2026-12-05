@@ -98,3 +98,12 @@ AI 配置页需要新增“本地环境地址”管理：用户先配置地址�
 - 当前面板扫描行为仍是服务端探测；桌面本机 localhost 方案未实现，后续必须由受控本地 Agent / Desktop Bridge 单独设计和授权。
 - Backend issue #1361 仍 OPEN，未发现已提交的后端实现 PR；本轮未修改后端产品代码。
 - 本轮没有执行本地前端构建、后端 Maven、PostgreSQL IT 或真实 Ollama / ComfyUI 扫描，均保持 NOT_RUN。
+
+
+## 后端 SSRF 实施细节补充（Issue #1361）
+- 已在后端 issue 评论补充 DNS rebinding 防护要求：必须确保实际连接使用已校验的解析结果，避免校验后由 HTTP 客户端二次解析。
+- 明确纳入 IPv4-mapped IPv6、IPv4/IPv6 link-local、unspecified、multicast、broadcast 与云元数据地址策略。
+- serviceKey 对应固定健康端点：Ollama `/api/tags`、ComfyUI `/system_stats`；调用方不得提交 path。
+- 优先禁用重定向；若支持逐跳重定向，每一跳必须重新做主机/IP 校验，禁止跨主机。
+- 超时与响应体限制必须由底层 HTTP 客户端强制执行，不能只在 Controller 层做表面限制。
+- Issue 评论记录：https://github.com/jake1012wj/onevue-webflux/issues/1361#issuecomment-7430282752
