@@ -889,3 +889,25 @@ GitHub 当前显示 Backend PR #1393、#1394、#1395 均已 merged：
 - Ops Issue #106 继续作为 runner/job 初始化故障跟踪项；PR #107 保持 OPEN / Draft。
 - 本地 Python compile/unittest/JSON Schema/Bash acceptance 仍 NOT_RUN。
 - HMAC domain 的静态协议 mismatch 已修复；但跨仓真实签名互验尚未运行，仍需本地/有效 CI 测试证明。
+
+
+### 最新验收复核（2026-12-05 后续轮次）
+
+#### Backend
+- PR #1396 HEAD `77f2238a6e8daed911066dbfd1126c83d543a190` 对应 Run #8551 / `47518428099` 仍为 PENDING；Jobs API 当前返回空数组，Artifacts=0。Backend Maven/JUnit/PostgreSQL 本地验收 NOT_RUN。
+- PR #1397 HEAD `2843df5fc072925f69f15648660a6d3ed4d46862` 对应 Run #8540 / `47517855221` 为 QUEUED；安全 smoke、Unit、PostgreSQL IT 三个 Job 全部 queued，steps/logs 尚未产生。Migration baseline 修复未验收。
+
+#### Ops
+- PR #107 最新 HEAD `7f12d1d56f670e90c8392dd041640be09487dadf` 对应 Run #1220 / `47519033241` COMPLETED / FAILURE；四个 Job 全部 failure，但 steps=null、logs_url=null、Artifacts=0。不能将其解释为源码测试失败，也不能视为通过。
+- HMAC domain 静态对齐已确认；跨仓真实签名互验和本地 Python/schema/Bash 验收仍 NOT_RUN。Ops Issue #106 已追加该轮诊断请求。
+
+#### Admin / AI Studio + AI Dev
+- Admin PR #377 已合并（merge commit `d0e05fb6d0861d2199e4f38143ce57238eef49bd`），但 post-merge Run #2719 / `47501675965` COMPLETED / FAILURE。
+- Typecheck/build Job FAILURE 且 steps=null、logs_url=null；AI Studio/video E2E 和 AI Dev isolation E2E 均 SKIPPED；Artifacts=0。
+- Admin Issue #378 已追加 post-merge 验收缺口。TypeScript、ESLint、Vite build、Playwright 本地验收 NOT_RUN。不得将 PR #377 描述为 acceptance-passed。
+
+#### 当前发布门禁
+- TEST_EXECUTION 保持 disabled。
+- Backend #1396 + Ops #107 必须配对验收，不能单边合并/部署。
+- #1397 仅为 migration baseline 计数修正，仍需 exact-head boundary guard、Unit、PostgreSQL IT 成功证据。
+- AI Studio 和 AI Dev UI 的开发可继续并行，但 Admin 主线仍缺 typecheck/build 和两组 authenticated E2E 的有效执行证据。
