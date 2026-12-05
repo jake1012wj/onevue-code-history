@@ -476,3 +476,9 @@ AI 配置页需要新增“本地环境地址”管理：用户先配置地址�
 - 修复原清理逻辑按 tenant_id 删除该租户全部 vector config 的过宽范围；现改为 `tenant_id + project_id`，父项目按 `tenant_id + id` 删除。测试内 tenant-wide count 仅用于验证跨项目唯一性，不参与删除。
 - 静态 patch 检查确认共享 scope 逆序清理与当前迁移的注册/关闭 API 匹配；不代表编译通过。
 - Exact-head backend-ci Run #8428（ID `47475964813`）PENDING，Jobs API 返回空；本地 Maven/JUnit 与 PostgreSQL IT 均 NOT_RUN。PR #1370 保持 Draft。
+
+## 2026-12-05 PostgreSQL Fixture 生命周期第四个消费者
+- Backend PR #1370 新增迁移 `TaskTestDesignReviewPostgresIT` 到 `IntegrationTestFixtureScope`，清理顺序为 design → task → session → project，所有删除均限定 tenant 与精确主键。
+- 最新 HEAD `53a1f29b0cc664c49f02dd66d2d046a9c2fdc8c6`；最新 SHA 暂未出现 workflow run。Run #8428 属于前一 HEAD，不能作为本提交验收证据。
+- 静态审查发现并移除了迁移后遗留的未使用 ArrayList import；patch 仅说明源码变更，未执行编译。
+- Maven/JUnit 与 PostgreSQL IT 均 NOT_RUN；PR #1370 保持 Draft。
