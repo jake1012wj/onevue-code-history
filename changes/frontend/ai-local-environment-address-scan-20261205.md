@@ -419,3 +419,11 @@ AI 配置页需要新增“本地环境地址”管理：用户先配置地址�
 - #1361 已更新：明确 #1362 merged；#1363–#1366 closed；#1366 未合并，API/service/controller 已核对存在于 main，缺少的 repository context test 改由 #1367 单独补入。
 - Admin #374 已更新：CI workflow 定义、无 step 日志/无 artifacts 和本地 NOT_RUN 状态。
 - #1192 已更新：区分历史本地 Docker PASS 与目标部署 NOT_RUN，并保持 #982 独立。
+
+
+## 2026-12-05 PR #1367 扫描元数据边界测试扩展
+- PR #1367 分支 `test/ai-local-environment-repository-context` 最新 HEAD：`7ffd2906145915bda1f244f259a55c948e970592`，仍 OPEN / Draft。
+- 在 `AiLocalEnvironmentTargetRepositoryContextTest` 增加扫描元数据拒绝路径：targetVersion=0、负耗时、超过 120 秒、ONLINE 携带 errorCode、TIMEOUT 缺少 errorCode、未知 errorCode；所有场景均验证 DatabaseClient 无交互。
+- 已更新 PR body 和评论，明确测试范围和验收状态。
+- 精确 HEAD workflow 查询暂无 Run；Run #8419 属于前一 HEAD `d7f8a2a...` 且 QUEUED，不可作为最新提交验收。Maven/JUnit、PostgreSQL/Flyway tenant A/B 仍 NOT_RUN。
+- 静态源码审查确认测试构造器与仓储 API 签名匹配：repository 使用 public DatabaseClient 构造器，appendScanResult 接受 `(long,long,ScanStatus,String,long)`，TenantContext keys 与公共常量一致。此项仅为源码签名核对，不代表编译或测试通过。
