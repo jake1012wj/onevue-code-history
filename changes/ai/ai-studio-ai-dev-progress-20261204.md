@@ -811,3 +811,12 @@ Backend Issue #1193 已添加复核评论（ID `7417591730`）。这只是源码
 - URL 边界单测新增不代表执行通过；需要 exact HEAD 上 Unit tests 成功。
 - 数据库连接和迁移行为需要 PostgreSQL integration job 实际成功；不能由 helper 单测替代。
 - 保持 AI Dev (#1354) 与公共测试基础设施 (#1355) 分支独立，避免互相阻塞。
+
+
+## 2026-12-05：Provider 双数据库迁移测试隔离性补强
+
+- 复核 `ProviderMigrationPostgresIT.prepareIndependentDatabases` 时发现：虽然 source/target URL 都已校验为专用 `onevue_it*` 数据库，但此前没有显式阻止两个 URL 指向同一 host、port、database。
+- 已在创建 source schema 之前比较解析后的 PostgreSQL host（忽略大小写）、port 和 database path；若三者完全相同，测试立即失败，避免误把单库配置当成独立双库迁移。
+- 该检查能阻止相同连接身份，但不能识别 DNS 别名、代理或不同 hostname 背后的同一物理数据库实例；不扩大其保证范围。
+- 变更提交：`dedd6c3a9b77aaaf09ba74ff8db7283abfbc8a90`，位于 Backend PR #1355。
+- exact HEAD CI 尚未返回；本地编译、JUnit、双 PostgreSQL 实际迁移均 NOT_RUN。
