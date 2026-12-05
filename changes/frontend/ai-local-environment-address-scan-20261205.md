@@ -376,3 +376,14 @@ AI 配置页需要新增“本地环境地址”管理：用户先配置地址�
 - PR #1366 HEAD `a5fd743bbed95c9c41e345707b6fa24a5f057add` 已触发 backend-ci Run #8416（ID `47473492982`），状态 PENDING；Jobs API 当前为空，尚无 job 级结果，不能标记 PASS。
 - Admin PR #374 HEAD `58591c6cee11f4d2f12fae121f21db44e188d750` 对应 Run #2706（ID `47473053375`）仍 FAILURE；认证 AI Dev / AI Studio E2E SKIPPED，CI 日志 Azure BlobNotFound，尚未执行本地前端验收。
 - AI Studio PR #1351 已 MERGED，但 Issue #982 仍 OPEN；OneVue authenticated I2I/Inpaint E2E 仍 NOT_RUN。
+
+
+## 2026-12-05 AI Dev 写操作身份上下文覆盖扩展
+- Backend PR #1366 最新 HEAD：`c8d867efb16e20b37ff98bbd6abf896b383b1c79`，OPEN / Draft。
+- 扩展 `AiLocalEnvironmentTargetRepositoryContextTest`：租户 ID 存在但缺少 authenticated user ID 时，分别验证 create、update、appendScanResult 都返回 403。
+- 三种写操作均验证在任何 DatabaseClient 交互前拒绝；测试使用 `TenantContext.TENANT_ID_KEY`，避免硬编码上下文键。
+- 这属于 mock DatabaseClient 的 repository unit test；没有替代真实 PostgreSQL 双租户隔离验收。
+- exact-head backend-ci Run #8417（ID `47473760641`）为 PENDING，Jobs API 当前空数组；非 PASS。
+- 本地 Maven/JUnit、PostgreSQL/Flyway、authenticated WebFlux integration、真实 Ollama/ComfyUI：NOT_RUN。
+- Admin PR #374 保持 OPEN/Draft；Run #2706 FAILURE 且 CI 日志 BlobNotFound，TypeScript/ESLint/Vite/Playwright 本地验收 NOT_RUN。
+- AI Studio PR #1351 已合并；Issue #982 仍 OPEN，OneVue authenticated I2I/Inpaint/output asset E2E NOT_RUN。
