@@ -269,3 +269,11 @@ AI 配置页需要新增“本地环境地址”管理：用户先配置地址�
 - 尚未实现 Controller/Service/URI 规范化/SSRF Scanner；不能将本 PR 描述为完整 API 或安全扫描已完成。
 - PR #1363（独立数据库模块运行时装配）仍 OPEN/Draft；exact-head Run #8396（ID `47470083436`）仍 QUEUED。不能因 PR 元数据出现 merge_commit_sha 就推断已经合并，GitHub PR 状态仍显示 open/merged=false。
 - Admin PR #374 exact-head Run #2705 仍 FAILURE；日志步骤不可用，前端本地 TypeScript/ESLint/Build/E2E 仍 NOT_RUN。
+
+
+### PR #1364 增量：Origin 规范化与地址策略基础
+- 在同一 Draft PR #1364 追加 `LocalEnvironmentOrigin`：仅允许 HTTP/HTTPS；拒绝 userinfo、query、fragment、非根路径、非法端口和 IPv6 zone identifier；规范化 scheme/hostname，根路径归一化为 Origin。
+- 新增 `LocalEnvironmentAddressPolicy`：允许 loopback、RFC1918 IPv4 与 IPv6 ULA；拒绝公网、link-local、multicast、unspecified、CGNAT、IPv4-mapped IPv6，并对混合 DNS 结果采用全量 fail-closed。
+- 新增 origin 和 IP policy 单测，覆盖 IPv4/IPv6、混合 DNS、公网、link-local、CGNAT、multicast、userinfo/path/query/fragment 等边界。
+- 更新后的 exact HEAD：`62eff2e52a91491fc8fb05c06d07fc4f3f686d8b`；Run #8404（ID `47470735032`）当前 PENDING，非 PASS。
+- 注意：当前只实现纯解析与地址判定策略；DNS A/AAAA 实际解析、将解析结果 pin 到实际 HTTP socket、DNS rebinding 防护、固定健康端点、禁重定向和底层强制超时/响应体限制仍未实现。不可把 IP policy 单测描述为完整 SSRF 防护。
