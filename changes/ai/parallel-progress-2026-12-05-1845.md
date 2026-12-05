@@ -374,3 +374,27 @@ Ops main Worker 的当前 `SUPPORTED_OPERATIONS` 仍仅列出 workspace inspect/
 - 页面明确说明 repositoryUrl/defaultBranch 仅是项目元数据；Provider 授权未启用时分支、Commit、PR 查询保持禁用。当前无远端 Git 交付查询 UI/API，未展示虚构数据。
 - 因此 Issue #287 仍是未完成能力，而不是当前页面存在已证明的安全漏洞。本轮没有凭空增加远端查询按钮或伪造分支数据。后续先检查 Backend 是否提供 tenant/project-scoped read-only provider API，再实现真实数据表与空/错误态；所有写操作仍需审批与审计。
 - 这是静态源码审计；浏览器布局、分页交互、窄屏和后端权限隔离验收均 NOT_RUN。
+
+
+# Cross-repository contract clarification (2026-12-05 17:34 +0800)
+
+## Ops promotion apply is not TEST_EXECUTION
+
+- Ops PR #104 changed files are limited to `.github/workflows/ci.yml`, `ai_dev_worker.py`, two promotion-apply v2 schemas, and `tests/test_ai_dev_worker.py`.
+- PR #104 implements a signed Git promotion/CAS boundary on its feature branch. It is OPEN / Draft / merged=false at exact HEAD `ef9aaedb62dae4c984bfff14c83e41d9333eb8ac`.
+- Ops main `ai_dev_worker.py` SHA `2609c15c36852972b85e806a7f73dc95a3339138` still declares `PROTOCOL_VERSION = 1` and `SUPPORTED_OPERATIONS` only for workspace inspect/list/read/snapshot/applyPatch and git.diff. Promotion apply from PR #104 is not on main.
+- Issue #33 TEST_EXECUTION Runner is a separate capability, not implemented by promotion apply. It requires separate approval/grant, exact task+HEAD+profile+command digest binding, allowlisted executable/arguments, workspace/environment/resource confinement, cancellation, and signed process exit/log/report evidence. Comment added to Issue #33 to prevent scope conflation.
+- Backend Issue #1377 was updated: PR #104 does not complete Backend durable apply intent/outbox, authenticated transport, independent trusted target HEAD/tree readback, or narrow APPLIED persistence. Keep V255 fail-closed and grant issuer success-path tests blocked until the end-to-end chain is accepted.
+
+## Admin AI Dev Delivery status clarification
+
+- Main `AiDevDeliveryPage.tsx` SHA `2a9b5744b21c264a6f2c343ea308e37a8c0db886` currently has project listing, metadata-only repository/default-branch display, per-project backend connection status, stale-request suppression, explicit unavailable/error states, pagination 10/20/50 and page scrolling.
+- No branch/commit/PR query API or data source was established by this slice; remote delivery data remains disabled, which is safer than fabricating data. Issue #287 updated with this contract and outstanding backend dependency.
+- Browser, narrow-screen, API authorization and local frontend acceptance remain NOT_RUN.
+
+## Exact latest CI evidence retained
+
+- Ops #104 exact HEAD Run #1218: four FAILURE jobs; no job steps/logs/artifacts. Not attributable to source; not PASS.
+- Backend verifier merge push Run #8494: PENDING; Jobs API empty; artifacts empty.
+- Admin #377 merge push Run #2719: Typecheck/build FAILURE, both authenticated E2E jobs SKIPPED, no job steps/artifacts.
+- Local Ops Python/schema/temp-Git, Backend Maven/Flyway/PostgreSQL and Admin TS/ESLint/Vite/Playwright all NOT_RUN.
