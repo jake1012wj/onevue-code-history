@@ -325,3 +325,10 @@ AI 配置页需要新增“本地环境地址”管理：用户先配置地址�
 - exact-head backend-ci Run #8410（ID `47472451455`）当前 QUEUED；Unit tests、PostgreSQL integration tests、Alert adapter security smoke 三个 Job 均 QUEUED，非 PASS。
 - 本地 Maven/JUnit、PostgreSQL/Flyway、认证 API 权限与租户隔离、真实 Ollama/ComfyUI：NOT_RUN。
 - PR #1366 保持 Draft。下一步重点是检查实际 Spring ApplicationContext 装配、控制器权限/租户上下文、真实 PostgreSQL 持久化和 Admin 联调。
+
+
+### PR #1366 增量：Controller 契约测试
+- 新增 `AiLocalEnvironmentControllerContractTest`，反射检查 Admin 已使用的 GET/PUT/POST 路径和独立 read/write authority 字符串。
+- PR #1366 最新 HEAD：`66f142abcfc541c88e6d54d89a580507330f0154`；5 个文件、308 additions、1 deletion，OPEN/Draft。
+- 最新 exact-head workflow 暂无可见 Run；此前 Run #8410 属于旧 HEAD `0dd32e...`，三个 Job 当时 QUEUED，不能当作最新 HEAD 验收。
+- 本地 Maven/JUnit、PostgreSQL/Flyway、真实鉴权与租户隔离、真实 Ollama/ComfyUI：NOT_RUN。
