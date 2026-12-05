@@ -933,3 +933,10 @@ Backend Issue #1193 已添加复核评论（ID `7417591730`）。这只是源码
 - 单测补充大写 `PASSWORD` 拒绝、编码参数值不误判；普通 user/password、编码参数名和合法 sslmode/application_name 覆盖保留。
 - Backend PR #1357 最新 HEAD 更新为 `79190f84597f79ff50271f0aef478fc0ccb968c1`，与 main ahead 4 / behind 0，仅 2 个文件。
 - 旧 HEAD `a16dfc690d92b2485892aa3cd0348e9c88817168` 的 Run #8381 不适用于当前 SHA；当前 exact-HEAD workflow 尚未返回。本地 Maven/JUnit NOT_RUN。
+
+
+
+### Backend PR #1357 exact HEAD CI 刷新（2026-12-05 01:37 UTC）
+- 最新 HEAD `79190f84597f79ff50271f0aef478fc0ccb968c1` 对应 Run #8382（ID `47462401122`）PENDING，Jobs 暂为空。
+- 前一 HEAD `a16dfc690d92b2485892aa3cd0348e9c88817168` 的 Run #8381 不适用于最新提交；其三个 Job 仍 QUEUED，不作为当前验收结论。
+- PR #1357 保持 Draft，ahead 4 / behind 0；本地 Maven/JUnit NOT_RUN。
