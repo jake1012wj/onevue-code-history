@@ -68,3 +68,14 @@
 - No local runtime/build/test execution was available in this turn.
 - Do not merge either PR until exact-head CI provides populated steps/logs and required local acceptance is completed.
 - TEST_EXECUTION remains disabled.
+
+
+## Follow-up: Ops Runner Unicode parity (2026-12-05 21:35 +0800)
+
+- Static cross-repository review found Python Runner's target-ref validator already uses Python len(str), which counts Unicode code points and therefore matches PostgreSQL length() and Backend's updated Java codePointCount().
+- However, Python's validator still accepted lone surrogate code points U+D800–U+DFFF, while Backend now rejects unpaired UTF-16 surrogates. Runner validator now rejects this range.
+- Added Ops tests for the exact 512/513 supplementary-plane code-point boundary and isolated high/low surrogate cases.
+- Ops PR #107 latest HEAD: 47a685189b29c4ccb31a4e5f05c6b8ce193aa649, 11 ahead / 0 behind current main.
+- Exact-head Run #1224 / ID 47522732601: all four jobs completed FAILURE; Jobs API returned steps=null, explicit steps API returned empty arrays, logs unavailable, artifacts=0. This is not diagnosable as a source failure or pass.
+- Local Python compile/unit, Bash/schema and temporary-Git acceptance remain NOT_RUN. PR #107 remains Draft. TEST_EXECUTION remains disabled.
+- Latest recheck: Backend #1401 Run #8561 still has three queued jobs and no steps/artifacts; Admin #380 Run #2721 has build failure with no steps/logs, authenticated E2Es skipped and no artifacts. Local acceptance for both remains NOT_RUN.
