@@ -155,3 +155,10 @@
 - `validate_repository_provenance()` now validates numeric ports (1–65535), rejects malformed percent escapes, decodes path segments before checking traversal, and rejects encoded path separators/backslashes and control/surrogate characters. HTTPS still forbids all userinfo; SSH allows only absent user or standard `git` user and forbids passwords.
 - Added six negative cases: out-of-range port, nonnumeric port, encoded `..`, encoded slash traversal, encoded slash in a segment, malformed percent escape. Existing credential cases and standard SSH positive case remain.
 - Latest Ops PR #107 HEAD `190928e0832f2f39419e7acbc449f026aa024376`, 16 commits ahead / 0 behind, remains OPEN/Draft. Exact-head Run #1229 (`47524747363`) failed before runner assignment: all four jobs `runner_id=0`, empty runner_name, zero steps, artifacts=0. Local Python compile/unit, Bash/schema acceptance NOT_RUN. No merge.
+
+
+## Ops repository locator strict UTF-8 decoding (2026-12-05 22:45 +0800)
+
+- Tightened percent-decoded repository path validation to strict UTF-8 (`unquote(..., errors="strict")`) so invalid byte sequences cannot silently normalize to replacement characters and produce identity ambiguity.
+- Added negative fixtures for percent-encoded backslash, NUL control character, and invalid UTF-8 surrogate encoding.
+- Latest Ops PR #107 HEAD `ba087371fc4d1e44fcb5682d2a0d44a899b27f4e`, 18 commits ahead / 0 behind, OPEN/Draft. No workflow run is yet associated with this exact HEAD at the time of recording. Previous Run #1229 (`47524747363`) had four jobs fail before runner assignment (`runner_id=0`, no steps, no artifacts). Local Python compile/unit acceptance remains NOT_RUN.
