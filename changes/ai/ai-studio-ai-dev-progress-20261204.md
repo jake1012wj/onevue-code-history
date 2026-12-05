@@ -1066,3 +1066,19 @@ Backend Issue #1193 已添加复核评论（ID `7417591730`）。这只是源码
 3. 检索 onevue-admin 与 code-history 当前开放 PR；onevue-admin 未返回 OPEN PR，code-history #8 仍 OPEN / Draft。
 4. 将本次 exact-SHA、Job ID、NOT_RUN 与产品线边界追加到本中文进度文档。
 5. 未执行本地 Maven/JUnit、真实 PostgreSQL IT、前端构建/Playwright 或 ComfyUI E2E；以上均明确保持 NOT_RUN。
+
+
+## 2026-12-05：#1359 代码差异与解析路径复核
+
+### 复核结果
+- 重新读取 PR #1359 的完整 patch、main 中的共享 helper 和分支测试源码；确认分支相对 base `ae713017490605e0e550a53e08bbcff56682d439` ahead 1 / behind 0，差异严格限制在单个测试类（9 additions / 1 deletion），没有重复修改生产 helper。
+- 生产实现按 raw query 的 `&` 分段，再仅对参数名执行 UTF-8 URL decode；因此参数值中的编码 `%26user%3Dvalue` 不会被错误拆成凭据参数，而编码参数名 `%70assword` 能识别为 password。
+- 非法百分号编码由 URL decode 抛出 `IllegalArgumentException`，沿 `parseJdbcUrl` 的非法 URL 路径拒绝；测试明确覆盖 `%ZZ`。
+- 现有测试还覆盖普通 user/password、大写 PASSWORD、编码 user、无等号 user、合法 sslmode/application_name、空凭据，以及双库连接身份判断。
+- 代码层静态复核未发现需要在本 PR 中追加生产代码的缺陷；该结论不是编译或运行测试结果。
+
+### 最新验收状态
+- PR #1359 exact HEAD：`7577ca2ced30484d1e463be02b8359b2c2c774c2`。
+- Run #8388（`47463909469`）仍 QUEUED；Unit tests（`145495838952`）、Alert adapter security smoke（`145495839172`）、PostgreSQL integration tests（`145495839205`）仍全部 QUEUED。
+- 本地 Maven/JUnit、真实 PostgreSQL IT 仍 NOT_RUN。PR 保持 Draft，不合并。
+- 本轮仅完成源码/patch 静态复核与文档同步；未执行或伪报任何测试。
