@@ -129,3 +129,5 @@
 - Admin #380 latest HEAD `99a74816c461d0aeb46a4c573cebb2082236e14e`, 7 ahead / 0 behind. Exact-head Run #2726 (`47523968071`) again fails Typecheck/build before runner assignment: raw Jobs API `runner_id=0`, empty runner name, zero steps; both authenticated E2Es skipped; artifacts=0. New test remains NOT_RUN.
 - Backend PR #1402 exact-head Run #8564 (`47523852754`) exists and is queued. All three jobs (unit, PostgreSQL integration, security smoke) show `runner_id=0`, empty runner name and zero steps; artifacts=0. Not yet executed.
 - PR #1402 remains Draft, 8 ahead / 0 behind; local Maven/JUnit NOT_RUN. Backend main post-merge Run #8563 remains pending with no jobs. No merges performed this turn.
+
+- Retried failed jobs only for Admin Run #2726 and Ops Run #1224 after the runner-allocation failures. Attempt 2 reproduced the exact same result: all failed jobs still `runner_id=0`, empty runner name and zero steps; Admin authenticated E2Es remain skipped. This confirms retry did not restore runner allocation; no source tests executed.
