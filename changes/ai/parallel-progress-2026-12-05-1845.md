@@ -587,3 +587,11 @@ After a safe branch refresh, inspect the actual workspace-binding entity, reposi
 - Exact-head workflow run #8519, ID `47508552610`, head `1cbd0ca6cb70a00fa02b88d5d473b7ed67e947b5`, currently queued. Unit tests, PostgreSQL integration tests, Alert adapter security smoke are queued with no steps/logs/artifacts yet. Local Maven/JUnit/PostgreSQL NOT_RUN.
 - Explicit boundary: repo identity/ref are frozen at Workspace Binding and exposed by its read-only API, but are NOT yet propagated into signed TEST_EXECUTION grant, Ops Runner request/result, evidence ledger or ACCEPTANCE_ANALYSIS receipt. Do not enable execution or claim end-to-end provenance until that next slice is implemented and paired acceptance passes.
 - Ops PR #104 remains Draft with four failed hosted jobs whose step/log output is unavailable; local Python/Bash/schema/temp-Git acceptance NOT_RUN. Admin #378 remains open; PR #377 is merged but post-merge typecheck/build/authenticated E2E acceptance remains outstanding.
+
+## Workspace provenance acceptance hardening — 2026-12-05 18:24 +0800
+
+- Added PostgreSQL integration coverage that a legacy binding remains explicitly unprovenanced (all four new fields NULL) and that the database immutable-update trigger rejects retargeting a provisioned binding.
+- Repaired the V275 SQL after static source inspection caught a malformed digest regex/duplicate fragment in the draft migration. Current migration content has a complete `^[a-f0-9]{64}$` check, explicit NOT NULL guards for all-present provenance, and a clean single trigger/function definition.
+- New branch current head: `bee3f4740bb160eb05690689e96cf91e7e737c6b`; compare against main ahead 13 / behind 0; PR #1389 remains Draft, mergeable=true.
+- Exact-head run #8520, ID `47508723358`, was created for `bee3f4740bb160eb05690689e96cf91e7e737c6b`; run pending, jobs not yet populated, no artifacts. The previous #8519 is stale after this test commit and is not acceptance evidence.
+- Local Maven/JUnit/PostgreSQL NOT_RUN. No merge or execution gate enablement.
