@@ -467,3 +467,6 @@ AI 配置页需要新增“本地环境地址”管理：用户先配置地址�
 - 对插件 Registry 清理进一步收紧为 `tenant_id + project_id`，父项目清理为 `tenant_id + id`，避免同租户不同项目间的测试数据互相误删。
 - 最新提交 HEAD `fa7a8340dd3822416e40b8187dbd568134ad9a55`；PR #1370 保持 Draft。上一 HEAD 的 Run #8426（ID `47475756549`）PENDING 且 Jobs API 空；最新 HEAD workflow 查询尚未返回结果。
 - 本地 Maven/JUnit、PostgreSQL 集成测试均 NOT_RUN。此次仅完成源码迁移与静态 patch 审查，未宣称通过。
+
+- PR #1370 最新 HEAD `fa7a8340dd3822416e40b8187dbd568134ad9a55` 的 exact-head backend-ci Run #8427（ID `47475795213`）为 PENDING，Jobs API 暂无明细；上一 Run #8426 不覆盖最新提交。PR 描述已更新准确状态。
+- 同步复查 AI Studio #982：2026-12-02 的真实 ComfyUI Provider 上传/回读及 LoadImage→SaveImage 证据 PASS，但 OneVue tenant-authenticated staging、I2I/Inpaint/IP-Adapter 真实工作流和输入文件清理仍 NOT RUN/未验收；#1192 目标 Docker/Gateway 七菜单逐项部署验收仍 NOT RUN。Admin #374 Run #2706 FAILURE，日志缺失，不能推断源代码根因。
