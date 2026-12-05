@@ -127,3 +127,12 @@ This is a fail-closed guard only. It does not implement the apply handler, durab
 
 
 Ops PR #103 exact-head CI result: Run [47488016793](https://github.com/jake1012wj/onevue-ops/actions/runs/47488016793) completed FAILURE; Bash deployment regression, Python compilation, JSON schema validation, and Python unit tests all failed. This matches the already documented base-branch failure pattern. It does not establish a regression and does not prove the new test passes. Local Python/temporary-Git acceptance remains NOT_RUN; PR #103 remains Draft.
+
+
+## AI Studio local environment UI acceptance coverage — 2026-12-05
+
+Admin PR #374 received a Playwright regression case in `e2e/ai-configuration-menu.spec.ts`: editing the Ollama target disables scanning until saved; the initial save omits `version` for a version-0/unconfigured target; only then is the scan endpoint called; an ONLINE result updates the UI. The test stubs API responses and does not scan a real host. The new panel component `src/pages/admin/AiLocalEnvironmentPanel.tsx` was also added to the CI ESLint target list; a duplicate existing E2E lint entry was removed.
+
+Commits: `44cefb83f9b973b1e257b4af23b3f2890808ce20`, `fb792098df2225e821a9e7f99036a7e0f6433219`, `1feda7b57ac7e53aa4e7c56132b680ae4493fabd`.
+
+The exact head `fb792098...` run `47488311246` failed at Typecheck and build; authenticated E2E jobs were skipped. Runner logs/artifacts could not be retrieved, so no root cause is asserted. Follow-up head `1feda7b...` had no workflow run visible at documentation time. Local TypeScript/ESLint/Vite/Playwright remain NOT_RUN. PR #374 remains Draft.
