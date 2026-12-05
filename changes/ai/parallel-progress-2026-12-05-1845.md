@@ -753,3 +753,45 @@ PR #1396 只完成 Backend Grant 签名这一段，与 Ops PR #107 的 Runner v2
 - Backend #1396 Run #8532：QUEUED，无步骤/日志/Artifacts；本地 Maven/JUnit/PostgreSQL NOT_RUN。
 - Admin #377 已合并，但 Run #2719 的 build FAILURE/E2E SKIPPED 和诊断缺失仍由 Issue #378 跟踪。
 - 本轮没有合并上述 Draft PR，没有启用 TEST_EXECUTION，也没有将 PR/CI 创建误报为验收通过。
+
+
+## TEST_EXECUTION 配套协议扩展与架构守卫基线修复 — 2026-12-05 20:02 +0800
+
+### Backend PR #1396 当前实现（已扩展，早先 19:35 记录被本节更新）
+
+- PR：https://github.com/jake1012wj/onevue-webflux/pull/1396
+- 分支：`feat/ai-dev-grant-frozen-repository-provenance-20261205`
+- 最新精确 HEAD：`8e87920cd2306f7f6b54001e63fc504123881964`
+- OPEN / Draft / 未合并。
+- 除 Grant HMAC 四字段签名外，已继续实现：
+  - Backend -> Runner request envelope protocol v2；四个冻结仓库身份字段同时进入顶层请求和 HMAC canonical body。
+  - RequestBinding 对身份 tuple 使用 `CanonicalGitRepositoryIdentity`、`CanonicalGitTargetRef` fail-closed 校验；新增 locator 与 digest 不匹配的拒绝测试。
+  - ResultVerifier protocol v3：exact field set 增加四个身份字段；ExpectedBinding 和 VerifiedResult 都保留该 tuple；验证报告字段必须与服务端 ExpectedBinding 完全相等。
+  - Dispatch 从 digest-checked persisted Grant payload 派生 ExpectedBinding，并将其传入 ResultVerifier。
+- 与 Ops PR #107 的 request v2 / result v3 字段名、协议版本做静态对照，当前四个字段一致。
+- Evidence 的结构化持久化和 ACCEPTANCE_ANALYSIS receipt lineage 仍未完成，不得认为跨仓库端到端链路完成。
+
+### #1393 架构守卫失败的真实原因与修复
+
+- Run #8527 / ID `47511713645` 的 Unit tests job 日志已成功取回。
+- 失败步骤：`Verify AI domain and database boundaries`。
+- 具体输出：当前全局 system AI migration 计数 177，基线为 174；后续 Maven setup/unit-test 步骤均 skipped，报告目录没有测试报告，TOTAL tests=0。
+- PR #1393 改动文件只有 GrantIssuerService 与 WorkspaceBindingStoreTest，没有修改 migration。PR merge-base tree 有 178 个 `V*__ai_*.sql`，其中 V272 被架构脚本独立 allowlist 排除，计数 177；V273/V274/V275 是早于本次 PR 的既有迁移。因此这是 2026-12-04 baseline 未跟进已合并迁移造成的 stale-baseline failure，不是 #1393 引入的新 migration。
+- 曾在 #1393 分支提交基线校准 commit `49eaf840177724a2480393555fda7569ee70a701`，但 PR 状态刷新时显示 #1393 已合并且 head 仍停留在原 SHA；该修复未进入 main。
+- 已创建独立 Draft PR #1397：https://github.com/jake1012wj/onevue-webflux/pull/1397，将基线 174 校准为 177，明确 V272 allowlist 不变且不放宽后续新增迁移约束。
+- PR #1397 HEAD `2843df5fc072925f69f15648660a6d3ed4d46862`；Hosted CI 尚未返回 run，Local script NOT_RUN。
+
+### 已合并但验收未完成的 PR 状态（风险登记）
+
+GitHub 当前显示 Backend PR #1393、#1394、#1395 均已 merged：
+- #1393 Run #8527：Unit tests job FAILURE（架构基线检查失败）；Maven/unit steps skipped；Alert smoke success；PostgreSQL job当时仍 queued。
+- #1394 Run #8528：当时三个 jobs 均 queued，无步骤/日志/Artifacts。
+- #1395 Run #8529：当时三个 jobs 均 queued，无步骤/日志/Artifacts。
+- 因此三个 PR 的合并状态不等于验收通过；本地 Maven/JUnit/PostgreSQL NOT_RUN。该风险已记录并需在后续 exact-main acceptance 补跑，禁止将这些 PR 标记为 PASS。
+
+### 新提交后的最新运行状态
+
+- PR #1396 exact HEAD `8e87920cd2306f7f6b54001e63fc504123881964`：Run #8539 / ID `47517764455` 状态 pending；Jobs API 暂时返回空数组，Artifacts=0；Local Maven/JUnit/PostgreSQL NOT_RUN。
+- PR #1397 exact HEAD `2843df5fc072925f69f15648660a6d3ed4d46862`：尚未检索到对应 PR workflow run；不得视为未失败或通过。
+- Ops PR #107 Run #1219：仍 COMPLETED FAILURE，四个 jobs failure，日志/steps未返回，Artifacts=0；Local Python/schema/Bash NOT_RUN。
+- TEST_EXECUTION 保持 disabled；没有合并 #1396/#1397，也没有宣称端到端验收通过。
