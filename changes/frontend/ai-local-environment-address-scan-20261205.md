@@ -437,3 +437,11 @@ AI 配置页需要新增“本地环境地址”管理：用户先配置地址�
 - exact-head workflow 查询暂无 Run；Maven/JUnit、PostgreSQL/Flyway 均 NOT_RUN。PR 保持 Draft。
 - 同时刷新 PR #1367 最新 HEAD `7ffd2906145915bda1f244f259a55c948e970592` 的 Run #8420（ID `47474623776`）：仍 PENDING，Jobs API 空数组。不可标记 PASS。
 - Admin PR #374 最新已知验收仍为 Run #2706 FAILURE，Typecheck/build 无 steps/log（BlobNotFound），AI Dev / AI Studio E2E SKIPPED；本地前端命令仍 NOT_RUN。
+
+
+## 2026-12-05 PR #1368 回归断言加强与 CI 刷新
+- PR #1368 最新 HEAD 更新为 `33744dce416b6e7f8cfb0c1d493e62e29fe0ec4a`；null ScanStatus 回归测试现在明确断言 HTTP 400，而非仅断言任意 ResponseStatusException，并验证 DatabaseClient 无交互。
+- 精确 HEAD workflow 查询暂无 Run；Run #8421 对应前一 HEAD `000a9f5e...`，状态 QUEUED，三个 Job（Unit tests、Alert adapter security smoke、PostgreSQL integration tests）均 QUEUED，不能作为最新提交验收。
+- PR #1367 Run #8420 仍 PENDING，Jobs API 返回空数组；本地 Maven/JUnit 与 PostgreSQL/Flyway 双租户集成均 NOT_RUN。
+- Admin PR #374 仍记录 Run #2706 FAILURE（无可用步骤日志），AI Dev/AI Studio E2E SKIPPED，本地前端验收 NOT_RUN。
+- PR #1368 与 #1367 均保持 Draft，未合并；此轮仅完成静态审查和源码提交，不声称测试通过。
