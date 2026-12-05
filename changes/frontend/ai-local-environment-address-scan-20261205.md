@@ -170,3 +170,23 @@ AI 配置页需要新增“本地环境地址”管理：用户先配置地址�
 - 复核 `TenantContext.requireTenantId()` 与现有 `DatabaseProviderConfigurationManagement`：后续 Repository 必须从 Reactor Context 获取 tenantId，禁止从请求参数或任意 Header 自行决定租户。
 - 两套迁移保持隔离：AI Config V7 仅在独立 `ai_config` schema；平台权限 V272 仅在 `onevue-system` Flyway。
 - 扫描目标仍不是 Provider/ComfyUI Runtime 生效地址；服务端 localhost 不等同于浏览器桌面 localhost。
+
+
+## 后端 PR #1362 增量复核（2026-12-05 10:41 +0800）
+### 当前状态
+- PR #1362：https://github.com/jake1012wj/onevue-webflux/pull/1362，OPEN / Draft / mergeable=true / merged=false。
+- HEAD：`8d0916ee2490bf6291fe50fd1db28f06021a58ee`；exact-HEAD Run #8395（ID `47468781450`）当前 pending，Jobs API 返回空数组；不能作为通过证据。
+- PR 当前 4 个文件、214 additions：AI Config V7 两张表及索引、System V272 权限迁移、两份迁移文本契约测试。
+- 本地 Maven/JUnit、Flyway migration、真实 PostgreSQL IT 均 NOT_RUN。
+
+### 增量代码审查发现
+- V7 数据库 status 白名单为 ONLINE / UNREACHABLE / TIMEOUT / BLOCKED，而 Admin 前端 DTO 另有 INVALID_ADDRESS；后端 API 必须明确映射并补契约测试。
+- SQL 的 target_origin 正则只提供基本 Origin 形态约束，不能替代 Service 层 URI/端口规范化和 SSRF DNS/IP 校验；端口边界、非法 IPv6、主机规范化及混合 DNS 需要测试。
+- 最新扫描结果必须按 target_id + 当前 target.version 读取；保存目标应使用 expectedVersion 原子 CAS，冲突返回 409；扫描期间目标版本变化时旧结果仅保留审计。
+- Controller/Service 必须从 Reactor TenantContext 获取 tenantId/userId，不能信任请求参数或 Header 自行指定租户；需要覆盖 platform admin 显式切租户与跨租户拒绝。
+- 迁移文本契约测试不替代真实 Flyway/PostgreSQL 数据库约束和权限数据集成测试。
+
+### 审查记录
+- 已在 PR #1362 留下增量审查评论：https://github.com/jake1012wj/onevue-webflux/pull/1362#issuecomment-7430483351
+- PR 保持 Draft；尚未将数据库迁移基础误报为完整 API/扫描功能。
+- Admin #374 exact-HEAD Run #2705 仍 FAILURE；本轮刷新确认仍是同一 Run，认证 E2E 未提供通过证据；本地前端构建/测试仍 NOT_RUN。
