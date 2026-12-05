@@ -488,3 +488,10 @@ AI Studio 媒体生成与 AI Dev Worker Apply 仍是独立工作线；静态实�
 - 静态对照再次确认 V273 已拥有 Stage Receipt Digest、Apply Intent/Outbox 表、RETRY 状态及 Git object format / CONFLICT evidence checks。V274 不重复 schema DDL，仅替换 Stage update、Apply insert、Apply update 三个已有 trigger functions。
 - 对比 V273 与 V274 的 Stage trigger function：V274 增加 Candidate Ref/Commit/Tree 与 verified receipt digest 同步转换保护；V273 原函数不包含同等完整 candidate tuple 约束。
 - Maven/JUnit、Flyway 全迁移链、PostgreSQL 正反例验收仍 NOT_RUN；PR 继续 Draft。
+
+
+## PR #1382 trigger attachment regression guard（2026-12-05 16:36 +0800）
+
+- 新增 migration source test：确认 V256 已创建 Stage Intent Update Trigger 并绑定 `guard_ai_dev_worker_stage_intent_update()`；V273 已创建 Apply Intent Insert/Update Triggers 并绑定对应函数；V274 不得再 `CREATE TRIGGER`。
+- 该测试防止后续误以为 `CREATE OR REPLACE FUNCTION` 自动建立触发器，也防止重复创建 trigger 对象。
+- 最新 Backend PR #1382 HEAD `c9d2c766fc9a1731415261af54cf76be2c6ca5d2`；exact-head Run #8491 / `47500018828` 为 PENDING。Maven/JUnit/PostgreSQL/Flyway 仍 NOT_RUN，PR Draft。
