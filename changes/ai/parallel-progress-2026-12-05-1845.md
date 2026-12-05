@@ -494,3 +494,11 @@ Recommended narrow fix: for overall FAIL, require nonzero exit and either at lea
 - Further source audit: V246 binds grant/evidence to exact proposal + patch-apply attempt + workspace + after_head; V251 requires the exact attempt to be APPLIED before new grant/evidence inserts. V255 blocks generic APPLIED transitions until trusted Worker receipt verification and independent repository HEAD/tree readback are implemented. Ops PR #104 does not close this Backend gate.
 - Confirmed remaining provenance gap: canonical repository identity and target ref are not frozen and propagated through workspace binding -> patch attempt -> signed Runner request/result -> TEST_EXECUTION evidence -> acceptance receipt. Current records carry project/workspace and exact commit SHA; the promotion receipt service receives a server-selected targetRef, but that is not retained in TEST_EXECUTION evidence/receipt. Add immutable repo/ref provenance and use the frozen values for historical evidence, not mutable project metadata.
 - Backend Issue #975 updated with this correction and the precise repo/ref propagation requirement. This is static source/migration audit only; Maven/JUnit/Flyway/PostgreSQL/Runner acceptance remains NOT_RUN.
+
+## Immutable repository/ref provenance contract — 2026-12-05
+
+- Backend Draft PR #1385: https://github.com/jake1012wj/onevue-webflux/pull/1385
+- Branch `design/ai-dev-repository-ref-provenance-20261205`; exact HEAD `de642cdc5811d78d1988032605fb3ca079df74ef`.
+- Added `doc/architecture/AI_DEV_TEST_EXECUTION_REPOSITORY_PROVENANCE_CONTRACT.md` (documentation-only, 116 lines). It defines credential-free canonical repository identity + versioned SHA-256, server-selected fully qualified target ref, immutable propagation through workspace binding / APPLIED attempt / signed Backend↔Ops request-result / TEST_EXECUTION evidence / ACCEPTANCE_ANALYSIS receipt, protocol compatibility, migration rollout, and negative tests.
+- No runtime code or migration was changed; no dispatch, grant issuance or APPLIED transition was enabled. Maven/JUnit/Flyway/PostgreSQL/Ops Python/Linux bubblewrap/paired HMAC acceptance remains NOT_RUN. Keep PR #1385 Draft.
+- Backend Issue #975 updated with PR link and implementation/acceptance boundaries.
