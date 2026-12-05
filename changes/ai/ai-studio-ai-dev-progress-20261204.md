@@ -913,3 +913,14 @@ Backend Issue #1193 已添加复核评论（ID `7417591730`）。这只是源码
 - AI Dev 的 18 个 PostgreSQL IT 共享入口迁移已进入 main；但不能以合并代替 CI、Maven/JUnit 或真实 PostgreSQL 验收。
 - AI Studio 的真实 ComfyUI upload/readback/prompt/I2I/Inpaint 持久化 E2E 仍 NOT_RUN。
 - 详细状态继续按源码提交、静态复核、CI、Maven/JUnit、真实服务 E2E 分层记录。
+
+
+
+### CI 状态刷新（2026-12-05 01:36 UTC）
+- Backend PR #1357 exact HEAD `a16dfc690d92b2485892aa3cd0348e9c88817168` 的 Run #8381（ID `47462167349`）已从 QUEUED 开始返回 Job 列表，但三个 Job 均仍 QUEUED：
+  - Alert adapter security smoke（ID `145490098743`）
+  - Unit tests（ID `145490098977`）
+  - PostgreSQL integration tests（ID `145490099063`）
+- 当前没有 Job 结论，不能标记通过；等待各 Job 实际运行与日志。
+- Backend PR #1354 合并后 Run #8377（ID `47461185683`）现已 COMPLETED / CANCELLED，Jobs 为空；这不是 PASS。
+- 原 Backend #1356 的 Run #8379 仍无可用 Job 结果，且该 PR 已关闭，不再作为验收依据。
