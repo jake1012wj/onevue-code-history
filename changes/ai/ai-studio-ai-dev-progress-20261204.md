@@ -467,3 +467,12 @@ Backend Issue #1193 已添加复核评论（ID `7417591730`）。这只是源码
 - 当前仅有静态源码核对；PR #1351 exact-HEAD Maven/JUnit 尚未运行（NOT_RUN），真实 ComfyUI upload → `/view` → `/prompt` → I2I/Inpaint/IP-Adapter 输出持久化也仍 NOT_RUN。必须等待 PR CI / 本地验收结果，不能标记 PASS。
 - 该改动仍在原有 Hybrid dispatch/资源准入/租约/`beginHybridComfyUiStageSubmission` 提交栅栏之内；readback 不是绕过提交栅栏的授权。真实环境验收前不清理 provider 文件，也不开放生产门禁。
 - AI Dev PR #1350：最新复核时 PostgreSQL integration Job `145459932956` 的 Flyway、Ollama、Auth/MFA、tenant role、routing、Redis、AI Studio workflow persistence、AI Dev snapshot/acceptance receipt、AI Configuration migration、AI Redis 等步骤已显示成功；File object staging/cleanup IT 正在执行。Unit tests Job `145459933382` 与 Alert adapter smoke `145459933358` 仍 QUEUED，新增 DispatchServiceTest 仍 NOT_RUN。不得将 PostgreSQL 其他套件成功替代该单测证据。
+
+
+## 2026-12-05 09:40 +0800：AI Dev 架构守卫失败定位与 Provider 装配归层
+
+- PR #1350 exact PR workflow Run `47453189537` 已完成 PostgreSQL integration Job `145459932956`（conclusion SUCCESS）；Flyway empty/upgrade、Ollama model lifecycle、Auth/MFA、租户隔离、PostgreSQL routing、Redis、AI Studio workflow persistence、AI Dev snapshot/acceptance receipt、AI Configuration migration、AI Redis、File object staging/cleanup 等步骤均成功。
+- 同 Run 的 Unit tests Job `145459933382` 为 FAILURE，但失败发生在步骤 `Verify AI domain and database boundaries`，不是 Maven/JUnit。日志：`AiDevProviderConfiguration.java` 被报告为业务领域新增 Provider 数据库实现直接构造；随后 Maven setup、`Run unit tests`、OneVue model Agent tests、WAL retention 均 SKIPPED；报告目录 `target` 不存在，JUnit 总计 0 tests。故 PR #1350 的新增 DispatchServiceTest 仍 NOT_RUN。
+- 根因定位：`AiDevApplication` 明确将组件扫描限定为 `com.onevue.ai.dev`，所以 Core 的兼容 Provider 组件不会自动扫描；`AiDevProviderConfiguration` 为补 Bean 手工 `new TenantProviderConfigurationStore(DatabaseClient)` 和 `new TenantProviderRegistry(DatabaseClient)`，违反架构守卫中业务域不得直接构造 Core 数据库实现的规则。不能通过把该文件登记为历史债务或放宽守卫掩盖。
+- 新建 Draft PR #1352：https://github.com/jake1012wj/onevue-webflux/pull/1352。移除 AI Dev 直接构造配置，在 AI Core 新增 `LegacyProviderFallbackConfiguration` 集中导入 Store/Registry/Management Adapter；AI Dev 应用显式 Import Core 配置，仍保持窄范围组件扫描，不引入 AI Studio。兼容 Bean 仍受已有 `LegacyProviderFallbackCondition` 各自控制。
+- PR #1352 仍需 CI 验证 architecture guard、AI Dev Spring Bean wiring 与 Maven/JUnit；尚未标记 PASS。PR #1350 继续 Draft，待 #1352 修复合并或将等效修复整合到其验收基线后重新运行。PostgreSQL Job 的 SUCCESS 不能替代 Unit Job 的失败门禁。
