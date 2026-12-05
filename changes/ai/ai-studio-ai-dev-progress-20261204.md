@@ -940,3 +940,23 @@ Backend Issue #1193 已添加复核评论（ID `7417591730`）。这只是源码
 - 最新 HEAD `79190f84597f79ff50271f0aef478fc0ccb968c1` 对应 Run #8382（ID `47462401122`）PENDING，Jobs 暂为空。
 - 前一 HEAD `a16dfc690d92b2485892aa3cd0348e9c88817168` 的 Run #8381 不适用于最新提交；其三个 Job 仍 QUEUED，不作为当前验收结论。
 - PR #1357 保持 Draft，ahead 4 / behind 0；本地 Maven/JUnit NOT_RUN。
+
+
+
+## 2026-12-05：PostgreSQL URL 防护主线再次同步与测试导入清理
+
+### 本轮复核发现
+- 检查共享 test-support 最新 main 后，发现测试类中曾出现重复的 `assertThatCode` 静态导入。当前 main 已完成 import 清理；新分支直接基于最新 main，确保不再携带旧分支的重复导入。
+- #1357 创建后 main 又推进 10 个提交，旧分支 compare 显示 ahead 5 / behind 10。为避免过期基线，关闭 #1357（未合并），不沿用旧 CI。
+
+### 新 PR #1358
+- 从最新 main（base SHA `878d5edb513c6f458e2bd4a2d2c6c60405082bd5`）创建分支 `test/postgres-url-query-credentials-guard-main-sync`。
+- Backend PR #1358：`https://github.com/jake1012wj/onevue-webflux/pull/1358`，HEAD `a92a178a8e1b91c6833e386faa4fcd0683512da0`，Draft / mergeable。
+- 与 main 比较 ahead 2 / behind 0，仅修改共享 helper 和对应单测两个文件。
+- query 检测使用 raw query 先分段，再只解码参数名；覆盖普通/大小写/编码/无等号 user/password 参数，并确保编码参数值不会误判。
+- exact-HEAD CI 尚未返回；本地 Maven/JUnit NOT_RUN，真实 PostgreSQL integration NOT_RUN。
+- #1357 已关闭并注明由 #1358 替代；关闭不代表验收通过。
+
+### 其他产品线验收边界
+- AI Studio 的真实 ComfyUI upload/readback/prompt/I2I/Inpaint E2E 仍 NOT_RUN。
+- AI Dev 的共享 PostgreSQL IT 基础设施已进入主线，但本轮新增 URL 凭据安全测试尚未通过 CI / Maven。
