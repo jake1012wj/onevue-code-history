@@ -839,3 +839,26 @@ Backend Issue #1193 已添加复核评论（ID `7417591730`）。这只是源码
 - ProviderMigrationPostgresIT 删除 `java.net.URI` 与内联比较，改为共享 helper 调用。
 - PR #1355 描述已同步最新 HEAD、测试覆盖范围和连接身份保证边界。
 - PR 保持 Draft，不合并，等待 exact-HEAD Unit 与 PostgreSQL integration 结果。
+
+
+
+## 2026-12-05：AI Dev PostgreSQL IT 迁移已合并，公共测试基础设施需跟进主线
+
+### Backend PR #1354 状态更正
+- PR #1354 已于 2026-12-05 01:24:56 UTC CLOSED / MERGED。
+- 合并提交：`f2f540b9a137e9c47975052d4046d843be72e0ee`（`test(ai-dev): complete shared PostgreSQL IT migration (#1354)`）。
+- 合并后的 PR head：`8fc0dbbdb92e4949998c5eb2770cae5f541965ef`；精确 head 对应 Run #8377（ID `47461185683`）PENDING，Jobs 暂为空。
+- 18/18 AI Dev PostgreSQL IT 统一入口改造已进入 main；但 CI 仍未返回成功结论，本地 Maven/JUnit 和真实 PostgreSQL integration 仍 NOT_RUN。合并状态不能替代验收 PASS。
+- PR #1354 合并前旧 HEAD `2174db88...` 对应 Run #8369（ID `47459357804`），不再作为合并后代码的验收依据。
+
+### Backend PR #1355 主线同步风险
+- PR #1355 仍 OPEN / Draft，HEAD `ebb30cd5350c0e0ac5217f6bf0159eaee51363f9`，对应 Run #8375（ID `47461047690`）PENDING，Jobs 暂为空。
+- 对比当前 main 与 PR 分支：`diverged`，PR 分支 ahead 13 commits、behind 23 commits；共同基线为 `1e258a9ab717a1d711f79e49d06a5bfdbc704fe0`，main 已包含 #1354 合并提交。
+- 因 #1355 依赖同一 shared test-support，不能忽略 main 的 23 个后续提交。下一步应先将 #1355 分支与当前 main 同步、解决真实冲突并复核最终 diff，再以新 exact HEAD 重跑 Unit 与 PostgreSQL integration。
+- 在完成同步和新 SHA 验收前，不合并 #1355；当前 Run #8375 仅对应旧 HEAD，不能作为同步后的验收结果。
+
+### 本轮验收核对
+- #1354 合并后精确 head Run #8377：PENDING；Jobs 为空；Combined status 当前未返回可用 status checks。
+- #1355 旧 head Run #8375：PENDING；Jobs 为空。
+- 本地 Maven/JUnit、PostgreSQL 双库迁移、Ollama lifecycle IT、ComfyUI 真实 E2E 均 NOT_RUN。
+- 已确认 #1354 的共享 helper 迁移和 #1355 的 7 个文件变更清单；未宣称实际编译或数据库运行通过。
