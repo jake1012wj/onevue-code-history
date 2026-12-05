@@ -510,3 +510,26 @@ Recommended narrow fix: for overall FAIL, require nonzero exit and either at lea
 - Pure value-object slice only; not yet wired to workspace binding, patch attempts, signed Backend↔Ops protocol, evidence or receipts. No migration/gate/dispatch/APPLIED change.
 - Exact latest-head run #8499 (`47505243223`) is pending and jobs API currently returns an empty list; no artifacts. Prior run #8497 is for older HEAD `e0d27d0a948655bf1c0b812187f6949b4a1ac47c`, not latest.
 - Local Maven/JUnit NOT_RUN. Keep PR #1386 Draft; do not infer acceptance from source or queued/pending CI.
+
+
+## Repository/ref provenance follow-up — 2026-12-05 17:53 +0800
+
+### Mainline merge status correction
+
+Fresh GitHub PR lookup supersedes the earlier pending status:
+- Backend PR #1384 (signed TEST_EXECUTION FAIL semantics) is CLOSED / MERGED.
+- Backend PR #1385 (immutable repository/ref provenance contract) is CLOSED / MERGED at main HEAD `9a3429060faa342ccc34899e107192891d5bbda7`.
+- Their merge status does not establish runtime acceptance; Maven/JUnit/Flyway/PostgreSQL and paired Ops/Linux Runner acceptance remain NOT_RUN.
+
+### Canonical identity PR #1386 refresh
+
+- PR #1386 remains OPEN / Draft. Its latest confirmed implementation head is `f70d8900240f539e86a27948dfe24fee9668c5d6`.
+- Current main is `9a3429060faa342ccc34899e107192891d5bbda7`.
+- Compare result: branch is 8 commits ahead / 6 behind, status `diverged`, merge base `e13ef6e1a96b6734bfb574ad7394312a1ab69c71`.
+- Exact-head workflow #8499 (`47505243223`) remains pending; Jobs API returned an empty list. No steps/logs/artifacts are available.
+- Static review still shows a pure value-object + unit-test slice only. No workspace binding, patch attempt, signed grant/request/result, TEST_EXECUTION evidence or ACCEPTANCE_ANALYSIS receipt integration exists in this PR.
+- Local Maven/JUnit remains NOT_RUN. Keep Draft; do not merge or force-update a diverged branch without verified tree/merge metadata.
+
+### Next implementation boundary
+
+After a safe branch refresh, inspect the actual workspace-binding entity, repository, provisioning/creation service and migration ownership on current main. Only then add the frozen repository identity tuple and fully qualified target ref to the server-owned binding. Do not backfill historical values from mutable project repository/default-branch metadata. Follow with transactional copy to patch attempts, then coordinate the Backend/Ops signed protocol version change. TEST_EXECUTION dispatch/grant/APPLIED gates remain disabled until paired acceptance.
