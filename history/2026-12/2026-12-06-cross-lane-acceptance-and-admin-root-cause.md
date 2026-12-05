@@ -61,3 +61,13 @@ No PR was merged. No local suite was represented as passed without execution. Ad
 - Ops source `9fe55d8020c6c0ca19b152a3674df3bf9c2ec8ba`, Run #1270 / `47540265298`: all four jobs FAILURE with no steps/logs; local Python/schema/Bash remains NOT_RUN. Latest acceptance doc commit: `2d289947f1cd60ff9b7cbccdcf9d6d1a7053f5e6`.
 - Backend source `8e0e52bc6d4d6f106f18a04a427f6ef5c427aa4b`, Run #8641 / `47540270109`: pending with zero jobs exposed; local Maven/JUnit remains NOT_RUN. Latest acceptance doc commit: `3d74769e2744a84817837c783b242b7ae3c3e1e9`.
 - These workflow records are CI supplemental only. Missing steps/logs and skipped jobs are not PASS. All three product PRs remain Draft/unmerged; TEST_EXECUTION and Vault remain disabled.
+
+
+## Backend credential acquisition test-gap closure — 2026-12-06
+
+- Static suite inventory found that the production credential acquisition chain had explicit fail-closed handling for synchronous provider exceptions, a null Publisher, and timeout, but `BrokeredVaultTokenProviderTest` did not pin those three modes independently.
+- Added focused JUnit tests `failsClosedWhenCredentialProviderThrowsSynchronously`, `failsClosedWhenCredentialProviderReturnsNullPublisher`, and `failsClosedWhenCredentialProviderTimesOut` (virtual time, with authenticator/issuer forbidden).
+- Test source commit: `ffdef02b7a1e733a95a2a7bdab586a5c21650bf7`; Backend acceptance doc commit: `5e7d07b5f445354e9ed0ac85951e392c75045523`.
+- Exact source commit CI Run #8643 / `47541160723` was cancelled and exposed zero jobs. It is not a test result. Local focused JUnit/Maven remains **NOT_RUN**.
+- Admin exact-head Run #2751 / `47540947543` and Ops Run #1271 / `47540952720` still show failures with no steps/logs; Admin E2E jobs are skipped. Neither run yields actionable diagnostics.
+- The test coverage gap is closed in source, but no acceptance PASS is claimed. Backend #1408, Admin #381, Ops #107 remain Draft/unmerged; TEST_EXECUTION and Vault remain disabled.
