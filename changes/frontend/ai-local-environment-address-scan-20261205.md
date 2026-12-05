@@ -571,3 +571,11 @@ AI 配置页需要新增“本地环境地址”管理：用户先配置地址�
 - AiLocalEnvironmentPanel 增加 latest target ref：异步扫描结束时再次检查当前 target version/baseUrl 与请求快照及服务端 `targetVersion`；如果已变化，保留最新配置、标记 STALE，并显示警告，不再显示与页面状态矛盾的 ONLINE 成功 toast。
 - 最新 Admin PR #376 HEAD `42eec53cf3c3b0c2605e803738be9760df0a83c7`；Run #2716 / ID `47498900613` completed FAILURE，Typecheck/build FAILURE，两个认证 E2E SKIPPED；Jobs steps/logs_url 均为空，Artifacts 0。不能推断源码具体错误；本地 TS/ESLint/Vite/Playwright NOT_RUN。
 - PR #376 继续 Draft，不合并。
+
+
+## PR #376 closed-state correction（2026-12-05 17:39 +0800）
+
+- GitHub 当前返回 Admin PR #376 `CLOSED`、`merged=false`，closed_at `2026-12-05T08:24:38Z`。不重新打开，也不自动创建重复 PR。
+- 相关分支 `fix/ai-local-environment-scan-version-race-20261205` 后续仍有提交，最新 HEAD `235a0c10c588fff4399ea97a892485e2adb8160d`：将 latest target ref 同步封装为事件处理器内的 `updateTargets`，避免在 render 阶段写 ref；扫描返回时比较当前 URL/version 与 server targetVersion，旧结果只标记 STALE 并显示警告。
+- 最新分支提交发生在 PR 关闭之后，没有对应的 exact-head CI run。此前 Run #2716 / `47498900613` 对 HEAD `42eec53...` 仍是 Typecheck/build FAILURE、认证 E2E SKIPPED、steps/logs/artifacts 均无；不能代表后续 HEAD。
+- Admin main 当前 HEAD `bdb0af858a40d6c31109721f29f8584f7174e342`；本地 TS/ESLint/Vite/Playwright 仍 NOT_RUN。代码分支保留供后续审查，不视为已合并或验收通过。
