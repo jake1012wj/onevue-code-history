@@ -427,3 +427,13 @@ AI 配置页需要新增“本地环境地址”管理：用户先配置地址�
 - 已更新 PR body 和评论，明确测试范围和验收状态。
 - 精确 HEAD workflow 查询暂无 Run；Run #8419 属于前一 HEAD `d7f8a2a...` 且 QUEUED，不可作为最新提交验收。Maven/JUnit、PostgreSQL/Flyway tenant A/B 仍 NOT_RUN。
 - 静态源码审查确认测试构造器与仓储 API 签名匹配：repository 使用 public DatabaseClient 构造器，appendScanResult 接受 `(long,long,ScanStatus,String,long)`，TenantContext keys 与公共常量一致。此项仅为源码签名核对，不代表编译或测试通过。
+
+
+## 2026-12-05 仓储边界审查：拒绝 null 扫描状态（Backend PR #1368）
+- 对当前 main 的 `AiLocalEnvironmentTargetRepository.appendScanResult` 做了额外边界审查，发现 status 为 null 且 safeErrorCode 为已知值（如 TIMEOUT）时，原有 ONLINE/errorCode 一致性判断会将 null 当作非 ONLINE 状态，可能通过前置校验并继续走 actor/SQL 路径。
+- 新增 Draft PR #1368：https://github.com/jake1012wj/onevue-webflux/pull/1368
+- 分支 `fix/ai-local-environment-null-scan-status`，HEAD `000a9f5e7aa8c26c35a1968e53ff8481d954b582`。
+- 修复在元数据入口明确拒绝 `status == null`；新增回归测试，使用已知错误码 TIMEOUT 验证返回 ResponseStatusException 且 DatabaseClient 无交互。
+- exact-head workflow 查询暂无 Run；Maven/JUnit、PostgreSQL/Flyway 均 NOT_RUN。PR 保持 Draft。
+- 同时刷新 PR #1367 最新 HEAD `7ffd2906145915bda1f244f259a55c948e970592` 的 Run #8420（ID `47474623776`）：仍 PENDING，Jobs API 空数组。不可标记 PASS。
+- Admin PR #374 最新已知验收仍为 Run #2706 FAILURE，Typecheck/build 无 steps/log（BlobNotFound），AI Dev / AI Studio E2E SKIPPED；本地前端命令仍 NOT_RUN。
