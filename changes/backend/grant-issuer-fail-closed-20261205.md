@@ -314,3 +314,34 @@ Acceptance detail for Ops exact HEAD `12be133641f87cde7aabee7daa5f1bb973760584`:
 - Admin main push Run #2712：Typecheck/build FAILURE；AI Studio/video 与 AI Dev isolation E2E SKIPPED；无 steps/logs/artifacts。Frontend 本地 TS/ESLint/Vite/Playwright NOT_RUN。
 
 不合并未验收 PR；所有 SKIPPED、PENDING、NOT_RUN 均不计作 PASS。AI Studio 媒体工作流与 AI Dev Worker Apply 保持独立。
+
+
+## Backend Apply Intent / Outbox 数据库切片（2026-12-05 15:35 +0800）
+
+### Draft PR #1380
+
+- PR: https://github.com/jake1012wj/onevue-webflux/pull/1380
+- Branch: feat/ai-dev-worker-promotion-apply-intent-20261205
+- HEAD: df3e5e14b223ad9ae23c58564c03a03d949d08ee
+- Migration: onevue-system/src/main/resources/db/migration/V260__ai_dev_worker_promotion_apply_intent_outbox.sql
+- 新增独立 `ai_dev_worker_promotion_apply_intent`：不可变租户/任务/提案/项目/工作区/grant/目标 ref/expected HEAD/candidate ref+commit+tree 快照；绑定 stage request ID；保存 STAGED receipt、authorization snapshot、canonical request 三类 SHA-256 digest；保存 expiry、version、observed target commit/tree、verified receipt digest 和状态。
+- Insert trigger 锁定并核对现有 AUTHORIZED promotion、STAGED worker stage intent、PROMOTING parent attempt 的全部身份及 Git object binding，防止由调用方 payload 自行构造 intent。
+- Update trigger 约束授权快照不可变、version 每次递增 1，并限制 AUTHORIZED/CLAIMED/OUTCOME_UNKNOWN/RECONCILIATION_REQUIRED/READBACK_VERIFIED/CONFLICT/FAILED/EXPIRED 转换。
+- 新增独立 `ai_dev_worker_promotion_apply_outbox`，具有 owner/token/lease/attempt count、状态、request FK 与 readiness/expiry indexes。outbox 不保存 HMAC secret 或预签名 request，后续 dispatcher 必须从不可变 intent 派生签名请求。
+- 增加 outbox 对 intent 的三列复合外键，确保 event 不能指向另一个 apply_request_id。
+- 明确 `READBACK_VERIFIED` 只是该 Apply intent 的回读证据，不是 parent attempt 的 APPLIED；V255 generic APPLIED guard 保持不变。
+
+### 验收状态
+
+- Exact-head backend-ci Run #8462 / 47494672057：QUEUED；Unit tests、Alert adapter security smoke、PostgreSQL integration tests 均 QUEUED。不是 PASS。
+- PostgreSQL migration apply/rollback、Maven/JUnit、并发、租户隔离、temporary-Git end-to-end 均 NOT_RUN。PR #1380 保持 Draft。
+- 已在 Backend Issue #1377 和 PR #1380 留下后续约束：digest 必须基于 server-owned persisted authorization 与 verified STAGED receipt；claim 必须 owner+token+unexpired lease fencing；dispatch invocation 后超时进入 OUTCOME_UNKNOWN；不得绕过 V255。
+
+### AI Studio / Admin 静态状态纠正
+
+- 当前 Admin main recursive tree 明确存在 `src/pages/admin/AiStudioVersionsPage.tsx`，创作版本管理页面并非缺失。该页面实现服务端分页（page/pageSize/total）、版本收藏/最终版本标记、版本 lineage、依赖差异比较与历史工作流恢复。
+- `doc/acceptance/AI_STUDIO_TABLE_PAGINATION_20261204.md` 记录了 AI Studio 模型资产服务端分页、模型 Agent/Provider 客户端分页、批次尝试历史与工作流依赖报告分页，以及长表滚动视口的静态实现核对；并记录模型资产 45 条/每页 20 条的 Playwright 回归源码。所有 TypeScript/ESLint/Vite/Playwright/真实 API 联调仍 NOT_RUN。
+- Admin `frontend-ci.yml` 当前包含 Runner diagnostics、逐步 tee 日志和 always-run diagnostics artifact 上传；但 main Run #2712 对应 Job 仍 Typecheck/build FAILURE，两个认证 E2E SKIPPED，Jobs API 没有 steps/log URLs。需要等待下一次可诊断 runner 运行，不猜失败原因。
+- Ops #104 Run #1211 仍四项 FAILURE（JSON Schema、Python compile、Python unit、Bash deployment regression），日志/steps/artifacts 不可用；本地验收 NOT_RUN。
+
+AI Studio 媒体生成与 AI Dev Worker Apply 仍是独立工作线；静态实现存在不等于运行验收通过。
