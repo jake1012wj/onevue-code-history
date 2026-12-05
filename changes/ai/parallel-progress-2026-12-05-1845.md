@@ -570,3 +570,20 @@ After a safe branch refresh, inspect the actual workspace-binding entity, reposi
 - Exact-head workflow run #8504, ID `47507417160`, exists for HEAD `b83dede399cd4e68a917840bac8f31244844cdd8`. Unit tests, PostgreSQL integration tests, Alert adapter security smoke are queued; steps/logs/artifacts are not yet available.
 - Local Maven/JUnit NOT_RUN. #1388 remains Draft and unmerged. The prior #1387 run is stale and not evidence for #1388.
 - Workspace Binding / Patch Attempt / Runner / TEST_EXECUTION / ACCEPTANCE_ANALYSIS propagation remains unimplemented. No migration or execution gate changed.
+
+
+## Workspace Binding repository provenance vertical slice — 2026-12-05 18:18 +0800
+
+- Repository tree inspection located the real implementation: `AiDevProjectWorkspaceBindingStore`, `AiDevProjectWorkspaceBindingController`, `AiDevWorkspaceProvisioningService`; V206 creates the binding table and V207 adds `baseline_source`. Patch-attempt linkage is managed by `AiDevPatchApplyAttemptCreationService`; V242/V246/V251 bind TEST_EXECUTION to exact applied attempt/workspace/SHA. No guessed entity names or schema were introduced.
+- Existing workspace binding held only tenant/project/workspace, baseline HEAD and version. It did not freeze canonical repository identity or target ref, while project `repository_url` and `default_branch` are mutable metadata.
+- Added `CanonicalGitTargetRef` to validate/freeze a full `refs/heads/...` target. Added unit coverage for safe/unsafe refs.
+- Added V275: nullable all-or-none identity version, canonical locator, SHA-256 and target_ref; historical rows remain NULL and are NOT backfilled from mutable project metadata. An immutable-update trigger prevents later identity/ref reinterpretation.
+- Provisioning now locks the active project row, validates the saved HTTPS/SSH repository URL and default branch, derives the versioned identity/ref, then persists them atomically with the explicitly confirmed baseline and trusted workspace registration.
+- Workspace Binding reads now expose and validate the frozen provenance. Legacy records remain explicitly unprovenanced; the 5-argument constructor remains for compatibility.
+- Added unit tests for frozen identity/ref validation and provisioning metadata, and updated PostgreSQL integration fixtures to assert identity/version/hash/target_ref retrieval.
+- New PR #1389: https://github.com/jake1012wj/onevue-webflux/pull/1389
+- Fresh branch `feat/ai-dev-workspace-repository-provenance-mainline-20261205` based on main `bf791b1d5957ef89da78bac531ac3d4f8e86d56d`; current compare ahead 12 / behind 0; PR mergeable=true, Draft.
+- Old #1388 closed unmerged after main advanced four commits; #1389 recreated on current main. No force-push or merge of stale branch.
+- Exact-head workflow run #8519, ID `47508552610`, head `1cbd0ca6cb70a00fa02b88d5d473b7ed67e947b5`, currently queued. Unit tests, PostgreSQL integration tests, Alert adapter security smoke are queued with no steps/logs/artifacts yet. Local Maven/JUnit/PostgreSQL NOT_RUN.
+- Explicit boundary: repo identity/ref are frozen at Workspace Binding and exposed by its read-only API, but are NOT yet propagated into signed TEST_EXECUTION grant, Ops Runner request/result, evidence ledger or ACCEPTANCE_ANALYSIS receipt. Do not enable execution or claim end-to-end provenance until that next slice is implemented and paired acceptance passes.
+- Ops PR #104 remains Draft with four failed hosted jobs whose step/log output is unavailable; local Python/Bash/schema/temp-Git acceptance NOT_RUN. Admin #378 remains open; PR #377 is merged but post-merge typecheck/build/authenticated E2E acceptance remains outstanding.
