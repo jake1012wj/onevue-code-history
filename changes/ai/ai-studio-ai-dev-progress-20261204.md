@@ -565,3 +565,22 @@ Backend Issue #1193 已添加复核评论（ID `7417591730`）。这只是源码
 - PostgreSQL integration Job `145462949996` 的全部实质测试步骤均 SUCCESS，包括最后的 `File object staging and cleanup IT`；停止 CI 依赖、发布 per-suite summary、保留诊断也已完成。此前已确认 Unit tests、Alert adapter security smoke 均 SUCCESS，因此该旧提交的 backend-ci workflow 全部 Job 已成功。
 - 该成功结果只归属于旧提交 `dde9eeae...`。当前 PR #1352 HEAD `e7ab55e6...` 对应 Run #8335 仍 pending；AI Studio PR #1351 HEAD `13cecbb5...` 对应 Run #8343 仍 pending；不能跨 SHA 移用验收结论。
 - 新增数据库环境共享抽象 PR #1353 HEAD `50fcc046d9b165568c6613e003630a45949928cb` 对应 Run #8344（ID `47455402164`）三个 Job 均 queued，尚无编译或测试结果。
+
+
+## 2026-12-05 11:15 +0800：PostgreSQL IT 连接工厂进一步统一
+
+### PR #1353 第二阶段变更
+- 在原有 `IntegrationTestEnvironment` PostgreSQL 逻辑委托基础上，继续将三个高价值 AI Dev PostgreSQL IT 的连接工厂创建迁移到共享入口：
+  - `AcceptanceAnalysisReceiptPostgresIT`
+  - `AiDevTestExecutionGrantLifecyclePostgresIT`
+  - `SnapshotCaptureLeaseRepositoryPostgresIT`
+- 三个测试现在统一调用 `IntegrationTestEnvironment.r2dbc("ONEVUE_IT_DB_URL", "ONEVUE_IT_DB_APP_USER", "ONEVUE_IT_DB_APP_PASSWORD", true)`；删除各自重复的 JDBC URL 解析、数据库名正则、ConnectionFactories/ConnectionFactoryOptions 组装和本地必填环境变量读取方法。
+- `DatabaseClient`、`R2dbcTransactionManager`、`TransactionalOperator` 和业务 Fixture 仍在各测试内创建，未把不同测试的事务边界、append-only 证据保留、租户隔离或清理策略强行合并。下一阶段再评估抽取公共 DatabaseClient/事务 Fixture 时，需要先覆盖这些语义。
+- `onevue-ai-dev/pom.xml` 已有 test scope `onevue-test-support` 依赖，未新增生产依赖。
+- 最新 PR #1353 HEAD `3f6c328571113e7393d33a751fdc88e490a91bc0` 对应 Run #8348（ID `47455946148`）pending。中间快速提交产生的 Run #8346/#8347 cancelled，不作为验收；必须以 #8348 exact SHA 结果为准。
+- 当前仍未执行本地 Maven/JUnit；共享入口对显式端口的要求比个别旧 IT 更严格，需由 CI 验证其测试环境 URL 均满足要求。
+
+### 双产品线 CI 状态
+- AI Studio PR #1351 最新 HEAD `13cecbb51ad4511bbe91c76ec4a5c2c493f0fc0b` Run #8343（47454838258）仍 pending。
+- AI Dev Provider PR #1352 最新 HEAD `e7ab55e6d52d4ff80e074ab8282ecb85da918d44` Run #8335（47454333943）仍 queued。
+- 旧 SHA `dde9eeae96ed63b8bc02cb24feb7179d93b5a0bf` 的 Run #8333 已全量 PASS，不能替代当前 PR HEAD 验收。
