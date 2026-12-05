@@ -612,3 +612,14 @@ Backend Issue #1193 已添加复核评论（ID `7417591730`）。这只是源码
 - AI Studio PR #1351 HEAD `13cecbb51ad4511bbe91c76ec4a5c2c493f0fc0b` Run #8343 仍 PENDING，无 Job；真实 ComfyUI E2E 仍 NOT_RUN。
 - AI Dev Dispatch PR #1350 的旧 Run #8331 因架构守卫失败、JUnit 0 tests；架构边界修复现已在 main，需基于当前 main 重新触发精确 HEAD 验收，不能将旧失败等同于测试用例失败。
 - PR #1353 继续 Draft；未合并。TEST_EXECUTION 生产门禁保持关闭。
+
+
+## 2026-12-05 13:18 +0800：Provider 最新修复提交取得 Unit/Guard/Security PASS
+
+- PR #1352 关闭前最新 HEAD `e7ab55e6d52d4ff80e074ab8282ecb85da918d44` 的 Run #8335（ID `47454333943`）现已完成两个 Job：
+  - Unit tests Job `145467989420` SUCCESS：AI domain/database boundaries guard、Maven PostgreSQL module reference guard、Maven unit tests、OneVue model Agent tests、WAL retention regression 均 SUCCESS。
+  - Alert adapter security smoke Job `145467989150` SUCCESS。
+  - PostgreSQL integration Job `145467989430` 仍 QUEUED，尚无 steps；所以最新 Provider fallback 条件矩阵的 PostgreSQL 集成层仍待执行。
+- 该 SHA 的生产配置和测试代码均已核对在 main；PR #1352 本身 closed/unmerged，不能把 PR 状态误报为 merged，也不能将 queued PG IT 标记通过。
+- PR #1353 最新 HEAD `fb59ca99ba2ee45d53b87a903aad6ba925968020` Run #8349（ID `47456530984`）仍 PENDING 且无 jobs；第二批三个 Registry IT 迁移未获得 CI 结果。
+- AI Studio PR #1351 HEAD `13cecbb51ad4511bbe91c76ec4a5c2c493f0fc0b` Run #8343（ID `47454838258`）状态 PENDING，已出现三个 queued jobs，尚未执行测试步骤。
