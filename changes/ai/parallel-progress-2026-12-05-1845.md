@@ -860,3 +860,21 @@ GitHub 当前显示 Backend PR #1393、#1394、#1395 均已 merged：
 2. 对 V277 做真实 PostgreSQL migration + 正负约束测试，特别是 partial-null、空 targetRef、dot segment、错误 SHA digest。
 3. 补齐 Ops #107 与 Backend #1396 的 exact-head 交叉验收，并在必要时协调成同一发布批次。
 4. 并行推进 AI Studio / AI Dev 页面功能与 acceptance，不因 Runner 协议 CI 阻塞无关模块。
+
+
+### Ops #107 / Backend #1396 HMAC domain 对齐修复 — 2026-12-05
+
+静态跨仓协议比对发现一个真实互验缺口：
+- Ops Runner 已输出 result `protocolVersion=3`，并把 repository identity 四字段纳入结果 HMAC payload；
+- 但 Ops `ai_dev_test_runner.py` 的 HMAC domain 常量仍为 `ONEVUE_AI_DEV_TEST_EXECUTION_RESULT_V2\\n`；
+- Backend #1396 的 `AiDevTestExecutionResultVerifier` 已使用 `ONEVUE_AI_DEV_TEST_EXECUTION_RESULT_V3\\n`。
+- 因此即使 payload 字段完全一致，Ops 生成的签名也无法通过 Backend verifier。
+
+已修复 Ops PR #107：
+- Commit: `7f12d1d56f670e90c8392dd041640be09487dadf`
+- 将 Runner 结果 HMAC domain 改为 `ONEVUE_AI_DEV_TEST_EXECUTION_RESULT_V3\\n`，与 Backend verifier 对齐。
+- 测试模块通过共享模块常量计算签名；静态引用核对未发现测试中硬编码旧 domain 字符串。
+- PR #107 仍 OPEN / Draft；修复后 exact-head CI 尚待查询/执行。之前 Run #1219 FAILURE 的四个 jobs 没有 steps/logs/artifacts，不能归因于源码，也不能判定通过。
+- Local Python compile/unittest/schema/Bash acceptance: NOT_RUN。
+- Backend #1396 当前 HEAD `77f2238a6e8daed911066dbfd1126c83d543a190`，Run #8551 pending、Jobs=0、Artifacts=0；Backend Local Maven/JUnit/PostgreSQL NOT_RUN。
+- TEST_EXECUTION 继续 disabled；Ops #107 与 Backend #1396 必须作为同一协议批次验收，不能单边合并/部署。
