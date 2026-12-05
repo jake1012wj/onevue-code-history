@@ -245,3 +245,12 @@
 - Admin #381 和 Ops #107 均保持 Draft；不合并。
 - 本轮没有本地 runner 执行权限，所有相关本地测试均明确记为 NOT_RUN。
 - 不重复触发此前无 runner steps 的失败 Actions；等待新的 exact-head workflow 自然产生并检查实际 steps/logs。
+
+
+## Follow-up：Ops 与 Backend Git target-ref Unicode 规则精确对齐（2026-12-05 22:45 +0800）
+
+- 进一步避免 Python str.isspace() 比 Java Character.isWhitespace() 更宽导致的跨语言不一致：Ops 新增 _java_character_is_whitespace()，按 Unicode Zs/Zl/Zp 类别并排除 Java 特殊允许的 NBSP/U+2007/U+202F，同时覆盖 Java 认定的 ASCII whitespace。
+- Ops 新增回归：U+2003/U+3000 拒绝；U+00A0/U+2007/U+202F 按 Backend 当前 Java 行为接受。C0/C1/DEL 仍独立按 ISO control 拒绝。
+- Ops PR #107 最新 HEAD 78ac39b062774493a863b6a02c69c39551bd45fa，30 ahead / 0 behind，OPEN / Draft。Exact-head Run #1240 / ID 47529326333 四个 jobs 全部 runner_id=0、runner_name 为空、steps=0、无 logs/artifacts；不是源码测试失败或通过。Python compile/unit/schema/Bash local acceptance NOT_RUN。
+- Backend PR #1396 已于 2026-12-05T12:27:37Z 合并，merge commit f14ef2ba423462c50bd2ef84cfe1d129c461b6f5；但该 merge commit 无 workflow run，本地 Maven/JUnit/PostgreSQL acceptance NOT_RUN。Ops #107 必须完成协议配套验收后才能考虑启用 TEST_EXECUTION；当前继续 disabled。
+- Admin #381 仍 OPEN / Draft，4 ahead / 0 behind；Run #2729 同样在 runner assignment 前失败（runner_id=0、steps=0），两个 authenticated E2E skipped；本地 TypeScript/ESLint/Vite/Playwright NOT_RUN。
