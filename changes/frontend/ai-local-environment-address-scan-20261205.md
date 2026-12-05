@@ -523,3 +523,11 @@ AI 配置页需要新增“本地环境地址”管理：用户先配置地址�
 - 关闭时 PR API head 为 91739a1486994b3c90127db9af8cbc579abb57f3（10 个文件）。其后工作分支 ref 已推进到 d64306b2a34d53c9f1b31a15e3294c47585e2c0c，含第九个消费者 AiDevProjectWorkspaceBindingLookupPostgresIT，但关闭 PR 的 head / changed-files API 尚未包含该提交。
 - Run #8441（ID 47476746326）对应关闭前 PR HEAD 91739a...，仍 PENDING 且 Jobs API 空；分支最新 SHA d64306b... 暂无 workflow。所有本地 Maven/JUnit 与 PostgreSQL IT 仍 NOT_RUN。
 - 后续应先明确替代 PR 承载方式，再继续扩展，避免在已关闭 PR 上误报验收或擅自重开。
+
+
+## 2026-12-05 PostgreSQL Fixture follow-up PR #1371 与清理回调加固
+- 未重开已关闭未合并的 PR #1370；从其最新分支提交 d64306b2a34d53c9f1b31a15e3294c47585e2c0c 创建新分支 feat/shared-postgres-fixture-cleanup-scope-followup 和 Draft PR #1371。
+- PR #1371 以当前 main f5ab6843024ef5af1ae4ba6fa2d557b06f3199ee 为基线。公共 Fixture helper 和前 4 个消费者已在基线，因此本 PR 实际差异为 5 个文件；累计公共 Fixture 覆盖 9 个 AI Dev PostgreSQL IT 消费者。
+- 最新 HEAD 9846b5f9baa3143eefc0a5da24203bac8de10a2a。进一步将 Workspace Binding Store 清理拆分为 Binding、Project 两个逆序回调；Snapshot Capture Lease 按资源创建顺序立即注册 Project、Session、Task、Task Events、Lease 的独立清理回调，均限制 tenant 与精确资源键。
+- 静态回读 5 个 PR 消费者：均使用 IntegrationTestFixtureScope、无 List<Fixture>/ArrayList、AfterEach 调用 close；该结果不代表编译或数据库验收通过。
+- 最新 HEAD 暂无 GitHub Actions Run。PR 创建时早期 HEAD Run #8450（ID 47484920920）Jobs 曾 QUEUED，不能覆盖当前 HEAD。Maven/JUnit、PostgreSQL IT NOT_RUN；PR #1371 保持 Draft。
