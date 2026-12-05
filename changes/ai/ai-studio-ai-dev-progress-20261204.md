@@ -1014,3 +1014,12 @@ Backend Issue #1193 已添加复核评论（ID `7417591730`）。这只是源码
 - Backend PR #1358 最新 HEAD `ae2d534927ca5fdd34a8218a03dae852f046e965`，ahead 3 / behind 0，Draft。
 - 删除 main 原有重复 `assertThatCode` 静态导入，并增加编码 password 参数名、非法百分号编码的拒绝测试。
 - exact-HEAD Run #8386（ID `47463201764`）PENDING，Jobs 暂无返回；本地 Maven/JUnit 和真实 PostgreSQL IT NOT_RUN。
+
+
+
+### Frontend main CI 单 Job 重试结果（2026-12-05）
+- 对 PR #372 合并提交 Run #2699 中失败的 Typecheck and build Job `145199034064` 执行单 Job rerun，GitHub 接受重试。
+- 重试 Job ID `145495068501` 仍 FAILURE，steps 为空；AI Dev isolation E2E 与 AI Studio/video E2E 仍 SKIPPED。
+- 重试日志下载仍返回 BlobNotFound，无法获得源码执行日志。当前继续归类为 Job/Runner 初始化或调度阶段无可观测失败，不能推断 TypeScript/ESLint/Vite 源码根因。
+- 已追加至 onevue-admin main 的 `doc/acceptance/AI_DEV_WORKBENCH_TABLE_SCROLL_20261204.md`。
+- Backend #1358 exact HEAD Run #8386 仍 PENDING，Jobs 暂无返回；Maven/JUnit 与 PostgreSQL IT NOT_RUN。
