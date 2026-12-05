@@ -350,3 +350,10 @@ AI 配置页需要新增“本地环境地址”管理：用户先配置地址�
 - 修复发现的首次保存 bug：Backend GET 对未配置服务返回 NOT_CONFIGURED 占位记录，version=0；此前 Admin 保存时因 target 对象存在而发送 version=0，触发后端 `@Positive Long version` 拒绝。现在仅当 current.version > 0 才发送 version，首次创建省略版本，更新仍保留 CAS。
 - exact-head frontend-ci Run #2706（ID `47473053375`）FAILURE；Typecheck/build job没有 step 详情，下载日志返回 Azure BlobNotFound 404，无法归因源码或CI日志基础设施。AI Dev isolation E2E 与 AI Studio/video E2E 均 SKIPPED。
 - 本地 TypeScript、ESLint、Vite build、Playwright：NOT_RUN。
+
+
+## AI Studio 验收边界复核（Issue #982）
+- Ops 主线已有 `scripts/acceptance/comfyui_input_image_provider_smoke.py`，支持真实 ComfyUI 上传、ack 校验、input readback SHA-256，以及可选 API workflow 的 LoadImage → prompt → history → output readback。
+- `docs/acceptance/evidence/20261202-comfyui-live-smoke` 有 provider upload/readback 与 LoadImage → SaveImage workflow PASS 记录。
+- 该证据仅证明 ComfyUI provider 接口级能力，不证明 OneVue tenant asset 授权、staging controller/Auth HMAC、OneVue workflow submit、I2I/Inpaint 消费、OneVue 输出资产持久化。
+- 已在 Issue #982 留言明确上述边界；OneVue authenticated E2E 仍 NOT_RUN，不能把 provider smoke 升级为 AI Studio 端到端 PASS。
