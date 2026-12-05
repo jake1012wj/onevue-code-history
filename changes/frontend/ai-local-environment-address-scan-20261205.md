@@ -579,3 +579,11 @@ AI 配置页需要新增“本地环境地址”管理：用户先配置地址�
 - 相关分支 `fix/ai-local-environment-scan-version-race-20261205` 后续仍有提交，最新 HEAD `235a0c10c588fff4399ea97a892485e2adb8160d`：将 latest target ref 同步封装为事件处理器内的 `updateTargets`，避免在 render 阶段写 ref；扫描返回时比较当前 URL/version 与 server targetVersion，旧结果只标记 STALE 并显示警告。
 - 最新分支提交发生在 PR 关闭之后，没有对应的 exact-head CI run。此前 Run #2716 / `47498900613` 对 HEAD `42eec53...` 仍是 Typecheck/build FAILURE、认证 E2E SKIPPED、steps/logs/artifacts 均无；不能代表后续 HEAD。
 - Admin main 当前 HEAD `bdb0af858a40d6c31109721f29f8584f7174e342`；本地 TS/ESLint/Vite/Playwright 仍 NOT_RUN。代码分支保留供后续审查，不视为已合并或验收通过。
+
+
+## PR #377 clean follow-up from latest main（2026-12-05 16:34 +0800）
+
+- PR #376 已 CLOSED 且未合并；未重新打开旧 PR。对比最新 Admin main `bdb0af858a40d6c31109721f29f8584f7174e342` 与后续修复分支，差异仅为 `AiLocalEnvironmentPanel.tsx`，E2E 竞态用例已经存在于 main。
+- 新建分支 `fix/ai-local-scan-stale-result-guard-20261205`，基于最新 main 创建 Draft PR #377。
+- 仅移植面板修复：使用 `updateTargets` 统一同步 state/ref 写入；不在 render 阶段赋值 ref；扫描完成比较当前 URL/version 和服务端 targetVersion；过期结果保留最新配置、标记 STALE 并提示重新扫描。
+- 最新 HEAD `256965b54e3b8e8bd475b56031c4f64a08fc5c0b`。Run #2718 / `47499769697` completed FAILURE：Typecheck/build FAILURE，两个认证 E2E SKIPPED，steps/logs_url 均空、Artifacts 0。无法归因具体编译错误；本地 TypeScript/ESLint/Vite/Playwright NOT_RUN。PR #377 保持 Draft。
