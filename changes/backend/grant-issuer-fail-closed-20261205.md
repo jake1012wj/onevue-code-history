@@ -4,7 +4,7 @@
 - Repository: `jake1012wj/onevue-webflux`
 - PR: [#1374](https://github.com/jake1012wj/onevue-webflux/pull/1374)
 - Branch: `test/grant-issuer-fail-closed-without-trusted-apply-20261205`
-- Latest commit: `6e954cc1bf384bf14f8d0d1e78bef203389ab85a`
+- Backend latest commit: `6e954cc1bf384bf14f8d0d1e78bef203389ab85a`
 - File: `onevue-ai-dev/src/test/java/com/onevue/ai/dev/worker/AiDevTestExecutionGrantIssuerPostgresIT.java`
 
 ## Root cause
@@ -26,7 +26,7 @@ The prior integration test disabled `trg_ai_dev_patch_apply_attempt_state_guard`
 - Fixture terminal state: `PROMOTING`.
 - Disposable database guard: present.
 - Negative-path tests: 2.
-- Exact-head backend-ci: not yet visible in workflow-run listing at record time.
+- Exact-head backend-ci Run #8445 / 47485754502: PENDING; Jobs API returned no job records at latest refresh.
 - Maven/JUnit and PostgreSQL local execution: NOT_RUN.
 
 ## Follow-up product capability
