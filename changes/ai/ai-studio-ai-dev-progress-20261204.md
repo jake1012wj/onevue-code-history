@@ -432,3 +432,27 @@ Backend Issue #1193 已添加复核评论（ID `7417591730`）。这只是源码
 - 精确 PR workflow Run `47453189537` 已启动。PostgreSQL integration tests Job `145459932956` 正在执行，Job 步骤已进入 Auth persistence/MFA concurrency IT；Flyway empty/upgrade IT 与 Ollama model lifecycle PostgreSQL IT 已显示成功。Unit tests Job `145459933382` 与 Alert adapter security smoke Job `145459933358` 仍 QUEUED，尚无步骤。
 - 因 Unit tests Job 尚未运行，新增 DispatchServiceTest 尚未取得编译/执行结果；不能因同一 workflow 的 PostgreSQL 其他套件通过而标记该单测 PASS。PostgreSQL 当前套件也不是 TEST_EXECUTION Grant Lifecycle IT 的替代证据。
 - 下一步等 exact-HEAD Unit tests Job 实际开始并检查 DispatchServiceTest 结果；如编译/测试失败，按真实日志修复并更新 PR。PR 继续 Draft。
+
+
+## 2026-12-05 09:05 +0800：AI Studio 实际执行链与素材上传入口差异审查
+
+### 关键发现：Editor staging API 与 Hybrid 执行器不是同一条上传路径
+
+- Editor/API 路径：`ComfyUiInputImageController.upload` 接收 `assetId + file`，校验租户/用户素材归属、元数据 size/SHA-256、图片签名和 20 MiB 限额；以 tenant/user/asset/content digest 派生稳定文件名；调用 Provider upload（overwrite=true），随后通过 `view(filename, subfolder="", type="input")` 回读并校验字节长度与 SHA-256。`ComfyUiInputImageControllerTest` 已有同内容重试复用文件名、租户素材授权、摘要不匹配、readback mismatch/empty/timeout 等源码测试。
+- 实际 Hybrid workflow 执行路径：`HybridComfyUiSubgraphWorker.resolveInputAssets` 从 `AiStudioInputAssetClient.download(executionId, assetId)` 重新获取执行期固定素材，执行图像签名/尺寸/预算校验；随后用随机 UUID 文件名调用 `uploadProvider.uploadInputImage(filename, mediaType, bytes)`，将返回的 provider filename 写入 `comfyui.load_image` 节点参数；后续 `ComfyUiWorkflowCompiler.compileSubgraph` 编译 prompt，`ComfyUiProviderClientImpl.submitPrompt` 调用 ComfyUI `/prompt`。
+- 重要差异：Hybrid 执行路径当前没有复用 Editor staging 的稳定文件名/overwrite 语义，也没有在 `/prompt` 提交前对刚上传的 input 文件执行 `/view` 回读校验。因此 Editor staging API 的 readback 测试不能代表实际 Hybrid I2I/Inpaint workflow 的 provider 输入可读性验收。
+- 不将此差异误判为已发生的数据损坏：当前是执行路径缺少同等回读证据/幂等补偿的验收缺口。不得仅凭上传 ACK 推断 workflow 已消费输入。
+
+### 下一步实施与验收切片
+
+1. 为 Hybrid worker 增加 Provider input readback 校验：上传后、编译/提交 `/prompt` 前，按 `filename + type=input` 读取回 Provider 字节流，限制 20 MiB、释放所有 DataBuffer，并核对长度和 SHA-256；失败时 fail closed，不提交 prompt。
+2. 文件命名策略需要与 execution/stage attempt 稳定身份绑定，支持重试复用；不能跨租户/执行混用，也不能仅依赖随机 UUID 声称幂等。
+3. 新增 worker 单测：回读匹配后才允许编译/提交；回读空流/超限/摘要不匹配/timeout 时不得调用 `submitPrompt`；验证 DataBuffer release；重复 stage attempt 的重试文件身份稳定。
+4. 继续遵守 staged submission fence：回读完成后仍必须经过 `beginHybridComfyUiStageSubmission` 最终提交栅栏；回读通过不等于允许绕过租约/资源准入。
+5. 真实验收：OneVue tenant asset → execution download → ComfyUI upload → `/view?type=input` readback → `/prompt` → I2I/Inpaint/IP-Adapter 输出持久化；记录 executionId、stageAttemptId、promptId、输入 SHA、输出 assetId。无真实环境时 NOT_RUN。
+6. 暂不做 Provider orphan cleanup；需先验证 ComfyUI 删除接口/共享 volume 所有权和生命周期契约。
+
+### AI Dev CI 状态复核
+
+- PR #1350 HEAD `4df9e02cad26a8d5a1792a664a84e8944d10e2a6` 仍 Draft。Run `47453189537` PostgreSQL integration Job 继续执行；Unit tests Job `145459933382` 仍 QUEUED，DispatchServiceTest exact-HEAD 编译与执行仍 NOT_RUN。
+- 本轮只做源码路径审查与验收缺口分解，没有把静态检查标记为 Maven/JUnit 或真实 Provider PASS。
