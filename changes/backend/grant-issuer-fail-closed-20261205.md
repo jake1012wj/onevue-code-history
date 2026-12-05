@@ -403,3 +403,12 @@ AI Studio 媒体生成与 AI Dev Worker Apply 仍是独立工作线；静态实�
 - Admin Run #2712 仍 Typecheck/build FAILURE，AI Studio 与 AI Dev E2E SKIPPED；Ops Run #1211 四个 Job 均 FAILURE。Jobs API 未提供 steps/log URLs，artifacts 为空。
 
 本轮阻断继续扩展 Apply Service：先让 V260 在 PostgreSQL 真实执行，并补上合法/非法状态和租户隔离集成测试。
+
+
+### Admin / Ops CI 重跑补充证据（2026-12-05 16:28 +0800）
+
+- 已对 Admin Run #2712 和 Ops Run #1211 的失败 Job 发起 rerun（attempt 2）。
+- 两边 attempt 2 仍然在 2 秒内完成失败；Job API 的 steps 均为空，runner_id=0、runner_name 为空，Artifacts API total_count=0。
+- Admin Typecheck/build 仍 FAILURE，两个自托管认证 E2E 仍 SKIPPED；Ops JSON Schema、Python compile、Python unit、Bash regression 四项仍 FAILURE。
+- 这进一步说明失败发生在可见步骤执行之前或 runner/job 初始化阶段；当前没有日志足以确定具体基础设施原因，不能归因于 PR 功能代码，也不能当作通过。下一步需要恢复可运行 runner / 诊断日志，之后再重跑。
+- Backend PR #1381 exact-head Run #8478 仍 PENDING，Jobs API 当前为空。
