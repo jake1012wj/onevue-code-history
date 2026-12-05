@@ -626,3 +626,17 @@ After a safe branch refresh, inspect the actual workspace-binding entity, reposi
 - Ops PR #104 Run #1218 remains four job failures with no diagnostic steps/logs/artifacts; local Python/Bash/schema/temp-Git acceptance NOT_RUN.
 - Admin PR #377 is merged, but post-merge TypeScript/build/authenticated E2E acceptance remains outstanding; Admin issue #378 stays open.
 - No PR was merged as part of this follow-up; no execution gate or deployment was enabled.
+
+
+## TEST_EXECUTION legacy provenance fail-closed — 2026-12-05 18:55 +0800
+
+- Created Backend PR #1391: https://github.com/jake1012wj/onevue-webflux/pull/1391
+- Fresh branch: `fix/ai-dev-grant-reject-legacy-workspace-provenance-20261205`
+- Exact HEAD: `efd5f847da4784061533aea629390cf91cf282b4`; 2 files changed, 29 insertions.
+- `AiDevTestExecutionGrantIssuerService.createGrant` now requires the active Workspace Binding to carry the complete frozen provenance tuple (identity version, canonical locator, SHA-256 digest, target ref) before runner selection and grant persistence. Historical five-field bindings are rejected with HTTP 409.
+- Added focused unit test that a legacy five-field `WorkspaceBinding` is not eligible for grant issuance.
+- Deliberate scope boundary: signed Grant payload and Ops Runner protocol are not changed partially. Identity/ref must be added as a paired protocol revision across signer, Ops verifier, result schema/verifier, evidence and acceptance receipt. TEST_EXECUTION remains disabled for unprovenanced bindings.
+- Exact-head Run #8530, ID `47511500434`: QUEUED; three jobs (PostgreSQL integration, alert adapter security smoke, unit tests) QUEUED; no steps/logs; artifacts=0. Local Maven/JUnit/PostgreSQL NOT_RUN.
+- Backend PR #1390 exact-head Run #8522, ID `47511250198`, remains QUEUED with three jobs queued and artifacts=0.
+- Admin PR #377 is merged, but post-merge run #2719 remains FAILURE with missing diagnostics; Admin issue #378 remains open. No fresh successful push run observed.
+- No merges, deployment, or execution gate changes in this follow-up.
