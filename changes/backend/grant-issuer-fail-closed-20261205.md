@@ -70,3 +70,22 @@ PR #1376 records the exact gap and safe implementation sequence. It is documenta
 - Backend #1376 is a new Draft documentation PR. It is not acceptance evidence.
 - Local Maven/JUnit/PostgreSQL/Ops Python and end-to-end acceptance remain NOT_RUN in this environment.
 - AI Studio remains independent; no new AI Studio code or acceptance was performed in this batch.
+
+
+## Worker CAS primitive follow-up (2026-12-05)
+
+A second Ops source pass refined the #1377 scope:
+
+- Ops `workspace_promote_candidate_cas` already implements exact configured-target allowlisting, canonical candidate-ref validation, candidate-parent == expected-HEAD validation, pre-CAS target HEAD comparison, atomic `git update-ref target candidate expected-old`, and post-CAS independent target commit/tree readback.
+- Existing temporary-Git tests cover successful CAS/readback, concurrent target movement, unconfigured target rejection, and checked-out target rejection.
+- Therefore do not rewrite the CAS primitive or duplicate these tests. The missing piece is the separate authenticated/replay-protected/signed promotion-apply protocol handler: v2 request routing currently dispatches only `handle_promotion_stage_request`, which stages and returns STAGED; the CAS helper is not protocol-invoked.
+- Backend still needs a durable authorized apply intent before side effects, an independent trusted target HEAD/tree readback path, and a narrow guarded APPLIED persistence transition.
+- Updated Backend Issue #1377 with this narrowed implementation sequence.
+
+Exact-head workflow refresh:
+- #1373 / Run 47485483701: Alert adapter security smoke SUCCESS; Unit tests QUEUED; PostgreSQL integration tests QUEUED.
+- #1374 / Run 47485754502: PENDING; Jobs API returns no jobs.
+- #1375 / Run 47486161276: Unit tests, Alert adapter security smoke, PostgreSQL integration tests QUEUED.
+- #1376 / Run 47486603722: Unit tests, Alert adapter security smoke, PostgreSQL integration tests QUEUED.
+- Admin #374 / Run 47473053375: Typecheck and build FAILURE; AI Studio/video E2E and AI Dev isolation E2E SKIPPED. Root cause still not exposed by Jobs API.
+- Local Ops Python, Maven/JUnit, PostgreSQL, frontend and cross-process acceptance: NOT_RUN.
