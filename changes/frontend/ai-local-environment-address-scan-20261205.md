@@ -41,3 +41,20 @@ AI 配置页需要新增“本地环境地址”管理：用户先配置地址�
 - 前端页面与交互：onevue-admin#373（OPEN）：https://github.com/jake1012wj/onevue-admin/issues/373
 - 后端持久化与安全扫描 API：onevue-webflux#1361（OPEN）：https://github.com/jake1012wj/onevue-webflux/issues/1361
 - 两项需求分别跟踪，前端和后端可并行推进；接口联调阶段再按统一契约对齐。
+
+
+## 前端第一阶段实现（Admin PR #374）
+- 分支：`feat/ai-local-environment-address-scan`
+- PR：https://github.com/jake1012wj/onevue-admin/pull/374（OPEN / Draft）
+- HEAD：`70071c5b8c1c23b85e7573b67fbf4cddc882e278`
+- 新增 `src/pages/admin/AiLocalEnvironmentPanel.tsx`：Ollama / ComfyUI 地址输入、保存、显式扫描、状态/时间展示；未保存地址变更时显示 STALE 并禁止扫描。
+- `src/api/aiConfiguration.ts` 增加本地环境 targets CRUD/scan API 类型与方法；`AiConfigurationPage.tsx` 在 Provider 配置区挂载面板。
+- 前端地址校验仅是交互层保护，后端必须再次校验并实施 DNS/IP SSRF 防护。
+- 面板提示扫描执行位置为 OneVue 服务端，明确 localhost 不代表浏览器用户桌面本机。
+
+## PR #374 验收结果（精确 HEAD）
+- Workflow Run #2702（ID `47466817670`）：FAILURE。
+- Typecheck and build Job #145505557754：FAILURE，但 Jobs API 的 steps 为空，无法判断具体失败阶段或归因于源码；认证 AI Dev / AI Studio E2E 均 SKIPPED。
+- 本地 TypeScript / ESLint / Vite / Playwright：NOT_RUN。
+- 后端 API、租户隔离、SSRF、真实 Ollama / ComfyUI 扫描：NOT_RUN，依赖 onevue-webflux#1361。
+- PR 保持 Draft，不合并。CI 的失败状态已记录，不能作为通过证据。
