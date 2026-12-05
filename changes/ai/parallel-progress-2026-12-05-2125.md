@@ -89,3 +89,5 @@
 - Raw Actions Jobs API for Ops Run #1224 (`47522732601`) shows all four Ubuntu jobs failed in ~2 seconds with `runner_id=0`, empty runner_name and empty steps. Backend Run #8561 (`47522174412`) shows all three jobs queued with `runner_id=0`, empty runner_name and empty steps.
 - This cross-repository pattern identifies a GitHub Actions runner-assignment / infrastructure failure before job steps begin. It does not diagnose TypeScript/Python/Java source failures and must not be counted as executed tests or acceptance.
 - Admin #380, Ops #107 and Backend #1401 remain Draft. Local TS/ESLint/Vite/Playwright, Python/Bash/schema, Maven/JUnit/Flyway/PostgreSQL acceptance remain NOT_RUN. TEST_EXECUTION remains disabled.
+
+- Follow-up test hardening: the new Playwright spec explicitly expands the AI Studio navigation group before asserting the single model-center entry. Latest Admin #380 HEAD is now `c26882d8767791ffebf16e92d5adbbe4b509311d`, 6 commits ahead / 0 behind. No workflow run is yet associated with this final HEAD at the time of this update.
