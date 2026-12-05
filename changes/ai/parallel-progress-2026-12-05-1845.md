@@ -546,3 +546,14 @@ After a safe branch refresh, inspect the actual workspace-binding entity, reposi
 - Exact-head PR workflow lookup returned no runs for `44793ac26112b27711471cdb8c3b94f402fc9778` at this check. Local Maven/JUnit NOT_RUN. PR #1387 remains Draft and must not merge.
 - The old PR #1386 is closed without merge; PR #1387 is the sole active canonical-identity slice.
 - TEST_EXECUTION dispatch, grant issuance and APPLIED persistence remain disabled pending full paired acceptance.
+
+
+## Backend #1387 exact-head CI refresh — 2026-12-05 18:02 +0800
+
+- Rechecked Draft PR #1387 at exact HEAD `44793ac26112b27711471cdb8c3b94f402fc9778`.
+- New hosted workflow run #8502, run ID `47506956115`, was created for the exact PR head (previous lookup had returned no run).
+- Jobs currently queued: PostgreSQL integration tests, Alert adapter security smoke, Unit tests. Each has no populated steps/log URL yet; artifacts list is empty.
+- This is evidence of workflow creation only, not test execution or pass. Local Maven/JUnit remains NOT_RUN.
+- PR #1387 remains Draft and unmerged. Do not enable TEST_EXECUTION dispatch/grants/APPLIED persistence from this signal.
+- Static review of the added source/test diff found no reason to widen this pure value-object slice into runtime wiring before CI evidence; workspace binding discovery through the GitHub code-search endpoint returned no indexed matches, so no claim is made that the entity/repository is absent. Continue by locating source through repository tree/file retrieval rather than guessing schema or class names.
+- Admin #378 remains open; PR #377 is merged but authenticated E2E/build acceptance remains outstanding, and no new post-merge run was returned for the merge commit.
