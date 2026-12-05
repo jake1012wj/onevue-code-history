@@ -117,3 +117,10 @@ Retried failed jobs for the exact-head runs:
 Status comments were added to both PRs recording the retry and exact job outcomes. The retry confirms repeatability of the failure state, but not its root cause. The previous Ops PR contract document notes that the same four Ops CI categories also failed on the base commit, so the failure is not sufficient evidence of a regression introduced by the documentation PR. The Admin build failure remains unlocalized.
 
 No tests are considered passed from these retries. Local Ops Python/Bash/schema, Admin TypeScript/ESLint/Vite/Playwright, Backend Maven/JUnit and PostgreSQL remain NOT_RUN. Do not merge either PR on this evidence.
+
+
+## Ops fail-closed dispatch regression guard — 2026-12-05 14:16 +0800
+
+Created draft Ops PR [#103](https://github.com/jake1012wj/onevue-ops/pull/103), commit `353b435350898e96dfdb816e9bf4a8e1cac8581e`. It adds a temporary-Git regression test that takes a valid signed v2 staging request, changes the operation to `workspace.promoteCandidateCas`, re-signs it, and verifies the current v2 handler rejects it with `OPERATION_NOT_AVAILABLE` before creating a candidate ref/staging directory or moving the configured target ref.
+
+This is a fail-closed guard only. It does not implement the apply handler, durable promotion/attempt idempotency, signed apply result, or UNKNOWN reconciliation. Local Python unit tests and temporary-Git execution remain NOT_RUN. The PR is Draft and must not merge until exact-head CI and local acceptance are recorded.
