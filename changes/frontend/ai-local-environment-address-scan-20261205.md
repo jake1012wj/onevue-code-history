@@ -453,3 +453,11 @@ AI 配置页需要新增“本地环境地址”管理：用户先配置地址�
 - 新建 Backend PR #1369：将 `*TenantIT` 纳入 PostgreSQL 测试发现，并增加单元回归用例；HEAD `0eb6c849291b086f6f4138ea3a515245899f3bf2`。
 - PR #1369 exact-head backend-ci Run #8423（ID `47475273199`）QUEUED，非 PASS；本地 Python unittest 与 PostgreSQL 全套验收 NOT_RUN。
 - 发现现有共享 `onevue-test-support` 已统一 PG URL 安全校验、R2DBC 工厂与 namespace 命名，但尚未统一业务表 Fixture/清理生命周期；当前 IT 仍自行创建和清理业务记录。后续应抽象通用生命周期钩子，同时保持业务 SQL/表结构由各模块显式提供，避免公共模块猜表或整库清理。
+
+## 2026-12-05 PostgreSQL Fixture 生命周期公共化首批改造
+- 新建 Backend PR #1370，HEAD `4dd254435aafed0a589ef9695d68c5092cb9cd5f`。
+- `onevue-test-support` 新增 `IntegrationTestFixtureScope`：显式注册业务清理回调、逆序清理、单项失败后继续执行并汇总 suppressed errors、close 幂等、关闭后拒绝新注册。
+- 新增 3 项生命周期单元测试；将 AI Dev `GitConnectionStatusPostgresIT` 的 fixture 列表与 AfterEach DELETE 循环迁移为共享 scope，每条 SQL 仍按 tenant_id + 主键精准删除。
+- 已静态确认 onevue-ai-dev 通过 test scope 引用 onevue-test-support；未执行 Maven/JUnit 或 PostgreSQL 测试（NOT_RUN）。
+- exact-head backend-ci Run #8424（ID `47475595328`）QUEUED，尚无 PASS；PR #1370 保持 Draft。
+- 该公共抽象只统一生命周期机制，不推断业务表、不生成通用 SQL、不做整库清理。后续将按模块逐步迁移 tenant IT，确保每个清理动作均具备明确数据边界。
