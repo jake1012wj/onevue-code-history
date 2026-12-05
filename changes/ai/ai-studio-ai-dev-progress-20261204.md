@@ -528,3 +528,12 @@ Backend Issue #1193 已添加复核评论（ID `7417591730`）。这只是源码
 - AI Studio 最新提交 CI PENDING；重试次数断言修复后尚无编译/测试证据。
 - 真实 ComfyUI workflow、TEST_EXECUTION Runner 联合验收仍 NOT_RUN；相关生产门禁不变。
 - 两个功能 PR 继续 Draft，不合并未验收代码。
+
+
+## 2026-12-05 10:42 +0800：AI Dev 旧提交 CI 阶段性通过证据
+
+- Run `47454070500`（#8333）对应事件 SHA `dde9eeae96ed63b8bc02cb24feb7179d93b5a0bf`：Unit tests Job `145462949608` 已 SUCCESS；步骤 `Verify AI domain and database boundaries`、`Verify Maven modules referenced by PostgreSQL suites`、`Run unit tests`、`OneVue model Agent tests`、`WAL retention regression` 均 SUCCESS。Alert adapter security smoke Job `145462949903` SUCCESS。
+- 同 Run 的 PostgreSQL integration Job `145462949996` 仍 IN_PROGRESS，已完成 runner/docker、依赖启动、数据库空库检查，正在 `Initialize schema`；Flyway empty/upgrade、AI Studio/AI Dev/AI Configuration 各 PG IT 仍待执行。
+- 上述事件 SHA 仍早于 PR #1352 当前 HEAD `e7ab55e6d52d4ff80e074ab8282ecb85da918d44`，且早于后续 Provider fallback 测试覆盖扩展，因此记录为旧提交 Unit/Guard/Security PASS，PostgreSQL PENDING；不能代替最新 HEAD Run #8335 的验收。
+- PR #1352 最新 HEAD Run `47454333943`（#8335）仍 pending，暂未返回 jobs。PR #1351 最新 HEAD `13cecbb51ad4511bbe91c76ec4a5c2c493f0fc0b` Run `47454838258`（#8343）pending。
+- PR #1351 retry 稳定性测试断言已修复：两次执行时明确验证两次下载/上传/readback，并断言两个上传文件名相同。该最新改动尚未由 CI 执行。
