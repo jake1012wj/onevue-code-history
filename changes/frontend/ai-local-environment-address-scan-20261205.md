@@ -493,3 +493,11 @@ AI 配置页需要新增“本地环境地址”管理：用户先配置地址�
 - Backend PR #1370 新增迁移 `AiDevProjectWorkspaceBindingStorePostgresIT`。清理按 `tenant_id + project_id` 删除 workspace binding，再按 `tenant_id + id` 删除 project。
 - 最新 HEAD `a7f8142d74473a1f5e57d58f600636a7fdefbf75`；最新 SHA 暂无 workflow run。Run #8433 属于上一个 HEAD，不覆盖本次提交。
 - Patch 检查确认旧 List/ArrayList fixture 容器及逐项 cleanup 循环已替换为 scope 注册与 close；Maven/JUnit 和 PostgreSQL IT 均 NOT_RUN。PR #1370 保持 Draft。
+
+
+## 2026-12-05 PostgreSQL Fixture 生命周期第七个消费者
+- Backend PR #1370 新增迁移 `TaskPlanningPauseCancelPostgresIT` 到共享 `IntegrationTestFixtureScope`，移除旧 `List<Fixture>` / `ArrayList` 追踪与手写 AfterEach 删除循环。
+- Fixture 注册顺序为 project → session → task → task events，scope 按逆序执行，保证 events → task → session → project；每条删除均限定 `tenant_id` 与精确资源主键。
+- 新提交 `c9993da48cf3bb561e5a52cc4b61ed8f237167d0`，PR #1370 当前仍 Draft。
+- Exact-head backend-ci Run #8440（ID `47476590358`）PENDING，Jobs API 尚无 Job 明细；不能标记 PASS。Maven/JUnit 与 PostgreSQL IT 均 NOT_RUN。
+- 下一项复杂测试 `TaskAgentProfileSnapshotDriftPostgresIT` 仍有 tenant-wide provider / stage route 删除；`McpServerRegistryPostgresIT` 还涉及 trigger 和多张租户级清理，暂不直接迁移，先拆解并收紧数据边界。
