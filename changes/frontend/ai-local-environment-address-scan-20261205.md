@@ -445,3 +445,5 @@ AI 配置页需要新增“本地环境地址”管理：用户先配置地址�
 - PR #1367 Run #8420 仍 PENDING，Jobs API 返回空数组；本地 Maven/JUnit 与 PostgreSQL/Flyway 双租户集成均 NOT_RUN。
 - Admin PR #374 仍记录 Run #2706 FAILURE（无可用步骤日志），AI Dev/AI Studio E2E SKIPPED，本地前端验收 NOT_RUN。
 - PR #1368 与 #1367 均保持 Draft，未合并；此轮仅完成静态审查和源码提交，不声称测试通过。
+
+- 后续刷新发现 PR #1368 最新 HEAD 已触发 backend-ci Run #8422（ID `47474967966`），状态 PENDING，Jobs API 暂无 Job 明细；PR 描述已更新该精确提交状态。Run #8421 仍是旧提交的 QUEUED，不能替代 #8422。
