@@ -93,3 +93,11 @@
 - Follow-up test hardening: the new Playwright spec explicitly expands the AI Studio navigation group before asserting the single model-center entry. Latest Admin #380 HEAD is now `c26882d8767791ffebf16e92d5adbbe4b509311d`, 6 commits ahead / 0 behind. No workflow run is yet associated with this final HEAD at the time of this update.
 
 - Final Admin #380 HEAD `c26882d8767791ffebf16e92d5adbbe4b509311d` exact-head Run #2725 (`47523243228`) reproduced the same runner outage: build failed in ~2 seconds with `runner_id=0`, empty runner_name and zero steps; both authenticated E2E jobs skipped. New regression remains NOT_RUN.
+
+
+## AI Dev provider authorization boundary review (2026-12-05 21:50 +0800)
+
+- Re-read current Backend main project boundary. `ProjectService.gitConnection()` reads only the tenant-scoped `ai_dev_project` row and explicitly does not resolve credentials or call a remote provider; `providerAuthorized=false` is truthful. Branch/commit/PR query endpoints validate pagination and project tenant scope, then return stable 409 `GIT_CONNECTION_NOT_ENABLED` until a provider adapter is enabled.
+- `PlatformAiDevSecretResolver` validates opaque secret references and positive immutable versions, derives tenant from `TenantContext`, blocks platform-admin resolution, and fixes the purpose server-side. It currently tries `AI_MODEL_PROVIDER` then falls back to `AI_DEV_MODEL_PROVIDER` on any error.
+- The product-neutral `PlatformSecretResolver` SPI currently exposes only `Mono<String>` and has no typed missing-secret/not-found signal. Therefore the fallback can mask permission, revocation, timeout, or backend outage errors. Do not implement the provider auth adapter by interpreting all errors as missing secrets. Required prerequisite: introduce a typed not-found exception/result at the platform secret SPI and fallback only on that exact missing-purpose/reference condition; preserve all other failures.
+- This is static source review only; no code change or runtime acceptance claimed. Next AI Dev slice remains tenant/project-scoped provider authorization reference + read-only provider port, with secret refs only (no plaintext), explicit 401/403/409/502 mapping, and tests for missing vs denied vs unavailable secret backend.
