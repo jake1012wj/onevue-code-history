@@ -95,3 +95,11 @@ No PR was merged. No local suite was represented as passed without execution. Ad
 - Admin audit found a remaining diagnostic weakness: login response is checked only at HTTP level before waiting for menu loading; a business-level login rejection could still present as a later menu-response timeout. This is recorded as a diagnostic gap, not asserted as the historical root cause.
 - Updated per-repository acceptance documents: Admin `cb0fe06f34eb83ac2d6f0d647679a7aab20c51ad`, Ops `1237f2d6b7a060abb23b4ec07aae3b75dd715b75`, Backend `28db3611903cdab10a0b887da6c487297fbdabe3`.
 - Exact-head local Admin TypeScript/ESLint/Vite/Playwright, Ops Python/compile/schema/Bash/bubblewrap, and Backend Maven/JUnit remain **NOT_RUN**. No PASS inferred. Product PRs remain Draft/unmerged; TEST_EXECUTION and Vault remain disabled.
+
+
+### Follow-up security and regression audit — 2026-12-06
+
+- Ops runner review expanded to the full execution path: request/grant signature and scope binding, immutable repository tuple, literal origin remote validation, exact clean Git HEAD, one-use grant consumption, preflight of result signer/runner identity, bubblewrap availability, network/PID namespace isolation, bounded process resources/output, process-group timeout kill, trusted in-sandbox unittest TestResult capture, duplicate/missing result rejection, and PASS/FAIL/SKIPPED aggregation. Existing tests explicitly cover all-skipped, mixed pass/skip, failed case, output truncation digest and timeout process-group termination. This is static source/test inventory only; no Ops test was executed.
+- Backend review confirmed WorkloadIdentityCredential.close() is synchronized and idempotent, zeroes the owned byte array before nulling it, and redacts toString(). The provider's cancellation guard and usingWhen cleanup can both call close safely. The virtual-time timeout regression remains unexecuted.
+- No additional production defect was established. Avoid speculative changes to security-sensitive code without failing exact-head evidence. Admin login response business-envelope assertion remains a possible diagnostic enhancement, but response schema was not independently confirmed; no assertion was added based on guesswork.
+- Exact-head local acceptance across Admin/Ops/Backend remains NOT_RUN. All four PRs remain Draft/unmerged; TEST_EXECUTION and Vault remain disabled.
