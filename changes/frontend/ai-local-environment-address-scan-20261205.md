@@ -387,3 +387,35 @@ AI 配置页需要新增“本地环境地址”管理：用户先配置地址�
 - 本地 Maven/JUnit、PostgreSQL/Flyway、authenticated WebFlux integration、真实 Ollama/ComfyUI：NOT_RUN。
 - Admin PR #374 保持 OPEN/Draft；Run #2706 FAILURE 且 CI 日志 BlobNotFound，TypeScript/ESLint/Vite/Playwright 本地验收 NOT_RUN。
 - AI Studio PR #1351 已合并；Issue #982 仍 OPEN，OneVue authenticated I2I/Inpaint/output asset E2E NOT_RUN。
+
+
+## 2026-12-05 最新主线核对与 AI Dev 测试增量 PR #1367
+### 主线代码核对
+- 复核当前 Backend main 后确认：onevue-ai-dev 的 AiLocalEnvironmentController、AiLocalEnvironmentConfigurationService、AiDevSecurityConfiguration（含 @EnableReactiveMethodSecurity）、Service 测试和 Controller 权限/路由契约测试均已存在于 main。
+- onevue-ai-config 的 AiLocalEnvironmentTargetRepository 也已存在于 main，使用限定名 aiConfigDatabaseClient，从 Reactor TenantContext 获取 tenant/user，写入路径 fail closed。
+- 但 onevue-ai-dev/src/test/java/com/onevue/ai/dev/config/AiLocalEnvironmentTargetRepositoryContextTest.java 在当前 main 不存在。该测试曾在已关闭且未合并的 PR #1366 中提交，不能把 PR 关闭视为测试进入主线。
+
+### 新增测试 PR
+- 从当前 main 创建分支 test/ai-local-environment-repository-context。
+- 提交：d7f8a2a5e3460fffbdc7fcfaa6bb6d34039a08a4。
+- 新 Draft PR #1367：https://github.com/jake1012wj/onevue-webflux/pull/1367
+- 只新增 AiLocalEnvironmentTargetRepositoryContextTest，不重复迁移、Repository、Probe、Controller 或 Service 代码。
+- 覆盖 list/find/create/update/appendScanResult 在缺失 TenantContext 时拒绝并且 DatabaseClient 无交互；只有 tenant、缺少 authenticated actor 时三个写入口均 403 且无 DB 交互；非法扫描元数据在 DB 访问前拒绝。
+- PR 创建时精确 base SHA 868dddd53d3e7d8050576463d1b5af79a9115def，head SHA d7f8a2a5e3460fffbdc7fcfaa6bb6d34039a08a4。
+- 精确 HEAD workflow 暂无可见 Run；Maven/JUnit、PostgreSQL/Flyway 双租户集成均 NOT_RUN。保持 Draft。
+
+### Admin #374 CI 可观测性
+- 当前 exact head 58591c6cee11f4d2f12fae121f21db44e188d750 的 Run #2706：Typecheck/build FAILURE，两个认证 E2E SKIPPED。
+- 重新触发失败任务后仍 FAILURE；Jobs API 没有 step 明细，日志不可取，Run 没有 artifacts。当前 frontend-ci workflow 定义包含 always() diagnostics artifact 上传，但本次 run 未返回 artifact。
+- 已审查 PR 三个 changed files：aiConfiguration.ts、AiConfigurationPage.tsx、AiLocalEnvironmentPanel.tsx；静态 diff 确认首次保存 version=0 已省略，但不能代替真实 typecheck/build。
+- 本会话无本地仓库 checkout，TypeScript/ESLint/Vite/Playwright 均 NOT_RUN；未推测 CI 失败根因。
+
+### AI Studio 验收边界
+- #1192 的历史归档本地 Docker 七菜单 upstream 5xx=0、page-health E2E、e2e-react、health PASS 继续作为历史证据保留。
+- 目标部署精确 Backend/Frontend/Ops SHA、deploy-ai-stack、8087/Gateway smoke、同一目标部署上的未认证 401 / 非管理员 403 / 授权 200 仍 NOT_RUN。
+- #982 已有 ComfyUI provider upload/readback + LoadImage→SaveImage smoke PASS；OneVue tenant-authenticated staging、I2I/Inpaint 与输出资产持久化仍 NOT_RUN。
+
+### 本轮 GitHub 记录
+- #1361 已更新：明确 #1362 merged；#1363–#1366 closed；#1366 未合并，API/service/controller 已核对存在于 main，缺少的 repository context test 改由 #1367 单独补入。
+- Admin #374 已更新：CI workflow 定义、无 step 日志/无 artifacts 和本地 NOT_RUN 状态。
+- #1192 已更新：区分历史本地 Docker PASS 与目标部署 NOT_RUN，并保持 #982 独立。
