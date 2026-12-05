@@ -516,3 +516,10 @@ AI 配置页需要新增“本地环境地址”管理：用户先配置地址�
 - 移除 List/ArrayList fixture 列表；Project 创建后立即注册按 `tenant_id + project_id` 删除，Binding 创建成功后注册按 `tenant_id + project_id` 删除；scope 逆序执行 Binding → Project，fixture 中途失败也能清理已成功创建的父资源。
 - 静态文件回读确认使用共享 `IntegrationTestFixtureScope`、无旧 List/ArrayList、清理 SQL 有租户与项目边界。此项不是编译或集成测试结果。
 - 当前分支 ref 已指向 `d64306b2a34d53c9f1b31a15e3294c47585e2c0c`，PR API 的 head SHA 暂时仍显示前一提交，等待 GitHub PR 元数据同步；新 SHA exact-head workflow 查询暂无 Run。Maven/JUnit 与 PostgreSQL IT NOT_RUN。
+
+
+## 2026-12-05 PR #1370 状态变更核验
+- 刷新 GitHub REST 后确认 Backend PR #1370 已于 2026-12-05T04:05:41Z 关闭，merged=false；不得继续将其描述为 open，也未擅自重新打开。
+- 关闭时 PR API head 为 91739a1486994b3c90127db9af8cbc579abb57f3（10 个文件）。其后工作分支 ref 已推进到 d64306b2a34d53c9f1b31a15e3294c47585e2c0c，含第九个消费者 AiDevProjectWorkspaceBindingLookupPostgresIT，但关闭 PR 的 head / changed-files API 尚未包含该提交。
+- Run #8441（ID 47476746326）对应关闭前 PR HEAD 91739a...，仍 PENDING 且 Jobs API 空；分支最新 SHA d64306b... 暂无 workflow。所有本地 Maven/JUnit 与 PostgreSQL IT 仍 NOT_RUN。
+- 后续应先明确替代 PR 承载方式，再继续扩展，避免在已关闭 PR 上误报验收或擅自重开。
