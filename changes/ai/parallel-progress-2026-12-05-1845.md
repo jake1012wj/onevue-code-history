@@ -601,3 +601,28 @@ After a safe branch refresh, inspect the actual workspace-binding entity, reposi
 - Latest Backend PR #1389 HEAD: `78ada23a628ab1d8e4a66387d7b5238e5063dbcf`; PR remains Draft, mergeable=true; branch remains ahead of main with no behind commits.
 - Exact-head run #8521, ID `47508875953`, is pending for this exact SHA. Run metadata is present, but jobs have not yet populated and no artifacts are available. #8520 and earlier runs are stale.
 - Local Maven/JUnit/PostgreSQL remain NOT_RUN; no merge, deployment, or execution gate change.
+
+## Database target-ref guard follow-up — 2026-12-05 18:48 +0800
+
+### Backend stale-branch reconciliation
+
+- Current Backend main is `5647b00ba9c3a4300e7d1bc8b126f2315c01b4cb`.
+- Previous PR #1389 HEAD `78ada23a628ab1d8e4a66387d7b5238e5063dbcf` now compares `diverged`: 14 ahead / 18 behind, merge base `bf791b1d5957ef89da78bac531ac3d4f8e86d56d`; GitHub reports `mergeable=false`.
+- Do not merge or force-push #1389. Several files had converged on main; the remaining work must be recreated as a fresh-mainline residual delta.
+
+### New independent database hardening PR
+
+- Created fresh branch `fix/ai-dev-workspace-target-ref-db-guard-20261205` from exact current main SHA above.
+- Backend PR #1390: https://github.com/jake1012wj/onevue-webflux/pull/1390
+- Exact HEAD: `3f90709e3a962b54d0d624bf5e8c3dc947afec52`; compare main ahead 2 / behind 0; PR remains OPEN / Draft, mergeable=true at creation.
+- V275 is already part of mainline, so it was not edited (avoids Flyway checksum drift). New V276 migration adds a NOT VALID then VALIDATED CHECK requiring every non-NULL target_ref to be longer than the bare `refs/heads/` prefix. Historical NULL-provenance rows remain valid.
+- Added PostgreSQL integration test that directly attempts to insert `refs/heads/` with otherwise valid frozen identity fields and asserts the named DB constraint rejects it.
+- This is a narrow DB defense-in-depth fix; it does not claim the full repository identity/ref chain has reached Patch Attempt, signed Runner request/result, execution evidence, or acceptance receipt. TEST_EXECUTION remains disabled for unprovenanced bindings.
+
+### Acceptance status
+
+- Exact-head Run #8522, ID `47511250198`, is QUEUED. Jobs API has three jobs (alert adapter security smoke, unit tests, PostgreSQL integration tests), all QUEUED with `steps=null` and no logs; Artifacts=0. Workflow creation is not a pass.
+- Local Maven/JUnit/PostgreSQL NOT_RUN; no local checkout/runtime was available.
+- Ops PR #104 Run #1218 remains four job failures with no diagnostic steps/logs/artifacts; local Python/Bash/schema/temp-Git acceptance NOT_RUN.
+- Admin PR #377 is merged, but post-merge TypeScript/build/authenticated E2E acceptance remains outstanding; Admin issue #378 stays open.
+- No PR was merged as part of this follow-up; no execution gate or deployment was enabled.
