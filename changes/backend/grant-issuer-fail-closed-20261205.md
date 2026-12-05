@@ -89,3 +89,20 @@ Exact-head workflow refresh:
 - #1376 / Run 47486603722: Unit tests, Alert adapter security smoke, PostgreSQL integration tests QUEUED.
 - Admin #374 / Run 47473053375: Typecheck and build FAILURE; AI Studio/video E2E and AI Dev isolation E2E SKIPPED. Root cause still not exposed by Jobs API.
 - Local Ops Python, Maven/JUnit, PostgreSQL, frontend and cross-process acceptance: NOT_RUN.
+
+
+## Promotion-apply protocol follow-up — 2026-12-05 14:10 +0800
+
+Ops PR [#102](https://github.com/jake1012wj/onevue-ops/pull/102) adds the Worker v2 promotion-apply protocol contract (documentation only). Exact head: `400a340977e5358b9c3878fbfd17d2f11426bc2d`.
+
+A fresh source trace of Ops `ai_dev_worker.py` confirms:
+- `handle_request` routes every `protocolVersion == 2` request exclusively to `handle_promotion_stage_request`.
+- `consume_request_id` is a short-lived request-ID replay fence (SQLite row expiry at approximately the 120-second request TTL). It is not a durable promotion/attempt idempotency fence or an outcome journal.
+- `workspace_promote_candidate_cas` remains separate from protocol dispatch. It already checks the configured target, candidate namespace/UUID, candidate parent, target expected HEAD, checked-out worktrees, atomic `git update-ref`, and resulting target readback.
+- Therefore the next Ops implementation must add a distinct signed `workspace.promoteCandidateCas` handler and durable promotion/attempt outcome state, then invoke the existing CAS primitive. The staging request schema and STAGED receipt must remain separate.
+
+Ops #102 exact-head CI Run [47487470635](https://github.com/jake1012wj/onevue-ops/actions/runs/47487470635) completed FAILURE. All four jobs report failure: Python compile, Bash deployment regression, JSON schema validation, and Python unit tests. GitHub job-log downloads returned Azure BlobNotFound 404, so the cause and relationship to this documentation-only PR are unconfirmed. This is not a pass and no source failure is inferred. Local Python and temporary-Git protocol tests: NOT_RUN.
+
+Admin [#374](https://github.com/jake1012wj/onevue-admin/pull/374) remains at exact head `58591c6cee11f4d2f12fae121f21db44e188d750`; Run [47473053375](https://github.com/jake1012wj/onevue-admin/actions/runs/47473053375) still has Typecheck/build FAILURE and both authenticated E2E jobs SKIPPED. Step summaries were empty and log download unavailable. A status comment was added; root cause remains unconfirmed. Local TypeScript/ESLint/Vite/Playwright: NOT_RUN.
+
+Status comments were added to Ops #102 and Admin #374. No PR was merged and no unverified acceptance was marked complete.
