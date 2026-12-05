@@ -200,3 +200,28 @@
 - Existing E2E coverage includes `ai-studio-version-list-load-race.spec.ts`, which verifies page-size propagation and prevents stale ALL responses overwriting newer FAVORITES results. Also found dedicated version restore and lineage inspector specs.
 - Therefore no duplicate version-management page or redundant API should be added. Keep Admin PR #380 scoped to the separate model-center menu deduplication change.
 
+
+
+## 最新复核：Backend 已关闭分支与 main 实际代码对账（2026-12-05 22:20 +0800）
+
+### PR 状态更正
+- Backend PR #1402（typed missing-secret fallback）、#1403（repository URL canonicalization）、#1406（Java/Ops URL parity）当前均为 CLOSED、NOT MERGED。关闭不代表验收通过；没有证据表明是代码测试失败导致关闭。
+- 逐文件读取当前 Backend main 后确认：这些分支对应的关键修复已经存在于 main，因此不应重新打开或再复制一套变更：
+  - `PlatformAiDevSecretResolver` 只在 `PlatformSecretNotFoundException` 时从 `AI_MODEL_PROVIDER` 兼容回退到 `AI_DEV_MODEL_PROVIDER`。
+  - `VaultKvV2PlatformSecretResolver` 仅将 HTTP 404 映射为 typed not-found；其他 HTTP 错误统一失败关闭；版本 mismatch、destroyed/deleted version 仍失败关闭。
+  - `ProjectRepositoryUrl.normalize()` 已拒绝显式端口 0、超范围端口、空端口、百分号编码 hostname、路径点段、编码/双重编码分隔符与 traversal、malformed UTF-8、C0/DEL 控制字符；使用严格 UTF-8 decoder；合法编码 U+FFFD 与安全补充平面 Unicode 可保留。
+  - main 的 `ProjectRepositoryUrlTest` 已覆盖端口、malformed UTF-8、U+FFFD、DEL、双重编码与安全 Unicode。
+- 当前 main 对应文件 blob：`PlatformAiDevSecretResolver.java` = `aaa196327c8b99ecc86bf08dd2f8d533b12ca657`；`ProjectRepositoryUrl.java` = `ad6f7f0452bff6130d924648089f248d988a585b`；`ProjectRepositoryUrlTest.java` = `4e4653d6d9f856ea1ea50e5eb3edfdcce5e616fd`。
+- 结论：上述三项不再作为待开发代码重复提交；main 中有静态实现，但 Maven/JUnit、Vault 和 PostgreSQL/Flyway 验收仍需真实执行，当前不能记为 PASS。
+
+### SecretRef / Vault 正式化阻塞（当前仍未解决）
+- 当前平台 SPI `PlatformSecretResolver` 接受 tenant、opaque secretRef、immutable version、server-owned purpose；AI Dev adapter 从 `TenantContext` 取 tenant，并固定 `AI_DEV_MODEL_PROVIDER` purpose。
+- `VaultKvV2PlatformSecretResolver` 需要 `VaultTokenProvider`，校验 token envelope 的 tenant/purpose/expiry；但 envelope 校验不是密码学身份凭证，也不能证明 Vault policy 实际被限制到对应 tenant/purpose。
+- `doc/security/VAULT_TOKEN_BROKER_CONTRACT.md` 已明确：生产 broker、可信 workload identity exchange、token renewal/revocation、audit sink、真实 Vault policy isolation tests 尚未实现。Vault 必须保持 disabled；不能把当前 SPI 或 scope envelope 描述为生产就绪。
+- 下一阶段应优先实现或接入可信 broker/workload identity，并验证 tenant A/B、AI Studio/AI Dev purpose 双向隔离、只读 least privilege、过期/撤销、伪造 tenant header 无效和 audit redaction；provider-neutral Git adapter 不得绕过该凭据授权链。
+
+### 其他仍开放分支
+- Ops PR #107：OPEN / Draft，HEAD `549089ea22dd04774a8f148118d2b8c0b695b0b9`；Run #1237 failed before steps（runner_id=0、无 steps/logs/artifacts），本地 Python/schema/Bash acceptance NOT_RUN。
+- Admin PR #380：OPEN / Draft，HEAD `99a74816c461d0aeb46a4c573cebb2082236e14e`；Run #2726 failed before runner assignment（runner_id=0、无 steps/logs，E2E skipped），本地 TypeScript/ESLint/Vite/Playwright NOT_RUN。AI Studio Versions 页面已存在，不重复开发。
+- Code History PR #11：OPEN / Draft，HEAD `3e42de4aed3d7572d7fa8565cfa920e3933e97dd`。
+- 所有上述分支继续保持 Draft；未取得本地验收通过证据，不合并。TEST_EXECUTION 保持 disabled。
