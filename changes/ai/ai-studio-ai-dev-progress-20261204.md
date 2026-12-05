@@ -1129,3 +1129,9 @@ Backend Issue #1193 已添加复核评论（ID `7417591730`）。这只是源码
 - Backend PR #1360 最新 HEAD `6e227f0e8e25276b3dbd3f1898657837d1eafd82` 对应 Run #8391（ID `47465064796`），状态 PENDING，Jobs API 暂无 Job 记录。
 - Run #8390（ID `47465022898`）对应前一 HEAD `7e66131...`，不作为当前提交验收结果。
 - 最新 compare：ahead 2 / behind 0，仅 `AiDevTestExecutionDispatchServiceTest.java` 一个文件（76 additions / 1 deletion）。本地 Maven/JUnit、Linux Runner 联合验收 NOT_RUN，PR 保持 Draft。
+
+
+### #1360 测试 fixture 编译风险修正（2026-12-05）
+- 静态复核发现 `validGrantPayload` 中 Java 字符串的 JSON 引号多转义了一层，可能导致 Java 编译失败。已在 Backend #1360 最新 HEAD `7f81d6c6d167854525bc9156a69bcb1210fd8593` 修正为标准单层 Java 转义，并重新读取源码确认。
+- 当前分支 ahead 3 / behind 0，仅一个测试文件（76 additions / 1 deletion）。修正后 exact-HEAD 尚未观察到 workflow run；旧 Run #8391 属于旧 SHA，不适用于此提交。
+- 本地 Maven/JUnit、真实 Linux Runner 联合验收仍 NOT_RUN，PR 继续 Draft，不合并。
