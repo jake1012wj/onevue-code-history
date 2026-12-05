@@ -250,3 +250,22 @@ AI 配置页需要新增“本地环境地址”管理：用户先配置地址�
 - PR #1363 exact-head Run #8396（ID `47470083436`）当前 QUEUED；不是通过。
 - 本地 Maven/JUnit、应用启动、真实独立 PostgreSQL/Flyway：NOT_RUN。测试代码已提交但尚未执行。
 - 本 PR 仅完成运行时模块装配，不代表本地环境地址 CRUD API、租户隔离、SSRF Scanner 已实现；相关任务继续跟踪 Issue #1361。
+
+
+## 2026-12-05 实施租户隔离的本地环境目标仓储（Backend PR #1364）
+- 从 Backend main SHA `3d947925703cda0914fb533a66a542cdfca9f85e` 创建分支 `feat/ai-local-environment-target-repository`。
+- PR：https://github.com/jake1012wj/onevue-webflux/pull/1364
+- exact HEAD：`9fb2816273f85184ed18e27d40875852444e3f28`；Draft，未合并。
+- 新增 `AiLocalEnvironmentTargetRepository`：
+  - 只使用限定名 `aiConfigDatabaseClient`，并受六项 AI Config 独立连接凭据 Condition 控制。
+  - list/find/create/update 均从 Reactor `TenantContext` 取得 tenant/user；不接受 API 调用方传入租户/操作者 ID。
+  - 首次创建不覆盖现有目标；更新必须匹配 expectedVersion 并递增版本，版本冲突/跨租户目标统一返回 409。
+  - 列表只展示 target_version 与当前 target.version 相同的最新扫描结果，旧版本扫描不能成为当前健康状态。
+  - 扫描结果使用 INSERT..SELECT，同时校验 tenant_id、target_id、target_version，防止扫描期间地址更新后旧结果覆盖新版本。
+  - Admin 大写 serviceKey 映射数据库小写 allowlist；错误码白名单校验；ONLINE 的 errorCode 使用 SQL NULL。
+- 新增 Repository mapping 单测，覆盖 OLLAMA/COMFYUI 大小写映射、未知服务键拒绝和持久化扫描状态枚举。
+- exact-head Run #8398（ID `47470480821`）当前 QUEUED；不是通过。
+- 本地 Maven/JUnit、PostgreSQL/Flyway、跨租户真实运行时验证：NOT_RUN。
+- 尚未实现 Controller/Service/URI 规范化/SSRF Scanner；不能将本 PR 描述为完整 API 或安全扫描已完成。
+- PR #1363（独立数据库模块运行时装配）仍 OPEN/Draft；exact-head Run #8396（ID `47470083436`）仍 QUEUED。不能因 PR 元数据出现 merge_commit_sha 就推断已经合并，GitHub PR 状态仍显示 open/merged=false。
+- Admin PR #374 exact-head Run #2705 仍 FAILURE；日志步骤不可用，前端本地 TypeScript/ESLint/Build/E2E 仍 NOT_RUN。
