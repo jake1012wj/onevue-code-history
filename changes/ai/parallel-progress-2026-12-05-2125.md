@@ -111,3 +111,13 @@
 - Required post-merge acceptance: full Flyway replay on clean and upgrade DBs, PostgreSQL positive/negative target_ref constraint cases, Java unit tests including supplementary code-point boundaries and malformed surrogates. Keep TEST_EXECUTION disabled until these checks pass.
 
 - Post-merge main push workflow Run #8563 (`47523259313`) has been created with status PENDING; no jobs or artifacts are materialized yet. This is not acceptance evidence.
+
+
+## AI Dev typed missing-secret fallback hardening (2026-12-05 22:00 +0800)
+
+- Opened Backend PR #1402, Draft: `fix/ai-dev-secret-not-found-fallback-20261205`, HEAD `f9715b310d0f27440c37cb27bb715f21a7d51745`, 8 commits ahead / 0 behind main `b5771e927bd865b850a5a2034fef3a9f3b65da0e`.
+- Added `PlatformSecretNotFoundException` as a typed failure. Vault HTTP 404 maps to this type and the resolver preserves it through sanitized error handling. Other HTTP failures, token/provider errors, timeouts, malformed responses, version mismatch, destroyed versions and deleted versions remain generic fail-closed failures.
+- AI Dev compatibility fallback from `AI_MODEL_PROVIDER` to `AI_DEV_MODEL_PROVIDER` now occurs only for `PlatformSecretNotFoundException`, never for generic authorization/backend failures.
+- Added tests: Vault 404 typed mapping; mismatch/destroyed version remains generic; AI Dev fallback only on typed not-found; generic failure must not call the legacy purpose.
+- Static reread confirmed test fixture JSON escaping and narrowed not-found semantics. No Maven/JUnit execution available; local tests NOT_RUN. Exact-head workflow runs not yet materialized. PR #1402 remains Draft and must not merge until local tests and real exact-head CI steps/logs pass.
+- Backend main Run #8563 (`47523259313`) remains pending with zero jobs and zero artifacts. Ops #107 and Admin #380 latest runs still show runner_id=0/steps=[]; E2E jobs skipped. TEST_EXECUTION remains disabled.
