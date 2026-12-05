@@ -442,3 +442,21 @@ Issue updates: Backend #975 and #1023, Ops #33 now record the corrected source t
 Static inspection of Backend `AiDevTestExecutionResultVerifier.verify()` (source SHA `84a5e83f43e332ed5fab52bb86e88b839e6de338`) found an asymmetry: overall PASS is tightly constrained (zero exit, positive tests, at least one PASS case, no FAIL case, non-truncated output), while overall FAIL currently requires only a nonzero exit code. The trusted Ops Runner emits FAIL for a failed test suite or all-skipped suite, but the verifier would also accept a signed FAIL report with PASS+SKIPPED cases and no FAIL case. This is a defense-in-depth semantic gap, not a demonstrated runtime exploit or test failure.
 
 Recommended narrow fix: for overall FAIL, require nonzero exit and either at least one per-test FAIL or no PASS cases (the all-SKIPPED fail-closed case); add signed verifier regressions for all-SKIPPED/FAIL accepted, PASS+SKIPPED/FAIL rejected, PASS-only/FAIL rejected, and all-SKIPPED/PASS rejected. Tracked in Backend Issue #1023. No source change or test execution was performed in this pass; Maven/JUnit/PostgreSQL and paired Runner acceptance remain NOT_RUN.
+
+
+# Verifier hardening implementation and fresh acceptance status (2026-12-05 18:06 +0800)
+
+## Backend PR #1384
+
+- Created Draft PR https://github.com/jake1012wj/onevue-webflux/pull/1384 from `fix/test-execution-result-fail-semantics-20261205`.
+- Exact head `0278d97546d3fda12ad05dddc21438b072fa50e3`; two changed files: `AiDevTestExecutionResultVerifier.java` and `AiDevTestExecutionResultVerifierTest.java`.
+- Verifier now rejects an overall signed FAIL report with nonzero exit when per-test outcomes contain PASS but no FAIL. It continues to accept all-SKIPPED/FAIL with nonzero exit as fail-closed and rejects all-SKIPPED/PASS. Added signed-report regression coverage for all four combinations.
+- Patch was independently re-read and matches the intended one-condition change plus the four-case regression test. This is source/patch verification only; no Java test was run here.
+- PR #1384 workflow Run #8495 ID `47503502804` is QUEUED. Three jobs (PostgreSQL integration, Unit tests, Alert adapter security smoke) are QUEUED, with `steps=null`, `logs_url=null`, artifacts=0. No PASS/FAIL conclusion yet; do not merge while checks are queued or acceptance missing.
+- Local Maven/JUnit/PostgreSQL remains NOT_RUN. TEST_EXECUTION dispatch remains disabled.
+
+## AI Studio post-merge acceptance refresh
+
+- Admin PR #377 remains CLOSED/MERGED at `d0e05fb6d0861d2199e4f38143ce57238eef49bd`; no reversal of merge status.
+- Issue #378 remains OPEN. Latest recorded post-merge run #2719 had Typecheck/build FAILURE, AI Studio and AI Dev isolation E2E SKIPPED, no steps/artifacts. Local TypeScript/ESLint/Vite/Playwright remain NOT_RUN.
+- Added a fresh status comment to Issue #378; no new Admin code was merged in this pass.
