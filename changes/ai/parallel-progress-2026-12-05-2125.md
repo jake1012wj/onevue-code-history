@@ -91,3 +91,5 @@
 - Admin #380, Ops #107 and Backend #1401 remain Draft. Local TS/ESLint/Vite/Playwright, Python/Bash/schema, Maven/JUnit/Flyway/PostgreSQL acceptance remain NOT_RUN. TEST_EXECUTION remains disabled.
 
 - Follow-up test hardening: the new Playwright spec explicitly expands the AI Studio navigation group before asserting the single model-center entry. Latest Admin #380 HEAD is now `c26882d8767791ffebf16e92d5adbbe4b509311d`, 6 commits ahead / 0 behind. No workflow run is yet associated with this final HEAD at the time of this update.
+
+- Final Admin #380 HEAD `c26882d8767791ffebf16e92d5adbbe4b509311d` exact-head Run #2725 (`47523243228`) reproduced the same runner outage: build failed in ~2 seconds with `runner_id=0`, empty runner_name and zero steps; both authenticated E2E jobs skipped. New regression remains NOT_RUN.
