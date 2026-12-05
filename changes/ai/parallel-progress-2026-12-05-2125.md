@@ -139,3 +139,11 @@
 - Added `serialVersionUID` to the new RuntimeException subtype to avoid serialization lint/compiler warnings.
 - Backend branch `fix/ai-dev-secret-not-found-fallback-20261205` now 9 commits ahead / 0 behind main `b5771e927bd865b850a5a2034fef3a9f3b65da0e`. Latest source commits include `cedc8f8f668782321b7e1324a41699d920929d84` (403/500 tests) and `fccf8d0e6a411a45e8e4ce5043cddf8b66a4b1c7` (serial UID).
 - Exact-head Run #8565 (`47524213608`) is pending but currently exposes zero jobs and zero artifacts. No test steps/logs exist. Local Maven/JUnit NOT_RUN; PR #1402 remains Draft. The previous Run #8564 was tied to the prior head and had all jobs queued with `runner_id=0`, `steps=0`.
+
+
+## Ops repository locator credential rejection (2026-12-05 22:20 +0800)
+
+- Static security review of Ops PR #107 found that `validate_repository_provenance()` accepted URL userinfo usernames. HTTPS URLs with an embedded token as username (for example `https://token@host/org/repo.git`) could therefore be treated as canonical repository identity; SSH allowed arbitrary usernames.
+- Tightened canonical locator validation: HTTPS requires no username or password; SSH allows only absent username or standard `git` username and always rejects passwords. Query strings/fragments remain rejected.
+- Added four negative cases (HTTPS token username, HTTPS user/password, arbitrary SSH username, SSH password) plus a positive standard `ssh://git@host/org/repo.git` case.
+- Ops PR #107 latest HEAD `77afb176d2ade3a4ba672497b21c60a5998a1244`, 13 commits ahead / 0 behind. Exact-head Run #1226 (`47524484918`) completed as failure but raw Jobs API confirms all four jobs had `runner_id=0`, empty runner_name and zero steps; artifacts=0. No Python tests/compile/schema/Bash steps executed. Local Python acceptance NOT_RUN. PR remains Draft.
