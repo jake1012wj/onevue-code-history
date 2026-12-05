@@ -84,3 +84,17 @@ AI 配置页需要新增“本地环境地址”管理：用户先配置地址�
 - 更早 Run #2704 的日志下载返回 BlobNotFound 404；Run #2705 目前没有可用 steps/logs，不能断言失败由源码或 CI 基础设施导致。
 - 本地 TypeScript / ESLint / Vite / Playwright 仍 NOT_RUN；后端 API / SSRF / 租户隔离 / 本地服务 E2E 仍 NOT_RUN。
 - PR #374 OPEN / Draft / mergeable true；保持不合并。
+
+
+## CI 日志二次核查（2026-12-05 02:27 UTC）
+- 对 exact-HEAD Run #2705 的 Typecheck and build Job #145506729507 再次调用 GitHub Job Logs 下载接口，返回 HTTP 404 / Azure BlobNotFound。
+- Jobs API 仍只返回 Job 状态 FAILURE，steps 为 null；没有日志正文或失败步骤可供定位。
+- 因此当前结论仍是“CI 失败但根因不可观测”，不得推断为代码错误，也不得推断为 CI 基础设施错误。
+- 处理要求：保留 PR Draft；后续需通过可用的本地前端工作区执行 TypeScript、ESLint、Vite build，并修复/恢复 CI 日志可观测性。所有本地命令未真实执行前继续标记 NOT_RUN。
+
+## 本轮代码审查补充
+- 复核 PR #374 完整 diff：前端面板对 Ollama / ComfyUI 提供地址编辑、保存、显式扫描和 STALE 保护；扫描按钮同时要求具备独立 write 权限，读取权限不足时不请求目标列表。
+- API 调用路径与后端 issue #1361 的 GET/PUT/POST 契约一致，但后端接口尚未实现，当前只能视为前端契约依赖，不能作为可用功能交付。
+- 当前面板扫描行为仍是服务端探测；桌面本机 localhost 方案未实现，后续必须由受控本地 Agent / Desktop Bridge 单独设计和授权。
+- Backend issue #1361 仍 OPEN，未发现已提交的后端实现 PR；本轮未修改后端产品代码。
+- 本轮没有执行本地前端构建、后端 Maven、PostgreSQL IT 或真实 Ollama / ComfyUI 扫描，均保持 NOT_RUN。
