@@ -131,3 +131,11 @@
 - PR #1402 remains Draft, 8 ahead / 0 behind; local Maven/JUnit NOT_RUN. Backend main post-merge Run #8563 remains pending with no jobs. No merges performed this turn.
 
 - Retried failed jobs only for Admin Run #2726 and Ops Run #1224 after the runner-allocation failures. Attempt 2 reproduced the exact same result: all failed jobs still `runner_id=0`, empty runner name and zero steps; Admin authenticated E2Es remain skipped. This confirms retry did not restore runner allocation; no source tests executed.
+
+
+## Backend Secret fallback negative-case coverage (2026-12-05 22:12 +0800)
+
+- Further reviewed Backend PR #1402 and added `keepsVaultAuthorizationAndServerFailuresOutOfNotFoundFallback`: Vault HTTP 403 and 500 both must surface only the sanitized generic `Platform secret resolution failed` error, not `PlatformSecretNotFoundException`. Existing 404 test remains the sole typed missing-secret mapping case.
+- Added `serialVersionUID` to the new RuntimeException subtype to avoid serialization lint/compiler warnings.
+- Backend branch `fix/ai-dev-secret-not-found-fallback-20261205` now 9 commits ahead / 0 behind main `b5771e927bd865b850a5a2034fef3a9f3b65da0e`. Latest source commits include `cedc8f8f668782321b7e1324a41699d920929d84` (403/500 tests) and `fccf8d0e6a411a45e8e4ce5043cddf8b66a4b1c7` (serial UID).
+- Exact-head Run #8565 (`47524213608`) is pending but currently exposes zero jobs and zero artifacts. No test steps/logs exist. Local Maven/JUnit NOT_RUN; PR #1402 remains Draft. The previous Run #8564 was tied to the prior head and had all jobs queued with `runner_id=0`, `steps=0`.
