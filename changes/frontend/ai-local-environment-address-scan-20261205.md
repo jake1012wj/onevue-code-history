@@ -447,3 +447,9 @@ AI 配置页需要新增“本地环境地址”管理：用户先配置地址�
 - PR #1368 与 #1367 均保持 Draft，未合并；此轮仅完成静态审查和源码提交，不声称测试通过。
 
 - 后续刷新发现 PR #1368 最新 HEAD 已触发 backend-ci Run #8422（ID `47474967966`），状态 PENDING，Jobs API 暂无 Job 明细；PR 描述已更新该精确提交状态。Run #8421 仍是旧提交的 QUEUED，不能替代 #8422。
+
+## 2026-12-05 PostgreSQL 集成测试清单漏检修复
+- 静态审查发现 `scripts/acceptance/check_postgres_suite_coverage.py` 仅发现 `*PostgresIT` / `*PostgresIntegrationTest`，漏掉了真实 PostgreSQL 租户集成测试 `onevue-system/.../FileManagerServiceTenantIT.java`（CI 已显式选择该类）。仓库还存在 `onevue-file/.../FileManagerServiceTenantIT.java` 同名租户 IT。
+- 新建 Backend PR #1369：将 `*TenantIT` 纳入 PostgreSQL 测试发现，并增加单元回归用例；HEAD `0eb6c849291b086f6f4138ea3a515245899f3bf2`。
+- PR #1369 exact-head backend-ci Run #8423（ID `47475273199`）QUEUED，非 PASS；本地 Python unittest 与 PostgreSQL 全套验收 NOT_RUN。
+- 发现现有共享 `onevue-test-support` 已统一 PG URL 安全校验、R2DBC 工厂与 namespace 命名，但尚未统一业务表 Fixture/清理生命周期；当前 IT 仍自行创建和清理业务记录。后续应抽象通用生命周期钩子，同时保持业务 SQL/表结构由各模块显式提供，避免公共模块猜表或整库清理。
