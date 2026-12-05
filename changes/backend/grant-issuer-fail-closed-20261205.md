@@ -366,3 +366,20 @@ AI Studio 媒体生成与 AI Dev Worker Apply 仍是独立工作线；静态实�
 - PR #1379 已 CLOSED，未合并；不得依赖它的代码已进入 main。Apply codec/transport/verifier 后续需从 main 重新整理为新的独立 PR，或者在新的后续分支内以可审查提交重新引入。
 
 此轮重点先把 Stage Receipt 的可信来源持久化，再开始 Apply Intent service；避免仅存 candidate IDs 而无法证明其对应哪个已验签回执。
+## V260 迁移语法修复、Stage Receipt 不可变约束与干净分支重建（2026-12-05 16:10 +0800）
+
+### 二次审查发现并修复的问题
+
+- 发现此前插入 staged_receipt_sha256 的 ALTER TABLE 约束在源码中与后续注释拼接，正则表达式缺少闭合引号/括号；已修复为完整 CHECK (staged_receipt_sha256 IS NULL OR staged_receipt_sha256 ~ '^[a-f0-9]{64}$')。
+- 发现 V256 原有 Stage Intent update trigger 的 identity tuple 不包含新 receipt digest，意味着 digest 原本可被后续更新覆盖。V260 现在 CREATE OR REPLACE FUNCTION guard_ai_dev_worker_stage_intent_update()：仅允许在 CLAIMED -> STAGED 或 OUTCOME_UNKNOWN -> STAGED 的受信任成功转换中，从 NULL 写入合法 digest；进入 STAGED 后 digest 不可变；任何进入 STAGED 的转换都必须提供 digest。
+- 历史 STAGED 行仍可读取，但没有 digest 的历史记录不能授权新 Apply；必须经过受信任的 Stage 流程重新建立证据，不允许事后直接回填字段。
+- 重写 AiDevWorkerPromotionApplyIntentMigrationTest，消除一次编辑产生的重复/损坏源码；当前静态测试覆盖 SQL 列声明、digest guard、精确请求绑定、父级状态、RETRY 生命周期、Git object format 和 V255 不被绕过。
+- 本轮仍没有本地 PostgreSQL/Maven/JUnit 执行，源码检查不能替代数据库验收。
+
+### PR 分支纠偏
+
+- 原 PR #1380 曾在后续提交尚未进入 PR head 时被关闭；重新打开后发现原分支相对当前 main 落后 16 个提交且存在分叉。
+- 为避免把旧分支冲突带入后续开发，已从当前 main 新建干净分支 feat/ai-dev-worker-promotion-apply-intent-clean-20261205，仅重新应用 6 个变更文件。
+- 新 Draft PR #1381：https://github.com/jake1012wj/onevue-webflux/pull/1381
+- 新分支与 main 比较结果：ahead 6 / behind 0，六个文件均为预期变更；#1380 已关闭（未合并），作为旧分支归档。
+- PR #1381 exact-head Run #8475 / ID 47495936709 已进入 QUEUED；不得标记 PASS。PostgreSQL migration、rollback、Maven/JUnit、并发、租户隔离和 temporary-Git E2E 仍 NOT_RUN。
