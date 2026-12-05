@@ -463,3 +463,9 @@ AI Studio 媒体生成与 AI Dev Worker Apply 仍是独立工作线；静态实�
 - 最新 Backend PR #1381 HEAD a785f8a21c61340db99bbf565987c6fa5d85ccad；Exact-head Run #8487 / ID 47497658554 为 PENDING，Jobs API 空。PR 仍 Draft，未合并。
 - 当前六个变更文件仍仅涉及 Worker Stage receipt persistence / digest、V274 incremental migration 与对应单测。
 - PostgreSQL/Flyway、Maven/JUnit、temporary-Git E2E 仍 NOT_RUN；NOT VALID 是迁移兼容策略，不是历史数据验证结果。
+
+
+## PR #1381 closure status correction（2026-12-05 17:18 +0800）
+
+- Latest GitHub metadata reports PR #1381 CLOSED with merged=false; latest head remains a785f8a21c61340db99bbf565987c6fa5d85ccad.
+- Exact-head Run #8487 / 47497658554 is still PENDING with no jobs. The V274 incremental migration and digest hardening are not in main. Do not refer to #1381 as Draft/open, and do not reopen automatically. Any continuation must start from current main on a fresh branch.
