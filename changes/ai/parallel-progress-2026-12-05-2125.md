@@ -121,3 +121,11 @@
 - Added tests: Vault 404 typed mapping; mismatch/destroyed version remains generic; AI Dev fallback only on typed not-found; generic failure must not call the legacy purpose.
 - Static reread confirmed test fixture JSON escaping and narrowed not-found semantics. No Maven/JUnit execution available; local tests NOT_RUN. Exact-head workflow runs not yet materialized. PR #1402 remains Draft and must not merge until local tests and real exact-head CI steps/logs pass.
 - Backend main Run #8563 (`47523259313`) remains pending with zero jobs and zero artifacts. Ops #107 and Admin #380 latest runs still show runner_id=0/steps=[]; E2E jobs skipped. TEST_EXECUTION remains disabled.
+
+
+## AI Studio regression selector hardening and latest exact-head CI (2026-12-05 22:05 +0800)
+
+- Admin PR #380 regression selector now matches the localized navigation label by `/模型中心/` rather than assuming the raw backend label survives i18n translation. The page assertion still targets the unified page's actual title `统一模型中心`.
+- Admin #380 latest HEAD `99a74816c461d0aeb46a4c573cebb2082236e14e`, 7 ahead / 0 behind. Exact-head Run #2726 (`47523968071`) again fails Typecheck/build before runner assignment: raw Jobs API `runner_id=0`, empty runner name, zero steps; both authenticated E2Es skipped; artifacts=0. New test remains NOT_RUN.
+- Backend PR #1402 exact-head Run #8564 (`47523852754`) exists and is queued. All three jobs (unit, PostgreSQL integration, security smoke) show `runner_id=0`, empty runner name and zero steps; artifacts=0. Not yet executed.
+- PR #1402 remains Draft, 8 ahead / 0 behind; local Maven/JUnit NOT_RUN. Backend main post-merge Run #8563 remains pending with no jobs. No merges performed this turn.
