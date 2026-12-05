@@ -469,3 +469,13 @@ Recommended narrow fix: for overall FAIL, require nonzero exit and either at lea
 - Re-read the complete test file and patch. The new regression uses valid re-signed reports and covers all-SKIPPED/FAIL accepted, PASS+SKIPPED/FAIL rejected, PASS-only/FAIL rejected, and all-SKIPPED/PASS rejected. This is static review only; Java/JUnit was not executed.
 - Updated Backend Issue #1023 with this exact queue/no-evidence snapshot. Do not rerun the same queued workflow blindly, do not merge PR #1384, and keep TEST_EXECUTION dispatch disabled until paired acceptance is complete.
 - Current acceptance remains: Maven/JUnit/PostgreSQL NOT_RUN locally; Ops Python and real Linux bubblewrap paired acceptance NOT_RUN; Backend↔Ops end-to-end HMAC/identity/grant/evidence persistence NOT_RUN.
+
+
+## ACCEPTANCE_ANALYSIS source reconciliation — 2026-12-05 (main source audit)
+
+- Corrected stale Issue #975 wording: ACCEPTANCE_ANALYSIS already has a gated first vertical slice on Backend main; do not report it as wholly unimplemented.
+- Source files: `AcceptanceAnalysisReceiptController.java` (feature-property gate + task read/write authorities), `AcceptanceAnalysisReceiptService.java` (tenant/task-scoped persisted plan/design/Runner evidence load, signed report verification, immutable versioned receipt), `AcceptanceDesignCoverageResolver.java` (accepted current-plan criterion -> test-case -> execution-selector mapping), `AcceptanceEvidenceEvaluator.java` (deterministic PASS/FAIL/NOT_RUN, no TaskStatus mutation).
+- Existing focused tests include evaluator/resolver unit tests and PostgreSQL receipt integration suites. Their presence does not prove execution; exact Maven/JUnit/PostgreSQL acceptance remains NOT_RUN in this session.
+- Feature gate `onevue.ai-dev.acceptance-analysis.enabled=true` is required; source audit does not prove any deployment enables it or that authenticated API acceptance passed.
+- Potential provenance gap to resolve before claiming the full repository/ref/SHA contract: current verified runner evidence binds tenant/task/project/workspace/profile/runner and exact commit SHA, but receipt source fields do not independently persist a canonical repository identity + ref pair. Confirm whether project/workspace identity is sufficient or add immutable repository/ref provenance.
+- Backend Issue #975 updated with this corrected source status. TEST_EXECUTION dispatch remains disabled pending exact paired Backend/Ops/Linux bubblewrap acceptance.
