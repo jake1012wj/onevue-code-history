@@ -960,3 +960,13 @@ Backend Issue #1193 已添加复核评论（ID `7417591730`）。这只是源码
 ### 其他产品线验收边界
 - AI Studio 的真实 ComfyUI upload/readback/prompt/I2I/Inpaint E2E 仍 NOT_RUN。
 - AI Dev 的共享 PostgreSQL IT 基础设施已进入主线，但本轮新增 URL 凭据安全测试尚未通过 CI / Maven。
+
+
+
+### PR #1358 Job 级状态复核（2026-12-05 01:42 UTC）
+- Backend PR #1358 exact HEAD `a92a178a8e1b91c6833e386faa4fcd0683512da0` 对应 Run #8385（ID `47462811738`）仍 QUEUED。
+- 已返回三个 Job，当前均 QUEUED、无结论：
+  - Alert adapter security smoke：`145492217376`
+  - PostgreSQL integration tests：`145492217631`
+  - Unit tests：`145492217720`
+- PR #1358 仍 Draft / mergeable，ahead 2 / behind 0；不合并，直到 exact-HEAD CI 和本地 Maven/JUnit 验收完成。
