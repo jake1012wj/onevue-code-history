@@ -557,3 +557,16 @@ After a safe branch refresh, inspect the actual workspace-binding entity, reposi
 - PR #1387 remains Draft and unmerged. Do not enable TEST_EXECUTION dispatch/grants/APPLIED persistence from this signal.
 - Static review of the added source/test diff found no reason to widen this pure value-object slice into runtime wiring before CI evidence; workspace binding discovery through the GitHub code-search endpoint returned no indexed matches, so no claim is made that the entity/repository is absent. Continue by locating source through repository tree/file retrieval rather than guessing schema or class names.
 - Admin #378 remains open; PR #377 is merged but authenticated E2E/build acceptance remains outstanding, and no new post-merge run was returned for the merge commit.
+
+
+## Canonical repository endpoint collision hardening — 2026-12-05 18:06 +0800
+
+- Static review of the #1387 canonical identity implementation found a real collision: because transport scheme was omitted for all non-default ports, `https://host:22/org/repo` and `ssh://host:22/org/repo` could produce the same locator/hash despite representing different service endpoints.
+- #1387 became 4 ahead / 10 behind after main advanced; it was closed unmerged rather than force-updated.
+- New PR #1388: https://github.com/jake1012wj/onevue-webflux/pull/1388
+- Branch `feat/ai-dev-canonical-repository-identity-mainline-refresh-20261205` is based on main `fc31368c21aec9f73c59c2875a09f46a75b6dbb9`; compare status ahead 2 / behind 0; PR reports mergeable=true.
+- Fix: standard HTTPS 443 and SSH 22 still normalize cross-transport; non-default ports now retain `https://` or `ssh://` in canonical locator. Constructor validation requires a transport-qualified locator for non-default ports and rejects redundant transport prefixes for default ports.
+- Regression test asserts HTTPS :22 and SSH :22 have distinct locators and digests.
+- Exact-head workflow run #8504, ID `47507417160`, exists for HEAD `b83dede399cd4e68a917840bac8f31244844cdd8`. Unit tests, PostgreSQL integration tests, Alert adapter security smoke are queued; steps/logs/artifacts are not yet available.
+- Local Maven/JUnit NOT_RUN. #1388 remains Draft and unmerged. The prior #1387 run is stale and not evidence for #1388.
+- Workspace Binding / Patch Attempt / Runner / TEST_EXECUTION / ACCEPTANCE_ANALYSIS propagation remains unimplemented. No migration or execution gate changed.
