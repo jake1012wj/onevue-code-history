@@ -106,3 +106,14 @@ Ops #102 exact-head CI Run [47487470635](https://github.com/jake1012wj/onevue-op
 Admin [#374](https://github.com/jake1012wj/onevue-admin/pull/374) remains at exact head `58591c6cee11f4d2f12fae121f21db44e188d750`; Run [47473053375](https://github.com/jake1012wj/onevue-admin/actions/runs/47473053375) still has Typecheck/build FAILURE and both authenticated E2E jobs SKIPPED. Step summaries were empty and log download unavailable. A status comment was added; root cause remains unconfirmed. Local TypeScript/ESLint/Vite/Playwright: NOT_RUN.
 
 Status comments were added to Ops #102 and Admin #374. No PR was merged and no unverified acceptance was marked complete.
+
+
+## CI retry outcome — 2026-12-05 14:13 +0800
+
+Retried failed jobs for the exact-head runs:
+- Ops #102 run `47487470635`, retry attempt 2: still FAILURE. Python compilation, Bash deployment regression, JSON schema validation, and Python unit tests all failed again. No workflow artifacts were published.
+- Admin #374 run `47473053375`, retry attempt 3: still FAILURE. Typecheck/build failed again; both authenticated E2E jobs remained SKIPPED. No workflow artifacts were published.
+
+Status comments were added to both PRs recording the retry and exact job outcomes. The retry confirms repeatability of the failure state, but not its root cause. The previous Ops PR contract document notes that the same four Ops CI categories also failed on the base commit, so the failure is not sufficient evidence of a regression introduced by the documentation PR. The Admin build failure remains unlocalized.
+
+No tests are considered passed from these retries. Local Ops Python/Bash/schema, Admin TypeScript/ESLint/Vite/Playwright, Backend Maven/JUnit and PostgreSQL remain NOT_RUN. Do not merge either PR on this evidence.
