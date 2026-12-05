@@ -974,3 +974,16 @@ GitHub 当前显示 Backend PR #1393、#1394、#1395 均已 merged：
 
 - #1397 已合并，merge commit `c67e2ec2bdf564d7a3dc124d4117458260a3e7dc`；其 Run #8540 仍 queued，3 个 Job 仍 queued 且 steps/logs/artifacts 为空。
 - #1396 同样已合并，但 Run #8551 pending、Jobs=[]、Artifacts=0。二者均不得标记 acceptance-passed；main push Run #8556 也 pending，需补充可诊断主线验收。
+### Ops Runner / Backend Git Ref 校验一致性修复 — Ops PR #107
+
+- PR: https://github.com/jake1012wj/onevue-ops/pull/107
+- Latest HEAD: `fc2eb122f1311b112026ee5496727f22f80df415`。
+- 静态跨仓核对发现 Runner v2 对 `CanonicalGitTargetRef` 存在三处宽松：独立 `@` 路径段可通过、`.LOCK` 大小写处理不一致、未限制完整 Ref 最大 512 字符。
+- Runner validator 已增加独立 `@` 拒绝、`.lock` 后缀大小写不敏感拒绝和完整 Ref 512 字符上限；增加执行前拒绝回归测试；删除重复定义的三组测试方法。
+- Exact-head Run #1221 / `47521051727` completed failure，4 个 Job 全部 failure，但 Jobs API `steps=null`/`logs_url=null`，Artifacts=0，直接下载日志返回 BlobNotFound。无法据此归因源码；本地 Python compile/unit、Bash、schema acceptance NOT_RUN。
+- PR 仍 Draft。需要 Runner 提供可诊断的真实执行记录；TEST_EXECUTION 不启用。
+
+### Backend #1400 补充大小写 .LOCK 回归
+
+- 增加 `feature/name.LOCK` 非法 Ref 用例，验证 Java `Locale.ROOT` 大小写不敏感规则与 V278 PostgreSQL `!~*` 约束一致。
+- 最新 Backend #1400 HEAD `7baf5c1d728b1b4b3959c1fe2db49d4d7c47cfbd`；本次提交后暂未返回 exact-head workflow run。
