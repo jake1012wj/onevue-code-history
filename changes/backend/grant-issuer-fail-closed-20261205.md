@@ -148,3 +148,5 @@ This is groundwork only: it is not connected to protocol v2 dispatch and does no
 
 
 Ops PR #104 follow-up: latest head is `aa988ab6ea4632e271b66f1438856ea49dda79e0`. Added explicit UNKNOWN reconciliation semantics: UNKNOWN may later transition to independently verified APPLIED or CONFLICT; verified APPLIED/CONFLICT outcomes remain immutable. Added a regression test for UNKNOWN → APPLIED. The latest exact head had no workflow run visible at update time; local Python compile/unit/temp-Git acceptance remains NOT_RUN. Earlier head run `47488672608` failed all four base CI jobs and job logs were unavailable (BlobNotFound).
+
+Latest Ops PR #104 head `aa988ab6ea4632e271b66f1438856ea49dda79e0` run `47488776875` also completed FAILURE across JSON Schema, Python unit tests, Python compilation and Bash deployment regression. This repeats the base CI failure pattern; logs are unavailable and the new tests are not considered passed. Local Python acceptance remains NOT_RUN.
