@@ -72,3 +72,15 @@ AI 配置页需要新增“本地环境地址”管理：用户先配置地址�
 - exact-HEAD Run #2704（ID `47467042527`）：FAILURE；Typecheck/build Job #145506291579 FAILURE，steps 为空，下载日志返回 BlobNotFound 404；AI Dev 与 AI Studio 认证 E2E 均 SKIPPED。
 - 因日志不可获取，不能判断源码错误还是 CI 日志基础设施故障；本地 TypeScript / ESLint / Vite / Playwright 仍 NOT_RUN。
 - PR #374 保持 OPEN / Draft / mergeable true，不合并。Run #2702 是更早 HEAD 的失败，不能替代最新 Run #2704。
+
+
+## 权限隔离补充
+- Admin 面板已从复用 Provider / AI Dev 权限改为独立权限 `ai:config:local-environment:read` 与 `ai:config:local-environment:write`。
+- 已在 onevue-webflux#1361 评论要求同步新增后端授权点/角色授权种子与 Controller `@PreAuthorize`，防止 AI Dev Provider-only 权限意外获得共享环境扫描能力。
+
+## PR #374 最新 HEAD 验收（2026-12-05）
+- HEAD：`c4c7200794e24e5b83ac6bfab5f0b0799997727c`。
+- exact-HEAD Run #2705（ID `47467175429`）：FAILURE；Typecheck/build Job #145506729507 FAILURE，steps 为空；AI Dev / AI Studio 认证 E2E SKIPPED。
+- 更早 Run #2704 的日志下载返回 BlobNotFound 404；Run #2705 目前没有可用 steps/logs，不能断言失败由源码或 CI 基础设施导致。
+- 本地 TypeScript / ESLint / Vite / Playwright 仍 NOT_RUN；后端 API / SSRF / 租户隔离 / 本地服务 E2E 仍 NOT_RUN。
+- PR #374 OPEN / Draft / mergeable true；保持不合并。
