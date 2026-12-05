@@ -1135,3 +1135,16 @@ Backend Issue #1193 已添加复核评论（ID `7417591730`）。这只是源码
 - 静态复核发现 `validGrantPayload` 中 Java 字符串的 JSON 引号多转义了一层，可能导致 Java 编译失败。已在 Backend #1360 最新 HEAD `7f81d6c6d167854525bc9156a69bcb1210fd8593` 修正为标准单层 Java 转义，并重新读取源码确认。
 - 当前分支 ahead 3 / behind 0，仅一个测试文件（76 additions / 1 deletion）。修正后 exact-HEAD 尚未观察到 workflow run；旧 Run #8391 属于旧 SHA，不适用于此提交。
 - 本地 Maven/JUnit、真实 Linux Runner 联合验收仍 NOT_RUN，PR 继续 Draft，不合并。
+
+
+## 2026-12-05：AI Dev Dispatch fixture 修复与 AI Studio 测试基线核查
+
+### AI Dev #1360
+- 最新 Backend HEAD `7f81d6c6d167854525bc9156a69bcb1210fd8593`，base `7cdcb50d027f568379731d9ccde8bdc4fe09b682`，ahead 3 / behind 0；仅一个测试文件，76 additions / 1 deletion。
+- 静态复核发现 `validGrantPayload` JSON fixture 多转义一层，可能导致 Java 编译失败；已修正为标准单层 Java 字符串转义，并重新 fetch 源码确认生成的 JSON 字面量结构正确。
+- 最新 exact-HEAD Run #8392（ID `47465461800`）为 PENDING，Jobs 暂无记录；Run #8391 / #8390 均属旧 SHA，不作为当前验收依据。Maven/JUnit 与真实 Linux Runner 联合验收 NOT_RUN，PR 保持 Draft。
+
+### AI Studio 主线测试基线
+- 重新读取 main 的 `HybridComfyUiSubgraphWorker` 和对应测试类；当前该测试类有 32 个测试，已覆盖上传前完整资产下载、上传回读字节一致性、空回读、超时、20 MiB 上限、DataBuffer 释放、计划摘要篡改拒绝、stage retry 输出目录隔离、Ollama 边界输出缺失等。
+- 因上述测试已存在，本轮不重复新增相同单测。它们仍是 mock/provider contract 层测试，不等同于真实 ComfyUI 服务端上传→回读→I2I/Inpaint prompt 执行→资产持久化 E2E。
+- AI Studio 后续独立验收重点收敛为：真实认证用户/租户的 input asset 下载授权、ComfyUI input upload/readback、I2I/Inpaint graph submit、执行 ledger/asset 输出持久化与回读；provider 不可用/超时/超限时状态可恢复且不泄露跨租户素材。
