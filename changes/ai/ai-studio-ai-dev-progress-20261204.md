@@ -557,3 +557,11 @@ Backend Issue #1193 已添加复核评论（ID `7417591730`）。这只是源码
 - PR #1351/#1352/#1353 全部 Draft；未合并。
 - PR #1353 需要确认 AI Dev 代码对 `databaseName` 的所有调用均传入专用 `onevue_it*` URL；共享实现有意 fail-closed 拒绝非测试库。
 - 当前还只完成 AI Dev wrapper 的统一；auth/file/common-database 模块仍有重复实现，需在确认依赖方向、调用语义和测试覆盖后分批迁移，不进行一次性大范围机械替换。
+
+
+## 2026-12-05 11:02 +0800：AI Dev 旧提交全量 PostgreSQL Job 完成
+
+- Run #8333（ID `47454070500`，事件 SHA `dde9eeae96ed63b8bc02cb24feb7179d93b5a0bf`）已从 IN_PROGRESS 转为 `completed / success`。
+- PostgreSQL integration Job `145462949996` 的全部实质测试步骤均 SUCCESS，包括最后的 `File object staging and cleanup IT`；停止 CI 依赖、发布 per-suite summary、保留诊断也已完成。此前已确认 Unit tests、Alert adapter security smoke 均 SUCCESS，因此该旧提交的 backend-ci workflow 全部 Job 已成功。
+- 该成功结果只归属于旧提交 `dde9eeae...`。当前 PR #1352 HEAD `e7ab55e6...` 对应 Run #8335 仍 pending；AI Studio PR #1351 HEAD `13cecbb5...` 对应 Run #8343 仍 pending；不能跨 SHA 移用验收结论。
+- 新增数据库环境共享抽象 PR #1353 HEAD `50fcc046d9b165568c6613e003630a45949928cb` 对应 Run #8344（ID `47455402164`）三个 Job 均 queued，尚无编译或测试结果。
