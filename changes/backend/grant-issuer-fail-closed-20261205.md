@@ -452,3 +452,14 @@ AI Studio 媒体生成与 AI Dev Worker Apply 仍是独立工作线；静态实�
 - 仍未执行 Maven/JUnit、Flyway/PostgreSQL、temporary-Git E2E。该测试仅源码提交，不能标记通过。
 - 额外核对 V273 已有 Apply Intent 表自身的 staged_receipt_sha256 NOT NULL 字段；V274 增加的是 Stage Intent 的持久化 digest，并在 Insert Guard 中精确比较两者。V273 的 state inline CHECK 对应 PostgreSQL 默认名 ai_dev_worker_promotion_apply_intent_state_check（待真实 DB 验证）。
 - 风险待验证：V274 新增的 CONFLICT evidence CHECK 会验证历史 Apply Intent 行；若已有 CONFLICT 行缺少 observed_target_commit，迁移可能失败。需要 PostgreSQL fixture / migration rehearsal 验证，必要时采用兼容历史数据的迁移策略，不能假设无历史行。
+
+
+## Legacy-safe V274 evidence constraints and final head refresh（2026-12-05 17:12 +0800）
+
+- V274 的 Git object format 与 CONFLICT evidence CHECK 改为 NOT VALID：PostgreSQL 会对新 INSERT/UPDATE 强制检查，但迁移不会因为历史 Apply Intent 行不满足新增 CHECK 而直接失败。历史异常行仍需单独审计/修复后再 VALIDATE CONSTRAINT；未验证不等于历史数据已通过。
+- 修正冲突约束 SQL 的括号位置，确保 NOT VALID 位于 CHECK (...) 之后。
+- Migration static test 增加 NOT VALID 契约断言。
+- Stage Receipt digest 单测现在对每个 verifier receipt 字段分别构造变体：request/promotion/attempt、task/proposal/tenant/project、workspace/grant、targetRef/expectedHead、candidateRef/commit/tree、patch digest、changed paths、stagingId、diffStat、startedAt/finishedAt；要求每个变体均改变 digest。
+- 最新 Backend PR #1381 HEAD a785f8a21c61340db99bbf565987c6fa5d85ccad；Exact-head Run #8487 / ID 47497658554 为 PENDING，Jobs API 空。PR 仍 Draft，未合并。
+- 当前六个变更文件仍仅涉及 Worker Stage receipt persistence / digest、V274 incremental migration 与对应单测。
+- PostgreSQL/Flyway、Maven/JUnit、temporary-Git E2E 仍 NOT_RUN；NOT VALID 是迁移兼容策略，不是历史数据验证结果。
