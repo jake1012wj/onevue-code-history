@@ -162,3 +162,11 @@
 - Tightened percent-decoded repository path validation to strict UTF-8 (`unquote(..., errors="strict")`) so invalid byte sequences cannot silently normalize to replacement characters and produce identity ambiguity.
 - Added negative fixtures for percent-encoded backslash, NUL control character, and invalid UTF-8 surrogate encoding.
 - Latest Ops PR #107 HEAD `ba087371fc4d1e44fcb5682d2a0d44a899b27f4e`, 18 commits ahead / 0 behind, OPEN/Draft. No workflow run is yet associated with this exact HEAD at the time of recording. Previous Run #1229 (`47524747363`) had four jobs fail before runner assignment (`runner_id=0`, no steps, no artifacts). Local Python compile/unit acceptance remains NOT_RUN.
+
+
+## Ops repository locator nested-encoding rejection (2026-12-05 23:00 +0800)
+
+- Follow-up static threat review identified double-encoded path segments (for example `%252e%252e` or `%252f`) that could become traversal/separators if a downstream provider decodes the path again.
+- Canonical repository locator validation now rejects any percent sign remaining after one strict UTF-8 decoding pass, preventing nested percent-encoding from being reinterpreted by later URL consumers.
+- Added negative cases for double-encoded `..`, slash traversal, backslash and encoded literal percent. This intentionally rejects percent-encoded percent signs to preserve a single canonical interpretation across providers.
+- Latest Ops PR #107 HEAD `72b01d59fddfe0a370d7b54a6f3d7786e2a3412f`, 20 commits ahead / 0 behind, OPEN/Draft. No workflow run associated with this exact HEAD at recording time. Local Python compile/unit, Bash and schema acceptance NOT_RUN.
