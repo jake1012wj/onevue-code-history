@@ -789,3 +789,25 @@ Backend Issue #1193 已添加复核评论（ID `7417591730`）。这只是源码
 - 主线当前 22 个 `*PostgresIT`；AI Dev 的 18 个已由 PR #1354 全量迁移（待运行验收），本 PR #1355 继续统一 common-database、AI Config、System 的 3 个测试环境入口。
 - common-database 的 RoutingConnectionFactoryDualPostgresIT 使用自定义双连接路由 Fixture，未机械迁移；保留其专用路由行为，后续单独审查。
 - 本轮仍未运行本地 Maven/JUnit，也未连接实际 PostgreSQL 环境。所有 PASS 仅指源码静态结构检查，不代表编译、数据库行为或真实 E2E 通过。
+
+
+## 2026-12-05：共享 PostgreSQL helper 安全边界补强
+
+### 新增检查与修复
+- 复核 PR #1355 的共享 `PostgresIntegrationTestEnvironment`，发现 JDBC URL 的 URI fragment（例如 `#unexpected`）此前未被显式拒绝。虽然 R2DBC 工厂构造不会主动使用 fragment，但将其静默接受会让环境配置含糊，故采用 fail-closed 策略。
+- `parseJdbcUrl` 现显式拒绝 `uri.getFragment() != null`。
+- 新增单测 `rejectsUrlFragmentsAndBlankCredentials`：覆盖 URL fragment、空白用户名、空白密码；凭据检查在创建 R2DBC 工厂前执行，不需要建立真实数据库连接。
+- 既有用例继续覆盖生产库名、内嵌凭据、缺少端口、非法端口、错误 JDBC scheme、多段数据库路径，以及查询参数。
+- 以上仅完成源码改动与 diff 复核，未运行 JUnit，不能记为测试 PASS。
+
+### PR 状态
+- Backend PR #1355 最新 HEAD：`6f96143f3c9c6c88ca3d1f0933b35887ba7b6ce3`。
+- exact-HEAD Run #8371（ID `47460322049`）PENDING，jobs 尚未返回。
+- PR #1355 已更新描述并保持 OPEN / Draft。
+- Backend PR #1354 HEAD 仍为 `2174db88c3837fefe01c2c6190941486165b75eb`，Run #8369（ID `47459357804`）PENDING，jobs 尚未返回。
+- 本地 Maven/JUnit、PostgreSQL 集成环境均 NOT_RUN；两个 PR 均未合并。
+
+### 验收纪律
+- URL 边界单测新增不代表执行通过；需要 exact HEAD 上 Unit tests 成功。
+- 数据库连接和迁移行为需要 PostgreSQL integration job 实际成功；不能由 helper 单测替代。
+- 保持 AI Dev (#1354) 与公共测试基础设施 (#1355) 分支独立，避免互相阻塞。
