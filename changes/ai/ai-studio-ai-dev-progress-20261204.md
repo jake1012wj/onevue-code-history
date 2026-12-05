@@ -1123,3 +1123,9 @@ Backend Issue #1193 已添加复核评论（ID `7417591730`）。这只是源码
 - 先取得 #1360 exact HEAD 的 Unit Job 结果；如果编译/断言失败，按实际日志修复，不从静态推断 PASS。
 - 继续补齐 Dispatch 成功签名结果 → consume/persist 的组合路径，以及非零退出、超时、无效 HMAC/关联字段、持久化失败转 UNKNOWN 的组合覆盖；必要时用真实临时 Linux Runner fixture 做独立 acceptance lane。
 - AI Studio 与 AI Dev 独立并行：AI Studio authenticated staging→I2I/Inpaint graph persistence/readback 仍是单独真实验收，不等待 Runner 测试。
+
+
+### #1360 exact-HEAD CI 刷新
+- Backend PR #1360 最新 HEAD `6e227f0e8e25276b3dbd3f1898657837d1eafd82` 对应 Run #8391（ID `47465064796`），状态 PENDING，Jobs API 暂无 Job 记录。
+- Run #8390（ID `47465022898`）对应前一 HEAD `7e66131...`，不作为当前提交验收结果。
+- 最新 compare：ahead 2 / behind 0，仅 `AiDevTestExecutionDispatchServiceTest.java` 一个文件（76 additions / 1 deletion）。本地 Maven/JUnit、Linux Runner 联合验收 NOT_RUN，PR 保持 Draft。
