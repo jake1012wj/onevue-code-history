@@ -469,3 +469,14 @@ AI Studio 媒体生成与 AI Dev Worker Apply 仍是独立工作线；静态实�
 
 - Latest GitHub metadata reports PR #1381 CLOSED with merged=false; latest head remains a785f8a21c61340db99bbf565987c6fa5d85ccad.
 - Exact-head Run #8487 / 47497658554 is still PENDING with no jobs. The V274 incremental migration and digest hardening are not in main. Do not refer to #1381 as Draft/open, and do not reopen automatically. Any continuation must start from current main on a fresh branch.
+
+
+## PR #1382 clean rebuild: V274 trigger-only correction（2026-12-05 17:36 +0800）
+
+- PR #1381 已 CLOSED 且未合并；本轮没有重新打开它，而是从当前 Backend main `54433cd5ece97ae9d7d3a4ddc14c5d63a35c3b42` 创建干净分支 `fix/ai-dev-apply-intent-v274-incremental-20261205`，新建 Draft PR #1382。
+- 复核 main 的 V273 发现其已经执行：`ADD COLUMN staged_receipt_sha256`、创建 Apply Intent 与 Outbox、定义包含 RETRY 的状态 CHECK、Git object format CHECK、CONFLICT evidence CHECK。
+- 旧 V274 再次 ADD Stage digest 列，并重复 ADD 已存在的 Git object format/CONFLICT constraints；这会导致重复 DDL/迁移失败风险。现已从 V274 删除重复列、表、约束及状态约束 DROP/重建语句。
+- 新 V274 仅 `CREATE OR REPLACE` 三个已有 trigger functions：Stage update guard 增加 candidate ref/commit/tree 与 verified receipt digest 同步写入及不可变保护；Apply insert guard 校验 AUTHORIZED promotion、STAGED receipt、task/proposal/workspace/grant/candidate 精确绑定和 PROMOTING parent；Apply update guard 保持授权快照不可变并约束状态转换。
+- Migration test 改为明确区分 V273 schema owner 与 V274 trigger-only upgrade，并断言 V274 不重复 ADD COLUMN、CREATE TABLE、ADD CONSTRAINT 或 DROP state constraint。
+- PR #1382 HEAD `2bd870cbf99c909e110238764d7e89b5ed40eab9`，Run #8490 / ID `47499181086` 初始状态 QUEUED；PR Draft/open、未合并。Maven/JUnit、Flyway、PostgreSQL migration chain、constraint negative acceptance 仍 NOT_RUN。
+- 重要更正：此前文档曾把 V274 描述为补充 Stage digest / Git object / conflict constraints；对照当前 main V273 后，这些 schema 已在 V273 存在。新 PR #1382 是唯一修正后的候选，不要继续引用 PR #1381 旧版 V274。
