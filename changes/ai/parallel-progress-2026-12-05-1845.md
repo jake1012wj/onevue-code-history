@@ -817,3 +817,46 @@ GitHub 当前显示 Backend PR #1393、#1394、#1395 均已 merged：
 - 精确 HEAD 对应 Run #8550 / ID `47518378367`：状态 pending；Jobs API 返回空数组，Artifacts=0。不能判 PASS，也没有可用失败步骤。
 - Local Maven/JUnit/PostgreSQL：NOT_RUN。
 - PR #1396 仍 OPEN / Draft / 未合并。下一步先等待/恢复 exact-head CI 的 job materialization，拿到真正编译与 PostgreSQL 结果后再处理新失败。
+
+
+## Backend TEST_EXECUTION 配套链路扩展与 V277 修复 — 2026-12-05 20:05 +0800
+
+### 本轮代码推进
+
+继续扩展 Backend Draft PR #1396：https://github.com/jake1012wj/onevue-webflux/pull/1396
+
+当前 HEAD：`77f2238a6e8daed911066dbfd1126c83d543a190`（仍 OPEN / Draft / 未合并）。
+
+在原 Grant HMAC 冻结仓库身份基础上，PR 当前已覆盖：
+- Backend -> Runner 请求签名协议 v2，外层 envelope 与嵌套 Grant binding 都携带四字段；
+- ResultVerifier 严格协议 v3，精确字段集、ExpectedBinding、VerifiedResult 均核对仓库身份；
+- Dispatch 从已持久化且 digest 校验的 Grant 派生 verifier binding；
+- TEST_EXECUTION evidence 写入四字段，并通过 V277 为历史记录保留 NULL/未证明状态；
+- ACCEPTANCE_ANALYSIS 重新验签持久化 report，并把身份元组写入不可变 ReceiptPayload；
+- signer/request/verifier/dispatch/PostgreSQL evidence/receipt 测试 fixture 已同步调整。
+
+### 本轮发现并修复的 SQL 问题
+
+静态回读 V277 时发现初版 migration 的 SHA-256 正则缺少结尾锚点/引号，且 SQL CHECK 的三值逻辑可能让部分 NULL 元组通过。已修复：
+- SHA-256 格式为严格 `^[a-f0-9]{64}$`；
+- 明确要求非空 identity version、locator、digest、targetRef；
+- 仅允许四字段全部 NULL（历史行）或全部满足约束（新证据）；
+- targetRef 要求 refs/heads 前缀、拒绝空白、连续点/斜杠、路径 dot segment、@{ 和尾部斜杠/点。
+
+修复已提交在 PR #1396 最新 HEAD。仍需 PostgreSQL 实际执行验证，静态审阅不能替代 migration integration test。
+
+### 验收状态
+
+- 最新 HEAD Run #8551 / ID `47518428099`：PENDING；Jobs API 当前返回空列表，Artifacts=0；没有可确认的步骤执行结果。
+- 本地 Maven/JUnit/PostgreSQL：NOT_RUN。
+- PR #1396 OPEN / Draft / mergeable=true / merged=false。
+- PR #1393/#1394/#1395 已由 GitHub 显示 merged=true；其中 #1393 曾出现 AI domain boundary guard 基线漂移失败（global system AI migrations 174 -> 177），该失败在合并后仍需单独审计/修复，不能把 merge 状态等同于验收 PASS。
+- Ops PR #107 仍需与 Backend v2/v3 完成跨仓库联验；Run #1219 的 FAILURE 与无日志/无产物问题仍未得到可诊断证据。
+- TEST_EXECUTION 保持 disabled；PR #1396 不应单独部署，直到 Ops 对端、PostgreSQL、Maven/JUnit 和跨仓库协议验收通过。
+
+### 下一步
+
+1. 追踪 Run #8551 从 pending 进入可见 jobs/steps/logs 的结果；若持续无 jobs，记录 runner/Actions 服务端诊断缺口。
+2. 对 V277 做真实 PostgreSQL migration + 正负约束测试，特别是 partial-null、空 targetRef、dot segment、错误 SHA digest。
+3. 补齐 Ops #107 与 Backend #1396 的 exact-head 交叉验收，并在必要时协调成同一发布批次。
+4. 并行推进 AI Studio / AI Dev 页面功能与 acceptance，不因 Runner 协议 CI 阻塞无关模块。
