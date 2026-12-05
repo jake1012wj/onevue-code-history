@@ -412,3 +412,30 @@ AI Studio 媒体生成与 AI Dev Worker Apply 仍是独立工作线；静态实�
 - Admin Typecheck/build 仍 FAILURE，两个自托管认证 E2E 仍 SKIPPED；Ops JSON Schema、Python compile、Python unit、Bash regression 四项仍 FAILURE。
 - 这进一步说明失败发生在可见步骤执行之前或 runner/job 初始化阶段；当前没有日志足以确定具体基础设施原因，不能归因于 PR 功能代码，也不能当作通过。下一步需要恢复可运行 runner / 诊断日志，之后再重跑。
 - Backend PR #1381 exact-head Run #8478 仍 PENDING，Jobs API 当前为空。
+
+
+## V260/V270 迁移版本冲突与 V274 增量升级修复（2026-12-05 16:45 +0800）
+
+### 本轮关键发现
+
+- 主线并非停留在 V269：已存在 V260 Worker dispatch permission、V270 ComfyUI runtime versioning、V271 provider runtime pin、V272 local environment scan permissions，以及 V273 Apply Intent/Outbox 初始迁移。
+- 因此此前 PR #1381 使用 V260、随后调整为 V270 均与主线迁移版本冲突；且 V273 已经创建 Apply Intent/Outbox 表。仅改文件名不足以修复，重新创建表也会导致重复对象失败。
+- 已将 PR #1381 迁移改为 V274 V274__ai_dev_worker_promotion_apply_intent_stage_receipt_digest.sql，以 V273 已有表结构为基础做增量升级，不再创建 Apply Intent / Outbox 表。
+- V274 当前只做：Stage intent 增加 verified receipt digest；替换 Stage intent update guard，使 Candidate tuple 与 Digest 只能在可信 STAGED 转换时一起写入；扩展 V273 Apply Intent state CHECK 以允许 RETRY；增加 Git object format / conflict evidence CHECK；使用 CREATE OR REPLACE FUNCTION 更新已有 Apply Intent insert/update trigger 函数，insert guard 会把 Stage intent 持久化 digest 与 Apply Intent digest 精确比较。
+- 迁移测试同步改为验证 V274 增量升级、禁止重复 CREATE TABLE、核对 promotion/stage/parent 精确绑定及 digest 比较。
+- 源码静态核对：V274 不再 CREATE TABLE Apply Intent/Outbox；三处函数定义各一份；测试资源路径为 V274。尚未运行 PostgreSQL/Flyway，尚未证明 unnamed state CHECK 约束名、历史数据约束可验证性和 trigger replacement 在真实数据库中无误。
+
+### 当前验收
+
+- PR #1381 最新 HEAD：da23b820f49e7e020e4b9640ab72d6bf7c42c194，Draft/open。
+- Exact-head Run #8484 / ID 47497068986：PENDING，Jobs API 空。不要把早期 HEAD 的 Run 作为最新验收。
+- Admin Run #2712 attempt 3：Typecheck/build FAILURE，两个认证 E2E SKIPPED；步骤数 0、runner_id 0、无 runner 名称、Artifacts 0。
+- Ops Run #1211 attempt 3：四个 Job FAILURE；步骤数 0、runner_id 0、无 runner 名称、Artifacts 0。
+- Admin/Ops CI 的具体失败根因仍未知；失败在可见步骤之前，不能据此判断 PR 代码失败，也不能算通过。
+
+### 下一步阻断
+
+1. 对照 V273 的真实约束名确认 V274 DROP CONSTRAINT；在 PostgreSQL 上验证 CHECK 增补是否受历史行影响。
+2. Flyway 从 V269 -> V273 -> V274 全链路迁移验证，验证重复升级、事务回滚和约束拒绝。
+3. 运行 Stage Dispatcher / reconciliation 单测，验证 Receipt Digest 字段绑定和 Candidate tuple 原子持久化。
+4. 在上述验收通过前，继续保持 PR #1381 Draft，不扩展 Apply dispatch/transport/verifier/APPLIED。
