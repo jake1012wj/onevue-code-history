@@ -490,3 +490,21 @@ Backend Issue #1193 已添加复核评论（ID `7417591730`）。这只是源码
 - AI Studio PR #1351 Run `47453866789`：PostgreSQL integration Job `145462255506` 正在执行，Flyway empty/upgrade、Ollama model lifecycle、Auth/MFA、租户隔离、PostgreSQL routing、Redis session/limiter 已成功；当前执行到 AI Studio workflow persistence IT。Unit tests Job `145462255891` 与 Alert adapter security smoke Job `145462255896` 仍 QUEUED。
 - PR #1351 的 worker 单测尚未执行；PostgreSQL Job 即使最终成功也不能替代 Worker JUnit。继续等待 Unit Job 实际开始并检查 compile/test 结果。
 - AI Dev PR #1352 暂无 workflow run；不得提前判断架构守卫通过。PR #1350 原 Run 的架构守卫失败根因已确认，JUnit 仍 NOT_RUN。
+
+
+## 2026-12-05 10:20 +0800：AI Studio / AI Dev 回归测试矩阵扩展
+
+### AI Studio PR #1351
+- Hybrid readback 测试进一步扩展：成功回读、同一 execution/node/content 重试稳定文件名（同一测试重复执行两次并核对 upload/view 次数）、回读摘要不匹配、空回读、超时、超过 20 MiB、PooledDataBuffer 释放。
+- 修正成功测试的 Provider API verify，明确匹配 `uploadInputImage(..., overwrite=true)`，并验证 `view(filename, "", "input")` 被调用；回读失败场景验证 WorkflowCompiler 无交互，避免把 `resolveInputAssets` 测试误写成对 `submitPrompt` 的直接验证。
+- 最新 PR HEAD `656fa9fce70b95201a0b529b9e83857d7936c8a5`，PR 仍 Draft。Run `47454529066`（#8341）正在排队，运行提交 SHA `a9d869f8f6e591b83a08d291fc929b2e1add2d61`，早于最新 HEAD；此前多次 push 导致旧 Run 被并发策略取消。最新 HEAD exact check 仍需确认，Maven/JUnit 不可提前标 PASS。
+- 上述新增测试源代码尚未在 exact latest HEAD 上运行；真实 ComfyUI upload/readback/prompt/I2I/Inpaint 持久化仍 NOT_RUN。
+
+### AI Dev PR #1352
+- Provider fallback 条件测试从临时测试配置改为直接加载生产 `LegacyProviderFallbackConfiguration`，覆盖未配置、仅配置 datasource、仅配置 Flyway、两套连接完整时禁用，以及任一必填凭据为空时回退；同时验证 `ProviderConfigurationManagement` 与 `ProviderRuntimeLookup` 两个 Port 均只有一个 Bean。
+- 最新 PR HEAD `e7ab55e6d52d4ff80e074ab8282ecb85da918d44`，Run `47454333943`（#8335）处于 pending；之前 `47454317915` 因后续 push 被取消。架构守卫、Spring Bean、Maven/JUnit 仍待 CI。
+- PR #1350 的 DispatchServiceTest 仍 NOT_RUN；只有在 #1352 的架构边界修复通过后，才恢复 #1350 的 Maven/JUnit 精确验收。TEST_EXECUTION 生产门禁继续关闭。
+
+### 本轮执行约束
+- 因同一分支连续提交触发 CI concurrency cancellation，本轮停止继续向这两个分支追加小提交，先等待最新稳定 HEAD 的验收结果，避免继续制造被取消的重复 Run。
+- 所有 PR 仍 Draft，未合并；AI Studio 与 AI Dev 仍并行推进，真实 provider 与 Runner 环境缺失的验收继续标 NOT_RUN。
