@@ -150,3 +150,10 @@ This is groundwork only: it is not connected to protocol v2 dispatch and does no
 Ops PR #104 follow-up: latest head is `aa988ab6ea4632e271b66f1438856ea49dda79e0`. Added explicit UNKNOWN reconciliation semantics: UNKNOWN may later transition to independently verified APPLIED or CONFLICT; verified APPLIED/CONFLICT outcomes remain immutable. Added a regression test for UNKNOWN → APPLIED. The latest exact head had no workflow run visible at update time; local Python compile/unit/temp-Git acceptance remains NOT_RUN. Earlier head run `47488672608` failed all four base CI jobs and job logs were unavailable (BlobNotFound).
 
 Latest Ops PR #104 head `aa988ab6ea4632e271b66f1438856ea49dda79e0` run `47488776875` also completed FAILURE across JSON Schema, Python unit tests, Python compilation and Bash deployment regression. This repeats the base CI failure pattern; logs are unavailable and the new tests are not considered passed. Local Python acceptance remains NOT_RUN.
+
+
+## Promotion-apply receipt signing boundary — 2026-12-05
+
+Ops PR #104 latest head `0576b828203f254309145063c3ac1b8bd2d9b2f9` adds a separate domain-separated HMAC signer for v2 promotion-apply receipts (`ONEVUE_AI_DEV_WORKER_PROMOTION_APPLY_RESPONSE_V2`), distinct from STAGED receipts. The journal now binds receipt `promotionId`, `attemptId`, and `outcome` to the durable reservation before persisting the signed receipt. APPLIED receipt signing requires full expected/candidate/target Git object IDs, a fully qualified target ref, and `readbackVerified=true`. Added regression coverage for missing readback, signature-domain separation, identity mismatch, durable replay and UNKNOWN reconciliation.
+
+Scope remains intentionally bounded: no apply protocol handler dispatches this receipt yet; `readbackVerified` is a receipt contract assertion, not independently verified by this helper. No claim of Git CAS execution or Backend APPLIED transition. Exact-head CI for this latest commit has not appeared at the time of update. Local Python compilation/unit/temp-Git acceptance remains NOT_RUN. Earlier exact-head CI run `47488776875` failed all four jobs and logs were unavailable.
