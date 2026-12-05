@@ -277,3 +277,10 @@ AI 配置页需要新增“本地环境地址”管理：用户先配置地址�
 - 新增 origin 和 IP policy 单测，覆盖 IPv4/IPv6、混合 DNS、公网、link-local、CGNAT、multicast、userinfo/path/query/fragment 等边界。
 - 更新后的 exact HEAD：`62eff2e52a91491fc8fb05c06d07fc4f3f686d8b`；Run #8404（ID `47470735032`）当前 PENDING，非 PASS。
 - 注意：当前只实现纯解析与地址判定策略；DNS A/AAAA 实际解析、将解析结果 pin 到实际 HTTP socket、DNS rebinding 防护、固定健康端点、禁重定向和底层强制超时/响应体限制仍未实现。不可把 IP policy 单测描述为完整 SSRF 防护。
+
+
+### 状态纠正：PR #1363 已关闭但未合并（最新刷新）
+- 最新 GitHub PR 元数据：#1363 state=CLOSED、merged=false、head `43019d4171f039a04e882307318fe59ae9563f90`。此前记录的 OPEN/Draft 状态已过期，按本次刷新更正。
+- exact-head Run #8396（ID `47470083436`）仍 QUEUED，三个 Job（Unit tests、PostgreSQL integration tests、Alert adapter security smoke）均 QUEUED；没有验收通过证据。
+- 因 PR #1363 未合并，`onevue-ai-dev` 对 `onevue-ai-config` 的 Maven 依赖和 `AiDevApplication` 显式 Import 尚未进入 main。PR #1364 当前仅在 AI Config 模块内增加仓储/解析策略，不能宣称 AI Dev API 已可运行。
+- PR #1364 exact-head Run #8404（ID `47470735032`）状态 PENDING，Jobs API 当前返回空数组；本地 Maven/JUnit、PostgreSQL/Flyway 仍 NOT_RUN。
