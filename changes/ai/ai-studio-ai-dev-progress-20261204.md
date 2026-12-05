@@ -1044,3 +1044,25 @@ Backend Issue #1193 已添加复核评论（ID `7417591730`）。这只是源码
 - 仅修改 `PostgresIntegrationTestEnvironmentTest.java` 一个文件；删除重复 `assertThatCode` 静态导入，增加编码 password 参数名 `%70assword`、无等号 `?user` 和非法百分号编码 `%ZZ` 三项拒绝测试。
 - exact-HEAD Run #8388（ID `47463909469`）QUEUED，三个 Job 均 QUEUED：Unit tests `145495838952`、Alert adapter security smoke `145495839172`、PostgreSQL integration tests `145495839205`。
 - 本地 Maven/JUnit 与真实 PostgreSQL IT NOT_RUN；保持 Draft，不合并。
+
+
+## 2026-12-05：PostgreSQL URL 边界测试最新验收状态复核
+
+### Backend PR #1359
+- PR： https://github.com/jake1012wj/onevue-webflux/pull/1359
+- 当前 HEAD：`7577ca2ced30484d1e463be02b8359b2c2c774c2`；仅修改 `PostgresIntegrationTestEnvironmentTest.java`，新增编码 password 参数名 `%70assword`、无等号 `?user`、非法百分号编码 `%ZZ` 的拒绝测试，并清理重复静态导入。
+- exact-HEAD Run #8388（ID `47463909469`）状态 QUEUED；Job 级复核确认三个 Job 均 QUEUED、尚未分配执行结果：Unit tests（`145495838952`）、Alert adapter security smoke（`145495839172`）、PostgreSQL integration tests（`145495839205`）。
+- 目前没有 PASS/FAIL 结论；PR 继续 Draft，不合并。此前 #1358 已关闭且未合并，旧 SHA 的 Run #8386 不适用于 #1359。
+- 本地 Maven/JUnit NOT_RUN；真实 PostgreSQL integration NOT_RUN。后续必须以 exact HEAD 的 Unit 与 PostgreSQL integration 实际完成结果为准。
+
+### 并行产品线边界
+- 当前 onevue-admin 没有检索到 OPEN PR；AI Dev 表格分页/滚动 PR #372 已合并，但合并后 Typecheck/build CI 失败且缺少 Job steps，两个认证 E2E 被跳过，本地 TypeScript/ESLint/Build/Playwright 仍 NOT_RUN。
+- AI Studio 的 ComfyUI 真实上传回读、I2I/Inpaint 生成及资产持久化 E2E 仍 NOT_RUN；不能因后端 PR #1351 已合并而标记端到端完成。
+- AI Dev 的可信 Runner、Worker v2 claim/lease/retry 与可信验收证据闭环仍未完成；数据库测试共享化继续作为基础设施工作，不应阻塞 AI Studio 独立推进。
+
+### 本轮操作与结论
+1. 刷新 Backend #1359 PR 元数据、exact-HEAD workflow run 和 Job 列表。
+2. 确认 Run #8388 三个 Job 仍 QUEUED，无可用测试执行日志或结论。
+3. 检索 onevue-admin 与 code-history 当前开放 PR；onevue-admin 未返回 OPEN PR，code-history #8 仍 OPEN / Draft。
+4. 将本次 exact-SHA、Job ID、NOT_RUN 与产品线边界追加到本中文进度文档。
+5. 未执行本地 Maven/JUnit、真实 PostgreSQL IT、前端构建/Playwright 或 ComfyUI E2E；以上均明确保持 NOT_RUN。
