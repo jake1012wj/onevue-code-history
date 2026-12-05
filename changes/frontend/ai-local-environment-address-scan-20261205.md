@@ -300,3 +300,10 @@ AI 配置页需要新增“本地环境地址”管理：用户先配置地址�
 - exact-head backend-ci Run #8405（ID `47471333954`）状态 QUEUED；三个 Job（Unit tests、PostgreSQL integration tests、Alert adapter security smoke）均 QUEUED，不是 PASS。
 - 本地 Maven/JUnit、真实 PostgreSQL/Flyway、真实 Ollama/ComfyUI：NOT_RUN。
 - 仍待实现：Controller/Service/API 权限入口、仓储与扫描结果写入的事务/版本闭环、AI Dev 运行时接入（PR #1363 CLOSED/merged=false）。因此不能声称用户页面扫描功能已端到端可用。
+
+
+### PR #1365 增量修正：错误状态响应体也受大小限制
+- 在 HTTP 非 2xx 分支，将原先 drain-only 的 `releaseBody()` 改为 `bodyToMono(byte[].class)`，确保错误响应体同样经过 WebClient 256 KiB codec 限制；超限只返回 `RESPONSE_INVALID`，不保留内容。
+- 新增 503 + 300 KiB 错误响应测试，验证错误响应也不能绕过响应体上限。
+- PR #1365 最新 exact HEAD：`ccba505cde6a1bd88b2d1d3d05aa7802718137a4`；Run #8407（ID `47471527257`）PENDING，Jobs API 当前无 Job 明细，非 PASS。
+- 本地 Maven/JUnit、PostgreSQL/Flyway、真实 Ollama/ComfyUI 仍 NOT_RUN。
