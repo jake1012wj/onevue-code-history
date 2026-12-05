@@ -56,3 +56,48 @@ PR #1382 当前仍 OPEN / Draft；Run #8491 仍 PENDING、Jobs=0、Artifacts=0�
 3. Backend migration CI 仍无 Job，数据库验收 NOT_RUN。
 4. 三个产品 PR 均保持 OPEN / Draft，均未合并。
 5. 后续优先恢复可诊断的 CI runner/job 执行环境；Ops 继续补 Backend verifier 对应测试并执行本地 compile/unit/schema/temp-Git 验收；Backend 完成 PostgreSQL/Flyway 迁移链验收；Admin 恢复 build 后再跑认证 E2E。
+
+
+---
+
+# OneVue AI Studio / AI Dev 并行推进补充（2026-12-05 19:10 +0800）
+
+## Backend verifier 语义拒绝路径补测（独立于 V274）
+
+静态检查 Backend main 中的 `AiDevWorkerPromotionApplyResponseVerifier.verifyStrict()` 已经强制：
+- 回执 candidateCommit/candidateTree 与服务端 ExpectedBinding 一致；
+- targetCommit == candidateCommit；
+- targetTree == candidateTree；
+- targetRef、expectedHead 与授权绑定一致。
+
+因此没有重复修改生产 verifier。现有测试主要覆盖签名篡改、候选绑定错误和 targetTree 未重新签名篡改，缺少“签名本身有效但 readback commit/tree 语义矛盾”的直接用例。
+
+为避免把 verifier 测试混进 V274 数据库迁移 PR，已从 Backend main `0ec3960de88df2740b2eca05925169b7afc6cccd` 创建独立分支：
+`test/ai-dev-worker-apply-readback-equality-20261205`
+
+- Commit：`52985775b2cbde7ded21770652951bd260eee5b7`
+- 文件：`AiDevWorkerPromotionApplyResponseVerifierTest.java`
+- 新增两项测试数据：先修改 targetCommit 或 targetTree，再用正确测试密钥重新签名，最后断言 verifier 拒绝。
+- PR [#1383](https://github.com/jake1012wj/onevue-webflux/pull/1383) OPEN / Draft，单文件、测试专用；不与 PR #1382 的 V274 migration 混合。
+
+精确 HEAD CI Run #8493（ID `47501586435`）目前 QUEUED：
+- Unit tests：QUEUED
+- PostgreSQL integration tests：QUEUED
+- Alert adapter security smoke：QUEUED
+- Artifacts：0（运行尚未完成）
+- Maven/JUnit 本地验收：NOT_RUN
+
+## 本轮重新核对的精确 HEAD / Actions
+
+- Ops #104：HEAD `eb0a18ff83ec1ce14a14fea3e4ca119e5d832661`，Run #1216 仍 COMPLETED / FAILURE；四个 Job 均 FAILURE，steps/logs 不可用，Artifacts=0。
+- Backend #1383：HEAD `52985775b2cbde7ded21770652951bd260eee5b7`，Run #8493 QUEUED；三个 jobs 已创建但尚未执行完成。
+- Backend #1382：HEAD `c9d2c766fc9a1731415261af54cf76be2c6ca5d2`，Run #8491 仍 PENDING，Jobs=0。
+- Admin #377：HEAD `256965b54e3b8e8bd475b56031c4f64a08fc5c0b`，Run #2718 FAILURE，E2E SKIPPED。
+
+## 状态与边界
+
+- Ops signer equality：代码和两项负向测试已提交；执行验收未通过/不可诊断，本地仍 NOT_RUN。
+- Backend verifier equality：生产逻辑已有约束；新增两项有效 HMAC 语义不一致测试，CI 尚在排队，本地 NOT_RUN。
+- Backend V274：数据库迁移验收仍 NOT_RUN。
+- AI Studio/Admin：前端构建及 E2E 仍 NOT_RUN。
+- PR #104、#1382、#1383、#377 均 OPEN / Draft，均未合并。
