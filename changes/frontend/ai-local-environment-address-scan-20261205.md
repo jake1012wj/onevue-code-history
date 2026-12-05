@@ -145,3 +145,28 @@ AI 配置页需要新增“本地环境地址”管理：用户先配置地址�
 - Admin #374 HEAD 仍为 `c4c7200794e24e5b83ac6bfab5f0b0799997727c`，exact-HEAD Run #2705 FAILURE；认证 AI Dev / AI Studio E2E SKIPPED；本地 TypeScript / ESLint / Vite / Playwright NOT_RUN。
 - Backend #1360 仍 CLOSED / unmerged；exact-HEAD Run #8392 PENDING，未发现新验收结果；不擅自重开。
 - 后端 #1361 的实体、Repository、Service、Controller、权限迁移和安全测试仍 NOT_RUN；真实 PostgreSQL、DNS rebinding / SSRF 集成测试仍 NOT_RUN。
+
+
+## 后端持久化第一阶段实现（2026-12-05）
+### PR #1362（Draft）
+- PR：https://github.com/jake1012wj/onevue-webflux/pull/1362
+- 分支：`feat/ai-local-environment-scan-persistence`
+- 最新 HEAD：`8d0916ee2490bf6291fe50fd1db28f06021a58ee`
+- 已新增 AI Config 独立迁移 V7：`ai_config.ai_local_environment_target` 保存 tenant/serviceKey/targetOrigin/version/审计操作者与时间；`ai_config.ai_local_environment_scan` 保存 targetVersion、状态、白名单错误码、耗时与操作者。
+- 扫描记录使用 `(tenant_id, target_id)` 复合外键，数据库层拒绝跨租户目标引用；扫描结果绑定目标版本，地址变更后旧结果不应被当作当前状态。
+- 结果表不保存响应体、请求头、Secret 或异常原文；serviceKey 限定 ollama/comfyui；状态与安全错误码由 CHECK 白名单约束。
+- 新增 AI Config 模块 schema 契约测试。
+- 新增平台迁移 V272：注册 `ai:config:local-environment:read/write`，只向有效全局内置管理员默认授权，并清理其他角色对这两个平台权限的残留授权。
+- 平台权限迁移测试已放在 `onevue-system` 测试模块，避免错误地从 `onevue-ai-config` 模块读取平台资源。
+- PR 明确保持 Draft：Repository/Service/Controller、GET/PUT/POST、DNS/IP pinning SSRF 探测器、API 租户/权限测试和真实 PostgreSQL 验收尚未实现。
+
+### PR #1362 当前验收
+- exact-HEAD Run #8395（ID `47468781450`）状态 QUEUED；Jobs API 当前为空。不能作为通过证据。
+- 本地 Maven/JUnit、Flyway migration、真实 PostgreSQL IT 均 NOT_RUN。
+- PR 当前 OPEN / Draft / mergeable=true / merged=false；未合并。
+- Issue #1361 已追加 PR 进展与未完成范围说明：https://github.com/jake1012wj/onevue-webflux/issues/1361#issuecomment-7430436090
+
+### 本轮实现边界
+- 复核 `TenantContext.requireTenantId()` 与现有 `DatabaseProviderConfigurationManagement`：后续 Repository 必须从 Reactor Context 获取 tenantId，禁止从请求参数或任意 Header 自行决定租户。
+- 两套迁移保持隔离：AI Config V7 仅在独立 `ai_config` schema；平台权限 V272 仅在 `onevue-system` Flyway。
+- 扫描目标仍不是 Provider/ComfyUI Runtime 生效地址；服务端 localhost 不等同于浏览器桌面 localhost。
