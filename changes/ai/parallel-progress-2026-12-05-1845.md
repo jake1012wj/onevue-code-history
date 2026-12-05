@@ -701,3 +701,17 @@ Findings:
 - PR #1395 HEAD d412c140058d89c2f5f4f93d57b31cb4cc108936, Run #8529 / 47511853992: 3 jobs QUEUED, no steps/logs, artifacts=0.
 - Local Maven/JUnit/PostgreSQL and Ops Python/schema/Bash acceptance remain NOT_RUN.
 - No merge, deployment, or TEST_EXECUTION gate enablement.
+
+## Ops TEST_EXECUTION frozen-provenance protocol slice — 2026-12-05 19:08 +0800
+
+- Created Ops PR #107: https://github.com/jake1012wj/onevue-ops/pull/107
+- Branch: feat/ai-dev-test-execution-provenance-v2-20261205
+- Exact HEAD: c42a51f4af371dbc0ac432876f1994200e067d3e; PR remains OPEN / Draft.
+- Runner request envelope now requires protocolVersion=2 and the complete frozen tuple: repositoryIdentityVersion, canonicalRepositoryLocator, repositoryIdentitySha256, targetRef.
+- Runner validates identity version 1, bounded HTTPS/SSH locator syntax, lowercase 64-hex digest and safe fully-qualified refs/heads target; it compares all four signed Grant fields with the authenticated request before workspace resolution, replay consumption or sandbox execution.
+- Runner emits result protocolVersion=3 and echoes the same tuple into the result HMAC payload.
+- Added negative unit cases for absent targetRef, uppercase digest, bare refs/heads/, and a correctly signed Grant with a mismatched canonical locator.
+- Exact-head Run #1219 / 47512685807 COMPLETED FAILURE: all four jobs failed (Bash deployment regression, JSON schema validation, Python compile, Python unit tests). Jobs API returned steps=null and logs_url=null for all jobs; Artifacts=0. Root cause is not diagnosable from current CI evidence.
+- Local Python compile/unittest/schema acceptance NOT_RUN. No claim of passing tests.
+- This is intentionally only the Ops protocol half. Current Backend main still emits legacy Grant fields and ResultVerifier still accepts the legacy exact result field set; Backend signer/request builder/result verifier/evidence/acceptance receipt must be upgraded as a paired change before deployment. Do not merge this PR alone; execution gate remains disabled.
+- Ops PR #107 and Issue #106 comments record the exact head and failed/underdetermined acceptance status.
