@@ -224,3 +224,36 @@ Acceptance detail for Ops exact HEAD `12be133641f87cde7aabee7daa5f1bb973760584`:
 - Admin #374 合并、Ops #104 Handler 源码存在、Backend #1378 修改提交，均不代表相关构建/测试通过。
 - Frontend TypeScript/ESLint/Vite/Playwright、Backend Maven/JUnit/PostgreSQL、Ops Python/schema/Bash/temporary-Git 仍需获取可审计运行证据。
 - AI Studio 媒体工作流与 AI Dev Worker/开发工作台保持独立推进，不互相作为完成条件。
+
+
+## 后续验收与 Worker Apply 边界纠正（2026-12-05 15:20 +0800）
+
+### 最新验收刷新
+
+- Admin main 合并提交 `7e62cf5993e0361e3d7430a08d7b5ba69b454349` 对应 push Run #2712 / `47492211948`：Typecheck and build FAILURE；Authenticated AI Studio/video E2E 与 AI Dev isolation E2E 均 SKIPPED；Artifacts 为空，Jobs API 没有 steps/log URL。失败根因仍不可见。不能将其归因于本地环境配置面板，也不能认定通过。
+- Backend PR #1378 exact-head Run #8457 / `47491696551` 仍 PENDING，Jobs API 返回空；没有架构守卫、Maven 或 PostgreSQL PASS 证据。
+- Ops PR #104 exact-head Run #1211 / `47490445526` 四个 Job（JSON Schema、Python compile、Python unit、Bash deployment regression）全部 FAILURE，Artifacts 为空、logs/steps 不可用。Ops base main 的 Run #1185 同样四个 Job 全部 FAILURE，说明 base 也红，但不能证明 PR 分支正确。
+
+### Ops PR 收敛
+
+- Ops #104 标题已改为 `feat(ai-dev): dispatch signed Worker v2 promotion apply with durable outcomes`，当前仍 Draft/open，HEAD `12be133641f87cde7aabee7daa5f1bb973760584`。
+- Ops #103 原本断言 Apply operation 必须未分发；该断言与 #104 已实现的 handler 矛盾，已关闭未合并。
+- Ops #102 是定义协议的旧文档 PR，内容已被 #104 实现和 Backend #1377 剩余工作覆盖，已关闭未合并。
+- #104 当前 branch 的 Ops CI workflow 已增加两个新 Apply JSON Schema 的 JSON 语法校验步骤；仍需解决 base CI 红灯并取得 exact-head 运行证据。
+
+### Backend #1377 当前准确缺口
+
+重新读取 Backend main 的 `AiDevWorkerProcessTransport`、`AiDevWorkerStdioFrameCodec`、`AiDevWorkerStageExecutionCoordinator`、`AiDevWorkerPromotionReceiptAcceptanceService` 后确认：
+- 目前进程传输公开的 exchange 路径是 snapshot 与 promotion-stage；没有 promotion-apply exchange。
+- Codec 只解码 STAGED receipt，没有 Apply receipt 的 framing/schema decode。
+- Stage coordinator 只执行 Stage Outbox，并验证 STAGED receipt。
+- Receipt acceptance service 仍只创建 AUTHORIZED promotion sub-ledger，不触发 Apply，也不改变 parent apply attempt 的 APPLIED 状态。
+- 因此 Ops Apply Handler 已存在，但 Backend 尚不能安全调用它；Issue #1377 已新增精确的代码缺口和顺序：durable authorized Apply Intent/Outbox → 基于 intent 构造专用 Apply request → dedicated transport/codec → 独立 HMAC receipt verifier → independent target HEAD/tree readback/reconciliation → narrow trusted APPLIED persistence。
+
+### AI Studio / Admin
+
+- Admin 本地环境地址面板已在 main；前端 push Run #2712 仍 Typecheck/build FAILURE，认证 E2E 跳过。当前不创建重复 PR；优先从 runner 诊断恢复构建。
+- 前端面板继续明确“服务端扫描”语义；localhost/127.0.0.1 指向服务端主机，桌面浏览器本机扫描需要独立受控 Local Agent。
+- AI Studio 媒体生成链路与 AI Dev Apply 继续分离；本轮未将任何 AI Studio 运行时验收标记为通过。
+
+所有上述 CI 均不能替代本地验收。Frontend TS/ESLint/Vite/Playwright、Backend Maven/JUnit/PostgreSQL、Ops Python/schema/Bash/temporary-Git 当前仍无本地 PASS 证据。
