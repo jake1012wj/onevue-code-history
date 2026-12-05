@@ -186,3 +186,11 @@
 - Reworked validation to inspect raw path segments before persistence, reject ambiguous authority/path forms, reject malformed UTF-8 replacement and control characters, and retain valid safe encoded spaces and supplementary Unicode. Added regression tests.
 - Backend PR #1403 HEAD `14c7b32d74107f9809159caad593afe12c082966`, 4 commits ahead / 0 behind, OPEN/Draft. Exact-head backend-ci Run #8568 (`47525334547`) is QUEUED with PostgreSQL integration, security smoke and unit-test jobs; all jobs currently queued with `steps=null`, so no test execution result yet. Local Maven/JUnit and PostgreSQL/Flyway acceptance NOT_RUN.
 - Keep Draft; no merge until local acceptance is performed and passes. TEST_EXECUTION remains disabled.
+## Cross-language repository locator parity — encoded DEL and explicit port zero (2026-12-05)
+
+- Continued comparing Backend Java `ProjectRepositoryUrl` and Ops Python `validate_repository_provenance` after strict UTF-8 behavior was synchronized.
+- Found a concrete remaining mismatch: Java rejects decoded DEL (`0x7F`) in path segments, while Ops previously rejected only C0 controls (`< 0x20`). Updated Ops validation to reject DEL as well.
+- Added Ops negative fixtures for `%7F` and explicit port `0`; retained malformed UTF-8 `%C3%28` rejection and valid encoded U+FFFD `%EF%BF%BD` acceptance. Added Java `%7F` regression fixture; Java already rejects explicit port `0`.
+- Ops PR #107 exact HEAD `549089ea22dd04774a8f148118d2b8c0b695b0b9`, 25 commits ahead / 0 behind, OPEN/Draft. Exact-head Run #1237 failed before steps; all four jobs have `steps=null` and no logs. Python compile/unit, schema and Bash local acceptance NOT_RUN.
+- Backend PR #1405 was closed without merge. The Java regression update was retained on its branch at `0bfaa14a10982d51034da84451a3765332d3b158`; opened replacement Draft PR #1406 from that branch. PR #1406 is 5 commits ahead / 0 behind, 2 files changed, mergeable. No workflow run yet at the time of recording. Maven/JUnit and PostgreSQL/Flyway local acceptance NOT_RUN.
+- AI Dev TEST_EXECUTION remains disabled. Neither PR is merged; no acceptance pass is claimed.
