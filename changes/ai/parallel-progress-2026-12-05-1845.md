@@ -257,3 +257,58 @@ Commits:
 - Hosted exact-head run #1218: FAILURE with no steps/logs; effective execution result unavailable.
 - PR #104 remains OPEN / Draft, not merged.
 - Backend PR #1383 still requires actual Unit/PostgreSQL/security jobs.
+
+
+---
+
+# OneVue AI Dev / AI Studio 并行推进补充（2026-12-05 17:06 +0800）
+
+## Backend：V274 与 verifier 测试已进入 main，但验收仍未通过
+
+重新查询 GitHub PR 元数据，发现此前记录已过期：
+
+- Backend PR #1382 已 CLOSED / MERGED，merge commit：`0ec3960de88df2740b2eca05925169b7afc6cccd`。
+- Backend PR #1383 已 CLOSED / MERGED，merge commit：`e13ef6e1a96b6734bfb574ad7394312a1ab69c71`。
+- #1382 的变更是 V274 trigger-function-only migration；静态 patch 显示其仅替换三个既有 trigger function，并增加 V273/V274 migration source tests，未重复创建表/列/约束。
+- #1383 是 verifier test-only 变更，新增两个“有效 HMAC 但 targetCommit/targetTree 与 candidate 不一致”的拒绝测试。
+
+### 合并后验收证据
+
+- #1382 原 PR run #8491（ID `47500018828`）仍 QUEUED；三个 jobs 均 QUEUED、steps=null、无 artifacts。
+- #1383 原 PR run #8493（ID `47501586435`）仍 QUEUED；三个 jobs 均 QUEUED、steps=null、无 artifacts。
+- #1382 merge commit push run #8492（ID `47501550424`）已 CANCELLED。
+- #1383 merge commit push run #8494（ID `47502325307`）显示 PENDING，但 Jobs API 返回空数组、Artifacts=0，暂时没有可执行步骤证据。
+- Maven/JUnit、Flyway migration chain、PostgreSQL integration 仍未在本地执行（NOT_RUN）。
+
+因此：这两个 PR 已合并是事实；但 migration 与 verifier acceptance 不能标记 PASS。需要补跑有效的 main-commit CI 与本地 PostgreSQL/Flyway/Maven 验收。当前不得仅凭 merge 状态推进 Apply Dispatcher 或 APPLIED persistence。
+
+## Admin / AI Studio：合并后 Build 失败且无可诊断步骤
+
+- PR #377 仍为 MERGED，merge commit `d0e05fb6d0861d2199e4f38143ce57238eef49bd`。
+- merge commit push run #2719（ID `47501675965`）COMPLETED / FAILURE。
+- Typecheck and build job FAILURE，但 Steps API 返回空数组；无 artifacts。
+- Authenticated AI Studio/video E2E 与 AI Dev isolation E2E 均 SKIPPED。
+- Issue #378 继续 OPEN；TypeScript/ESLint/Vite build/Playwright 本地验收均 NOT_RUN。
+
+AI Dev Workbench 表格分页/滚动此前静态审计结果继续有效，但浏览器交互验收仍 NOT_RUN。AI Studio 与 AI Dev 功能边界保持独立。
+
+## Ops / Worker：PR #104 最新 HEAD 与 CI
+
+重新读取 PR 元数据，当前 PR #104 仍 OPEN / Draft，未合并；当前 HEAD 已更新为：
+`ef9aaedb62dae4c984bfff14c83e41d9333eb8ac`
+
+- 最新 Run #1218（ID `47502427968`）COMPLETED / FAILURE。
+- Compile Python、Bash regression、Python unit tests、JSON Schema 四 jobs 全部 FAILURE。
+- 所有 jobs 的 steps=null、logs_url=null；Artifacts=0。
+- Steps API 对至少一个 job 返回空数组；无法归因到代码或测试步骤。
+- Issue #106 OPEN，继续跟踪 runner/job 初始化故障。
+- PR #104 中已补充 signer 对 APPLIED/CONFLICT/UNKNOWN 的严格字段集合、OID/ref/reason/protocol version 校验及对应负向测试；CI 仍未提供实际执行证据。
+- 本地 Python compile/unittest/JSON Schema/Bash/temp-Git CAS acceptance 均 NOT_RUN。
+
+## 本轮状态纠正与执行门槛
+
+1. Backend #1382/#1383 已合并，不再记录为 OPEN；但两者的验收仍未通过或不可诊断。
+2. Admin #377 已合并；post-merge run #2719 FAILURE、Build steps 缺失、E2E SKIPPED。
+3. Ops #104 保持 OPEN / Draft；最新 HEAD 是 `ef9aaedb62dae4c984bfff14c83e41d9333eb8ac`，Run #1218 仍无 steps/logs/artifacts。
+4. 本轮没有执行本地 Maven、PostgreSQL、Python、JSON Schema、Bash、TypeScript、ESLint、Vite 或 Playwright；全部保持 NOT_RUN。
+5. 下一步优先取得 Backend merge-commit 有效 CI 执行证据，恢复 Admin build/E2E 与 Ops runner 执行；同时静态审查 V274 与当前 V273/Stage migration 的触发器及状态机一致性。禁止将合并、静态检查或无 steps 的 workflow failure 等同于验收通过。
