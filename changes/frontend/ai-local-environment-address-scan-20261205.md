@@ -190,3 +190,30 @@ AI 配置页需要新增“本地环境地址”管理：用户先配置地址�
 - 已在 PR #1362 留下增量审查评论：https://github.com/jake1012wj/onevue-webflux/pull/1362#issuecomment-7430483351
 - PR 保持 Draft；尚未将数据库迁移基础误报为完整 API/扫描功能。
 - Admin #374 exact-HEAD Run #2705 仍 FAILURE；本轮刷新确认仍是同一 Run，认证 E2E 未提供通过证据；本地前端构建/测试仍 NOT_RUN。
+
+
+## 2026-12-05 继续推进：AI Studio 主线合并复核、AI Dev 去重、AI Config 迁移序列
+### AI Studio #1351
+- PR #1351 已 CLOSED / MERGED，merge commit `1e258a9ab717a1d711f79e49d06a5bfdbc704fe0`；当前 main 的 `HybridComfyUiSubgraphWorker` 静态确认包含稳定 staging identity（tenant + execution + node + content digest）和 provider input readback。
+- readback 使用 `/view?type=input`、20 MiB 有界聚合、30 秒超时、长度/SHA-256 校验，并在失败时阻断 workflow compile/submit；PooledDataBuffer 释放有单测覆盖。
+- PR exact-head workflow run #8363（ID `47458730766`）结论 CANCELLED，Jobs API 空；因此 PR merge 不等于 Maven/JUnit 通过。
+- 真实 ComfyUI tenant-authenticated staging→readback→prompt→I2I/Inpaint output persistence 仍 NOT_RUN。已有 Ops provider smoke 的 LoadImage→SaveImage 结果不能替代该路径。
+- 已在 Backend Issue #982 留下状态更新：https://github.com/jake1012wj/onevue-webflux/issues/982#issuecomment-7430519045
+- ComfyUI input cleanup 继续保持未实现；未发现可验证的 provider 删除契约，不推测删除共享输入目录文件。
+
+### AI Dev Dispatch
+- 主线 `AiDevTestExecutionDispatchServiceTest` 已包含 tenant mismatch、persisted digest mismatch、payload binding mismatch、缺失 TenantContext、null grantId 和 request signing secret 解析失败的 fail-closed 测试。
+- 因这些测试已存在于 main，不重复恢复关闭的 PR #1360；下一步应在 exact-main SHA 执行 Maven/JUnit 并补充测试覆盖缺口，而非重复提交相同用例。
+- 以上为源码静态检查；本轮没有运行 Maven/JUnit。
+
+### AI Config #1362
+- 当前 main 平台迁移最高版本为 V271（AI Provider Runtime Pin Functions），所以 #1362 的平台权限 V272 顺延正确；AI Config 独立迁移仍从 V6 顺延 V7。
+- PR #1362 保持 OPEN / Draft；exact-head run #8395（ID `47468781450`）仍 PENDING，Jobs API 空。
+- #1362 仅包含 V7/V272 迁移及文本契约测试；Repository/Service/Controller、GET/PUT/POST、安全 DNS/IP pinning 探测器、API 租户/权限/并发测试尚未实现。
+- 已在 #1361 留下增量复核：https://github.com/jake1012wj/onevue-webflux/issues/1361#issuecomment-7430519471
+
+### 本轮验收汇总
+- AI Studio PR #1351：MERGED；exact-head CI CANCELLED；真实 ComfyUI workflow NOT_RUN。
+- AI Dev Dispatch：主线源码含安全测试；Maven/JUnit NOT_RUN。
+- AI Config PR #1362：OPEN / Draft；CI PENDING；Maven/JUnit、Flyway、PostgreSQL NOT_RUN。
+- Admin PR #374：exact-head Run #2705 FAILURE；本地前端 typecheck/build/Playwright NOT_RUN。
