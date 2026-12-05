@@ -398,3 +398,28 @@ Backend Issue #1193 已添加复核评论（ID `7417591730`）。这只是源码
 - TEST_EXECUTION dispatch/grants/trust 配置门禁保持关闭；不启用自动执行，不将模型文本当作测试结果，不开放 Worker 自动写工作区或自动晋升。
 - Backend Maven/JUnit/PostgreSQL、Ops Linux Runner、Backend↔Ops V2 双端签名联合验收均 NOT RUN；AI Studio ComfyUI authenticated staging → I2I/Inpaint live workflow 仍 NOT RUN，保持与 AI Dev 独立并行。
 - Code-history 只记录源码事实、测试缺口和精确 SHA；本 PR 继续 Draft，未合并。
+
+
+## 2026-12-05 08:15 +0800：Dispatch fail-closed 测试切片与 Studio staging 入口复核
+
+### AI Dev — 新增服务层安全边界测试 PR
+
+- Backend 最新 main 基线：`3a5bb2d94a795ee6113fe2460b3abf630f430535`（grant lifecycle ownership 文档提交）。
+- 新建 Draft PR #1350：`https://github.com/jake1012wj/onevue-webflux/pull/1350`，HEAD `4df9e02cad26a8d5a1792a664a84e8944d10e2a6`。
+- 新增 `AiDevTestExecutionDispatchServiceTest`，4 项测试覆盖：缺失租户上下文不得 claim；空 Grant ID 在 tenant context 前拒绝；Runner registry tenant 不匹配必须记录 OUTCOME_UNKNOWN 且不得 consume；持久化 Grant SHA-256 不匹配时不得解析任何 Secret 或消费结果。
+- 测试刻意在启动外部 Runner 前终止，覆盖 fail-closed 前置边界；不冒充成功执行、真实 Linux/bubblewrap、HMAC 完整响应或 PostgreSQL 持久化验收。
+- PR 创建后尚无 workflow run；Maven/JUnit exact-HEAD 为 NOT RUN，PR 保持 Draft。后续仍需扩展成功签名结果→consume/persist、Runner 非零退出/超时、无效 HMAC/关联 ID、consume/persist 失败及 UNKNOWN 审计失败。
+
+### AI Studio — ComfyUI staging 入口与回读契约复核
+
+- Backend main 的上传入口为 `POST /ai/v1/studio/providers/comfyui/input-images`，要求 multipart 字段 `file`、租户素材 `assetId`，认证用户上下文和 `ai:studio:workflow:write` 权限；单图上限 20 MiB，仅 PNG/JPEG/WebP。
+- 上传前从素材服务按 tenantId/userId/assetId 校验 staging 存在、size 和 SHA-256；重新计算上传 bytes 摘要，内容不匹配返回冲突，不向 ComfyUI 上传。
+- Provider 文件名由 tenant/user/asset/content SHA 派生的稳定 UUID 生成，同一素材同一内容重试覆盖同一输入对象；上传成功后再通过 Provider `view(filename, subfolder="", type="input")` 回读并核对字节长度与 SHA-256，不能只把上传 ACK 当作成功。
+- 当前 `ComfyUiInputImageControllerTest` 源码已覆盖 MIME/signature、20 MiB 边界、幂等文件名、素材租户授权、缺失/异常元数据、内容校验和 provider view 回读路径；这些是源码测试，不等于 exact-main JUnit 已运行，也不等于目标 ComfyUI 的真实 workflow 消费通过。
+- Issue #982 继续 OPEN；OneVue 认证上传→真实 I2I/Inpaint/IP-Adapter workflow 消费、provider readback、错误恢复和 staging 清理仍 NOT RUN。未确认 ComfyUI 原生删除/生命周期接口前不执行猜测性文件删除。
+
+### 当前验收纪律
+
+- AI Dev PR #1350 与 Code-history PR #8 均保持 Draft；未合并。
+- Backend exact-HEAD Maven/JUnit/PostgreSQL、Ops Linux Runner 和双端 V2 联合验收仍 NOT RUN；CI 若没有步骤/Runner 证据，只记录调度异常，不归因业务源码。
+- AI Studio live provider / workflow 继续与 AI Dev 独立并行，不因 TEST_EXECUTION 阻塞而停工。
