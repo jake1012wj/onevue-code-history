@@ -456,3 +456,14 @@ Backend Issue #1193 已添加复核评论（ID `7417591730`）。这只是源码
 
 - PR #1350 HEAD `4df9e02cad26a8d5a1792a664a84e8944d10e2a6` 仍 Draft。Run `47453189537` PostgreSQL integration Job 继续执行；Unit tests Job `145459933382` 仍 QUEUED，DispatchServiceTest exact-HEAD 编译与执行仍 NOT_RUN。
 - 本轮只做源码路径审查与验收缺口分解，没有把静态检查标记为 Maven/JUnit 或真实 Provider PASS。
+
+
+## 2026-12-05 09:25 +0800：AI Studio Hybrid 输入回读校验实现切片
+
+- 新建 Backend Draft PR #1351：https://github.com/jake1012wj/onevue-webflux/pull/1351，分支 `feat/ai-studio-hybrid-input-readback`，当前 HEAD `2973b38c10b5d2f648ba06699911a210658aa220`，base main `3a5bb2d94a795ee6113fe2460b3abf630f430535`。PR 未合并，保持 Draft。
+- 修改 `HybridComfyUiSubgraphWorker.resolveInputAssets`：上传前按 tenantId + executionId + nodeId + 内容 SHA-256 派生稳定 UUID 文件名；使用 Provider overwrite=true，确保同一执行节点相同输入在重试时复用同一 provider 对象。该实现身份范围是租户/执行/节点/内容，不跨执行复用；当前 `resolveInputAssets` 不接收 stageAttemptId，因此不声称文件名绑定 stageAttemptId。
+- Provider 上传 ACK 后，立即调用 `view(filename, "", "input")`，在 workflow compile 和 `/prompt` 之前执行回读；20 MiB 有界 join、30 秒超时、DataBuffer finally release、长度和 SHA-256 双重校验。空回读、超限、超时、无效 filename 或摘要不匹配均失败，不会将该文件名写入最终执行计划，因此后续不会提交 prompt。
+- 更新 `HybridComfyUiSubgraphWorkerTest`：成功回读后替换 `comfyui.load_image` filename；增加 readback 内容不匹配拒绝测试。仍需补齐空流、超限、timeout、DataBuffer release 和重复执行稳定命名等更细粒度测试。
+- 当前仅有静态源码核对；PR #1351 exact-HEAD Maven/JUnit 尚未运行（NOT_RUN），真实 ComfyUI upload → `/view` → `/prompt` → I2I/Inpaint/IP-Adapter 输出持久化也仍 NOT_RUN。必须等待 PR CI / 本地验收结果，不能标记 PASS。
+- 该改动仍在原有 Hybrid dispatch/资源准入/租约/`beginHybridComfyUiStageSubmission` 提交栅栏之内；readback 不是绕过提交栅栏的授权。真实环境验收前不清理 provider 文件，也不开放生产门禁。
+- AI Dev PR #1350：最新复核时 PostgreSQL integration Job `145459932956` 的 Flyway、Ollama、Auth/MFA、tenant role、routing、Redis、AI Studio workflow persistence、AI Dev snapshot/acceptance receipt、AI Configuration migration、AI Redis 等步骤已显示成功；File object staging/cleanup IT 正在执行。Unit tests Job `145459933382` 与 Alert adapter smoke `145459933358` 仍 QUEUED，新增 DispatchServiceTest 仍 NOT_RUN。不得将 PostgreSQL 其他套件成功替代该单测证据。
