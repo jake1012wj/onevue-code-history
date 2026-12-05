@@ -479,3 +479,11 @@ Recommended narrow fix: for overall FAIL, require nonzero exit and either at lea
 - Feature gate `onevue.ai-dev.acceptance-analysis.enabled=true` is required; source audit does not prove any deployment enables it or that authenticated API acceptance passed.
 - Potential provenance gap to resolve before claiming the full repository/ref/SHA contract: current verified runner evidence binds tenant/task/project/workspace/profile/runner and exact commit SHA, but receipt source fields do not independently persist a canonical repository identity + ref pair. Confirm whether project/workspace identity is sufficient or add immutable repository/ref provenance.
 - Backend Issue #975 updated with this corrected source status. TEST_EXECUTION dispatch remains disabled pending exact paired Backend/Ops/Linux bubblewrap acceptance.
+
+
+## AI Dev Delivery backend route audit — 2026-12-05
+
+- Backend `ProjectController` already defines tenant-protected read-only route shapes for `/git/connection`, `/git/branches`, `/git/commits`, and `/git/pull-requests`. Branch/commit/PR endpoints are intentionally disabled through `gitQueryDisabled`, returning 409 after validating bounded pagination and tenant-scoped project existence.
+- `ProjectService` returns only local repository metadata and hardcodes providerAuthorized=false; no provider credentials, adapter or remote API call exists in the audited classes. `GitReadOnlyPageRequest` enforces limit 1..100 and cursor length <=1024 with a restricted alphabet.
+- Admin `AiDevDeliveryPage` only calls projects + connection status and explicitly shows provider-not-enabled; `aiDevWorkbench.ts` rejects inconsistent or unexpectedly authorized responses. This is correct fail-closed behavior; no frontend mock data should be added.
+- Backend Issue #287 updated with this source contract and next slice: tenant/project-scoped provider authorization reference + read-only provider port/adapter, preserving bounded pagination and explicit error states. Writes remain disabled. Maven/API authorization/real provider acceptance NOT_RUN.
