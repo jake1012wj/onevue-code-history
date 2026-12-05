@@ -878,3 +878,14 @@ GitHub 当前显示 Backend PR #1393、#1394、#1395 均已 merged：
 - Local Python compile/unittest/schema/Bash acceptance: NOT_RUN。
 - Backend #1396 当前 HEAD `77f2238a6e8daed911066dbfd1126c83d543a190`，Run #8551 pending、Jobs=0、Artifacts=0；Backend Local Maven/JUnit/PostgreSQL NOT_RUN。
 - TEST_EXECUTION 继续 disabled；Ops #107 与 Backend #1396 必须作为同一协议批次验收，不能单边合并/部署。
+
+
+### Ops #107 修复后 exact-head CI 复核 — Run #1220
+
+- 修复提交 `7f12d1d56f670e90c8392dd041640be09487dadf` 对应 Run #1220 / ID `47519033241`，状态 COMPLETED / FAILURE。
+- Bash deployment script regression、Compile Python sources、Python unit tests、Validate JSON schemas 四个 jobs 全部 FAILURE。
+- Jobs API 对四个 job 均返回 `steps=null`、`logs_url=null`；Artifacts=0。
+- 因没有任何可执行步骤/日志，本次仍属于 CI job 初始化/runner 执行证据缺失，不能归因到 HMAC domain 修复，也不能据此声称 Python/schema/Bash 测试失败或通过。
+- Ops Issue #106 继续作为 runner/job 初始化故障跟踪项；PR #107 保持 OPEN / Draft。
+- 本地 Python compile/unittest/JSON Schema/Bash acceptance 仍 NOT_RUN。
+- HMAC domain 的静态协议 mismatch 已修复；但跨仓真实签名互验尚未运行，仍需本地/有效 CI 测试证明。
