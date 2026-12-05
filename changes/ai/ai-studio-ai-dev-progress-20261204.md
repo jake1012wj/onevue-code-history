@@ -924,3 +924,12 @@ Backend Issue #1193 已添加复核评论（ID `7417591730`）。这只是源码
 - 当前没有 Job 结论，不能标记通过；等待各 Job 实际运行与日志。
 - Backend PR #1354 合并后 Run #8377（ID `47461185683`）现已 COMPLETED / CANCELLED，Jobs 为空；这不是 PASS。
 - 原 Backend #1356 的 Run #8379 仍无可用 Job 结果，且该 PR 已关闭，不再作为验收依据。
+
+
+
+### 查询参数解析误判防护（2026-12-05）
+- 对 query 凭据检测再次复核：不能直接使用 `URI.getQuery()` 后按 `&` 切分，因为该 API 会先解码参数值；合法的 `application_name=app%26user%3Dvalue` 会被误拆成伪造的 user 参数。
+- 改为解析 `URI.getRawQuery()`，先按原始 `&` 分隔参数，再只对参数名执行 UTF-8 URL 解码。这样既能拦截 `%75ser`，又不会把参数值中的编码分隔符误认为独立凭据参数。
+- 单测补充大写 `PASSWORD` 拒绝、编码参数值不误判；普通 user/password、编码参数名和合法 sslmode/application_name 覆盖保留。
+- Backend PR #1357 最新 HEAD 更新为 `79190f84597f79ff50271f0aef478fc0ccb968c1`，与 main ahead 4 / behind 0，仅 2 个文件。
+- 旧 HEAD `a16dfc690d92b2485892aa3cd0348e9c88817168` 的 Run #8381 不适用于当前 SHA；当前 exact-HEAD workflow 尚未返回。本地 Maven/JUnit NOT_RUN。
