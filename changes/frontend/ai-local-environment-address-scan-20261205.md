@@ -107,3 +107,22 @@ AI 配置页需要新增“本地环境地址”管理：用户先配置地址�
 - 优先禁用重定向；若支持逐跳重定向，每一跳必须重新做主机/IP 校验，禁止跨主机。
 - 超时与响应体限制必须由底层 HTTP 客户端强制执行，不能只在 Controller 层做表面限制。
 - Issue 评论记录：https://github.com/jake1012wj/onevue-webflux/issues/1361#issuecomment-7430282752
+
+
+## 后端模块落点复核与 AI Dev 状态纠正（2026-12-05）
+### #1361 后端模块结构
+- 复核 onevue-ai-config：该模块已有独立 database configuration、Flyway configuration 与 migration ledger；现有 AI Config migration 已到 V6。
+- 后端实现应优先落在 onevue-ai-config 的现有数据库生命周期和迁移体系中，新增版本化迁移（下一版本顺延），不要另建第二套 DataSource/Flyway 或把扫描状态塞进 AI Studio / AI Dev 业务表。
+- 当前 onevue-ai-config/src/main/java 的模块包主要承载数据库配置/Provider Migration，Web Controller/授权入口需要沿用应用现有 AI Config API 层，不应为本需求新建绕过现有安全链的独立服务入口。
+- Issue #1361 仍 OPEN；尚未发现后端实现 PR。数据库实体、Repository、Service、Controller、权限种子、迁移和测试均未落地。
+
+### AI Dev Dispatch PR #1360 关闭原因复核
+- 读取 #1360 issue timeline：关闭事件由仓库所有者账号 jake1012wj 在 2026-12-05T02:22:29Z 发起；GitHub event 未提供 state_reason/intent。
+- PR 没有 issue comments、review submissions；没有可见的文字关闭说明。不能据此推断关闭是因为测试失败或内容被替代。
+- PR 仍 CLOSED / merged=false；exact-HEAD Run #8392（ID 47465461800）持续 PENDING，Jobs API 尚为空；本地 Maven/JUnit 与真实 Runner 联合验收 NOT_RUN。
+- 未擅自重开 PR；待确认是否恢复该安全测试增量后再决定。该 PR 的关闭是明确的人工关闭事件，但动机未知。
+
+### 本轮验收状态
+- Admin #374 exact HEAD Run #2705 仍 FAILURE，steps 为空；Job 日志下载仍返回 BlobNotFound 404；认证 E2E SKIPPED。
+- 后端 #1361：设计/架构复核完成，产品代码未修改。
+- AI Studio 真实 ComfyUI E2E、PostgreSQL 真实集成、前端本地 TypeScript/ESLint/Vite/Playwright、后端 Maven/JUnit 均 NOT_RUN。
