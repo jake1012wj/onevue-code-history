@@ -488,3 +488,8 @@ AI 配置页需要新增“本地环境地址”管理：用户先配置地址�
 - 最新 HEAD `bb3316d99c35b4c901e9f76d8011c63bd0a2fd4c`；exact-head backend-ci Run #8433（ID `47476209716`）PENDING，Jobs API 返回空。
 - Patch 静态检查确认 List/ArrayList 旧追踪结构和 import 已移除，清理循环替换为 scope.close()；未执行 Java 编译或测试。
 - Maven/JUnit、PostgreSQL IT 均 NOT_RUN；PR #1370 保持 Draft。
+
+## 2026-12-05 PostgreSQL Fixture 生命周期第六个消费者
+- Backend PR #1370 新增迁移 `AiDevProjectWorkspaceBindingStorePostgresIT`。清理按 `tenant_id + project_id` 删除 workspace binding，再按 `tenant_id + id` 删除 project。
+- 最新 HEAD `a7f8142d74473a1f5e57d58f600636a7fdefbf75`；最新 SHA 暂无 workflow run。Run #8433 属于上一个 HEAD，不覆盖本次提交。
+- Patch 检查确认旧 List/ArrayList fixture 容器及逐项 cleanup 循环已替换为 scope 注册与 close；Maven/JUnit 和 PostgreSQL IT 均 NOT_RUN。PR #1370 保持 Draft。
