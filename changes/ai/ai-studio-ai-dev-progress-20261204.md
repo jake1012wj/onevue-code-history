@@ -862,3 +862,21 @@ Backend Issue #1193 已添加复核评论（ID `7417591730`）。这只是源码
 - #1355 旧 head Run #8375：PENDING；Jobs 为空。
 - 本地 Maven/JUnit、PostgreSQL 双库迁移、Ollama lifecycle IT、ComfyUI 真实 E2E 均 NOT_RUN。
 - 已确认 #1354 的共享 helper 迁移和 #1355 的 7 个文件变更清单；未宣称实际编译或数据库运行通过。
+
+
+
+## 2026-12-05：公共 PostgreSQL 测试改造同步到最新 main
+
+### 原 PR #1355 替代处理
+- 复核发现原 Backend PR #1355 分支相对最新 main 已分叉：ahead 13 / behind 23，共同基线仍为 #1354 合并前的 `1e258a9ab717a1d711f79e49d06a5bfdbc704fe0`。
+- 为避免旧基线上的 CI 结果被误用，基于最新 main（`f2f540b9a137e9c47975052d4046d843be72e0ee`）新建分支 `test/postgres-it-shared-environment-phase3-main-sync`，重新应用原 #1355 的 7 个文件改动。
+- 新分支对比 main：ahead 7 / behind 0，状态 `ahead`，无分叉；变更仍严格限定 7 个文件，没有重复带入 #1354 的 18 个 AI Dev IT 改动。
+- 新 Backend PR #1356：`https://github.com/jake1012wj/onevue-webflux/pull/1356`，Draft，HEAD `e4cc52dcbfa6c970e105512ebad65ef61a8c7bfb`。
+- 新 PR exact-HEAD Run #8378（ID `47461577994`）QUEUED，Jobs 尚未启动；本地 Maven/JUnit、Provider 双库迁移和 Ollama lifecycle IT NOT_RUN。
+- 原 PR #1355 已 CLOSED / 未合并，并在描述中注明由 #1356 替代；关闭旧 PR 不代表测试通过。
+
+### 新分支改动复核
+- 7 个文件：AI Config POM 与 ProviderMigrationPostgresIT；common-database POM 与 IntegrationTestEnvironment wrapper；System OllamaModelLifecyclePostgresIT；shared PostgreSQL helper 与单测。
+- Provider source/target 双库连接身份检查、URL fragment 拒绝、空凭据拒绝及相应单测均保留。
+- 新 PR #1356 已刷新 exact HEAD 与 Run #8378 状态；旧 PR #1355 的 Run #8375 不再作为验收依据。
+- PR #1356 初始元数据曾短暂返回 mergeable=false，随后重新 fetch 已返回 mergeable=true；仍保持 Draft，等待 CI。
