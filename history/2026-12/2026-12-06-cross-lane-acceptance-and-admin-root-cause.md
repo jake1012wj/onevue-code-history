@@ -53,3 +53,11 @@ No PR was merged. No local suite was represented as passed without execution. Ad
 - Source commit: `599e1a3f0c706455dbc233b9731985f367f14aca`.
 - Acceptance doc commit: `11d4f6fb581fdf359faa70cb2d9030dbf910c09b`.
 - Exact-head workflow was not yet exposed; local frontend acceptance remains NOT_RUN. The DB grant must be verified by the authenticated local E2E, not inferred from migration source.
+
+
+## Exact source-head CI refresh — 2026-12-06
+
+- Admin product source `599e1a3f0c706455dbc233b9731985f367f14aca`, Run #2749 / `47540833011`: typecheck/build FAILURE; authenticated AI Studio and AI Dev E2E SKIPPED; all jobs have `steps=null` / `logs_url=null`. No local frontend acceptance after the source changes. Latest acceptance doc commit: `e8d3e136a962fb01eda42a6af5cd8719835a4143`.
+- Ops source `9fe55d8020c6c0ca19b152a3674df3bf9c2ec8ba`, Run #1270 / `47540265298`: all four jobs FAILURE with no steps/logs; local Python/schema/Bash remains NOT_RUN. Latest acceptance doc commit: `2d289947f1cd60ff9b7cbccdcf9d6d1a7053f5e6`.
+- Backend source `8e0e52bc6d4d6f106f18a04a427f6ef5c427aa4b`, Run #8641 / `47540270109`: pending with zero jobs exposed; local Maven/JUnit remains NOT_RUN. Latest acceptance doc commit: `3d74769e2744a84817837c783b242b7ae3c3e1e9`.
+- These workflow records are CI supplemental only. Missing steps/logs and skipped jobs are not PASS. All three product PRs remain Draft/unmerged; TEST_EXECUTION and Vault remain disabled.
