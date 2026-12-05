@@ -703,3 +703,31 @@ Backend Issue #1193 已添加复核评论（ID `7417591730`）。这只是源码
 - PR #1351 最新 HEAD c77e979f5d0efad0710699e26a42bf21fb931f1d 已触发 CI Run #8358（ID 47457585113），当前 PENDING，尚无 Job 结果；此前 NOT_RUN 仅指提交后尚未观察到 workflow 的短暂窗口，现更新为 PENDING。
 - PR #1353 最新 HEAD 2956f8608d0f4cbdd1f39ea8b6755a4473c2b542 对应 Run #8356（ID 47457329620）仍 PENDING，当前 jobs 列表为空。
 - 两条 PR 均 OPEN / Draft，均未合并；本地 Maven/JUnit 仍 NOT_RUN，真实 ComfyUI E2E 仍 NOT_RUN。下一步继续追踪各自精确 SHA 的 Job 启动、步骤、退出码与日志。
+
+
+## 2026-12-05：AI Dev PostgreSQL IT 第二阶段全量收敛
+
+### 主线审计发现
+- Backend main 基线：`9c7bad4d21b5f2ca1783403fc9efad9f5dd27ce2`，主线包含 `test(ai-dev): reuse shared PostgreSQL test environment (#1353)` 提交。
+- 对 18 个 AI Dev `*PostgresIT` 逐一检查后发现，虽然第一阶段已把一批连接构造集中到共享 helper，但仍有 11 个 IT 保留直接 JDBC URL 解析/R2DBC 工厂构造；另有 6 个 IT 仍通过无意义的 `r2dbc(..., true)` 布尔参数调用 wrapper。故第一阶段 PR body 中“12 个迁移”的表述不代表 18 个 IT 已全量统一，第二阶段补齐剩余差异。
+- 本轮没有把业务 Fixture、事务管理器、特殊 owner 权限、append-only 证据或清理逻辑强行统一；只统一 PostgreSQL 连接安全入口。
+
+### Backend PR #1354
+- 新分支：`test/ai-dev-postgres-it-phase2`。
+- PR #1354：`test(ai-dev): complete shared PostgreSQL IT environment migration`，Draft。
+- 最新 HEAD：`a08984e7cd75fc1b062ab7e4243f6eaaa1b77b42`。
+- 迁移 11 个剩余 PostgreSQL IT 的 app 连接：ProjectWorkspaceBindingLookup、ProjectWorkspaceBindingStore、PromotionPersistence、TestExecutionGrantIssuer、WorkerStageOutboxDispatcher、GitConnectionStatus、SessionTaskParentAdmission、TaskAgentProfileSnapshotDrift、TaskPlanningPauseCancel、TaskTestDesignReview、PatchApprovalLifecycle。
+- 将 6 个既有 IT 从 `IntegrationTestEnvironment.r2dbc(..., true)` 改为语义明确的 `r2dbcFromEnvironment(urlVariable, userVariable, passwordVariable)`，并删除 AI Dev wrapper 的布尔参数重载。
+- WorkerStageOutboxDispatcher 仍保留 app/admin 双连接；app 通过共享环境入口，admin 通过 `r2dbcFromValues` 独立凭据入口。特殊 schema/trigger 权限保持，不降权、不混用。
+- 共享 helper 增加空用户名/密码拒绝测试。PR 总计 19 个文件变更（17 个 IT 文件、AI Dev wrapper、shared helper 测试）。
+- PR #1354 对应 Run #8360（ID `47458423392`）当前 QUEUED；本地 Maven/JUnit NOT_RUN。Draft，不合并。
+
+### 全量核对
+- AI Dev 模块共 18 个 PostgreSQL IT；本分支目标是 18/18 全部通过 shared helper（其中 6 个原有 wrapper 调用已改为显式命名入口，11 个残余原始连接实现迁移，另 1 个已先行使用 shared helper）。
+- 必须以 PR #1354 exact HEAD 的编译和 PostgreSQL integration job 实际成功作为验收；当前源码静态盘点不等于编译或数据库行为 PASS。
+- 仍需在 CI/本地验收中验证：helper 的专用数据库名/显式端口/独立凭据校验、app/admin 双连接、事务测试和 Worker outbox 特殊清理流程。
+
+### AI Studio / Ops 并行状态
+- AI Studio PR #1351 HEAD `c77e979f5d0efad0710699e26a42bf21fb931f1d`，Run #8358（ID `47457585113`）仍 PENDING，jobs 尚未启动；本地 Maven/JUnit、真实 ComfyUI E2E 均 NOT_RUN。
+- AI Studio 提交围栏测试已修正：允许前置 compile，但禁止 Provider prompt 提交；输入回读失败时禁止 compile 和提交。
+- 本轮未对 Ops 生产行为做代码修改；继续保持 AI Studio、AI Dev、Ops 独立推进，不以仓库元数据或静态代码核对代替运行验收。
