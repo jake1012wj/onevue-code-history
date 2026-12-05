@@ -44,3 +44,12 @@ This continuation follows `knowledge/unified-acceptance-rules.md`, `knowledge/e2
 ## Cross-lane status
 
 No PR was merged. No local suite was represented as passed without execution. Admin's repeated Playwright failure was repaired at fixture root cause; Ops and Backend retain independent acceptance blockers. Continue lanes independently and reuse historical PASS suites only when their dependency graph is unchanged.
+
+
+### Follow-up: authenticated permission source diagnosis
+
+- Admin `PermissionProvider` explicitly checks AI Studio permission codes against `GET /system/user/info`; platform-admin status alone does not bypass explicit AI Studio grants.
+- Both authenticated E2E cases now assert the actual principal's `permissions` contains `ai:studio:model:inventory:read` before navigation assertions. This makes a missing local database role grant directly diagnosable rather than reporting only a generic zero-nav count.
+- Source commit: `599e1a3f0c706455dbc233b9731985f367f14aca`.
+- Acceptance doc commit: `11d4f6fb581fdf359faa70cb2d9030dbf910c09b`.
+- Exact-head workflow was not yet exposed; local frontend acceptance remains NOT_RUN. The DB grant must be verified by the authenticated local E2E, not inferred from migration source.
