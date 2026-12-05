@@ -808,3 +808,12 @@ GitHub 当前显示 Backend PR #1393、#1394、#1395 均已 merged：
 - V277 的 DB check 特意显式校验四列 NOT NULL / all-NULL-or-all-present，避免 SQL CHECK 对 NULL 三值逻辑放行半套身份字段。
 - 静态回读已核对关键 SQL、字段映射、ExpectedBinding 和 receipt payload；未运行本地 Maven/JUnit/PostgreSQL。
 - 最新 exact HEAD 尚未检索到新的 workflow run；此前 Run #8539 pending 且 Jobs API 为空，不能作为验收结果。保持 Draft 与 TEST_EXECUTION disabled。
+
+
+### PR #1396 最新精确头与 CI 阻塞状态 — 2026-12-05 20:14 +0800
+
+- GitHub 刷新后的最新 PR #1396 HEAD：`c877f1f7d042dda498b8e3dfa9ea72264a5f974f`（之前记录的 3456... 已被后续分支提交取代，以本节为准）。
+- 当前改动文件 14 个，包含 Grant/request/result/dispatch/evidence/receipt/V277 与相应单元及 PostgreSQL IT fixtures。
+- 精确 HEAD 对应 Run #8550 / ID `47518378367`：状态 pending；Jobs API 返回空数组，Artifacts=0。不能判 PASS，也没有可用失败步骤。
+- Local Maven/JUnit/PostgreSQL：NOT_RUN。
+- PR #1396 仍 OPEN / Draft / 未合并。下一步先等待/恢复 exact-head CI 的 job materialization，拿到真正编译与 PostgreSQL 结果后再处理新失败。
