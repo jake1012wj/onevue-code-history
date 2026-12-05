@@ -71,3 +71,10 @@ No PR was merged. No local suite was represented as passed without execution. Ad
 - Exact source commit CI Run #8643 / `47541160723` was cancelled and exposed zero jobs. It is not a test result. Local focused JUnit/Maven remains **NOT_RUN**.
 - Admin exact-head Run #2751 / `47540947543` and Ops Run #1271 / `47540952720` still show failures with no steps/logs; Admin E2E jobs are skipped. Neither run yields actionable diagnostics.
 - The test coverage gap is closed in source, but no acceptance PASS is claimed. Backend #1408, Admin #381, Ops #107 remain Draft/unmerged; TEST_EXECUTION and Vault remain disabled.
+
+
+### Admin/Ops latest CI snapshot — 2026-12-06
+
+- Admin Run #2751 / `47540947543` (latest head before evidence refresh `e8d3e136a962fb01eda42a6af5cd8719835a4143`): build FAILURE; both authenticated E2E jobs SKIPPED; every job has null steps/logs. Updated Admin acceptance doc commit: `2ba80d0e9f74f3bdbca33b55e7afcacd8de6b0b1`.
+- Ops Run #1271 / `47540952720` (latest head before evidence refresh `2d289947f1cd60ff9b7cbccdcf9d6d1a7053f5e6`): four jobs FAILURE; every job has null steps/logs. Updated Ops acceptance doc commit: `467ff197c3b1173b9af7243f5747f0ec15b1b3f5`.
+- These are CI_SUPPLEMENTAL non-diagnostic records; neither indicates source failure or PASS. Local suites remain NOT_RUN.
