@@ -537,3 +537,23 @@ Backend Issue #1193 已添加复核评论（ID `7417591730`）。这只是源码
 - 上述事件 SHA 仍早于 PR #1352 当前 HEAD `e7ab55e6d52d4ff80e074ab8282ecb85da918d44`，且早于后续 Provider fallback 测试覆盖扩展，因此记录为旧提交 Unit/Guard/Security PASS，PostgreSQL PENDING；不能代替最新 HEAD Run #8335 的验收。
 - PR #1352 最新 HEAD Run `47454333943`（#8335）仍 pending，暂未返回 jobs。PR #1351 最新 HEAD `13cecbb51ad4511bbe91c76ec4a5c2c493f0fc0b` Run `47454838258`（#8343）pending。
 - PR #1351 retry 稳定性测试断言已修复：两次执行时明确验证两次下载/上传/readback，并断言两个上传文件名相同。该最新改动尚未由 CI 执行。
+
+
+## 2026-12-05 10:55 +0800：数据库测试环境共享抽象继续收敛
+
+### AI Dev 测试环境去重 PR #1353
+- 新建 Draft PR：https://github.com/jake1012wj/onevue-webflux/pull/1353，分支 `test/ai-dev-shared-postgres-environment`，HEAD `50fcc046d9b165568c6613e003630a45949928cb`。
+- `onevue-ai-dev/src/test/java/com/onevue/ai/support/IntegrationTestEnvironment.java` 已删除本地重复的 PostgreSQL URL 解析、测试库安全校验、R2DBC 工厂创建和 disposable CI 数据库判定实现，统一委托 `onevue-test-support` 的 `PostgresIntegrationTestEnvironment`。
+- Redis host/port/enable 校验和文件存储隔离路径仍留在 AI Dev 测试支持类中；这些是不同资源域，不应为了减少重复代码而强行塞进 PostgreSQL 抽象。
+- 当前 PR 仅改测试支持类，不涉及生产代码、DDL/Flyway、AI Studio/AI Dev 功能接口或 TEST_EXECUTION 门禁。CI Run #8344（ID `47455402164`）已创建，当前三个 Job 均 queued；尚未编译/测试。
+
+### 旧提交 PostgreSQL 集成回归进展
+- AI Dev PR #1352 旧提交事件 SHA `dde9eeae96ed63b8bc02cb24feb7179d93b5a0bf` 的 Run #8333（ID `47454070500`）仍在执行 PostgreSQL integration Job。
+- 已完成并 SUCCESS：空库检查、schema 初始化、剩余 Flyway migrations、管理员角色 seed、Flyway empty/upgrade IT、Ollama model lifecycle PG IT、Auth persistence/MFA concurrency、Tenant role isolation、PostgreSQL routing、Auth Redis session multi-instance、Auth Redis limiter、AI Studio workflow persistence、ComfyUI runtime summary、AI Studio resource estimate、AI Studio convergence/probe fencing、AI Dev snapshot lease/parent admission、AI Dev acceptance receipt、AI Configuration Provider dual-PostgreSQL migration、AI Redis shared-state。
+- `File object staging and cleanup IT` 当前 IN_PROGRESS；尚不能把整个 PG integration Job 标记 PASS。
+- 同一旧提交的 Unit tests、Model Agent tests、WAL retention regression、Alert adapter security smoke 已 SUCCESS。此证据不代表最新 PR #1352 HEAD `e7ab55e6d52d4ff80e074ab8282ecb85da918d44`；该 HEAD 的 Run #8335 仍 pending，PR #1351 最新 HEAD `13cecbb51ad4511bbe91c76ec4a5c2c493f0fc0b` 的 Run #8343 仍 pending。
+
+### 当前约束
+- PR #1351/#1352/#1353 全部 Draft；未合并。
+- PR #1353 需要确认 AI Dev 代码对 `databaseName` 的所有调用均传入专用 `onevue_it*` URL；共享实现有意 fail-closed 拒绝非测试库。
+- 当前还只完成 AI Dev wrapper 的统一；auth/file/common-database 模块仍有重复实现，需在确认依赖方向、调用语义和测试覆盖后分批迁移，不进行一次性大范围机械替换。
