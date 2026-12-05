@@ -531,3 +531,11 @@ AI 配置页需要新增“本地环境地址”管理：用户先配置地址�
 - 最新 HEAD 9846b5f9baa3143eefc0a5da24203bac8de10a2a。进一步将 Workspace Binding Store 清理拆分为 Binding、Project 两个逆序回调；Snapshot Capture Lease 按资源创建顺序立即注册 Project、Session、Task、Task Events、Lease 的独立清理回调，均限制 tenant 与精确资源键。
 - 静态回读 5 个 PR 消费者：均使用 IntegrationTestFixtureScope、无 List<Fixture>/ArrayList、AfterEach 调用 close；该结果不代表编译或数据库验收通过。
 - 最新 HEAD 暂无 GitHub Actions Run。PR 创建时早期 HEAD Run #8450（ID 47484920920）Jobs 曾 QUEUED，不能覆盖当前 HEAD。Maven/JUnit、PostgreSQL IT NOT_RUN；PR #1371 保持 Draft。
+
+
+## 2026-12-05 MCP Registry PostgreSQL IT 清理风险复核
+- 检查 `McpServerRegistryPostgresIT` 与 V233/V234 migration：`ai_dev_mcp_tool_grant_event` 明确是 append-only，UPDATE/DELETE 由 `trg_ai_dev_mcp_tool_grant_event_immutable` 拒绝，TRUNCATE 也有独立拒绝触发器；grant_event 对 grant 是 ON DELETE RESTRICT，grant 又引用 server/manifest/project。
+- 现有测试 `@AfterEach` 使用 `ALTER TABLE ai_dev_mcp_tool_grant_event DISABLE TRIGGER USER` 后按 tenant 删除审计事件，再恢复 trigger；这会临时改变整张表的触发器状态，并绕过业务不可变审计约束，存在并行测试互相影响及测试语义失真的风险。
+- 因此本轮明确不迁移该测试、不复制该清理方式。安全方向是将该测试放在一次性隔离的 PostgreSQL database/schema 生命周期中，整个隔离环境销毁来清除 append-only 事件；不能通过业务 DELETE 或全局 disable trigger 清理生产语义数据。
+- 另检查 `AiDevTestExecutionGrantIssuerPostgresIT`，其注释已说明 disposable DB + unique tenant，且会 disable/enable patch apply attempt 状态 guard；该类也不适合直接迁移为普通 DELETE callback，需先统一设计隔离 DB 生命周期。
+- PR #1371 最新 HEAD `9846b5f9baa3143eefc0a5da24203bac8de10a2a` 的 Run #8450（ID `47485015009`）仍 PENDING，Jobs API 当前空；Maven/JUnit、PostgreSQL IT NOT_RUN。
