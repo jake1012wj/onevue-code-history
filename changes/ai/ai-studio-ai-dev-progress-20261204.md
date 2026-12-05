@@ -970,3 +970,25 @@ Backend Issue #1193 已添加复核评论（ID `7417591730`）。这只是源码
   - PostgreSQL integration tests：`145492217631`
   - Unit tests：`145492217720`
 - PR #1358 仍 Draft / mergeable，ahead 2 / behind 0；不合并，直到 exact-HEAD CI 和本地 Maven/JUnit 验收完成。
+
+
+
+## 2026-12-05：修正 PostgreSQL 测试类重复导入记录并补齐异常 URL 边界
+
+### 主线复核纠正
+- 重新逐行检查 `main` 与 PR #1358 分支的 `PostgresIntegrationTestEnvironmentTest.java`，确认 main 实际仍有两条完全重复的 `assertThatCode` 静态导入。
+- 先前记录“main 已完成 import 清理”不准确；该重复导入尚未进入 main。本次将其作为 PR #1358 的真实修复内容，不再宣称主线已修复。
+- PR #1358 分支此前也仍保留重复导入；本轮已明确按完整行去重，只保留一条静态导入。
+
+### PR #1358 新增内容
+- 删除重复的 `assertThatCode` 静态导入。
+- 增加编码后的 password 参数名 `%70assword` 拒绝测试。
+- 增加非法百分号编码参数名 `%ZZ` 拒绝测试；解码异常按非法 JDBC URL 拒绝。
+- 原有 user/password、大小写、编码 user 参数、无等号 user 参数、合法连接参数和编码参数值不误判的覆盖继续保留。
+- 最新 HEAD：`ae2d534927ca5fdd34a8218a03dae852f046e965`；PR #1358 ahead 3 / behind 0，仍 Draft。
+- exact-HEAD Run #8386（ID `47463201764`）PENDING，Jobs 暂无返回；前一 HEAD Run #8385 不适用于最新提交。
+- 本地 Maven/JUnit 与真实 PostgreSQL integration NOT_RUN，未合并。
+
+### 旧 HEAD 的验收边界
+- Run #8385 的 Alert adapter security smoke 曾成功，但它对应旧 HEAD `a92a178a8e1b91c6833e386faa4fcd0683512da0`，不能替代最新 HEAD #8386 的 CI。
+- Run #8385 的 PostgreSQL integration tests 与 Unit tests 仍排队时，新提交已触发 #8386；旧 Job 状态不用于当前提交验收。
