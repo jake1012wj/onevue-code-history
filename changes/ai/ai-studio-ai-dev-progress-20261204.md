@@ -623,3 +623,32 @@ Backend Issue #1193 已添加复核评论（ID `7417591730`）。这只是源码
 - 该 SHA 的生产配置和测试代码均已核对在 main；PR #1352 本身 closed/unmerged，不能把 PR 状态误报为 merged，也不能将 queued PG IT 标记通过。
 - PR #1353 最新 HEAD `fb59ca99ba2ee45d53b87a903aad6ba925968020` Run #8349（ID `47456530984`）仍 PENDING 且无 jobs；第二批三个 Registry IT 迁移未获得 CI 结果。
 - AI Studio PR #1351 HEAD `13cecbb51ad4511bbe91c76ec4a5c2c493f0fc0b` Run #8343（ID `47454838258`）状态 PENDING，已出现三个 queued jobs，尚未执行测试步骤。
+
+
+## 2026-12-05 08:47 +0800：最新主线与双产品线进展续记
+
+### 仓库基线
+- Backend `onevue-webflux/main` 当前 HEAD：`96161078f23b1159241c97cea6ec0ba64b7b7a32`（`test(ai-dev): TEST_EXECUTION dispatch boundaries (#1350)`）。前一提交 `13aa5c514aaa1cb4de1ae404b59085658743f9e5` 为 Provider fallback wiring 主线提交；随后 main 又吸收了测试边界提交。
+- 本轮通过 GitHub 仓库接口核对 PR、提交和 workflow run；这不是本地构建或运行验收。当前会话没有可访问的本地仓库工作区，因此 Maven/JUnit、浏览器和真实 ComfyUI 均不冒报 PASS。
+
+### AI Dev：共享 PostgreSQL IT 环境
+- Backend PR #1353 仍 OPEN / Draft，最新 HEAD 已推进至 `c751fc7ec5fd28692b0f36886579f754cb3b6f5b`，base SHA `3a5bb2d94a795ee6113fe2460b3abf630f430535`。
+- 已迁移 9 个 PostgreSQL IT 的连接工厂创建到 `IntegrationTestEnvironment.r2dbc(...)`：AcceptanceAnalysisReceipt、AiDevTestExecutionGrantLifecycle、SnapshotCaptureLeaseRepository、McpServerRegistry、PluginRegistry、VectorStoreRegistry、GitConnectionStatus、SessionTaskParentAdmission、TaskPlanningPauseCancel。
+- 保留各测试自己的 DatabaseClient、事务管理器、业务 Fixture、租户隔离和清理流程；不把 owner/admin 辅助连接、特殊 DDL 或 append-only 证据语义机械并入共享抽象。共享入口仅允许 `onevue_it*` 数据库、显式合法端口与独立凭据，拒绝内嵌凭据及非测试库。
+- 最新精确 HEAD 对应 Run #8351（ID `47456981282`）目前 `pending`，尚无成功结论；本地 Maven/JUnit NOT_RUN。此前 SHA 的 CI 状态不得移用到此 HEAD。PR 保持 Draft，不合并。
+- 后续继续盘点剩余 PostgreSQL IT，按连接构造形态分组迁移；对 WorkerStageOutboxDispatcher 等多连接/特殊权限测试单独设计，不做全仓字符串替换。
+
+### AI Studio：ComfyUI 输入素材回读
+- Backend PR #1351 仍 OPEN / Draft，HEAD `13cecbb51ad4511bbe91c76ec4a5c2c493f0fc0b`，Run #8343（ID `47454838258`）仍 `pending`。
+- Hybrid I2I / Inpaint 上传后先通过 ComfyUI `/view?type=input` 回读，采用 20 MiB 有界聚合、30 秒超时、DataBuffer 释放，并核对长度与 SHA-256；空回读、超限、超时和内容不匹配均 fail closed。文件名由 tenant + execution + node + 内容 SHA-256 派生，重试复用对象。
+- 当前 PR 的 Maven/JUnit exact-HEAD、真实 ComfyUI upload → readback → prompt → I2I/Inpaint 输出持久化均 NOT_RUN；不得把静态测试或旧 workflow 成功当作真实闭环验收。
+
+### AI Dev：Provider fallback 与 dispatch 边界
+- Provider fallback wiring 已在 main 提交 `13aa5c514aaa1cb4de1ae404b59085658743f9e5` 落地；相关测试提交 `e7ab55e6d52d4ff80e074ab8282ecb85da918d44` 已在 main 历史中。
+- 精确 SHA `e7ab55e6...` 的 Run #8335：Unit/Guard/Maven unit/Agent/WAL 与 Alert adapter security smoke 两个 Job SUCCESS；PostgreSQL integration Job 仍 QUEUED。故只记录已成功的两个 Job，PostgreSQL 集成验收仍 NOT_RUN/待执行。
+- 最新 main 包含 PR #1350 的 TEST_EXECUTION dispatch boundary 提交（#1350）；仍须用当前 main 精确 SHA 执行本地/可信 Runner 验收，模型输出不能代替真实退出码、日志和报告。生产 TEST_EXECUTION 门禁继续关闭。
+
+### 本轮统一验收结论与下一批
+- PR #1351、#1353：OPEN / Draft；各自最新 exact-HEAD workflow pending；本地 Maven/JUnit NOT_RUN；不合并、不标记完成。
+- AI Studio 真实 ComfyUI 工作流和媒体输出持久化仍未验收；AI Dev PostgreSQL 共享入口迁移与 TEST_EXECUTION 可信执行闭环仍未验收。两条产品线继续并行，不互相阻塞。
+- 下一批：先追踪 #1351/#1353 精确 SHA 的 workflow Job/steps 与失败日志；同步盘点剩余 PostgreSQL IT 的连接工厂形态并继续安全迁移；补齐 #1350 当前 main 的 dispatch 单测与可信 Runner 证据链；AI Studio 独立推进真实 ComfyUI staging/readback/生成/资产持久化。所有新功能继续登记中文 code-history，逐项写明仓库、分支、SHA、命令、退出码、原始日志及 NOT_RUN/FAIL/PASS。
