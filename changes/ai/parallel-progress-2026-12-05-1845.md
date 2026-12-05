@@ -715,3 +715,41 @@ Findings:
 - Local Python compile/unittest/schema acceptance NOT_RUN. No claim of passing tests.
 - This is intentionally only the Ops protocol half. Current Backend main still emits legacy Grant fields and ResultVerifier still accepts the legacy exact result field set; Backend signer/request builder/result verifier/evidence/acceptance receipt must be upgraded as a paired change before deployment. Do not merge this PR alone; execution gate remains disabled.
 - Ops PR #107 and Issue #106 comments record the exact head and failed/underdetermined acceptance status.
+
+
+## Backend TEST_EXECUTION Grant 冻结仓库身份签名 — 2026-12-05 19:35 +0800
+
+### 本轮实现
+
+- 新建 Backend Draft PR #1396：https://github.com/jake1012wj/onevue-webflux/pull/1396
+- 分支：`feat/ai-dev-grant-frozen-repository-provenance-20261205`
+- 基线：当前 main `3cd6bf2f49eda19b9b74cad08fec42db52da12bb`
+- 精确 HEAD：`7f1da88266fa652e89a831af59379f6ed47a498b`
+- 修改范围仅 3 个文件：
+  - `AiDevTestExecutionGrantSigner.java`
+  - `AiDevTestExecutionGrantIssuerService.java`
+  - `AiDevTestExecutionGrantSignerTest.java`
+
+Grant signer 现在将以下四个字段纳入规范化 HMAC grant payload：
+`repositoryIdentityVersion`、`canonicalRepositoryLocator`、`repositoryIdentitySha256`、`targetRef`。
+
+字段只从 tenant/project 范围内读取的活动 Workspace Binding 派生，客户端不提供这些值。签名输入构造阶段复用 `CanonicalGitRepositoryIdentity` 与 `CanonicalGitTargetRef` 做完整校验；测试 fixture 使用实际可验证的 canonical locator/hash，并覆盖 SHA-1 与 SHA-256 Git object ID。
+
+### 精确验收状态
+
+- PR #1396 Run #8532 / ID `47515294812`：目前 QUEUED，尚无可执行步骤/日志/Artifacts；不是 PASS。
+- 静态源码回读：已确认 signer、issuer 和测试文件的四字段接线。
+- 本地 Maven/JUnit/PostgreSQL：NOT_RUN；当前无法访问用户本机 checkout/runtime。
+- PR #1396 OPEN / Draft / mergeable=true / 未合并。
+
+### 配套兼容边界
+
+PR #1396 只完成 Backend Grant 签名这一段，与 Ops PR #107 的 Runner v2 frozen-provenance Grant 校验字段对齐。Backend request builder、ResultVerifier protocol v3、TEST_EXECUTION evidence persistence、ACCEPTANCE_ANALYSIS receipt lineage 尚未完成；因此 #1396 不得单独合并/部署，TEST_EXECUTION 仍保持 disabled。下一段必须继续升级请求生成和结果验签，并确保 evidence 与 receipt 保留同一身份元组。
+
+### 本轮最新验收总览
+
+- Ops #107 Run #1219：COMPLETED FAILURE，四个 jobs FAILURE，steps/logs=null，Artifacts=0；本地 Python/schema/Bash acceptance NOT_RUN。
+- Backend #1393 Run #8527、#1394 Run #8528、#1395 Run #8529：仍 QUEUED，三个 jobs 均未运行，无步骤/日志/Artifacts；本地 Maven/JUnit/PostgreSQL NOT_RUN。
+- Backend #1396 Run #8532：QUEUED，无步骤/日志/Artifacts；本地 Maven/JUnit/PostgreSQL NOT_RUN。
+- Admin #377 已合并，但 Run #2719 的 build FAILURE/E2E SKIPPED 和诊断缺失仍由 Issue #378 跟踪。
+- 本轮没有合并上述 Draft PR，没有启用 TEST_EXECUTION，也没有将 PR/CI 创建误报为验收通过。
