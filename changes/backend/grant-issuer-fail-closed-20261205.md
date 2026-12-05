@@ -439,3 +439,16 @@ AI Studio 媒体生成与 AI Dev Worker Apply 仍是独立工作线；静态实�
 2. Flyway 从 V269 -> V273 -> V274 全链路迁移验证，验证重复升级、事务回滚和约束拒绝。
 3. 运行 Stage Dispatcher / reconciliation 单测，验证 Receipt Digest 字段绑定和 Candidate tuple 原子持久化。
 4. 在上述验收通过前，继续保持 PR #1381 Draft，不扩展 Apply dispatch/transport/verifier/APPLIED。
+
+
+## Stage Receipt Digest 全字段绑定测试增强（2026-12-05 17:05 +0800）
+
+- Backend PR #1381 增加 AiDevWorkerVerifiedStageReceiptDigestTest.digestBindsEveryVerifiedReceiptField。
+- 测试逐项改变 request/promotion/attempt UUID、task/proposal/tenant/project、workspace/grant、target ref、expected HEAD、candidate ref/commit/tree、patch SHA-256、changed paths、staging ID、diff stat、startedAt、finishedAt，并要求每个变体 digest 都与基准不同。
+- 原有 deterministic + request/candidate binding 测试保留。
+- 新 HEAD fd7033d34cca27e33f541e159772cb4f1722722f，exact-head Run #8485 / ID 47497470953 当前 PENDING，Jobs API 返回空。
+- Admin Run #2712 attempt 3 仍 Typecheck/build FAILURE、认证 E2E SKIPPED；Typecheck/build job steps=0、runner_id=0、runner_name 为空。
+- Ops Run #1211 attempt 3 四项 FAILURE，全部 steps=0、runner_id=0、runner_name 为空。
+- 仍未执行 Maven/JUnit、Flyway/PostgreSQL、temporary-Git E2E。该测试仅源码提交，不能标记通过。
+- 额外核对 V273 已有 Apply Intent 表自身的 staged_receipt_sha256 NOT NULL 字段；V274 增加的是 Stage Intent 的持久化 digest，并在 Insert Guard 中精确比较两者。V273 的 state inline CHECK 对应 PostgreSQL 默认名 ai_dev_worker_promotion_apply_intent_state_check（待真实 DB 验证）。
+- 风险待验证：V274 新增的 CONFLICT evidence CHECK 会验证历史 Apply Intent 行；若已有 CONFLICT 行缺少 observed_target_commit，迁移可能失败。需要 PostgreSQL fixture / migration rehearsal 验证，必要时采用兼容历史数据的迁移策略，不能假设无历史行。
