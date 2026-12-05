@@ -186,3 +186,5 @@ Exact-head run `47489982385` completed FAILURE in all four CI jobs (JSON Schema,
 
 
 Worker apply handler follow-up at Ops #104 HEAD `143e7bcb79cee779279ca7245beff2e34bd20772`: moved workspace registry resolution into the post-reservation guarded block so setup failures persist signed UNKNOWN terminal state; added regression coverage for missing registry and exact replay. No exact-head Actions run was visible at refresh; local Python compile/unit/temp-Git acceptance NOT_RUN. Backend independent readback/APPLIED persistence remains outstanding.
+
+Exact-head Ops CI update for `143e7bcb79cee779279ca7245beff2e34bd20772`: run `47490144086` completed FAILURE in all four jobs (Bash deployment, Python compile, Python unit, JSON Schema). All log downloads returned BlobNotFound 404 and job steps were empty. Root cause/test execution unknown; local Python compile/unit/temp-Git NOT_RUN. No merge; PR #104 remains Draft.
