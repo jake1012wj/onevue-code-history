@@ -460,3 +460,12 @@ Recommended narrow fix: for overall FAIL, require nonzero exit and either at lea
 - Admin PR #377 remains CLOSED/MERGED at `d0e05fb6d0861d2199e4f38143ce57238eef49bd`; no reversal of merge status.
 - Issue #378 remains OPEN. Latest recorded post-merge run #2719 had Typecheck/build FAILURE, AI Studio and AI Dev isolation E2E SKIPPED, no steps/artifacts. Local TypeScript/ESLint/Vite/Playwright remain NOT_RUN.
 - Added a fresh status comment to Issue #378; no new Admin code was merged in this pass.
+
+
+## Follow-up verification — 2026-12-05 (PR #1384)
+
+- Re-fetched PR #1384: still OPEN, Draft, unmerged, exact HEAD `0278d97546d3fda12ad05dddc21438b072fa50e3`; GitHub reports mergeable metadata true, which is not an acceptance result.
+- Re-fetched backend-ci Run #8495 (`47503502804`): still QUEUED. PostgreSQL integration tests, Unit tests and Alert adapter security smoke are all QUEUED; each has `steps=null`, `logs_url=null`; artifacts=0.
+- Re-read the complete test file and patch. The new regression uses valid re-signed reports and covers all-SKIPPED/FAIL accepted, PASS+SKIPPED/FAIL rejected, PASS-only/FAIL rejected, and all-SKIPPED/PASS rejected. This is static review only; Java/JUnit was not executed.
+- Updated Backend Issue #1023 with this exact queue/no-evidence snapshot. Do not rerun the same queued workflow blindly, do not merge PR #1384, and keep TEST_EXECUTION dispatch disabled until paired acceptance is complete.
+- Current acceptance remains: Maven/JUnit/PostgreSQL NOT_RUN locally; Ops Python and real Linux bubblewrap paired acceptance NOT_RUN; Backend↔Ops end-to-end HMAC/identity/grant/evidence persistence NOT_RUN.
