@@ -1082,3 +1082,22 @@ Backend Issue #1193 已添加复核评论（ID `7417591730`）。这只是源码
 - Run #8388（`47463909469`）仍 QUEUED；Unit tests（`145495838952`）、Alert adapter security smoke（`145495839172`）、PostgreSQL integration tests（`145495839205`）仍全部 QUEUED。
 - 本地 Maven/JUnit、真实 PostgreSQL IT 仍 NOT_RUN。PR 保持 Draft，不合并。
 - 本轮仅完成源码/patch 静态复核与文档同步；未执行或伪报任何测试。
+
+
+## 2026-12-05：PostgreSQL URL 边界测试主线覆盖核实与旧 PR 关闭纠正
+
+### 最新主线核对
+- 重新读取 Backend main 的 `PostgresIntegrationTestEnvironmentTest.java` 与 `PostgresIntegrationTestEnvironment.java`。主线测试文件已包含普通 user/password、大写 PASSWORD、编码 user（`%75ser`）、编码 password（`%70assword`）、非法百分号编码（`%ZZ`）、无等号 `?user`、合法 sslmode/application_name、编码参数值不误判、空凭据及双库身份检查。
+- main helper 已使用 `URI.getRawQuery()` 按原始 `&` 分段，并仅解码参数名；对 user/password 参数名大小写不敏感地拒绝。生产 helper 与对应边界测试均已在 main，无需再次开 PR 搬运同一改动。
+- main 测试文件当前 SHA：`551369d9dac2564e266afae35cc5e3b43a77126f`；helper 文件 SHA：`902c5f2ea2d86f1068d67d7a12a9a1f10bade2a0`。
+
+### PR #1359 状态纠正
+- Backend PR #1359 当前为 CLOSED / merged=false，关闭时间 2026-12-05T01:55:24Z；关闭说明为 superseded / tree identical to main。
+- #1359 HEAD `7577ca2ced30484d1e463be02b8359b2c2c774c2` 的 Run #8388（`47463909469`）仍显示 QUEUED，但该分支已关闭且改动已由主线覆盖；旧 Run 不再是当前主线验收结论，不能将其描述为当前待验收 PR。
+- 当前 Backend 与 onevue-admin 均未检索到 OPEN PR。Code History PR #8 仍 OPEN / Draft，承载持续中文记录。
+- 本次只完成 GitHub 主线源码复核和状态纠正；本地 Maven/JUnit、真实 PostgreSQL integration、前端 TypeScript/ESLint/Build/Playwright、ComfyUI 真实 E2E 均 NOT_RUN。主线代码存在不代表运行验收通过。
+
+### 下一批实质工作
+- 继续检查 shared PostgreSQL test-support 的公共生命周期能力：隔离 schema/database 的创建与回收、失败清理、双库身份边界、连接池关闭与并发执行安全；优先复用现有实现，避免重复造轮子。
+- AI Dev 继续补齐 Runner/Worker 的授权执行与可信结果证据闭环；AI Studio 单独推进 ComfyUI 上传回读、生成和资产持久化真实 E2E，二者不互相阻塞。
+- 所有未实际运行的检查继续明确标注 NOT_RUN，不以静态源码或 PR 关闭/合并替代验收。
