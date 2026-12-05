@@ -312,3 +312,55 @@ AI Dev Workbench 表格分页/滚动此前静态审计结果继续有效，但�
 3. Ops #104 保持 OPEN / Draft；最新 HEAD 是 `ef9aaedb62dae4c984bfff14c83e41d9333eb8ac`，Run #1218 仍无 steps/logs/artifacts。
 4. 本轮没有执行本地 Maven、PostgreSQL、Python、JSON Schema、Bash、TypeScript、ESLint、Vite 或 Playwright；全部保持 NOT_RUN。
 5. 下一步优先取得 Backend merge-commit 有效 CI 执行证据，恢复 Admin build/E2E 与 Ops runner 执行；同时静态审查 V274 与当前 V273/Stage migration 的触发器及状态机一致性。禁止将合并、静态检查或无 steps 的 workflow failure 等同于验收通过。
+
+
+---
+
+# 并行推进补充（2026-12-05 17:20 +0800）— 最新状态复核与 Worker 安全边界核对
+
+## PR 状态复核（GitHub 元数据）
+
+- Backend #1382：CLOSED / MERGED，merge commit `0ec3960de88df2740b2eca05925169b7afc6cccd`。
+- Backend #1383：CLOSED / MERGED，merge commit `e13ef6e1a96b6734bfb574ad7394312a1ab69c71`。
+- Admin #377：CLOSED / MERGED，merge commit `d0e05fb6d0861d2199e4f38143ce57238eef49bd`。
+- Ops #104：OPEN / Draft / merged=false；head `ef9aaedb62dae4c984bfff14c83e41d9333eb8ac`。API 返回 merge_commit_sha 字段但 merged=false，不能据此宣称合并。
+
+## 最新 workflow 证据复核
+
+### Ops #104 exact head
+Run #1218 / ID `47502427968` COMPLETED FAILURE：
+- Compile Python sources：FAILURE
+- Bash deployment script regression：FAILURE
+- Python unit tests：FAILURE
+- Validate JSON schemas：FAILURE
+- 四个 Job 均 `steps=null`、`logs_url=null`；Artifacts=0。
+- 没有步骤和日志，不把这些标成源码失败，也不标 PASS。
+
+### Backend
+- V274 merge commit push Run #8492（ID `47501550424`）CANCELLED。
+- verifier test merge commit push Run #8494（ID `47502325307`）仍 PENDING；Jobs API=[]、Artifacts=0。
+- Backend PR runs #8491/#8493 未提供可执行测试证据。Maven/Flyway/PostgreSQL local acceptance NOT_RUN。
+
+### Admin
+- PR #377 merge commit Run #2719（ID `47501675965`）COMPLETED FAILURE。
+- Typecheck/build FAILURE，steps=null、logs_url=null；Studio E2E 与 AI Dev isolation E2E SKIPPED；Artifacts=0。
+- 本地 TS/ESLint/Vite/Playwright NOT_RUN。
+
+## Ops Worker signer 独立源码复核
+
+读取 PR #104 分支 `ai_dev_worker.py` 与测试文件：
+- `promotion_apply_receipt_from_cas()` 要求 CAS terminal state 为 `REF_PROMOTED_READBACK_VERIFIED`，并要求 observed commit/tree 等于 candidate commit/tree。
+- `sign_promotion_apply_response()` 再次独立检查 APPLIED 精确字段集合、readbackVerified=true、五个完整 Git OID、安全 targetRef、targetCommit==candidateCommit、targetTree==candidateTree。
+- 测试文件包含 commit mismatch、tree mismatch、五个 OID 格式错误、false readback 等拒绝用例。
+- 这解决了 Issue #105 中原先指出的 signer 语义缺口（在 PR #104 分支源码层面）；Issue #105 不关闭，因为 PR 未合并且 Python/schema/temp-Git acceptance 未执行。
+
+## AI Dev 产品能力缺口提醒
+
+Ops main Worker 的当前 `SUPPORTED_OPERATIONS` 仍仅列出 workspace inspect/list/read/snapshot/applyPatch/git.diff；专用 TEST_EXECUTION Runner 不是已实现能力。既有 Issue #33 明确要求独立授权、固定命令 allowlist、HEAD/任务/配置快照绑定、资源限制和签名执行证据。不得将 promotion-apply 或 patch-apply 能力误当成测试执行 Runner。
+
+## 当前执行门槛
+
+- 本轮未运行本地 Python compile/unittest、JSON Schema、Bash/temp-Git、Maven/JUnit、Flyway/PostgreSQL、TS/ESLint/Vite/Playwright。
+- 所有本地验收保持 NOT_RUN。
+- PR #104 保持 Draft；不因签名器静态审计通过而合并。
+- 后续独立推进 AI Dev Delivery UI（Issue #287）和 TEST_EXECUTION Runner（Issue #33），不等待 Hosted Actions，但仍需真实本地验收。
