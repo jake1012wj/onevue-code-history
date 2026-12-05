@@ -286,3 +286,31 @@ Acceptance detail for Ops exact HEAD `12be133641f87cde7aabee7daa5f1bb973760584`:
 - Admin main push Run #2712 / `47492211948` 仍 FAILURE：Typecheck and build；AI Dev 与 AI Studio 认证 E2E 均 SKIPPED，Jobs API 无 logs/steps，Artifacts 为空。
 - Backend PR #1378 Run #8457 / `47491696551` 仍 PENDING，Jobs API 无 jobs。
 - Ops PR #104 Run #1211 / `47490445526` 四个 Job 均 FAILURE；Ops base main Run #1185 同样四个 Job 均 FAILURE。不能将基线红灯当作 PR 通过。
+
+
+## Apply Intent / Outbox 安全约束细化（2026-12-05 15:26 +0800）
+
+### Backend #1379 复核
+
+- 最新 HEAD a07f283f61f0320fa01629b8f0d0dd2fe511d6b0，仍 Draft/open；Exact-head Run #8460 / 47493859786 状态 PENDING，Jobs API 返回空，Artifacts 为空。
+- 复核确认 #1379 只提供 bounded JSONL 编解码、专用 Apply process exchange 和独立 HMAC receipt verifier；没有生产 coordinator、durable intent/outbox、请求 signer 或 APPLIED persistence。此边界必须保持，不能提前让 HTTP/task 路径触发 Apply。
+- 已在 PR #1379 留下 review 说明：ExpectedBinding 必须由不可变持久化授权快照构造；Worker 的 UNKNOWN journal outcome 不能被误认为 Backend 已完成 target reconciliation。
+
+### Issue #1377：持久化 Apply Intent / Outbox 约束
+
+已补充详细实现约束：
+- 唯一键绑定 (promotion_id, attempt_id)、request_id 和 request digest；同身份同 digest 才允许幂等回放，不同 digest 必须冲突。
+- intent 必须从 persisted AUTHORIZED promotion row 生成，快照绑定 tenant/project/workspace/grant、target ref、expected HEAD、candidate ref/commit/tree、STAGED receipt digest 和有效期；不保存 HMAC secret。
+- intent 与 outbox 原子提交；worker claim 使用 lease/version；过期 claim 只能恢复同一 intent，不得生成新 attempt/request identity。
+- dispatch 后超时/进程死亡进入 UNKNOWN/reconciliation-required；不得盲目重试或标记 APPLIED。
+- APPLIED 必须同时满足 Worker HMAC 验签、promotion/attempt/target/candidate 绑定、独立 target HEAD/tree readback，以及保留 V255 通用 SQL guard 的窄路径可信持久化。
+- 计划验收包括 PostgreSQL tenant isolation、并发重复 claim、digest replay/conflict、lease recovery、crash-after-dispatch、UNKNOWN reconciliation、CAS conflict、伪造回执和数据库 guard。
+
+### 最新验收状态
+
+- Backend #1379 Run #8460：PENDING；Jobs/Artifacts 空；Maven/JUnit/PostgreSQL NOT_RUN。
+- Backend #1378 Run #8457：PENDING；Jobs API 空。
+- Ops #104 Run #1211：4 个 Job 全部 FAILURE（JSON Schema、Python compile、Python unit、Bash deployment）；无 steps/logs/artifacts；本地 Python/temporary-Git NOT_RUN。Base main 同样红，不证明 PR 正确。
+- Admin main push Run #2712：Typecheck/build FAILURE；AI Studio/video 与 AI Dev isolation E2E SKIPPED；无 steps/logs/artifacts。Frontend 本地 TS/ESLint/Vite/Playwright NOT_RUN。
+
+不合并未验收 PR；所有 SKIPPED、PENDING、NOT_RUN 均不计作 PASS。AI Studio 媒体工作流与 AI Dev Worker Apply 保持独立。
