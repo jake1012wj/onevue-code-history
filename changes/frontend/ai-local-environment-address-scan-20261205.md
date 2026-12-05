@@ -563,3 +563,11 @@ AI 配置页需要新增“本地环境地址”管理：用户先配置地址�
 - 进一步补强扫描回执校验：除比较当前 UI target.version/baseUrl 与发起扫描时快照外，也要求 result.targetVersion 与发起扫描版本一致；任何一个版本不匹配都保留最新 target 并标记 STALE。
 - 最新 PR #376 HEAD `098e62ce1b07849b7ff5f7bb792f0bc8153c6e03`；Run #2714 / ID `47498644143` completed FAILURE，Typecheck/build FAILURE，AI Dev isolation E2E 与 AI Studio/video E2E SKIPPED。三个 Job 均 steps=null/logs_url=null，Artifacts 0。
 - 不能从该 run 推断 TS 错误；本地 TypeScript/ESLint/Vite/Playwright 仍 NOT_RUN。PR #376 保持 Draft。
+
+
+## PR #376 fixture correction and stale-result feedback（2026-12-05 17:36 +0800）
+
+- 修复 Playwright 竞态测试末尾误引用 `stored` 的 TypeScript 变量错误，统一读取 fixture 的 `state.stored`。
+- AiLocalEnvironmentPanel 增加 latest target ref：异步扫描结束时再次检查当前 target version/baseUrl 与请求快照及服务端 `targetVersion`；如果已变化，保留最新配置、标记 STALE，并显示警告，不再显示与页面状态矛盾的 ONLINE 成功 toast。
+- 最新 Admin PR #376 HEAD `42eec53cf3c3b0c2605e803738be9760df0a83c7`；Run #2716 / ID `47498900613` completed FAILURE，Typecheck/build FAILURE，两个认证 E2E SKIPPED；Jobs steps/logs_url 均为空，Artifacts 0。不能推断源码具体错误；本地 TS/ESLint/Vite/Playwright NOT_RUN。
+- PR #376 继续 Draft，不合并。
