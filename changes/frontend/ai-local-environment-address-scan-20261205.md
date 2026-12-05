@@ -509,3 +509,10 @@ AI 配置页需要新增“本地环境地址”管理：用户先配置地址�
 - Fixture 在每个资源创建成功后立即注册清理动作，避免后续资源创建失败时遗漏已创建资源；scope 逆序清理顺序为 runtime snapshots → task events → tasks → stage route → provider → profile → session → project。
 - 最新提交 `91739a1486994b3c90127db9af8cbc579abb57f3`；exact-head workflow 查询暂无 Run。此前 Run #8440 对应旧 HEAD，不能覆盖本次提交。
 - 静态检查确认两个新增消费者均使用共享 scope、没有旧 List/ArrayList 追踪结构，清理 SQL 已按 tenant 和专属资源收窄；这不代表 Java 编译或数据库测试通过。Maven/JUnit、PostgreSQL IT 均 NOT_RUN，PR #1370 继续 Draft。
+
+
+## 2026-12-05 PostgreSQL Fixture 生命周期第九个消费者
+- Backend PR #1370 分支新增迁移 `AiDevProjectWorkspaceBindingLookupPostgresIT`，提交 `d64306b2a34d53c9f1b31a15e3294c47585e2c0c`。
+- 移除 List/ArrayList fixture 列表；Project 创建后立即注册按 `tenant_id + project_id` 删除，Binding 创建成功后注册按 `tenant_id + project_id` 删除；scope 逆序执行 Binding → Project，fixture 中途失败也能清理已成功创建的父资源。
+- 静态文件回读确认使用共享 `IntegrationTestFixtureScope`、无旧 List/ArrayList、清理 SQL 有租户与项目边界。此项不是编译或集成测试结果。
+- 当前分支 ref 已指向 `d64306b2a34d53c9f1b31a15e3294c47585e2c0c`，PR API 的 head SHA 暂时仍显示前一提交，等待 GitHub PR 元数据同步；新 SHA exact-head workflow 查询暂无 Run。Maven/JUnit 与 PostgreSQL IT NOT_RUN。
