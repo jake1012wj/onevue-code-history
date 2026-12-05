@@ -435,3 +435,10 @@ The earlier statement that TEST_EXECUTION Runner was not implemented was too bro
 5. Expand beyond the only supported `python-unittest` profile only through separate fixed reviewed profiles and matching sandbox acceptance; no model-provided shell or command.
 
 Issue updates: Backend #975 and #1023, Ops #33 now record the corrected source truth and exact CI/NOT_RUN boundary. No PR was merged and no acceptance was marked PASS in this pass.
+
+
+## Additional verifier semantic hardening finding — 2026-12-05
+
+Static inspection of Backend `AiDevTestExecutionResultVerifier.verify()` (source SHA `84a5e83f43e332ed5fab52bb86e88b839e6de338`) found an asymmetry: overall PASS is tightly constrained (zero exit, positive tests, at least one PASS case, no FAIL case, non-truncated output), while overall FAIL currently requires only a nonzero exit code. The trusted Ops Runner emits FAIL for a failed test suite or all-skipped suite, but the verifier would also accept a signed FAIL report with PASS+SKIPPED cases and no FAIL case. This is a defense-in-depth semantic gap, not a demonstrated runtime exploit or test failure.
+
+Recommended narrow fix: for overall FAIL, require nonzero exit and either at least one per-test FAIL or no PASS cases (the all-SKIPPED fail-closed case); add signed verifier regressions for all-SKIPPED/FAIL accepted, PASS+SKIPPED/FAIL rejected, PASS-only/FAIL rejected, and all-SKIPPED/PASS rejected. Tracked in Backend Issue #1023. No source change or test execution was performed in this pass; Maven/JUnit/PostgreSQL and paired Runner acceptance remain NOT_RUN.
