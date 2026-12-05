@@ -79,3 +79,13 @@
 - Exact-head Run #1224 / ID 47522732601: all four jobs completed FAILURE; Jobs API returned steps=null, explicit steps API returned empty arrays, logs unavailable, artifacts=0. This is not diagnosable as a source failure or pass.
 - Local Python compile/unit, Bash/schema and temporary-Git acceptance remain NOT_RUN. PR #107 remains Draft. TEST_EXECUTION remains disabled.
 - Latest recheck: Backend #1401 Run #8561 still has three queued jobs and no steps/artifacts; Admin #380 Run #2721 has build failure with no steps/logs, authenticated E2Es skipped and no artifacts. Local acceptance for both remains NOT_RUN.
+
+
+## Follow-up: AI Studio regression and Actions runner diagnosis (2026-12-05 21:45 +0800)
+
+- Admin PR #380 now adds `e2e/ai-studio-model-center-menu-dedup.spec.ts`. The authenticated fixture replaces existing canonical/legacy model menu nodes with both `ai/AiStudioModelCenterPage` and legacy `ai/AiStudioOllamaPage` entries under `/ai/studio`, then asserts only one visible `统一模型中心` entry and verifies the route opens the unified model center.
+- The new spec is included in the frontend-ci ESLint target list and authenticated AI Studio/video Playwright command. Admin #380 now compares 5 commits ahead / 0 behind; latest HEAD `5b4522dceea6dc7b02452f8f0c94747d5355f6d1`.
+- Exact-head Admin Run #2724 (`47523104325`) completed failure, but raw Actions Jobs API shows the build job ran from 13:05:33Z to 13:05:35Z with `runner_id=0`, empty runner_name and `steps=[]`; both self-hosted E2E jobs were skipped; artifacts total_count=0.
+- Raw Actions Jobs API for Ops Run #1224 (`47522732601`) shows all four Ubuntu jobs failed in ~2 seconds with `runner_id=0`, empty runner_name and empty steps. Backend Run #8561 (`47522174412`) shows all three jobs queued with `runner_id=0`, empty runner_name and empty steps.
+- This cross-repository pattern identifies a GitHub Actions runner-assignment / infrastructure failure before job steps begin. It does not diagnose TypeScript/Python/Java source failures and must not be counted as executed tests or acceptance.
+- Admin #380, Ops #107 and Backend #1401 remain Draft. Local TS/ESLint/Vite/Playwright, Python/Bash/schema, Maven/JUnit/Flyway/PostgreSQL acceptance remain NOT_RUN. TEST_EXECUTION remains disabled.
