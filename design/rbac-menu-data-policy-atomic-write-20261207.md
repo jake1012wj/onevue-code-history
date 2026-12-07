@@ -486,3 +486,24 @@ Admin PR #389 已合并，合并 SHA `8f95f19a9e1d9cd66e72066ec5e20f06ed8cc9aa`�
 Backend workflow `.github/workflows/backend-ci.yml` 指定三个 Job 使用自托管标签 `[self-hosted, macOS, ARM64, onevue-mac]`。Run #9125 仍 pending 且 Jobs API 返回空数组。该证据表明任务尚未获得可见 Job 执行记录；但当前连接器不能读取仓库 Runner 在线/离线状态，不能断言是 Runner 离线、并发锁还是 GitHub 调度故障。需要仓库管理员在 Actions Runner 页面核对标签匹配的在线 Runner 与队列情况。
 
 workflow 已有 `workflow_dispatch` 的 `expected_sha` 精确 SHA 校验入口；可由有权限的仓库管理员在对应分支对最新 SHA 启动手动验收。不可用不同 SHA 的结果代替本 PR HEAD 的验收。
+
+
+## 23. 菜单孤儿父级业务异常增量独立提交（Backend PR #1493，2026-12-07）
+
+重新检查最新 Backend main 后，发现主线已包含缺失父级 fail-closed 校验，但仍抛出 `IllegalArgumentException`。旧 PR #1492 分支相对最新 main 已落后 2 commits，且存在分叉，因此不继续在旧分支堆叠提交。
+
+处理方式：
+- 基于最新 main 创建新分支 `fix/rbac-menu-tree-business-error-20261207`。
+- 将 `MENU_TREE_PARENT_NOT_FOUND` 统一改为 `BizException`，由全局业务异常处理器返回稳定业务错误。
+- 同步 DTO、服务层、Controller 三处测试断言，均检查 BizException 类型和业务码。
+- 新 PR #1493：`https://github.com/jake1012wj/onevue-webflux/pull/1493`，OPEN / Draft。
+- HEAD：`fbb2e5659221ce5f3309a584439664c1ea4d4758`，4 commits ahead / 0 behind，4 files。
+- 旧 PR #1492 已关闭（未合并），原因是其 fail-closed 结构实现已由主线后续提交覆盖；关闭不代表验收通过。
+
+### 精确 SHA 验收
+
+- Run #9129 / ID `47833457353`，精确匹配 PR #1493 HEAD。
+- 当前状态：QUEUED；已可见三个 Job：Unit tests、Alert adapter security smoke、PostgreSQL integration tests，均 queued。
+- 这与此前 Run #9125/#9126 pending 且 Jobs API 空数组不同；目前已经观察到 Job 实例，但尚未开始执行。
+- 本地 Maven/JUnit/PostgreSQL：NOT_RUN。
+- PR #1493 保持 Draft，不自动合并。后续读取三个 Job 的状态、步骤、日志和测试汇总，再更新验收结论。
