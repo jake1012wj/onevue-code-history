@@ -304,3 +304,15 @@ Ops PR #116 当前 HEAD：`acd99f5f9bc2d05636f52a12049064aeec272cdb`，8 ahead /
 - Admin auth suites 仅由 manifest 明确列出的 App/session/auth/BFF/token/MFA/Login/AdminApp 路径触发；普通 AI Studio 页面在同一 PR 另有 Backend Auth 改动时，也不会误触发 Admin core-auth UI suite。
 - 新增单测覆盖不完整 REUSE 证据拒绝，以及 Backend Auth + Admin AI Studio 页面混合变更不误触发 Admin core-auth build/E2E。
 - Ops PR #116 当前 HEAD：`d526d17cf1f7cf2de0c7590624f0f6bd1f68d21d`，12 ahead / 0 behind，2 files changed；该 exact SHA 尚未观察到 CI run。前一 SHA Run #1414 日志 BlobNotFound，归类 `INFRASTRUCTURE_EVIDENCE_MISSING`。本地 compile/unittest/Local Runner NOT_RUN。
+
+
+### 12.8 Suite planner 改为消费分类器命中路径（2026-12-07）
+
+发现只按全局 impact + PR 全量 changed_paths 规划仍会误报：混合 PR 中普通 AI Dev 页面会被当成 CORE_SECURITY 未映射路径，即使 Tenant 路径前缀已收紧也会产生 REVIEW_REQUIRED。现已改为：
+
+- `agentctl verify` 从 Backend/Admin 分类结果的 `all_matches` 提取分级命中路径，按 `CORE_SECURITY`、`SHARED_CONTRACT`、`METADATA_ONLY` 传给 planner。
+- planner 仅对分类器命中的路径安排对应 suites；同一 PR 同时命中核心安全和共享契约时，两组测试都会安排；未命中的普通模块文件不会触发核心套件或 REVIEW_REQUIRED。
+- 对 impact path 做 changed_paths 子集校验，并校验最高命中等级与 overall core impact 一致；不一致、伪造路径或非 NONE 但没有命中路径均 fail-closed。
+- 新增混合变更测试：Auth + AI Dev system path、Auth + Gateway health path、Auth + Admin AI Studio page 不误触发无关 suites；Auth + shared contract 同时规划两类 suites；分类路径不属于 diff 或 overall impact 不一致时拒绝。
+
+Ops PR #116 最新实现涉及 `agentctl`、`core_suite_planner.py`、`tests/test_core_suite_planner.py`。最新 HEAD 以 PR 实时查询为准；该轮新增逻辑的 compile/unit CI 和 Local Runner 尚未取得可用证据。此前 exact-head Run #1418 四个 Job 均缺少 steps，逐个下载日志返回 BlobNotFound，归类 `INFRASTRUCTURE_EVIDENCE_MISSING`。本地 compile/unittest/Local Runner NOT_RUN。
