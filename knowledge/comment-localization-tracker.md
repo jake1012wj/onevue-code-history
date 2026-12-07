@@ -24,7 +24,7 @@
 |---|---|---|---|
 | jake1012wj/onevue-webflux | Java/Kotlin、SQL、YAML、XML、Shell、测试源码与构建脚本 | NOT_RUN | 先按 Maven module 建立清单；排除第三方生成目录 |
 | jake1012wj/onevue-admin | TypeScript/JavaScript、Vue、CSS/SCSS、JSONC、测试源码、构建脚本 | NOT_RUN | 保留 API/路由/i18n key 等英文标识 |
-| jake1012wj/onevue-ops | Shell、Python、YAML、Dockerfile、CI 工作流、运维脚本 | NOT_RUN | 注释中文化不得修改命令和部署行为 |
+| jake1012wj/onevue-ops | Shell、Python、YAML、Dockerfile、CI 工作流、运维脚本 | IN_PROGRESS | 首批验收分支扫描器及其测试注释翻译已提交 Ops PR #118；完整扫描与本地验证仍 NOT_RUN |
 | jake1012wj/onevue-code-history | Markdown、脚本、模板 | IN_PROGRESS | 已在 Draft PR #14 提交全量中文注释规则；尚未完成全库扫描 |
 | jake1012wj/onevue-ai-dev | 待核实仓库/模块清单 | NOT_VERIFIED | 需确认实际仓库和生产代码边界后纳入 |
 | jake1012wj/onevue-ai / AI Studio / AI Chat | 待核实实际仓库归属 | NOT_VERIFIED | 不凭模块名称推断仓库；与 AI Dev 独立边界保持一致 |
@@ -71,10 +71,33 @@
 - 结论：NOT_RUN / NOT_VERIFIED / PASS / FAIL
 - 遗留问题：
 
-## 6. 当前已知事实
+## 6. 首批实际迁移记录
+
+### BATCH-OPS-ACCEPTANCE-SCANNER-001
+
+- 仓库：`jake1012wj/onevue-ops`
+- 模块/目录：`scripts/acceptance_branch_scan.py`、`tests/test_acceptance_branch_scan.py`
+- 基线分支：`main`
+- 基线 SHA：`7ed13c32bcd904c0ad2cc214d332bd7551e1a873`
+- 变更分支：`docs/comment-localization-first-inventory-20261207`
+- 当前变更 SHA：`c1fae15f19d0e7828496f93b93be7b633470c6a4`
+- 扫描器基线/变更 Blob：`53aabdd82c4f000bbfaa49e7e391a4217e27a727` -> `85424f6ba7464bbe21cc439043abc706880e2c66`
+- 测试基线/变更 Blob：`1d13b069ae3145f3f5fa90c6d4eed85aff9b4bbf` -> `bb1b53e1b0c7de9280c9bdeccc5dac4472ab1285`
+- PR：Ops #118（Draft，未合并）
+- 处理范围：两文件中的自然语言 docstring/行注释；保留 `@author ai` 元数据、Python 标识符、API 字段、命令、状态值、运行时字符串、测试名称和断言。
+- 纳入文件数：2；注释总数/英文自然语言注释总数：未做完整语法级统计，NOT_VERIFIED。
+- 已翻译：已观察到的模块/函数 docstring 与自然语言行注释；精确数量未统计。
+- 待核实：完整文件语法级扫描及 `@author ai` 元数据是否需要调整（当前保留）。
+- 扫描命令/版本/退出码/日志：NOT_RUN。
+- Python 定向单测、compile、docs-sync、Local Runner：NOT_RUN。
+- 行为差异审查：GitHub diff 仅显示注释/docstring 文本变化；未执行本地行为测试，最终需 Runner 验证。
+- 结论：NOT_VERIFIED（注释翻译已提交，不代表批次验收 PASS）。
+
+## 7. 当前已知事实
 
 - 2026-12-07 已将 ENG-RULES-001 第 9 节升级为全仓存量注释中文化强制规则。
 - 规则提交：`def438ccf5c610d9bd66c89466a59ba7dbd0a532`。
 - 规则所在 PR：onevue-code-history #14，Draft、未合并。
 - 本台账为执行治理文件，不代表产品代码已翻译。
-- 当前没有任何产品仓库的存量注释翻译批次获得本台账认可的扫描与测试证据；对应状态保持 NOT_RUN / NOT_VERIFIED。
+- Ops 首批两文件的注释翻译已提交，但未完成语法级统计和本地测试；该批结论为 NOT_VERIFIED。
+- Backend、Admin 及 AI 相关产品仓库尚无已验证的存量注释翻译批次；对应状态保持 NOT_RUN / NOT_VERIFIED。
