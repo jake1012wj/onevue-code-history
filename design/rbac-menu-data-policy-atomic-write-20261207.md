@@ -558,3 +558,32 @@ workflow 已有 `workflow_dispatch` 的 `expected_sha` 精确 SHA 校验入口�
 当前连接器可读取运行、Job、Patch 与文件，但未发现可触发 workflow_dispatch 的可用 GitHub 操作；因此本轮没有重复触发运行。仓库管理员仍需检查匹配标签 Runner 在线状态及队列。不能把排队状态推断为源码失败或 Runner 离线。
 
 验收结论不变：Run #9131 PENDING；本地 Maven/JUnit/PostgreSQL/Local Runner NOT_RUN；PR #1493 与 Code History PR #18 均保持 OPEN / Draft。
+
+## 27. RBAC 统一资源树现状复核：接口聚合已存在，产品资源模型仍未统一（2026-12-07）
+
+本轮重新读取 Backend main 与 Admin main，确认 Issue #1464 的目标尚未完成，不能因已有 `/system/authorization/resource-tree` 接口而判定完成。
+
+### Admin main 的直接证据
+- `src/pages/admin/MenuPage.tsx` 仍通过 Tabs 展示“菜单管理”和独立的 `PermissionPage`。
+- `MenuManagement.loadMenus()` 仍以 `Promise.all` 并行请求 `fetchAllMenusPage(...)` 和 `fetchAllMenus()`，同一页面重复拉取菜单数据。
+- 菜单管理页按钮新增操作仍以 `type=3` 写入菜单模型；按钮与菜单的结构暂由菜单 parentId 表达。
+- `src/api/admin.ts` 的 `MenuItem` 只有单一 `permission` 字段与 `children`，没有显式资源类型联合或数据策略节点。
+- 该页面代码仍导入并渲染独立 `PermissionPage`，故当前 UI 不是单次统一资源树交互。
+
+### Backend main 的直接证据
+- `AuthorizationResourceTreeService` 当前把 `dataScope`、`bizScope`、`fieldPermissions`、`officeCodes` 标记为 `ROLE` 作用域。
+- `ownerlessVisibility` 与 `userDataScope` 明确标为 `TENANT_POLICY_NOT_INCLUDED` / `USER_POLICY_NOT_INCLUDED`。
+- `AuthorizationMenuResource` 由 `OnevueMenu` 按 `parentId` 递归构建，菜单 DTO 仍只有一个 `permission` 字段及 `menuSelected/permissionSelected` 状态。
+- `AuthorizationResourceCatalog` / `AuthorizationResourceTree` 仍把未关联菜单的权限放在独立 `unmappedPermissions` 列表。
+- `AuthorizationResourceCatalogController` 已提供管理端目录与角色快照 GET；这是读取聚合基础，不等于按钮节点、菜单级数据策略节点及用户有效授权快照都已完成。
+
+### 下一阶段的实施约束
+1. 先完成 API 消费者盘点：MenuPage、PermissionPage、RolePage、用户导航与路由权限加载；对每个调用标明管理端目录、角色编辑快照或当前用户有效快照，不得混用。
+2. 设计显式资源节点类型（目录、菜单、按钮、数据策略定义），按钮仍以真实父子关系挂在菜单下；旧菜单 type=3 和 permission code 通过兼容 Adapter 映射，不猜测父级。
+3. 数据策略定义注册表与角色菜单策略绑定分开建模；定义 schema 不等于角色授权，不把角色级 dataScope 伪装成菜单级策略。
+4. 管理端目录 GET、角色编辑快照 GET、当前用户有效授权快照职责分离；当前用户快照应聚合菜单可见性、按钮权限码、有效数据策略摘要及 revision，但不得以管理员目录代替用户权限。
+5. 写入端在核心授权评审通过前保持现有路径；未来统一命令需具备租户/角色/资源归属校验、全量预校验、revision 乐观锁、单事务、失败回滚与审计。
+6. Admin UI 改造后应以网络层测试证明首次加载只发一个资源树 GET；移除独立按钮权限 Tab 及菜单重复请求，角色授权页面不再额外拉取菜单、权限、机构三组数据。
+7. 旧接口/权限码/菜单导航保持兼容，先双读比对再灰度；不删除历史表、不修改登录链路或通用 RBAC evaluator。
+
+本节为源码复核与实施约束记录，不代表 Phase 1-4 已实现。相关 Issue：Backend #1464。
