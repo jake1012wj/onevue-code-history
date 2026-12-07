@@ -168,3 +168,43 @@
 - 对变更提交查询 Hosted workflow runs：返回空列表，当前未观察到对应 PR workflow run。
 - YAML 解析、Actions workflow 校验、docs-sync、Local Runner：`NOT_RUN`。
 - 结论：`NOT_VERIFIED`；静态范围为注释变更，不代表工作流验收通过。
+
+
+## 12. 2026-12-07 状态更正与第四批迁移
+
+### 12.1 Ops 前序 PR 最新状态更正
+
+以本次 GitHub PR 元数据及 main 文件 Blob 复核为准，覆盖第 7、8、10、11 节中较早的 PR 状态描述：
+
+| PR | 当前状态 | 合并提交 / 核验 |
+|---|---|---|
+| Ops #118 | 已合并 | `7ad5ded8740aed83c0c98e7989aa9b1f56f6796d` |
+| Ops #119 | 已合并 | merge commit `1978ba0cc34a75070a00fb74a7e8baf36998344a` |
+| Ops #120 | 已关闭，未合并 | 不计为 PR 合并；但本次从 Ops main 读取到其三个目标文件 Blob 分别为 `4de61e101410c710876361d8f35ec91c0e6420ff`、`4bee4e19919dfad18e09a247d94ee4847e179824`、`7d6194764f03c886730498962adf00740169f4e4`，与该批记录的新 Blob 一致，故这些注释修改当前已存在于 main，具体进入 main 的提交路径不在本次结论范围内 |
+| Ops #121 | 已合并 | merge commit `0e0b64e137c847ead8afec07a93ba99636192ef1` |
+
+上述合并状态不改变各批次的验收状态：注释扫描、编译/测试和 Local Runner 未取得证据的仍保持 `NOT_RUN` / `NOT_VERIFIED`。
+
+### 12.2 第四批：AI Dev 执行器注释中文化
+
+- 仓库：`jake1012wj/onevue-ops`
+- 模块/目录：根目录 AI Dev TEST_EXECUTION runner、受限本地 worker、Promotion Apply 验收脚本。
+- 基线分支：`main`
+- 基线 SHA：`8f653af61e5910eccccc17f0fbf3b395719b2094`
+- 变更分支：`docs/comment-localization-ops-ai-dev-20261207`
+- HEAD：`06e635d66536664aa3e39a6508b4b241c0e054bc`
+- PR：Ops #122（OPEN / Draft；本记录生成时 mergeable=true；未合并）。
+- 文件 Blob：
+  - `ai_dev_test_runner.py`：`70a11bfe61d5201543519a291805f27b086ed103` -> `70cdec946614f22164b0da928440593075908559`
+  - `ai_dev_worker.py`：`6b3702e2b34678e36eb2106b8afb037444389f46` -> `8478895aaee5c5d2f14349c68e771392cd214c91`
+  - `scripts/accept_ai_dev_promotion_apply_v2.sh`：`b8f2fde4e5c4b5506c06a3532d258d0fad530c8a` -> `90043947f73116513cc9005d2c02de3f5a72ee95`
+- 修改范围：两个 Python 模块的顶部 docstring，以及 Shell 验收脚本顶部三行注释；不修改可执行语句、运行时字符串、协议字段、环境变量、命令、退出码和安全策略。
+- main...分支 compare：3 个文件、3 个提交、ahead 3 / behind 0；静态差异只显示 docstring/注释文本变化。
+- Python compile、AI Dev worker/runner 定向测试、Ops 全量单测、Shell 语法、Local Runner：`NOT_RUN`。
+- 语法级注释扫描、全仓英文自然语言注释统计：`NOT_RUN`；Ops 全仓注释覆盖：`NOT_VERIFIED`。
+- 结论：源码注释修改已提交，验收状态 `NOT_VERIFIED`，不得标记 PASS。
+
+### 12.3 Backend CI 复核
+
+- Backend main Run #9030 / ID `47780600342`：Alert adapter security smoke、PostgreSQL integration tests、Unit tests 三个 Job 最近复核仍为 `queued`。
+- 无完成状态、退出码、测试数或日志；Backend Maven、PostgreSQL、Controller HTTP 和 Local Runner 继续标记 `NOT_RUN`。
