@@ -525,3 +525,19 @@ workflow 已有 `workflow_dispatch` 的 `expected_sha` 精确 SHA 校验入口�
 - 之前 Run #9129（ID `47833457353`）绑定的是旧 SHA `fbb2e5659221ce5f3309a584439664c1ea4d4758`，三个 Job 仍 QUEUED；不能代替最新 SHA 的验收。
 - 最新 SHA 的 Maven/JUnit/PostgreSQL：NOT_RUN。
 - PR #1493 继续保持 OPEN / Draft，不合并。
+
+## 25. PR #1493 最新 HEAD 与精确 SHA 验收重新绑定（2026-12-07）
+
+继续核对发现 PR #1493 在第 24 节记录后又产生提交，当前 HEAD 已更新为 `9dc869c02aa6fb00296d80ebd44358bc80286fed`，不能继续沿用旧 SHA 的验收结论。
+
+当前事实：
+- PR #1493：OPEN / Draft，未合并；分支 `fix/rbac-menu-tree-business-error-20261207`。
+- 当前 HEAD：`9dc869c02aa6fb00296d80ebd44358bc80286fed`。
+- 与当前 main 比较：8 commits ahead / 0 behind；4 个变更文件。
+- 旧 Run #9129 / ID `47833457353` 绑定旧 SHA `fbb2e5659221ce5f3309a584439664c1ea4d4758`，三个 Job 仍 queued 且无执行步骤；不得作为当前 HEAD 的验收证据。
+- 当前 HEAD 对应 Run #9131 / ID `47834005112`，状态 pending，Jobs API 返回空数组；当前没有可核实的测试执行结果。
+- 本地 Maven/JUnit/PostgreSQL 与 Local Runner：NOT_RUN。
+- 最新 Patch 静态复核：生产代码仅将孤儿菜单父级异常由 IllegalArgumentException 改为 BizException；其余变更为 DTO、Service、Controller 测试。未修改登录、Session、TenantContext、SQL、通用 RBAC evaluator。
+- PR #1493 无未解决的 inline review thread；保持 Draft，不自动合并。
+
+验收结论：最新 HEAD 的 CI 为 PENDING / 尚无 Job 明细，不是 PASS；本地测试 NOT_RUN。需继续观察 Run #9131 的 Jobs/Steps/Logs；若仍 pending，应由仓库管理员核对匹配标签的自托管 Runner，并使用 workflow_dispatch 的 expected_sha 对该精确 SHA 执行验收。不得重复触发或用旧 SHA 替代。
