@@ -822,3 +822,39 @@ PR #1501 / Run #9190（SHA 1b5360f65a7f7dc16b0992399e8f2ba2d99eb506）在本次�
 ### 33.5 结论范围
 
 本次成功证明 PR #1500 所声明的 PostgreSQL suite registration 和当前工作流覆盖范围在精确 SHA 上通过；不能据此宣称菜单级数据策略模型、聚合原子写入 API 或 UI 已实现。PR 仍保持 Draft，未经用户明确授权不得合并。
+
+
+## 34. Lombok 对齐 PR 的并行 CI 覆盖缺项与基线漂移（2026-12-08）
+
+### 34.1 精确失败记录
+
+- Backend PR：#1501，分支 fix/maven-lombok-processor-jdk25-alignment-20261208。
+- PR Head SHA：1b5360f65a7f7dc16b0992399e8f2ba2d99eb506。
+- Run #9190：47880692117。
+- PostgreSQL Job：146844276024，结论 failure；但这不是 PostgreSQL 测试失败。
+- 首个检查命令：python3 scripts/acceptance/check_postgres_suite_coverage.py --strict。
+- 实际输出：测试源码目录 16、Java 测试类 473、PostgreSQL 测试类 27、CI 显式声明 51；缺少 MISSING RoleRepositoryOfficeScopePostgresIT；SUITE_COVERAGE=GAP；退出码 1。
+- 检查失败发生在依赖启动/测试执行之前；报告文件数 0，TOTAL: tests=0 failures=0 errors=0 skipped=0。因此 PostgreSQL IT 本轮 NOT_RUN，不得将 Job failure 误报成业务测试失败，也不得报 PASS。
+
+### 34.2 并行 PR 变更依赖
+
+PR #1500 的唯一代码差异是在 .github/workflows/backend-ci.yml 中新增 RoleRepositoryOfficeScopePostgresIT 的独立 Maven 步骤。PR #1501 只修改 pom.xml 的 Lombok annotationProcessorPaths 版本，没有包含 PR #1500 的 workflow 差异。因此 PR #1501 的严格覆盖检查仍按旧 workflow 清单执行并发现该测试未登记。这个失败属于两个并行 PR 之间 CI 清单变更未集成，不是 Lombok 根因证据。
+
+### 34.3 Lombok 验证状态与基线漂移
+
+- PR #1501 的 pom.xml 已核实普通依赖与 annotationProcessorPaths 都是 Lombok 1.18.48；这只是静态配置对齐。
+- Run #9190 的 Unit tests Job ID 146844275767 在记录本节时仍 in_progress；Maven 编译结论待该 Job 完成后从原始日志核实。
+- PR #1500、#1501 的 base SHA 均为 c07db294fae916840c90d8cd937a02c6c5756b50。
+- 当前 main 已推进至 e6dddd008a593a5750ddc10111938187996dd89b；compare 结果 main 相对旧 base ahead 79、behind 0。旧 SHA 上的 Run #9189 成功不能替代最新 main 基线上的验收。
+
+### 34.4 后续处理规则
+
+1. 合并/集成前先统一 PR #1500 的 CI suite registration 与 PR #1501 的 Lombok 版本修改，避免单独分支互相漏掉必要 workflow 改动。
+2. 以当前 main 为更新基线，检查并解决分支漂移；对更新后的精确 SHA 重跑 coverage gate、单元测试及必要 PostgreSQL IT。
+3. 若 coverage gate 再失败，先确认是否有遗漏的显式 suite registration；不能将未启动的测试统计 0 项解释为通过。
+4. Unit Job 最终结束前，Lombok DTO getter/setter 生成与 Maven compile 验证保持 NOT_VERIFIED。
+5. PR #1500、#1501 继续 Draft，不未经授权合并。
+
+### 34.5 本节验收范围
+
+本节仅记录 CI 原始日志、PR diff 与分支比较结果；没有修改 Backend 生产代码或数据库迁移。Artifact storage quota exceeded 仍是单独的报告归档问题，不能与本次 coverage gate failure 混淆。
