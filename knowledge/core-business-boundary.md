@@ -281,3 +281,18 @@ Ops PR #116 的最新规划细化：
 
 
 最新映射再次补强：common-database 用户/租户/角色/权限实体变更同时要求 tenant-RBAC 与 tenant-isolation E2E；Backend Auth/Gateway 变更要求 core-auth E2E；Framework/System tenant 边界要求 tenant-isolation E2E。缺少 E2E 凭据时必须 NOT_RUN。Ops #116 当前 HEAD：`4b73244ed85059716a21c24ebd0237294ebdf090`，6 ahead / 0 behind，exact-head CI 尚未出现，本地 compile/unittest/Local Runner NOT_RUN。
+
+
+### 12.6 精确路径映射与混合模块误触发修正（2026-12-07）
+
+复核发现初版 `core_suite_planner.py` 在全局影响级别为 CORE_SECURITY 时，按宽泛目录前缀为同 PR 中所有 Gateway、Framework、System 文件安排核心套件。对于混合模块仓库，这会让无关变更产生不必要的核心验收。
+
+Ops PR #116 已收紧为与 manifest 对齐的路径：
+- Gateway：仅 authentication 目录和 manifest 列出的 SecurityConfig、JWT validators、ContextInitFilter、AuthVersionFilter、CsrfWebFilter 触发 gateway security + core-auth E2E。
+- Framework：仅 framework/context 与 framework/filter 路径触发 context + tenant-isolation suites。
+- System：仅 `onevue-system/.../com/onevue/system/tenant/**` 触发 tenant-RBAC + tenant-isolation suites；同 PR 中 AI Dev 等其他 system 功能路径不触发租户套件。
+- 新增混合变更测试：Auth + AI Dev system 路径不误触发 tenant suites；Auth + Gateway health 路径不误触发 Gateway security suite；真实 tenant 路径必须触发租户套件。
+
+Ops PR #116 当前 HEAD：`acd99f5f9bc2d05636f52a12049064aeec272cdb`，8 ahead / 0 behind，2 files changed。exact-HEAD Run #1414 / ID `47767126721` 四个 Job 均 FAILURE，但 steps=null；逐个下载 Job logs 均返回 BlobNotFound。归类 `INFRASTRUCTURE_EVIDENCE_MISSING`，不是可归因的源码失败或 PASS。本地 Python compile/unittest/Local Runner 仍 NOT_RUN。
+
+同时修正文档索引与统一验收规则：核心业务不是永久冻结；模块变更默认使用扩展点，确需改变核心行为时必须完整方案先行并经评审。PR #13 标题更新为“govern core business changes and module boundaries”，当前文档分支 11 ahead / 0 behind。
