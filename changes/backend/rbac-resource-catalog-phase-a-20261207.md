@@ -153,3 +153,14 @@
 - PR #1478 新增测试尚未执行；最新 SHA 暂无 Hosted Run；Maven/JUnit/Local Runner 均 `NOT_RUN`。
 
 PR #1477 原分支最新 SHA `558dd9dce18eda439871b5aeeea49e2d31569878` 的 Run #9068 / ID `47804131815` 为 `pending` 且 Jobs API 0 个；该 run 不能作为 PR #1478 新 SHA 的验收证据。
+
+
+## 最新 CI 证据补充（2026-12-07）
+
+- Backend 主线集成提交 `cd670a725211ecc182db2a067272bd2b9a2ddce2` 的 Run #9069 / ID `47805039258`：`pending`，Jobs API 0 个。
+- Backend Draft PR #1478 精确 HEAD `8d2ad661212f03b2ca431c17e7cb98de703b7172` 的 Run #9071 / ID `47805377932`：`queued`。
+  - PostgreSQL integration tests：Job `146581841023`，queued。
+  - Unit tests：Job `146581841484`，queued。
+  - Alert adapter security smoke：Job `146581841562`，queued。
+- 所有 Job 尚无执行步骤；Maven/本地 JUnit/PostgreSQL/Local Runner 仍 `NOT_RUN`。
+- PR #1478 保持 Draft，不自动合并。
