@@ -252,3 +252,16 @@
 - Backend Run #9043 / ID `47790364427`：当前 HEAD 对应 pull_request workflow 为 pending；Jobs API 暂无结果。
 - Maven compile、角色服务定向测试、资源树服务定向测试、DTO 序列化测试、PostgreSQL、Controller HTTP、Local Runner：`NOT_RUN`。
 - 完整 DIR/MENU/BUTTON 嵌套树尚未完成。数据库存在 type=3 菜单按钮节点和独立权限码表，但必须先核实真实数据覆盖率/父菜单关系，不通过字符串猜测建立关联。
+
+
+## 13.5 Backend #1472 第三阶段：菜单、按钮和数据范围合并为同一资源树
+
+- 当前精确 HEAD：`7b5c70d2ac25272e06eb82ece78346e42878307c`；基线 `d2086b17a552d52fdfa2cd21ee906ccdd8945bf7`；14 个文件、ahead 35 / behind 0；PR OPEN / Draft / mergeable=true。
+- `AuthorizationMenuResource.buildTree` 按数据库真实 `parentId` 关系组装嵌套菜单；type=3 按钮节点作为所属菜单子节点。
+- 菜单节点分别返回 `menuSelected` 和 `permissionSelected`，保留菜单分配与角色权限码分配的双重语义。
+- 角色 dataScope、bizScope、fieldPermissions 随角色白名单 DTO 返回；机构 DTO 返回 `selected`。
+- 未关联菜单 permission 节点的权限目录项进入 `unmappedPermissions`，不丢弃、不猜测父级。
+- 服务测试覆盖父子树、按钮双状态、未映射权限和机构选择；序列化测试覆盖字段白名单。
+- 已同步 `changes/backend/1472-720e6882.md` 与 `knowledge/rules/rbac-authorization.md` 第 10 节。
+- 当前精确 HEAD 对应 Backend CI 仍 pending/尚无可用 Job 结果；Maven、定向测试、PostgreSQL、Controller HTTP、Local Runner：`NOT_RUN`。
+- 生产数据的按钮节点映射覆盖率：`NOT_VERIFIED`。
