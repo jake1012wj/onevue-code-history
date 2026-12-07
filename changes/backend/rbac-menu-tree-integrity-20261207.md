@@ -42,12 +42,13 @@
 - 比较结果：2 个文件、3 个提交、ahead 3 / behind 0。
 - 旧精确 HEAD `c0653f329e98c69a61a561af382090b790474c3c` 的 Hosted Run #9059 / ID `47798917983`：Unit tests Job（ID `146559643738`）`completed / success`；可见 Run unit tests、OneVue model Agent tests、WAL retention regression 均成功。
 - 同一旧 SHA 的 Alert adapter security smoke（Job ID `146559643007`）和 PostgreSQL integration tests（Job ID `146559643903`）最近复核仍为 `queued`。
-- 后续新增 null 菜单节点测试，当前精确 HEAD `e5d09e06d45bde74f39a997c11831559d84f630c` 尚无可观察到的 Hosted workflow run；不得把旧 SHA 的 Unit tests success 作为当前 HEAD 的测试结果。
+- 当前精确 HEAD `e5d09e06d45bde74f39a997c11831559d84f630c` 已生成 Hosted Run #9060 / ID `47800014740`，状态 `pending`；Jobs API 暂未返回 Job 明细。
+- 不得把旧 SHA 的 Unit tests success 作为当前 HEAD 的测试结果。
 - Maven、定向 JUnit、资源树集成、PostgreSQL、Controller HTTP、Local Runner：`NOT_RUN`。
 
 ## 后续
 
-1. 等待当前精确 HEAD 的 workflow 生成并完成；旧 SHA 的排队 Job 不代表新 HEAD 已验收。
+1. 等待当前精确 HEAD 的 Run #9060 进入执行并读取 Job 结果。
 2. 通过本地 Runner 执行新增 DTO 测试和受影响的 RBAC 定向套件，记录命令、退出码、测试数和日志路径。
 3. 设计菜单级数据权限的真实持久化模型与迁移方案，再实现菜单级读取和写入。
 4. 增加真实 PostgreSQL 多租户与 Controller HTTP 验收；不重复运行未受影响的核心登录公共套件。
