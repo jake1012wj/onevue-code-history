@@ -1,0 +1,199 @@
+# OneVue 核心业务冻结边界与模块扩展规范
+
+- 状态：PROPOSED_BASELINE（本次基于仓库 README、Backend README、租户设计和 Ops 验收规则做静态分析；尚未完成所有源码逐文件核验）
+- 日期：2026-12-07
+- 适用仓库：`onevue-webflux`、`onevue-admin`、`onevue-admin-vben`、`onevue-ops`
+- 目标：新模块开发、拆分、迁移、整合不再反复改写核心登录/认证/授权业务，也不再无条件重跑核心 E2E。
+
+## 1. 结论
+
+OneVue 必须采用“核心稳定、模块自治、契约集成”的边界。核心认证和平台安全能力只提供稳定契约；业务模块通过既有认证上下文、权限资源注册、菜单/路由注册和服务 API 接入。新增模块不得复制或修改登录、会话、Token、CSRF、MFA、租户上下文、RBAC 执行引擎。
+
+本规范不意味着核心代码永远不能修改。只有核心业务需求、安全缺陷、已批准的契约演进或兼容性修复才能修改核心；必须先提交影响分析，并执行相应核心验收。
+
+## 2. 固定核心业务（默认冻结）
+
+### 2.1 身份与认证域（最高保护级）
+
+归属：Backend `onevue-auth`，配合 `onevue-gateway` 与 `onevue-framework`。
+
+固定职责：
+- 用户身份验证、密码哈希校验、登录失败限制与账户安全策略；
+- 租户发现、租户选择、用户-租户成员资格验证；
+- BFF 不透明会话创建、读取、刷新、轮换、登出、撤销与过期；
+- JWT 签发/校验、JWKS、内部身份上下文转换；
+- MFA/TOTP 绑定、验证、恢复码、step-up 与管理员重置安全流程；
+- CSRF 双提交校验、可信代理来源识别、认证速率限制；
+- 认证安全审计、敏感数据脱敏和会话标识摘要化。
+
+冻结对象是这些业务语义和公开接口，不是禁止新增认证方式。任何新模块不得自行实现登录、刷新 Token、Cookie、MFA 或绕过 Gateway 直接信任客户端身份字段。
+
+### 2.2 安全执行与租户边界域
+
+归属：Backend `onevue-gateway`、`onevue-framework`、`onevue-system` 中的公共授权基础设施。
+
+固定职责：
+- Gateway 统一入口、认证提取、内部身份传递、CSRF/MFA 门禁、统一错误出口；
+- Spring Security WebFlux 安全链与资源服务器校验；
+- Reactor Tenant Context 的建立、传播、缺失时 fail-closed；
+- 平台管理员与租户成员边界、GLOBAL/TENANT 数据规则；
+- RBAC 角色、权限码、菜单授权的统一判定；
+- 统一异常、响应 envelope、traceId 和安全审计约定。
+
+模块只能消费可信的 User/Tenant/Role/Permission Context。不得自行解析不可信的 tenant header 作为最终租户，不得复制一套 RBAC，不得通过宽松的路由白名单绕过安全过滤器。
+
+### 2.3 平台身份目录与授权元数据域
+
+归属：Backend `onevue-system` 的用户/租户/角色/权限/菜单公共模型。
+
+固定职责：
+- 用户全局身份与用户-租户成员关系；
+- 角色、权限码、菜单资源、角色授权和作用域模型；
+- 平台级模块/功能资源目录的统一注册约定；
+- 全局与租户数据的隔离规则。
+
+允许模块增加自己的权限码、菜单记录、模块目录记录和 seed/migration，但必须采用现有模型和追加式迁移。不得为单个模块重写角色表、菜单授权服务、用户表或租户模型。新增菜单/权限数据是扩展元数据，不等于修改核心授权引擎。
+
+### 2.4 管理端核心壳
+
+归属：正式 React 管理端的登录/会话启动、应用壳、全局请求层、导航/权限装载。
+
+固定职责：
+- 登录页及租户选择；
+- 会话启动恢复、MFA 门禁、登出和会话失效处理；
+- Axios/API client 的认证凭据、CSRF、刷新协调、统一错误处理；
+- 主应用布局、动态菜单装载、权限过滤、路由守卫和未知路由出口；
+- 全局主题、语言、通知/错误提示的基础机制。
+
+新模块通过新增页面组件、canonical route、菜单映射和权限码接入。不得在模块页面中复制登录态管理、独立刷新 Token、重复创建全局拦截器或修改核心路由守卫来绕过权限。
+
+## 3. 明确不属于冻结核心的模块业务
+
+以下属于可独立开发/迁移的业务模块；它们可以新增自己的 Controller、Service、DTO、表、迁移、前端页面、菜单和权限资源，但不能改写第 2 节的核心业务：
+- AI Chat、AI Studio、AI Dev；
+- File、BPM、CMS、消息、作业、数据监控、代码生成；
+- 新增的业务工作台、媒体生成、Provider 管理、MCP/插件/向量库等功能。
+
+模块自己的会话、执行账本、工作流状态不是平台登录会话。不得混用命名或生命周期；模块业务会话必须绑定平台可信身份和 tenant context。
+
+## 4. 唯一允许的集成扩展点
+
+| 扩展点 | 模块允许的动作 | 禁止动作 |
+|---|---|---|
+| Gateway 路由 | 追加模块路径路由、服务发现目标、限流配置；按既有安全链运行 | 改写通用认证过滤器、扩大匿名白名单、跳过 CSRF/MFA |
+| Backend API | 新建模块 Controller/Service/DTO；消费可信身份与租户上下文 | 自建登录/Token 校验；信任客户端 tenantId/role |
+| 权限资源 | 追加模块 permission code、菜单与角色授权迁移 | 改写 RBAC 判定语义、修改既有核心角色含义 |
+| 前端路由 | 追加 canonical route、页面组件、模块导航映射 | 改写 login/session bootstrap、全局 auth interceptor、核心 guard |
+| 数据库 | 新模块独立表与新 Flyway migration；只引用稳定核心键 | 修改/重编号/移动历史 migration；无必要改用户/租户/角色/会话表 |
+| 公共契约 | 向后兼容地追加 DTO 字段/API/事件版本 | 静默改变已有 API、JWT claims、Cookie、错误码或会话语义 |
+| 平台 Provider | 注册 Provider 类型/适配器并使用统一凭证接口 | 在业务模块复制供应商凭证、密钥存储或刷新机制 |
+
+Gateway 路由、菜单/权限和模块 API 接入应优先通过配置/注册/追加迁移完成。若当前代码缺少扩展 SPI，先在平台边界设计一次稳定 SPI，再由所有模块复用；不要让每个模块都改核心服务。
+
+## 5. 变更分类与验收矩阵
+
+每个 PR 必须先按文件与依赖图归类，并写出 `core_impact`：`NONE`、`METADATA_ONLY`、`SHARED_CONTRACT`、`CORE_SECURITY`。
+
+| 分类 | 示例 | 必需验收 | 核心登录 E2E |
+|---|---|---|---|
+| MODULE_ONLY | 模块页面/业务 Service/模块私有表/模块工作流 | 受影响模块编译、单测、API/状态/权限、模块 E2E | REUSE，不重跑 |
+| METADATA_ONLY | 新增模块菜单、权限码、Gateway route 声明，不改核心执行代码 | 菜单/权限注册一致性、租户/角色映射、模块 API smoke、前端 route-menu-authz | REUSE；只做模块登录后导航 smoke |
+| SHARED_CONTRACT | 修改公共 DTO、统一错误 envelope、分页契约、公共 Provider/文件/事件接口 | 受影响消费者 contract tests + 依赖模块 focused tests；必要时跨模块 smoke | 仅当认证/会话/授权契约被影响才重跑 |
+| CORE_SECURITY | 登录、JWT、BFF session、Cookie/CSRF、MFA、Gateway security chain、TenantContext、RBAC evaluator、权限守卫/全局 auth client | 核心单测 + API security + 租户隔离 + 核心登录/MFA E2E + 受影响模块冒烟 | FULL，必须执行 |
+
+### 5.1 额外触发条件
+
+- 变更 `onevue-auth`：按具体变更触发 auth persistence/Redis limiter/PostgreSQL auth、session lifecycle、MFA 和核心登录 E2E。
+- 变更 Gateway / Security filter / TenantContext：增加匿名与已认证路径、Cookie/Bearer、CSRF、MFA gate、跨租户 403/缺上下文 fail-closed。
+- 变更 RBAC evaluator / role assignment / menu visibility：增加 GLOBAL/TENANT、平台管理员/租户管理员/MEMBER、菜单与 API 权限一致性。
+- 仅新增模块表：只跑模块 migration 空库/升级兼容和模块 Repository/IT；不得无理由重跑 Auth 全量 PostgreSQL。
+- 仅新增菜单/权限行：跑 seed/migration 幂等、菜单父子/permission code/route 对照和模块登录后访问；不重跑登录流程内部 E2E。
+- 只改模块 UI：跑前端 build/type/lint 与模块 Playwright spec；不得触发通用登录 E2E，除非改动 login/session 依赖或登录 fixture。
+- 只改模块 Gateway route：跑路由匹配、认证透传、模块端点授权和拒绝路径，不重测 Token 签发/MFA 生命周期。
+
+## 6. 核心代码保护规则
+
+1. PR 必须声明 `core_impact`、变更触及的核心域、是否改变公开契约、必需 suite 和可复用证据。
+2. 未声明核心影响的模块 PR，若 diff 命中第 2 节核心路径，视为架构违规，先拆分/解释再验收。
+3. 核心代码变更必须独立 PR 或独立提交组，不与模块业务功能混在一个大 PR；核心变更先建立稳定契约和回归测试。
+4. 新模块不得通过直接修改 Auth/Gateway/Framework/全局 Auth UI 来解决集成问题。先寻找现有扩展点；没有扩展点时，建立一次平台级兼容扩展点。
+5. 不允许“顺手重构”核心登录或认证流程。无核心需求的重构不得与模块功能同批提交。
+6. 核心接口需具备兼容策略：新增字段默认兼容、错误码不静默改义、JWT claim/Cookie 名称和生命周期不可由模块私自变化。
+7. 每次模块开发必须更新 feature contract 和变更记录；若 core_impact=NONE/METADATA_ONLY，必须引用可复用的核心证据，不得触发整套核心 E2E。
+8. 如果核心 E2E 因环境/fixture 失败，先判断是核心回归、模块 fixture 耦合还是环境故障；不允许通过修改核心登录逻辑来“修复”一个模块专用 fixture。
+
+## 7. 变更文件初始保护清单（需源码盘点补全）
+
+Backend 高保护路径：
+- `onevue-auth/**`
+- `onevue-gateway/**`
+- `onevue-framework/**` 中 Security、TenantContext、认证过滤器、统一身份上下文与全局异常核心部分
+- `onevue-system/**` 中用户、租户、角色、权限、菜单授权 evaluator 与公共安全策略
+- 根 `pom.xml`、Spring Security/Gateway 依赖与公共安全配置（按实际 diff 判断影响，不自动等同 CORE_SECURITY）
+
+Frontend 高保护路径（React 正式管理端）：
+- 登录页、auth/session store 与 bootstrap；
+- 全局 API client/interceptors、token/session/CSRF 刷新；
+- App root、auth route guard、permission guard、dynamic menu loader；
+- 全局 MFA/step-up gate。
+
+以上是路径模式，不是最终 CODEOWNERS glob。必须在读取实际源码路径后建立完整文件清单，避免把模块目录误判为核心。
+
+## 8. 当前源码事实与待核验项
+
+已从当前 Backend README 确认：
+- `onevue-gateway` 承担统一入口、Cookie/Bearer、内部 JWT 注入、CSRF、MFA gate、路由与错误出口；
+- `onevue-auth` 承担登录、租户、BFF session、TOTP、恢复码、限流和认证审计；
+- `onevue-framework` 承担 WebFlux security、tenant context、异常、国际化和过滤器；
+- `onevue-system` 承担用户/角色/权限/菜单等平台目录；
+- `onevue-ai-core` 是共享 AI runtime，不是平台登录核心；AI Chat/Studio/Dev 是独立业务模块。
+
+已从 Backend 租户设计确认：
+- 登录时校验用户密码、租户启用状态、用户租户成员关系；
+- JWT 携带本次登录 tenantId、memberRole、platformAdmin、roles、permissions；
+- TenantContext 从可信 JWT 建立，普通租户用户携带跨租户头返回 403；
+- tenant context 缺失 fail-closed；租户业务 SQL 必须带 tenant_id。
+
+已从 Ops 验收规则确认：
+- 已存在 feature_key + suite_key 的 REUSE/TARGETED/FULL 机制；
+- 已有公共能力证据复用与按变更范围选择验收的原则；
+- 本规范进一步补充“核心业务冻结”和明确的 core impact 分类，不能替代本地 Runner 精确 SHA 证据要求。
+
+待完成源码核验：
+- 精确列出 Backend Security filter/config、TenantContext、RBAC evaluator、Auth Controller/Service 和数据库迁移文件；
+- 精确列出 React auth store、session bootstrap、Axios interceptors、router guard、menu loader 的实际路径；
+- 对照当前 Vben 候选端，确认是否复用相同平台认证契约；
+- 对照 Ops `agentctl` 的路径分类和 suite selector，将本规范落实为自动 diff gate，当前不宣称已自动阻止核心改动。
+
+## 9. 新模块开发模板（必须写入 PR）
+
+```yaml
+feature_key: module.example-feature
+core_impact: NONE # NONE | METADATA_ONLY | SHARED_CONTRACT | CORE_SECURITY
+core_domains_touched: []
+public_contract_changed: false
+extension_points:
+  - backend.module-api
+  - platform.permission-resource
+required_suites:
+  - backend.compile-unit
+  - frontend.e2e-feature
+reused_core_evidence:
+  - feature_key: auth.login
+    suite_key: auth.core-session-e2e
+    evidence_id: "<exact historical local evidence id>"
+    reuse_reason: "认证实现、会话契约、Cookie/CSRF/MFA 与登录 fixture 未变化"
+```
+
+没有精确历史证据 ID 时，标记 `NOT_VERIFIED`，不能虚构复用 PASS。
+
+## 10. 落地阶段
+
+1. **冻结基线**：确认第 2 节核心域和公开契约；禁止模块 PR 顺带修改核心。
+2. **源码盘点**：生成 backend/frontend 的精确受保护文件清单和调用依赖图。
+3. **扩展点标准化**：Gateway route、Permission/Menu resource、Frontend route registration、Module API context、独立 migration。
+4. **自动门禁**：Ops 根据 changed paths 自动计算 core_impact 与 required suites；核心路径命中时要求显式批准与核心验收；MODULE_ONLY 不调度核心 E2E。
+5. **证据去重**：为稳定核心建立 suite_key 与 exact evidence baseline；模块 PR 只引用证据并运行增量测试。
+6. **逐模块迁移**：AI Studio、AI Dev、AI Chat、BPM、File 等按同一扩展契约接入，不再各自修改登录流程。
+
+完成源码盘点和 Ops 自动门禁前，本规范状态保持 PROPOSED_BASELINE；它是架构决策草案，不代表代码已强制执行。
