@@ -256,7 +256,7 @@
 
 ## 13.5 Backend #1472 第三阶段：菜单、按钮和数据范围合并为同一资源树
 
-- 当前精确 HEAD：`7b5c70d2ac25272e06eb82ece78346e42878307c`；基线 `d2086b17a552d52fdfa2cd21ee906ccdd8945bf7`；14 个文件、ahead 35 / behind 0；PR OPEN / Draft / mergeable=true。
+- 原开发分支 HEAD：`7b5c70d2ac25272e06eb82ece78346e42878307c`，该分支基于旧 main 且已落后；未作为最终 PR 基线。后续已从最新 main 重建独立分支，见第 13.6 节。
 - `AuthorizationMenuResource.buildTree` 按数据库真实 `parentId` 关系组装嵌套菜单；type=3 按钮节点作为所属菜单子节点。
 - 菜单节点分别返回 `menuSelected` 和 `permissionSelected`，保留菜单分配与角色权限码分配的双重语义。
 - 角色 dataScope、bizScope、fieldPermissions 随角色白名单 DTO 返回；机构 DTO 返回 `selected`。
@@ -265,3 +265,31 @@
 - 已同步 `changes/backend/1472-720e6882.md` 与 `knowledge/rules/rbac-authorization.md` 第 10 节。
 - 当前精确 HEAD 对应 Backend CI 仍 pending/尚无可用 Job 结果；Maven、定向测试、PostgreSQL、Controller HTTP、Local Runner：`NOT_RUN`。
 - 生产数据的按钮节点映射覆盖率：`NOT_VERIFIED`。
+
+
+## 13.6 Backend RBAC 主线核对与新 PR #1473
+
+### PR #1472 关闭状态及代码去向
+
+- Backend PR #1472：`CLOSED`、`merged=false`，不得记为通过该 PR 合并。
+- GitHub compare `main...fix/rbac-resource-tree-role-lookup-20261207` 显示 merge-base 为 `e913a357b55c29bea1340b496a648614e3d30122`，当前 main HEAD 为 `62bb5a9379fac14d0425a511e9d14d848c480f8a`。
+- 已核对当前 main 包含 `RoleMenuSnapshot`、`AuthorizationRoleResource` 和初版白名单资源树 DTO；角色安全快照和 DTO 白名单两阶段已进入 main 的提交历史。
+- 原 PR #1472 后续的嵌套菜单改动不在 main，已重新基于最新 main 单独提交，不重开旧 PR。
+
+### 新 PR #1473：嵌套菜单、按钮和数据范围
+
+- PR：[Backend #1473](https://github.com/jake1012wj/onevue-webflux/pull/1473)，OPEN / Draft / mergeable=true。
+- 分支：`feat/rbac-nested-menu-resource-tree-20261207`。
+- 精确基线：`62bb5a9379fac14d0425a511e9d14d848c480f8a`。
+- HEAD：`8210aa5bce57ccf094c4f423b8e1f1efaa6e91e0`。
+- 7 个文件、ahead 7 / behind 0。
+- 菜单树按真实 `parentId` 嵌套；type=3 按钮作为菜单子节点；分别返回 `menuSelected`、`permissionSelected)；角色数据范围随角色 DTO 返回；机构节点包含 `selected`。
+- 未映射菜单节点的权限进入 `unmappedPermissions`，不通过权限码字符串猜测归属。
+- Backend Run #9056 / ID `47792191392`：`queued`，尚无 Job 结果。
+- Maven、资源树定向测试、序列化测试、PostgreSQL、Controller HTTP、Local Runner：`NOT_RUN`。
+- 生产数据 type=3 节点覆盖率：`NOT_VERIFIED`。
+
+### Code History 规则同步
+
+- `changes/backend/1472-720e6882.md` 已改为区分 main 已有的前两阶段和 PR #1473 的第三阶段。
+- `knowledge/rules/rbac-authorization.md` 第 11 节记录主线与分支状态约束。
