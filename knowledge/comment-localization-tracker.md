@@ -232,33 +232,36 @@
 - 已核对当前 main 包含 `RoleMenuSnapshot`、角色安全快照服务方法及四类资源白名单 DTO。因此第一阶段“按角色 ID 安全读取”和第二阶段“响应 DTO 字段白名单”已进入当前主线，但不是通过 PR #1472 合并。
 - 未擅自重开已关闭 PR #1472。
 
-### 13.3 Backend #1473：菜单、按钮和角色数据范围嵌套资源树
+### 13.3 Backend #1473：菜单、按钮和角色数据范围嵌套资源树（已合并）
 
-- PR：[Backend #1473](https://github.com/jake1012wj/onevue-webflux/pull/1473)，OPEN / Draft / mergeable=true。
+- PR：[Backend #1473](https://github.com/jake1012wj/onevue-webflux/pull/1473)，已于 2026-12-07 合并。
 - 分支：`feat/rbac-nested-menu-resource-tree-20261207`。
 - 精确基线：`62bb5a9379fac14d0425a511e9d14d848c480f8a`。
-- HEAD：`8210aa5bce57ccf094c4f423b8e1f1efaa6e91e0`。
-- 7 个文件、ahead 7 / behind 0。
+- 合并前 HEAD / merge commit：`8210aa5bce57ccf094c4f423b8e1f1efaa6e91e0`。
+- 合并后 main 复核 HEAD：`b391cf87b4a98f196e3c84313d3c709046c7d461`。
+- 7 个文件。
 - 菜单树仅按真实 `parentId` 构建；type=3 按钮节点作为菜单子节点。
-- 菜单节点分别返回 `menuSelected` 和 `permissionSelected`，保留菜单分配与角色权限码分配的双重语义。
-- 角色 dataScope、bizScope、fieldPermissions 同次返回；机构节点包含 `selected`。
+- 菜单节点分别返回 `menuSelected` 和 `permissionSelected`；角色 dataScope、bizScope、fieldPermissions 同次返回；机构节点包含 `selected`。
 - 未关联菜单 permission 节点的权限目录项进入 `unmappedPermissions`，保留编码、名称和选择状态，不丢弃、不猜测父级。
-- Backend Run #9056 / ID `47792191392`：`queued`；Jobs API 已返回三个 queued Job：Alert adapter security smoke（`146536933483`）、Unit tests（`146536934081`）、PostgreSQL integration tests（`146536934087`）。尚无完成结果，queued 不代表 PASS。
+- Backend Run #9056 / ID `47792191392`：三个 Job 在最近复核时仍 queued：Alert adapter security smoke（`146536933483`）、Unit tests（`146536934081`）、PostgreSQL integration tests（`146536934087`）。尚无完成结果，queued 不代表 PASS。
 - Maven 编译、资源树定向测试、DTO 序列化测试、PostgreSQL、Controller HTTP、Local Runner：`NOT_RUN`。
 - 生产数据 type=3 按钮节点覆盖率和未映射权限治理：`NOT_VERIFIED`。
 
 ### 13.4 Code History 规则同步
 
-- `changes/backend/1472-720e6882.md`：已重写为区分当前 main 已有的前两阶段与 Backend #1473 第三阶段。
-- `knowledge/rules/rbac-authorization.md`：第 11 节记录旧 PR 关闭状态、mainline 祖先关系及新 PR 分支边界。
-- 本台账本节已校正 Ops #122 的合并状态与 CI 失败证据，并记录 Backend #1473 的精确基线和 Job 状态。
+- `changes/backend/1472-720e6882.md`：已重写为记录三阶段实现、PR #1472/#1473 状态、当前 main 与验收边界。
+- `changes/backend/rbac-unified-resource-tree-phase0-audit-20261207.md`：新增真实模型、数据所有权、租户隔离、事务风险和字段权限执行边界盘点。
+- `knowledge/rules/rbac-authorization.md`：第 11 节记录旧 PR 关闭状态、mainline 祖先关系和新分支边界。
+- 本台账已校正 Ops #122 合并状态、Backend #1473 合并状态和 CI queued 证据。
 
 ### 13.5 仍未关闭的验收项
 
-- Backend #1473 Maven 编译、三个 CI Job 完成结果、定向测试、序列化测试和 Local Runner。
+- Backend Run #9056 三个 Job 的最终结果、Maven 编译、定向测试、序列化测试和 Local Runner。
 - PostgreSQL 多租户隔离、平台管理员与受保护角色访问的运行时验证。
 - 生产数据中 type=3 菜单按钮节点的覆盖率、孤立权限码治理和父级完整性。
+- #1464 完整统一资源树：不带 roleId 的管理员资源目录 API、稳定 revision/resourceKey/resourceType、数据策略 schema/字段注册表、当前用户统一授权快照。
 - RBAC 统一写入的全量预校验、响应式事务回滚、revision 并发冲突和提交后权限缓存/Session 撤销策略。
+- Admin MenuPage/RolePage 尚未切换到单次 GET/PUT；#386 保留旧流程。
 - Ops Hosted Job 日志 BlobNotFound 的根因；不得在无证据时将 failure 归因于注释变更。
 - Ops、Backend、Admin 全仓注释中文化扫描与覆盖率：未完成项保持 `NOT_VERIFIED`。
 
@@ -274,3 +277,11 @@
 - 已确认角色授权旧写入对非法菜单 ID、权限码和机构编码存在静默过滤后替换旧值的风险；R2dbcTransactionManager 已配置，但旧授权替换方法无可见事务边界证据。
 - 字段权限当前可见执行点是 AdminServiceImpl.queryUsers 对 UserListItem 的遮罩；不能推断所有业务域均已执行字段权限。
 - Maven、PostgreSQL、Controller HTTP、Playwright、Local Runner：`NOT_RUN`；生产菜单/按钮映射覆盖率：`NOT_VERIFIED`。
+
+
+## 13.7 Backend #1474 测试夹具复核
+
+- 合并后静态复核发现 #1473 新增的序列化测试夹具曾有一条 JSON 断言位于变量声明之前，且按钮节点缺少 permission 字段。
+- 在新分支准备修复后，重新读取当前 main `b391cf87b4a98f196e3c84313d3c709046c7d461`，确认该测试夹具已由主线修正：按钮节点设置 permission，JSON 断言位于序列化之后。
+- 临时 PR #1474 因与 main 仅有无意义空行差异，于 2026-12-07 关闭，未合并；不得将其计作独立修复或测试 PASS。
+- #1473 的 Hosted Run #9056 仍 queued；Maven/定向测试/Local Runner 仍 `NOT_RUN`。
