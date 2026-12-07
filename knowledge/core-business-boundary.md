@@ -348,3 +348,15 @@ Ops PR #116 新增提交：`0bc963fde3c79fffc94e61c2e6277fa9d36584f4`、`deea840
 Ops PR #116 最新提交序列：`c74378ff5e6fbe7e5737feb59c70522cc0c8fd2c`、`1739c57554126ec875045b913e56ea3231883704`、`1f2d370be302f34c4609cc6485ba7fd64be44709`。最新 compare 22 ahead / 0 behind，3 files changed，规划器测试源码 22 项。
 
 Exact-head Run #1428 / `47769084313` 四个 Job 再次在无 steps/logs 的状态下 FAILURE。对 Compile Python Sources Job 发起单 Job rerun 后，重新查询仍显示四个 Job FAILURE 且 `steps=null`、`logs_url=null`；Python Unit Tests 的单独 rerun 请求因该 run 已处于 running 被 GitHub 403 拒绝。该现象进一步支持 GitHub Actions job evidence unavailable，仍不能定位源码故障。Local compile/unittest/Local Runner NOT_RUN。
+
+
+### 12.11 修复 suite planner 返回值被函数插入位置截断（2026-12-07）
+
+复核 Ops PR #116 最新源码时发现一次真实的 Python 控制流回归：新增 `core_suite_skip_reasons()` 时，`plan_core_suites()` 原有的最终 `return` 块被放置在新函数定义之后，导致 planner 执行完套件规划后隐式返回 `None`。这会让调用方在读取 `required_suites` 等字段时失败，属于源码缺陷，而不是 CI 日志基础设施问题。
+
+修复：
+- 将完整 plan mapping 的 return 块恢复到 `plan_core_suites()` 函数体内，放在 `core_suite_skip_reasons()` 定义之前。
+- 新增 `test_planner_returns_complete_plan_mapping`，明确断言返回值为 dict，包含 core impact、required/not-run suites 和 dispatch status。
+- 现有用例已覆盖多种路径映射、NOT_RUN、摘要唯一性和 fail-closed 行为；测试方法源码数量为 23，尚未执行。
+
+修复后 Ops PR #116 HEAD：`3fd8bb9b54ac98d6e8eb0fd43a70f17c038c0dc7`，相对 main 24 ahead / 0 behind，3 files changed。Exact-head Run #1430 / `47770128956` 四个 Job 再次 FAILURE，均无 steps/logs。此结果仍不能说明修复后测试通过，也不能定位其他源码错误；本地 compile/unittest/Local Runner 仍 NOT_RUN。必须取得可读日志或在本地 Runner 对该精确 SHA 执行验证后再判断。
