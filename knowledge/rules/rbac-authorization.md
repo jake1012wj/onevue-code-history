@@ -87,5 +87,5 @@ MUST：
 ### 实施记录
 
 - Backend PR #1472：新增 `RoleMenuSnapshot` 与 `RoleService.findRoleMenuSnapshot`，并将资源树聚合服务从 `listRoles()` 全量过滤改为受管理角色快照。
-- 基线：`d2086b17a552d52fdfa2cd21ee906ccdd8945bf7`；PR HEAD：`13140959fdbda6fa19743cd94e152e0d1216067e`。
+- 基线：`d2086b17a552d52fdfa2cd21ee906ccdd8945bf7`；PR HEAD：`4a6c34562426c0885f3c75c589541ff145c6810d`。
 - PR：OPEN / Draft；Maven、定向测试、PostgreSQL、Local Runner：`NOT_RUN`；运行时租户隔离：`NOT_VERIFIED`。
