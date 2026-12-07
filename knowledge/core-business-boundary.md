@@ -316,3 +316,17 @@ Ops PR #116 当前 HEAD：`acd99f5f9bc2d05636f52a12049064aeec272cdb`，8 ahead /
 - 新增混合变更测试：Auth + AI Dev system path、Auth + Gateway health path、Auth + Admin AI Studio page 不误触发无关 suites；Auth + shared contract 同时规划两类 suites；分类路径不属于 diff 或 overall impact 不一致时拒绝。
 
 Ops PR #116 最新实现涉及 `agentctl`、`core_suite_planner.py`、`tests/test_core_suite_planner.py`。最新 HEAD 以 PR 实时查询为准；该轮新增逻辑的 compile/unit CI 和 Local Runner 尚未取得可用证据。此前 exact-head Run #1418 四个 Job 均缺少 steps，逐个下载日志返回 BlobNotFound，归类 `INFRASTRUCTURE_EVIDENCE_MISSING`。本地 compile/unittest/Local Runner NOT_RUN。
+
+
+### 12.9 所有规划套件必须显式标记 NOT_RUN（2026-12-07）
+
+复核发现此前 planner 只对缺少凭据的 E2E suite 生成 NOT_RUN；普通单测、构建、共享契约测试虽然列在 required_suites 中，却没有逐项 execution status，容易让消费方把“已规划”误读成“已执行”。
+
+现已调整为：required_suites 中每一个 suite 都必须在 not_run_suites 中有对应记录，状态为 NOT_RUN。若 E2E 凭据缺失，原因明确列出缺失的环境变量；即使凭据齐全，只要 dispatcher 尚未真正执行，仍标记“planned but not executed”。只有未来 dispatcher 返回可审计的实际执行 receipt，才能从 NOT_RUN 转为真实执行状态。
+
+新增单测覆盖：
+- 所有 required suites 与 NOT_RUN suites 一一对应；
+- E2E 凭据齐全也不会被误判为已执行；
+- 尚无 dispatcher 时每项都明确说明未执行。
+
+Ops PR #116 新增提交：`0bc963fde3c79fffc94e61c2e6277fa9d36584f4`、`deea840fe524d2fae9be1e10557d520d12561086`。最新分支比较 19 ahead / 0 behind，3 files changed。新 HEAD 尚未出现可用 CI run；本地 compile/unittest/Local Runner NOT_RUN。此前 CI 多次在 steps 初始化前失败且日志 BlobNotFound，仍归类 `INFRASTRUCTURE_EVIDENCE_MISSING`。
