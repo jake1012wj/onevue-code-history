@@ -269,3 +269,17 @@ Backend main 在本次核对时的分支基线：`4a8d804acd70f8c7654de7958e60b6
 - 本地 Maven/JUnit、真实 PostgreSQL 中途 INSERT 故障回滚、并发角色锁、Local Runner 均 `NOT_RUN`。
 - 事务代理测试仅证明拦截器调用 rollback，不等于真实 PostgreSQL 数据回滚已验收。
 - PR #1479 保持 Draft，不自动合并。
+
+
+## 15. 最新主线基线同步（2026-12-07）
+
+Backend main 在本轮继续推进到 `dc26127f8aa26f6768efc09b536906c9bf731bb0`，合并了菜单节点测试。为遵守“分支必须基于最新 main、验收证据必须精确绑定 SHA”的规则，原 Phase C 分支 PR #1479 已关闭（旧基线 `ea784c022e64fd4d833a9aa78fedec8637ee7def)，落后 3 commits），同一组四文件改动重新落到最新基线：
+
+- 新 PR：https://github.com/jake1012wj/onevue-webflux/pull/1480
+- 分支：`fix/rbac-atomic-role-grants-20261207-v3`
+- 基线 main：`dc26127f8aa26f6768efc09b536906c9bf731bb0`
+- HEAD：`09c9f158e688ecc613c2bd15f902a29308128afe`
+- 4 commits ahead / 0 behind；4 个文件。
+- 最新 SHA 尚未检索到 Hosted workflow run。
+- 本地 Maven/JUnit/真实 PostgreSQL 中途失败回滚/并发锁/Local Runner 仍 `NOT_RUN`。
+- PR #1480 保持 Draft，不自动合并。
