@@ -867,3 +867,31 @@ PR #1500 的唯一代码差异是在 .github/workflows/backend-ci.yml 中新增 
 - 因此在 PR #1501 的精确 Head SHA 1b5360f65a7f7dc16b0992399e8f2ba2d99eb506 上，Lombok dependency 与 annotationProcessorPaths 对齐后的 Maven 编译/单元测试 Job 成功；这是构建证据，不是仅凭 POM 文本推断。
 - Run #9190 整体仍为 failure，因为 PostgreSQL Job 的 coverage gate 在测试启动前退出；Alert adapter security smoke 成功。PostgreSQL IT 本轮仍为 NOT_RUN。
 - Unit Job 也遇到 Artifact storage quota exceeded，测试结果不受其影响，但原始 Artifact 归档未成功。
+
+
+## 35. 基于最新 main 的 CI/Lombok 合并修复分支（2026-12-08）
+
+### 35.1 新建组合修复 PR
+
+- Backend PR：#1502，Draft，未合并。
+- 分支：fix/rbac-ci-lombok-align-main-20261208。
+- PR Head SHA：7a434e119f83e28a0dc39ecf2df7934997c8ed6a。
+- PR 创建时 base SHA：79dc5d435a9f7903fcdeea8b8d0b1b7d22ad40a9。
+- 变更文件仅两项：根 pom.xml 与 .github/workflows/backend-ci.yml。
+- pom.xml 将 maven-compiler-plugin annotationProcessorPaths 中 Lombok 版本 1.18.38 调整为 1.18.48，与普通 dependency 一致。
+- backend-ci.yml 在原有 RoleRepositoryUserScopePostgresIT 步骤后新增 RoleRepositoryOfficeScopePostgresIT 独立 PostgreSQL 集成测试步骤。
+- 不修改生产业务代码、数据库迁移、登录、Session、TenantContext 或 RBAC evaluator。
+
+### 35.2 新分支为何组合两项改动
+
+PR #1501 的 Unit Job 已经在 SHA 1b5360f65a7f7dc16b0992399e8f2ba2d99eb506 上 BUILD SUCCESS，2350 tests / 0 failures / 0 errors / 5 skipped，证明 Lombok 对齐后的单测构建通过。
+
+PR #1501 的 PostgreSQL Job 却在测试启动前因严格 coverage gate 缺少 RoleRepositoryOfficeScopePostgresIT 失败。PR #1500 的 workflow 变更正好补齐该项。为避免两个独立 Draft PR 在合并次序上互相依赖，#1502 将这两项小范围修复组合为一个当前 main 基线的独立候选 PR。
+
+### 35.3 验收边界
+
+- #1502 的新分支只完成提交与 PR 创建；截至本节记录时，尚无可核实的新 Run 结果，所有新分支 CI 项目均为 NOT_RUN / NOT_VERIFIED。
+- PR 创建后 main 又向前推进，比较结果显示该分支相对当前 main ahead 2、behind 3；合并前仍需同步最新 main 并重新运行 CI。
+- PR #1500 / #1501 保持原状作为历史验收证据，不将旧分支的结果挪用为 #1502 的验收结果。
+- Artifact storage quota exceeded 继续单独跟踪。
+- PR #1502 保持 Draft，未经用户明确授权不得合并。
