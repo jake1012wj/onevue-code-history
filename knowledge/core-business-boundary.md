@@ -265,3 +265,16 @@ Ops PR #115 新增 `core_suite_planner.py`，并由 `agentctl verify` 生成 `co
 - 当前增量 PR：`onevue-ops#116`，链接：https://github.com/jake1012wj/onevue-ops/pull/116；base `85caa87286b1f440cda156e2539d5cd29b7d3187`，head `0703a69aa8e14406124b65fa78511a00e27218f0`，2 ahead / 0 behind。
 - PR #116 exact-HEAD Run #1408 的四个 Job 均缺少 steps/logs，归类 `INFRASTRUCTURE_EVIDENCE_MISSING`；本地 compile/unittest/Local Runner 仍 NOT_RUN。
 - 本文档 PR #13 当前分支相对 code-history main：5 ahead / 0 behind；文档新增核心变更方案先行及 suite planner 当前状态。
+
+
+### 12.5 核心安全套件映射补强（2026-12-07）
+
+Ops PR #116 的最新规划细化：
+- Backend Auth：Auth 模块测试、受影响消费者测试、核心认证 E2E。
+- Gateway Security：Gateway security 测试、核心认证 E2E。
+- Framework TenantContext：上下文测试、tenant-isolation E2E。
+- System tenant/RBAC：tenant-RBAC 测试、tenant-isolation E2E。
+- common-database 的用户/租户/角色/权限实体及对应 repository/service：共享契约、受影响消费者、tenant-RBAC suites。
+- Admin auth client：核心认证 E2E；所有 E2E suite 缺凭据时明确 NOT_RUN。
+
+最新 Ops PR #116 HEAD：`9873d441203ce4abd04189238d75d28dd2c23f58`，4 ahead / 0 behind，2 files changed。该 HEAD 尚未观察到 CI Run；本地 compile/unittest/Local Runner NOT_RUN。PR 保持 Draft。
