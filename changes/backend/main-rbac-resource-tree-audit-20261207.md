@@ -104,3 +104,34 @@ Controller 路由为 `GET /system/authorization/roles/{id}/resource-tree`，使�
 - 已完成：基于精确 main SHA 的三个源码文件静态读取；确认 DTO 直接暴露四类数据库实体、角色读取采用 listRoles() 后内存过滤、响应为平级集合。
 - 未完成：生产代码修复、Maven 编译、单元测试、Controller HTTP、PostgreSQL 跨租户测试、Local Runner。
 - 结论：第一阶段 GET API 已进入 main，但 RBAC 统一资源树目标仍未完成；Admin 不应据此删除旧授权流程或切换统一写入。
+
+
+## 6. 2026-12-07 第二次精确文件复核
+
+复核目标：确认上述两项风险仍然存在，避免沿用旧审查结论而未读取当前文件。
+
+### 6.1 当前读取证据
+
+以下文件从 Backend `main` 再次读取，Blob SHA 与首次审查一致：
+
+| 文件 | 当前 Blob SHA | 结果 |
+|---|---|---|
+| `onevue-system/src/main/java/com/onevue/system/admin/dto/AuthorizationResourceTree.java` | `3fcabfa8c10c396f2320e9c2674359cacd26d1f5` | 响应仍直接使用四类数据库实体 |
+| `onevue-system/src/main/java/com/onevue/system/admin/service/AuthorizationResourceTreeService.java` | `89d27d60d958de880fe221b1b9286f38016bcc3b` | 仍调用 `listRoles()` 后按 ID 内存过滤 |
+| `onevue-system/src/main/java/com/onevue/system/admin/service/AdminService.java` | `dbfb2dced6634d178b6f9791232ec3d645bce09a` | 当前接口提供 `listRoles()`；本轮未确认可直接替换的安全按 ID 方法 |
+
+### 6.2 再确认的实施边界
+
+- DTO 改造必须先核对四个实体实际字段和现有 JSON 消费方，再定义最小兼容字段集；不能凭字段名称猜测敏感性。
+- 新增按 ID 查询不得仅添加一个裸 `findById`；必须复用现有租户可见性、角色可管理性和平台管理员规则。
+- 当前只读 GET API 使用的菜单/按钮/角色数据范围模型不等于菜单级数据范围绑定；本次不改数据库模型。
+- 不修改登录、Session、TenantContext 或 RBAC evaluator；如按 ID 查询需要改变现有授权校验路径，先单独提交影响方案和回归矩阵。
+
+### 6.3 本次执行状态
+
+- GitHub 精确文件读取：已执行。
+- 静态结构复核：已执行。
+- Backend 代码修改：未执行。
+- Maven 编译、单元测试、WebTestClient、PostgreSQL 集成、Local Runner：`NOT_RUN`。
+- 跨租户安全结论：`NOT_VERIFIED`。
+- 本次记录不构成修复或验收通过。
