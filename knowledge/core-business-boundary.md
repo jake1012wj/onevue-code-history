@@ -197,3 +197,27 @@ reused_core_evidence:
 6. **逐模块迁移**：AI Studio、AI Dev、AI Chat、BPM、File 等按同一扩展契约接入，不再各自修改登录流程。
 
 完成源码盘点和 Ops 自动门禁前，本规范状态保持 PROPOSED_BASELINE；它是架构决策草案，不代表代码已强制执行。
+
+
+## 11. 已核对的第一版源码路径（2026-12-07）
+
+以下路径来自 Backend/Admin `main` 的递归 Git tree，并抽查了关键实现文件。Ops 机器可读清单位于 `onevue-ops/config/core-impact-manifest.json`。
+
+### Backend 核心认证与安全
+- Auth：`onevue-auth/src/main/**`（包括 `config/SecurityConfig.java`、`controller/AuthController.java`、`controller/BffSessionController.java`、`controller/BffMfaController.java`、`bff/BffSessionService.java`、`session/**`、`mfa/**`、`service/TokenService.java`）。
+- Gateway：`onevue-gateway/src/main/java/com/onevue/gateway/authentication/**`、`config/SecurityConfig.java`、`config/OneVueJwtValidators.java`、`context/ContextInitFilter.java`、`filter/AuthVersionFilter.java`、`filter/CsrfWebFilter.java`。
+- Framework：`onevue-framework/src/main/java/com/onevue/framework/context/**`、`filter/**`（含 `TenantContext.java`、`SecurityUtils.java`、`SecurityVerifyFilter.java`）。
+- System tenant boundary：`onevue-system/src/main/java/com/onevue/system/tenant/**`（含 `TenantContextWebFilter.java`）。
+- Shared authorization data/contracts：`onevue-common/onevue-common-database/src/main/java/com/onevue/database/entity/{OnevueUserTenant,OnevueTenant,OnevueUser,OnevueRole,OnevuePermission,OnevueMenu}.java` 及对应 tenant/role/permission repository 与 service。
+
+### Admin 核心壳与认证客户端
+- `src/App.tsx`：BFF session bootstrap、refresh、logout、MFA gate 分流和全局认证态。
+- `src/api/{auth,authMode,bff,http,session,token}.ts`：认证 API、认证模式、BFF、全局请求客户端、租户会话与 Token。
+- `src/components/MfaGate.tsx`、`src/pages/Login/**`。
+- `src/pages/admin/AdminApp.tsx`：已登录管理端壳、菜单/页面装载与授权相关流程。
+
+### 必须避免的误判
+- `onevue-system` 是混合平台模块，不能把整个模块目录都标为核心；仅身份/租户/角色/权限/菜单授权的实际实现路径属于核心。
+- `onevue-ai-core` 是 AI runtime shared contract，不是平台登录核心；它的变化通常归类 SHARED_CONTRACT，而不是 CORE_SECURITY。
+- Admin 的 `src/App.tsx` 当前同时包含认证 bootstrap 与主题壳，按文件粒度会有一定误报。后续应拆出稳定的 `AuthSessionProvider` / `PlatformShell`，或通过 diff hunk / suite dependency 降低纯主题变更误报；在此之前宁可保守判定，不得漏掉认证回归。
+- 菜单/权限 seed 属于 METADATA_ONLY 的前提是没有同时修改 RBAC evaluator、TenantContext 或全局权限守卫；同一 PR 同时命中核心安全路径时必须提升为 CORE_SECURITY。
