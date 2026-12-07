@@ -140,3 +140,16 @@
 - 在缺失父级服务测试之外，补充 `AuthorizationMenuResourceTest.rejectsNullMenuEntry`，覆盖空节点拒绝。
 - Run #9067 / ID `47803768131` 对应前一 SHA `1098f009b756acfeee8503755df2746a0f3e355b`，不能作为最新 HEAD 证据；最新 SHA 尚未检索到 Hosted workflow run。
 - 最新 JUnit/Maven/PG/Local Runner 仍 `NOT_RUN`。
+
+
+## 主线集成与 PR 拆分状态更正（2026-12-07）
+
+进一步核对 Git 提交图后确认：完整租户菜单目录修复已进入 Backend main，提交为 `cd670a725211ecc182db2a067272bd2b9a2ddce2`，提交说明为 `fix(rbac): keep full tenant menu catalog and reject orphans (#1477)`，父提交包含原修复分支 HEAD `1098f009b756acfeee8503755df2746a0f3e355b`。该提交实际包含仓储、服务和服务测试三个文件的修复。
+
+原 Backend PR #1477 的分支后来又多出空节点拒绝测试 8 行，导致 PR 与 main 分叉。为避免把已集成的核心变更重复展示：
+- PR #1477 已关闭（GitHub 元数据 `merged=false`，故不称其为 PR merged）；核心代码集成依据是 main 上的提交 `cd670a725211ecc182db2a067272bd2b9a2ddce2`。
+- 空菜单节点拒绝测试单独拆到 Backend Draft PR #1478：https://github.com/jake1012wj/onevue-webflux/pull/1478
+- PR #1478 基线 main `cd670a725211ecc182db2a067272bd2b9a2ddce2`，HEAD `8d2ad661212f03b2ca431c17e7cb98de703b7172`，1 commit ahead / 0 behind，1 个测试文件新增 8 行。
+- PR #1478 新增测试尚未执行；最新 SHA 暂无 Hosted Run；Maven/JUnit/Local Runner 均 `NOT_RUN`。
+
+PR #1477 原分支最新 SHA `558dd9dce18eda439871b5aeeea49e2d31569878` 的 Run #9068 / ID `47804131815` 为 `pending` 且 Jobs API 0 个；该 run 不能作为 PR #1478 新 SHA 的验收证据。
