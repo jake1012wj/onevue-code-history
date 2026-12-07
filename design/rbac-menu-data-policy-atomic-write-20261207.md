@@ -283,3 +283,22 @@ Backend main 在本轮继续推进到 `dc26127f8aa26f6768efc09b536906c9bf731bb0`
 - 最新 SHA 尚未检索到 Hosted workflow run。
 - 本地 Maven/JUnit/真实 PostgreSQL 中途失败回滚/并发锁/Local Runner 仍 `NOT_RUN`。
 - PR #1480 保持 Draft，不自动合并。
+
+
+## 16. Phase C 批量机构校验优化（Backend PR #1480 最新增量）
+
+在 PR #1480 的机构授权全量校验实现中，继续发现原始实现最多会针对 500 个机构编码逐条执行 `countOfficeInTenant`，产生最多 500 次数据库往返。已进一步优化：
+
+- 新增 `RoleRepositoty.findExistingOfficeCodesInTenant(tenantId, officeCodes)`，用一个租户限定的 `IN (:officeCodes)` 查询返回实际存在的编码。
+- 服务层先规范化并限制数量，再一次性批量读取；将查询结果与请求集合比对，任意缺失/越租户编码整体拒绝。
+- 只有集合完整通过后才执行 DELETE 和 INSERT；空集合仍表示清空授权，但跳过空 IN 查询。
+- 测试补充批量查询只调用一次、未知项拒绝、空集合清空且不执行查询。
+
+最新 Backend PR #1480：
+- HEAD：`e0c1810737ecafa3f876f81e83f11febc85f8702`
+- 基线：`dc26127f8aa26f6768efc09b536906c9bf731bb0`
+- 9 commits ahead / 0 behind；4 个文件。
+- Run #9083 / ID `47809705680`：pending；Jobs API 暂无 Job 明细。
+- 新增测试尚未执行；本地 Maven/JUnit/PostgreSQL/Local Runner 均 `NOT_RUN`。
+- 真实 PostgreSQL 必须验证 R2DBC 对 `IN (:officeCodes)` 集合参数的展开行为，以及跨租户编码不会被命中。
+- PR #1480 保持 OPEN / Draft，不自动合并。
