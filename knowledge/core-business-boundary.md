@@ -1,4 +1,4 @@
-# OneVue 核心业务冻结边界与模块扩展规范
+# OneVue 核心业务边界治理与模块扩展规范
 
 - 状态：PROPOSED_BASELINE（本次基于仓库 README、Backend README、租户设计和 Ops 验收规则做静态分析；尚未完成所有源码逐文件核验）
 - 日期：2026-12-07
