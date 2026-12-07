@@ -74,3 +74,18 @@ MUST：
 
 ## 7. 规则变更治理
 任何修改本专项规则的 PR 必须说明规则编号、来源代码 SHA、影响模块、兼容/迁移方案、自动化验证和存量偏差。规则更新不等于代码已符合；审计结果必须以实际代码 SHA 和测试收据为准。
+
+## 8. 资源树按角色读取必须使用受管理角色快照
+
+1. RBAC 资源树等按单个角色 ID 聚合的读取接口，禁止调用全量 `listRoles()` 后在内存按 ID 过滤；必须使用按角色 ID 的查询路径。
+2. 按 ID 查询不能直接暴露裸 Repository `findById`。必须复用 RoleService 的角色管理范围校验，检查租户归属以及 GLOBAL/受保护角色的平台管理员限制。
+3. 当一次响应同时需要角色实体和菜单授权时，优先在同一应用服务方法内先完成一次角色管理范围校验，再读取该角色菜单授权，返回不可变快照，避免重复查询和全量角色目录加载。
+4. TenantContext 的 tenantId 与 platformAdmin 标记必须由服务端上下文取得；Controller、DTO 和客户端不得自行传入并覆盖。
+5. 拒绝角色访问时，不得继续读取菜单授权或其他授权目录；应通过单测验证调用顺序和无副作用。
+6. 角色快照优化不代表完整授权资源树完成，也不替代实体 DTO 白名单、跨租户 PostgreSQL 集成和 Controller HTTP 验收。
+
+### 实施记录
+
+- Backend PR #1472：新增 `RoleMenuSnapshot` 与 `RoleService.findRoleMenuSnapshot`，并将资源树聚合服务从 `listRoles()` 全量过滤改为受管理角色快照。
+- 基线：`d2086b17a552d52fdfa2cd21ee906ccdd8945bf7`；PR HEAD：`13140959fdbda6fa19743cd94e152e0d1216067e`。
+- PR：OPEN / Draft；Maven、定向测试、PostgreSQL、Local Runner：`NOT_RUN`；运行时租户隔离：`NOT_VERIFIED`。
