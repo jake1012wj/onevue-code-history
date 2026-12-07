@@ -212,84 +212,52 @@
 
 ## 13. 2026-12-07 新批次与验收复核
 
-### 13.1 Ops #122 第四批 Hosted CI 结果
+### 13.1 Ops #122：AI Dev 执行器注释中文化
 
-- PR：Ops #122，HEAD `06e635d66536664aa3e39a6508b4b241c0e054bc`，OPEN / Draft，mergeable=true。
-- Hosted Run #1448 / ID `47787924021`：结论 `failure`。
-- 四个 Job 均显示 failure：Bash deployment script regression（`146522678735`）、Python unit tests（`146522679158`）、Compile Python sources（`146522679243`）、Validate JSON schemas（`146522679244`）。
-- 四个 Job 的 steps API 均返回空数组；日志下载均返回 HTTP 404 / `BlobNotFound`。未取得真实执行命令、退出码、测试数和失败堆栈，根因 `NOT_VERIFIED`。
-- 不能将失败归因于本批注释中文化；本地 Python compile、定向/全量单测、Shell 语法、Local Runner 仍为 `NOT_RUN`。
+- PR：[Ops #122](https://github.com/jake1012wj/onevue-ops/pull/122)，已于 2026-12-07 合并。
+- 分支 HEAD：`06e635d66536664aa3e39a6508b4b241c0e054bc`。
+- Merge commit：`a229c32fd8f1c0a03870f9cc4e0e7815b70e5802`。
+- 变更 3 个文件，仅中文化 Python docstring 和 Shell 顶部注释，没有修改可执行语句。
+- Hosted Run #1448 / ID `47787924021`：结论 `failure`；四个 Job 均 failure。
+- 四个 Job 的 steps API 均为空；日志下载均返回 HTTP 404 / `BlobNotFound`，没有取得命令、退出码、测试数和失败堆栈，根因 `NOT_VERIFIED`。
+- 本地 Python compile、定向/全量单测、Shell 语法和 Local Runner：`NOT_RUN`。
+- PR 已合并不等于 Hosted CI 通过；不得把本批记录为验收 PASS。
 
-### 13.2 Backend #1472 RBAC 按角色安全快照
+### 13.2 Backend #1472：旧分支关闭及前两阶段主线核对
 
-- 仓库：`jake1012wj/onevue-webflux`。
-- PR：[#1472](https://github.com/jake1012wj/onevue-webflux/pull/1472)，分支 `fix/rbac-resource-tree-role-lookup-20261207`。
-- 基线 main：`d2086b17a552d52fdfa2cd21ee906ccdd8945bf7`。
-- 当前 HEAD：`e913a357b55c29bea1340b496a648614e3d30122`。
-- 8 个文件：新增 `RoleMenuSnapshot`，扩展 RoleService/AdminService，资源树聚合改为按 ID 受管理角色快照读取，不再 `listRoles()` 全量读取后内存过滤。
-- 复用 `requireManagedRole`，新增同租户成功、跨租户拒绝、GLOBAL/受保护角色拒绝测试；资源树测试断言不调用 `listRoles()`。
-- 影响边界：未修改认证、Session、TenantContext 实现、RBAC evaluator、数据库 schema、前端 API；原响应 DTO 暴露实体风险仍未修复。
-- PR 当前 OPEN / Draft / mergeable=true。
-- 前一 HEAD `13140959fdbda6fa19743cd94e152e0d1216067e` 对应 Backend Run #9036 / ID `47789102482` 为 pending，Jobs API 返回空数组；随后修正重复测试断言，当前 HEAD 为 `e913a357b55c29bea1340b496a648614e3d30122`，该精确 SHA 的 pull_request workflow 查询暂未返回 run。不得将旧 SHA 的 pending 结果记为当前 HEAD 测试结果。
-- Maven、定向测试、Controller HTTP、PostgreSQL、Local Runner：`NOT_RUN`；跨租户运行时结论：`NOT_VERIFIED`。
-- 详细记录：`changes/backend/1472-720e6882.md`；RBAC 读取规则追加至 `knowledge/rules/rbac-authorization.md` 第 8 节。
+- PR：[Backend #1472](https://github.com/jake1012wj/onevue-webflux/pull/1472)，`CLOSED`、`merged=false`。
+- 原分支：`fix/rbac-resource-tree-role-lookup-20261207`；最后记录 HEAD `7b5c70d2ac25272e06eb82ece78346e42878307c`。
+- 当前 main：`62bb5a9379fac14d0425a511e9d14d848c480f8a`。
+- compare 显示当前 main 与旧分支的 merge-base 为 `e913a357b55c29bea1340b496a648614e3d30122`；当前 main 历史包含该提交。
+- 已核对当前 main 包含 `RoleMenuSnapshot`、角色安全快照服务方法及四类资源白名单 DTO。因此第一阶段“按角色 ID 安全读取”和第二阶段“响应 DTO 字段白名单”已进入当前主线，但不是通过 PR #1472 合并。
+- 未擅自重开已关闭 PR #1472。
 
-### 13.3 本轮仍未关闭的关键项
-
-- RBAC 响应 DTO 显式白名单和负向序列化测试。
-- 完整 DIR/MENU/BUTTON 树节点合同及按钮父菜单关系。
-- 统一 PUT 的全量预校验、响应式事务回滚、revision CAS 与提交后 Session revoke。
-- Backend CI pending/queued 与 Ops #122 Hosted failure 的可读取步骤/日志。
-- Ops/Backend/Admin 全仓语法级注释扫描和存量中文化覆盖率。
-
-
-## 13.4 Backend #1472 第二阶段：响应 DTO 字段白名单
-
-- 当前精确 HEAD：`e913a357b55c29bea1340b496a648614e3d30122`；基线 `d2086b17a552d52fdfa2cd21ee906ccdd8945bf7`；14 个文件、ahead 23 / behind 0。
-- 新增 `AuthorizationRoleResource`、`AuthorizationMenuResource`、`AuthorizationPermissionResource`、`AuthorizationOfficeResource` 四类 DTO，资源树服务显式映射，不再把持久化实体直接交给 JSON 序列化器。
-- 新增 `AuthorizationResourceTreeSerializationTest`，检查 ID 字符串序列化以及 tenantId、审计字段、删除标记和机构联系方式等字段不出现在响应。
-- 已更新 Backend PR #1472 描述、变更说明和 RBAC 规则第 9 节。
-- Backend Run #9043 / ID `47790364427`：当前 HEAD 对应 pull_request workflow 为 pending；Jobs API 暂无结果。
-- Maven compile、角色服务定向测试、资源树服务定向测试、DTO 序列化测试、PostgreSQL、Controller HTTP、Local Runner：`NOT_RUN`。
-- 完整 DIR/MENU/BUTTON 嵌套树尚未完成。数据库存在 type=3 菜单按钮节点和独立权限码表，但必须先核实真实数据覆盖率/父菜单关系，不通过字符串猜测建立关联。
-
-
-## 13.5 Backend #1472 第三阶段：菜单、按钮和数据范围合并为同一资源树
-
-- 原开发分支 HEAD：`7b5c70d2ac25272e06eb82ece78346e42878307c`，该分支基于旧 main 且已落后；未作为最终 PR 基线。后续已从最新 main 重建独立分支，见第 13.6 节。
-- `AuthorizationMenuResource.buildTree` 按数据库真实 `parentId` 关系组装嵌套菜单；type=3 按钮节点作为所属菜单子节点。
-- 菜单节点分别返回 `menuSelected` 和 `permissionSelected`，保留菜单分配与角色权限码分配的双重语义。
-- 角色 dataScope、bizScope、fieldPermissions 随角色白名单 DTO 返回；机构 DTO 返回 `selected`。
-- 未关联菜单 permission 节点的权限目录项进入 `unmappedPermissions`，不丢弃、不猜测父级。
-- 服务测试覆盖父子树、按钮双状态、未映射权限和机构选择；序列化测试覆盖字段白名单。
-- 已同步 `changes/backend/1472-720e6882.md` 与 `knowledge/rules/rbac-authorization.md` 第 10 节。
-- 当前精确 HEAD 对应 Backend CI 仍 pending/尚无可用 Job 结果；Maven、定向测试、PostgreSQL、Controller HTTP、Local Runner：`NOT_RUN`。
-- 生产数据的按钮节点映射覆盖率：`NOT_VERIFIED`。
-
-
-## 13.6 Backend RBAC 主线核对与新 PR #1473
-
-### PR #1472 关闭状态及代码去向
-
-- Backend PR #1472：`CLOSED`、`merged=false`，不得记为通过该 PR 合并。
-- GitHub compare `main...fix/rbac-resource-tree-role-lookup-20261207` 显示 merge-base 为 `e913a357b55c29bea1340b496a648614e3d30122`，当前 main HEAD 为 `62bb5a9379fac14d0425a511e9d14d848c480f8a`。
-- 已核对当前 main 包含 `RoleMenuSnapshot`、`AuthorizationRoleResource` 和初版白名单资源树 DTO；角色安全快照和 DTO 白名单两阶段已进入 main 的提交历史。
-- 原 PR #1472 后续的嵌套菜单改动不在 main，已重新基于最新 main 单独提交，不重开旧 PR。
-
-### 新 PR #1473：嵌套菜单、按钮和数据范围
+### 13.3 Backend #1473：菜单、按钮和角色数据范围嵌套资源树
 
 - PR：[Backend #1473](https://github.com/jake1012wj/onevue-webflux/pull/1473)，OPEN / Draft / mergeable=true。
 - 分支：`feat/rbac-nested-menu-resource-tree-20261207`。
 - 精确基线：`62bb5a9379fac14d0425a511e9d14d848c480f8a`。
 - HEAD：`8210aa5bce57ccf094c4f423b8e1f1efaa6e91e0`。
 - 7 个文件、ahead 7 / behind 0。
-- 菜单树按真实 `parentId` 嵌套；type=3 按钮作为菜单子节点；分别返回 `menuSelected`、`permissionSelected)；角色数据范围随角色 DTO 返回；机构节点包含 `selected`。
-- 未映射菜单节点的权限进入 `unmappedPermissions`，不通过权限码字符串猜测归属。
-- Backend Run #9056 / ID `47792191392`：`queued`，尚无 Job 结果。
-- Maven、资源树定向测试、序列化测试、PostgreSQL、Controller HTTP、Local Runner：`NOT_RUN`。
-- 生产数据 type=3 节点覆盖率：`NOT_VERIFIED`。
+- 菜单树仅按真实 `parentId` 构建；type=3 按钮节点作为菜单子节点。
+- 菜单节点分别返回 `menuSelected` 和 `permissionSelected`，保留菜单分配与角色权限码分配的双重语义。
+- 角色 dataScope、bizScope、fieldPermissions 同次返回；机构节点包含 `selected`。
+- 未关联菜单 permission 节点的权限目录项进入 `unmappedPermissions`，保留编码、名称和选择状态，不丢弃、不猜测父级。
+- Backend Run #9056 / ID `47792191392`：`queued`；Jobs API 已返回三个 queued Job：Alert adapter security smoke（`146536933483`）、Unit tests（`146536934081`）、PostgreSQL integration tests（`146536934087`）。尚无完成结果，queued 不代表 PASS。
+- Maven 编译、资源树定向测试、DTO 序列化测试、PostgreSQL、Controller HTTP、Local Runner：`NOT_RUN`。
+- 生产数据 type=3 按钮节点覆盖率和未映射权限治理：`NOT_VERIFIED`。
 
-### Code History 规则同步
+### 13.4 Code History 规则同步
 
-- `changes/backend/1472-720e6882.md` 已改为区分 main 已有的前两阶段和 PR #1473 的第三阶段。
-- `knowledge/rules/rbac-authorization.md` 第 11 节记录主线与分支状态约束。
+- `changes/backend/1472-720e6882.md`：已重写为区分当前 main 已有的前两阶段与 Backend #1473 第三阶段。
+- `knowledge/rules/rbac-authorization.md`：第 11 节记录旧 PR 关闭状态、mainline 祖先关系及新 PR 分支边界。
+- 本台账本节已校正 Ops #122 的合并状态与 CI 失败证据，并记录 Backend #1473 的精确基线和 Job 状态。
+
+### 13.5 仍未关闭的验收项
+
+- Backend #1473 Maven 编译、三个 CI Job 完成结果、定向测试、序列化测试和 Local Runner。
+- PostgreSQL 多租户隔离、平台管理员与受保护角色访问的运行时验证。
+- 生产数据中 type=3 菜单按钮节点的覆盖率、孤立权限码治理和父级完整性。
+- RBAC 统一写入的全量预校验、响应式事务回滚、revision 并发冲突和提交后权限缓存/Session 撤销策略。
+- Ops Hosted Job 日志 BlobNotFound 的根因；不得在无证据时将 failure 归因于注释变更。
+- Ops、Backend、Admin 全仓注释中文化扫描与覆盖率：未完成项保持 `NOT_VERIFIED`。
