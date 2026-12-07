@@ -137,3 +137,16 @@
 - 本台账为执行治理文件，不代表产品代码已翻译。
 - Ops PR #118 已合并六文件首批；PR #119 已提交第二批四文件，但两批均未完成语法级统计和本地测试，结论均为 NOT_VERIFIED。
 - Backend、Admin 及 AI 相关产品仓库尚无已验证的存量注释翻译批次；对应状态保持 NOT_RUN / NOT_VERIFIED。
+
+
+## 10. 2026-12-07 17:00（UTC+8）验收复核增量
+
+- Ops PR #119 exact HEAD：`86e8122a4b8d3214b9b9a36ab114fd93b0401513`；对应 Hosted Run #1442 / ID `47784749397`，结论 `failure`。
+- Ops PR #120 exact HEAD：`d87e94c73956926cacb889d5d4f698155ab86626`；对应 Hosted Run #1443 / ID `47785475442`，结论 `failure`。
+- Run #1443 的四个 Job 均已结束并显示 failure：Compile Python sources（Job `146514539714`）、Python unit tests（`146514540250`）、Validate JSON schemas（`146514540287`）、Bash deployment script regression（`146514540698`）。
+- 已逐个调用四个 Job 的日志下载接口；均返回 HTTP 404 / `BlobNotFound`。Job steps 字段为 null，无法取得真实执行命令、退出码、测试数或失败堆栈。根因保持 `NOT_VERIFIED`，不得归因于注释翻译。
+- PR #119、#120 的变更文件清单已重新读取；逐个读取七份源码 patch，观察到的差异仅为自然语言 docstring/注释翻译，未发现执行语句变化。此项属于静态 diff 复核，不替代编译和测试。
+- Backend main 既有 Run #9030 / ID `47780600342` 复核时，Alert adapter security smoke（Job `146498837571`）、PostgreSQL integration tests（`146498838061`）、Unit tests（`146498838495`）仍为 `queued`；没有测试结论。
+- Ops #119/#120：Python compile、定向/全量单测、Schema 校验、Shell 语法、ShellCheck、docs-sync、Local Runner 均 `NOT_RUN`；完整注释扫描 `NOT_RUN`，全仓覆盖 `NOT_VERIFIED`。
+- PR 状态：Ops #119、#120 均 OPEN / Draft / 未合并；Code History #14 OPEN / Draft / 未合并。Ops #118 已合并，merge commit `7ad5ded8740aed83c0c98e7989aa9b1f56f6796d`。
+- 本次复核时间：2026-12-07 17:00（UTC+8）。本节仅记录可核实状态，不把 Hosted failure 或 queued 解释为本地验收结果。
