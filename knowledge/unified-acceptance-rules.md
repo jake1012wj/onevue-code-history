@@ -380,3 +380,19 @@ Agent 不得：
 - PR #1127 test-only Flyway assertion: exact HEAD `1928d682dfe766bf568d8cb0543b5f15090b7416`, run `46827376026` QUEUED; mergeable=true, Draft.
 - Frontend PR #313 exact HEAD `fdc1e0ebe4f6c04aaf751cef0782eed766921955`, run `46825441938` all three jobs SUCCESS; local frontend acceptance NOT_RUN, Draft.
 - AI Studio V249 migration is already present on backend main; do not reuse V249. The analyst role uses V250.
+
+
+## 9. 核心业务冻结与模块增量验收（2026-12-07）
+
+所有新模块开发、模块拆分/迁移/整合，必须先读取 `knowledge/core-business-boundary.md`。每个 PR 增加 `core_impact` 声明：`NONE`、`METADATA_ONLY`、`SHARED_CONTRACT` 或 `CORE_SECURITY`，并列出触及的核心域、契约变化、required suites 和可复用证据。
+
+- `MODULE_ONLY`：只运行模块编译/单测/API/状态/权限/模块 E2E；核心登录/MFA E2E 标记 REUSE，不重跑。
+- `METADATA_ONLY`：追加菜单、权限资源或 Gateway route 声明时，运行注册一致性、租户/角色映射、模块 API smoke 和前端 route-menu-authz；核心登录 E2E 不重跑，只做模块登录后导航 smoke。
+- `SHARED_CONTRACT`：运行受影响消费者 contract tests 和依赖模块 focused tests；仅当认证、会话、租户或授权契约被触及时增加核心安全验收。
+- `CORE_SECURITY`：登录、JWT、BFF session、Cookie/CSRF、MFA、Gateway security chain、TenantContext、RBAC evaluator、全局认证客户端或权限守卫变化，必须运行核心单测、API security、租户隔离、核心登录/MFA E2E 和受影响模块 smoke。
+- 新模块不得直接修改核心登录/认证/会话/授权实现来解决模块接入问题。缺少扩展点时，先建立一次平台级兼容扩展点，再让各模块复用。
+- 不允许把模块 fixture、导航映射或模块 API 的问题通过改变全局登录逻辑解决；必须先区分核心回归、模块集成缺陷和环境故障。
+- 变更分类基于实际 diff 和调用依赖，不仅基于 PR 自述。核心路径命中但未声明影响时，验收计划必须阻断并要求人工架构审查。
+- 证据复用仍遵守第 3 节：历史 suite 证据只能作为 REUSE 基线，不代表当前 HEAD 新 PASS。精确 SHA、本地 Runner 证据和 NOT_RUN/NOT_VERIFIED 规则不变。
+
+自动 diff gate 尚未落地前，以上为强制人工门禁；不得声称系统已经自动阻止核心路径改动。
