@@ -360,3 +360,17 @@ Exact-head Run #1428 / `47769084313` 四个 Job 再次在无 steps/logs 的状�
 - 现有用例已覆盖多种路径映射、NOT_RUN、摘要唯一性和 fail-closed 行为；测试方法源码数量为 23，尚未执行。
 
 修复后 Ops PR #116 HEAD：`3fd8bb9b54ac98d6e8eb0fd43a70f17c038c0dc7`，相对 main 24 ahead / 0 behind，3 files changed。Exact-head Run #1430 / `47770128956` 四个 Job 再次 FAILURE，均无 steps/logs。此结果仍不能说明修复后测试通过，也不能定位其他源码错误；本地 compile/unittest/Local Runner 仍 NOT_RUN。必须取得可读日志或在本地 Runner 对该精确 SHA 执行验证后再判断。
+
+
+### 12.12 将 planner 返回契约回归测试迁移到 main 基线上的独立 PR（2026-12-07）
+
+后续刷新发现 Ops main 已前进到 `53c48e0f0d4822175e9c1de72ee404a7a5a42b40`，提交信息为 `fix(acceptance): require tenant RBAC suites for identity changes (#116)`。main 已包含 suite planner 与 NOT_RUN 摘要校验实现，planner 返回映射位于 `plan_core_suites()` 函数体内；main 上已有 22 项 planner 测试，但缺少专门断言完整返回对象的回归测试。
+
+因此不再把旧的 24-ahead 分支当作可直接合并目标。新增独立 Draft PR #117，从最新 main 派生，只增加 `test_planner_returns_complete_plan_mapping`，不重复改生产代码：
+- PR: https://github.com/jake1012wj/onevue-ops/pull/117
+- Base: `53c48e0f0d4822175e9c1de72ee404a7a5a42b40`
+- Head: `cfea3a6fa88369472cde88bfaa331f3f3a57527b`
+- Compare: 1 ahead / 0 behind；1 file changed；23 项测试方法源码。
+- Exact-head CI 尚未出现；本地 compile/unittest/Local Runner NOT_RUN。
+
+Ops #116 的 GitHub PR 状态曾出现 closed/unmerged 与 main 已含对应提交的状态不一致；不要据 PR state 单字段判断是否进入主线，应以 main exact SHA 和文件内容为准。旧分支上的额外 return 修复不再作为新的生产代码变更重复移植；新 PR #117 只补返回值回归测试。PR #117 保持 Draft，未合并。
