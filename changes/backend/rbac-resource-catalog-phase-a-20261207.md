@@ -124,3 +124,11 @@
 - 新增缺失父级菜单服务测试，确保节点可到达树构建器并按兼容规则保留。
 - SQL 租户过滤和软删除过滤静态复核已执行；新增 JUnit 未执行，Maven/PG/Local Runner 均 `NOT_RUN`。
 - PR #1477 OPEN / Draft；不自动合并。
+
+
+## 最新验收状态更正（2026-12-07 10:49 UTC）
+
+- 旧 Phase A HEAD `83c6ea86480e35372d38557d11b7c879450d6f7e` 的 Hosted Run #9063 / ID `47802099620` 已从 pending 变为 `completed / cancelled`；Jobs API 返回空数组。此结果既不是 PASS，也没有可读取的失败步骤。
+- 完整租户菜单目录修复 PR #1477 的精确 HEAD `1098f009b756acfeee8503755df2746a0f3e355b` 触发 Run #9067 / ID `47803768131`，当前 `queued`。PostgreSQL integration tests（Job `146576245145`）、Unit tests（Job `146576245628`）、Alert adapter security smoke（Job `146576245794`）均 queued，尚无执行步骤。
+- 本地 Maven/JUnit/PostgreSQL/Local Runner 仍 `NOT_RUN`。
+- PR #1477 保持 OPEN / Draft。
