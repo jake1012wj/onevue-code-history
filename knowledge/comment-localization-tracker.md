@@ -24,7 +24,7 @@
 |---|---|---|---|
 | jake1012wj/onevue-webflux | Java/Kotlin、SQL、YAML、XML、Shell、测试源码与构建脚本 | NOT_RUN | 先按 Maven module 建立清单；排除第三方生成目录 |
 | jake1012wj/onevue-admin | TypeScript/JavaScript、Vue、CSS/SCSS、JSONC、测试源码、构建脚本 | NOT_RUN | 保留 API/路由/i18n key 等英文标识 |
-| jake1012wj/onevue-ops | Shell、Python、YAML、Dockerfile、CI 工作流、运维脚本 | IN_PROGRESS | Ops PR #118 已合并六文件首批；第二批四文件见 PR #119；完整扫描与本地验证仍 NOT_RUN |
+| jake1012wj/onevue-ops | Shell、Python、YAML、Dockerfile、CI 工作流、运维脚本 | IN_PROGRESS | PR #118 首批六文件已合并；PR #119 第二批四文件、PR #120 第三批三文件已提交；完整扫描与本地验证仍 NOT_RUN |
 | jake1012wj/onevue-code-history | Markdown、脚本、模板 | IN_PROGRESS | 已在 Draft PR #14 提交全量中文注释规则；尚未完成全库扫描 |
 | jake1012wj/onevue-ai-dev | 待核实仓库/模块清单 | NOT_VERIFIED | 需确认实际仓库和生产代码边界后纳入 |
 | jake1012wj/onevue-ai / AI Studio / AI Chat | 待核实实际仓库归属 | NOT_VERIFIED | 不凭模块名称推断仓库；与 AI Dev 独立边界保持一致 |
@@ -115,7 +115,21 @@
 - 源码 compare 显示本批四个源码文件只涉及注释/docstring 文本；完整行为验证仍未执行。
 - 结论：NOT_VERIFIED（变更已提交，不代表批次验收 PASS）。
 
-## 8. 当前已知事实
+## 8. 第三批实际迁移记录
+
+### BATCH-OPS-DEPLOY-SECURITY-003
+
+- 仓库：`jake1012wj/onevue-ops`
+- 模块/目录：`deploy/scripts/deploy.sh`、`scripts/security-smoke.sh`、`scripts/validate_ai_dev_promotion_apply_schemas.py`
+- 基线 SHA：`7ad5ded8740aed83c0c98e7989aa9b1f56f6796d`
+- 变更 SHA：`d87e94c73956926cacb889d5d4f698155ab86626`
+- PR：Ops #120（Draft，未合并）
+- 文件 Blob：`deploy/scripts/deploy.sh` `9e07f0de648b93d5bef5cee32cd7f66ac24ca4d8` -> `4de61e101410c710876361d8f35ec91c0e6420ff`；`scripts/security-smoke.sh` `29d6fbd1e508de331aa2f94107ae3c9694f11d36` -> `4bee4e19919dfad18e09a247d94ee4847e179824`；`scripts/validate_ai_dev_promotion_apply_schemas.py` `640a7057914156c6a9891ac459e79bde98f88b11` -> `7d6194764f03c886730498962adf00740169f4e4`。
+- 处理范围：脚本用途/用法、Q-06 安全 smoke 顺序与退出恢复说明、Promotion Apply schema 校验器模块说明；未修改执行逻辑。
+- compile、schema 校验、Shell 语法、ShellCheck、Ops 全量测试、docs-sync、Local Runner：NOT_RUN。
+- 结论：NOT_VERIFIED。
+
+## 9. 当前已知事实
 
 - 2026-12-07 已将 ENG-RULES-001 第 9 节升级为全仓存量注释中文化强制规则。
 - 规则提交：`def438ccf5c610d9bd66c89466a59ba7dbd0a532`。
