@@ -5,6 +5,7 @@
 ## 目录
 
 - `knowledge/engineering-rules.md`：**全仓统一工程代码规则权威文档**；开发前必读，覆盖模块边界、WebFlux/R2DBC 事务、日志/审计、数据库迁移、权限/租户、前端、测试验收和中文注释规则。
+- `knowledge/rules/rbac-authorization.md`：**RBAC 授权资源树专项规则**；明确角色级/租户级/用户级策略作用域、多角色合并语义、统一 API 边界、事务和 Session 失效约束。
 - `knowledge/function-catalog.md`：**全系统功能目录与功能契约权威文档**；所有菜单必须登记稳定 feature_key，并链接详细功能契约。未核实不得宣称完整。
 - `knowledge/menu-inventory.md`：正式 React 路由和 AI Studio/AI Dev 数据库导航盘点。
 - `knowledge/system-menu-seed-inventory.md`：系统管理、内容消息、文件、BPM、移动端菜单种子路径/组件/分组/隐藏项盘点。
@@ -28,4 +29,4 @@
 5. 重复验收按 feature_key + suite_key 汇总，不按 PR/会话重复建知识条目。
 6. 历史 PASS 可复用为历史证据，但不同 SHA 不得标记为当前 HEAD PASS；按 REUSE/TARGETED/FULL 选择复验范围。
 7. 公共验收按 `knowledge/unified-acceptance-rules.md` 的 suite_key 去重执行；Agent 不得自行新增重复验收套件。
-8. 所有新代码遵守 `knowledge/engineering-rules.md`；新发现的代码/功能约束必须在同一变更中沉淀为规则并提供验证方法。
+8. 所有新代码遵守 `knowledge/engineering-rules.md` 和对应专项规则；新发现的代码/功能约束必须在同一变更中沉淀为规则并提供验证方法。
