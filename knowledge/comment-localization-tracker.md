@@ -208,3 +208,36 @@
 
 - Backend main Run #9030 / ID `47780600342`：Alert adapter security smoke、PostgreSQL integration tests、Unit tests 三个 Job 最近复核仍为 `queued`。
 - 无完成状态、退出码、测试数或日志；Backend Maven、PostgreSQL、Controller HTTP 和 Local Runner 继续标记 `NOT_RUN`。
+
+
+## 13. 2026-12-07 新批次与验收复核
+
+### 13.1 Ops #122 第四批 Hosted CI 结果
+
+- PR：Ops #122，HEAD `06e635d66536664aa3e39a6508b4b241c0e054bc`，OPEN / Draft，mergeable=true。
+- Hosted Run #1448 / ID `47787924021`：结论 `failure`。
+- 四个 Job 均显示 failure：Bash deployment script regression（`146522678735`）、Python unit tests（`146522679158`）、Compile Python sources（`146522679243`）、Validate JSON schemas（`146522679244`）。
+- 四个 Job 的 steps API 均返回空数组；日志下载均返回 HTTP 404 / `BlobNotFound`。未取得真实执行命令、退出码、测试数和失败堆栈，根因 `NOT_VERIFIED`。
+- 不能将失败归因于本批注释中文化；本地 Python compile、定向/全量单测、Shell 语法、Local Runner 仍为 `NOT_RUN`。
+
+### 13.2 Backend #1472 RBAC 按角色安全快照
+
+- 仓库：`jake1012wj/onevue-webflux`。
+- PR：[#1472](https://github.com/jake1012wj/onevue-webflux/pull/1472)，分支 `fix/rbac-resource-tree-role-lookup-20261207`。
+- 基线 main：`d2086b17a552d52fdfa2cd21ee906ccdd8945bf7`。
+- 当前 HEAD：`13140959fdbda6fa19743cd94e152e0d1216067e`。
+- 8 个文件：新增 `RoleMenuSnapshot`，扩展 RoleService/AdminService，资源树聚合改为按 ID 受管理角色快照读取，不再 `listRoles()` 全量读取后内存过滤。
+- 复用 `requireManagedRole`，新增同租户成功、跨租户拒绝、GLOBAL/受保护角色拒绝测试；资源树测试断言不调用 `listRoles()`。
+- 影响边界：未修改认证、Session、TenantContext 实现、RBAC evaluator、数据库 schema、前端 API；原响应 DTO 暴露实体风险仍未修复。
+- PR 当前 OPEN / Draft / mergeable=true。
+- Backend Run #9036 / ID `47789102482`：pull_request workflow 查询为 pending；Jobs API 返回空数组，未取得测试结果。
+- Maven、定向测试、Controller HTTP、PostgreSQL、Local Runner：`NOT_RUN`；跨租户运行时结论：`NOT_VERIFIED`。
+- 详细记录：`changes/backend/1472-720e6882.md`；RBAC 读取规则追加至 `knowledge/rules/rbac-authorization.md` 第 8 节。
+
+### 13.3 本轮仍未关闭的关键项
+
+- RBAC 响应 DTO 显式白名单和负向序列化测试。
+- 完整 DIR/MENU/BUTTON 树节点合同及按钮父菜单关系。
+- 统一 PUT 的全量预校验、响应式事务回滚、revision CAS 与提交后 Session revoke。
+- Backend CI pending/queued 与 Ops #122 Hosted failure 的可读取步骤/日志。
+- Ops/Backend/Admin 全仓语法级注释扫描和存量中文化覆盖率。
