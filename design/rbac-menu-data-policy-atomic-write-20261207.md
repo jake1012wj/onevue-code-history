@@ -541,3 +541,20 @@ workflow 已有 `workflow_dispatch` 的 `expected_sha` 精确 SHA 校验入口�
 - PR #1493 无未解决的 inline review thread；保持 Draft，不自动合并。
 
 验收结论：最新 HEAD 的 CI 为 PENDING / 尚无 Job 明细，不是 PASS；本地测试 NOT_RUN。需继续观察 Run #9131 的 Jobs/Steps/Logs；若仍 pending，应由仓库管理员核对匹配标签的自托管 Runner，并使用 workflow_dispatch 的 expected_sha 对该精确 SHA 执行验收。不得重复触发或用旧 SHA 替代。
+
+## 26. Backend CI 排队状态与精确 SHA 手动验收路径（2026-12-07）
+
+再次核对 PR #1493 两条 workflow run：
+- Run #9129 / ID `47833457353`：`queued`，head SHA 为旧提交 `fbb2e5659221ce5f3309a584439664c1ea4d4758`。
+- Run #9131 / ID `47834005112`：`pending`，head SHA 为当前 PR HEAD `9dc869c02aa6fb00296d80ebd44358bc80286fed`。
+- 两次运行均来自同一 PR 分支、同一 backend-ci workflow；当前 Jobs API 对 #9131 返回空数组，未取得 Job/Step/Log 执行证据。
+
+读取 main 的 `.github/workflows/backend-ci.yml`（Blob `c0a679842adc312b61b9b1539d1a49addc827782`）确认：
+- workflow concurrency group 为 `backend-ci-${{ github.ref }}`，`cancel-in-progress: false`；这是同一 ref 的排队控制，不足以单独证明当前卡住的具体根因。
+- 三个 Job 均要求自托管标签 `[self-hosted, macOS, ARM64, onevue-mac]`。
+- workflow_dispatch 要求 `expected_sha`，并在三个 Job 中分别执行 `git rev-parse HEAD` 精确比对；不匹配会以退出码 3 失败。
+- 手动验收应在 GitHub Actions 页面选择 workflow `backend-ci`、选择 PR 分支 `fix/rbac-menu-tree-business-error-20261207`，输入 expected_sha=`9dc869c02aa6fb00296d80ebd44358bc80286fed`，并设置可追踪的 acceptance_batch。只有实际运行完成后，才可记录测试数、退出码、失败详情与日志路径。
+
+当前连接器可读取运行、Job、Patch 与文件，但未发现可触发 workflow_dispatch 的可用 GitHub 操作；因此本轮没有重复触发运行。仓库管理员仍需检查匹配标签 Runner 在线状态及队列。不能把排队状态推断为源码失败或 Runner 离线。
+
+验收结论不变：Run #9131 PENDING；本地 Maven/JUnit/PostgreSQL/Local Runner NOT_RUN；PR #1493 与 Code History PR #18 均保持 OPEN / Draft。
