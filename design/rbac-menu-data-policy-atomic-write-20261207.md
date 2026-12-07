@@ -388,3 +388,49 @@ Backend main 在本轮继续推进到 `dc26127f8aa26f6768efc09b536906c9bf731bb0`
 - 真实 PostgreSQL 验收覆盖跨租户、GLOBAL/TENANT 继承、非法策略配置、revision 冲突、事务中途失败回滚、并发写入和旧角色兼容。
 
 本节未修改 Backend 生产代码、数据库迁移、登录、Session、TenantContext 或通用 RBAC evaluator。
+
+
+
+## 19. 菜单资源树缺失父级引用 fail-closed 修复（Backend PR #1492，2026-12-07）
+
+发现并修复资源树结构完整性问题，独立 Draft PR：
+https://github.com/jake1012wj/onevue-webflux/pull/1492
+
+分支：`fix/rbac-menu-tree-orphan-parent-guard-20261207`
+最新 HEAD：`8fdb3acef79e95f166f47ffd48ada70935f4b514`
+基线：Backend main `69b8e1c639a4d4a64f4b6eb99438cf8227d1336c`
+差异：2 commits ahead / 0 behind，2 files，56 additions / 4 deletions。
+
+### 19.1 查询契约已核对
+
+`OnevueMenuRepository.findAllForTenant(tenantId)` 的 SQL：
+- 读取 `scope_type = 'GLOBAL'` 或 `tenant_id = :tenantId`；
+- 过滤 `is_deleted IS NULL OR is_deleted = 0`；
+- 因此合法 GLOBAL 父节点与当前租户子节点会一起进入 DTO 的菜单输入集合。
+
+### 19.2 修改行为
+
+原逻辑把所有“非根 parentId 在当前节点 Map 中找不到”的节点提升为根节点，掩盖真实孤儿、已删除父级以及跨租户父级引用。
+
+现改为：
+- 只有 `parentId == null` 或 `parentId == 0` 才能成为根节点；
+- 其他父级必须存在于当前租户可见目录（包括 GLOBAL 节点），否则抛出 `MENU_TREE_PARENT_NOT_FOUND`；
+- 原有 `MENU_TREE_PARENT_CYCLE` 检查保持不变。
+
+测试覆盖：
+- GLOBAL 父节点 + TENANT 子节点正常嵌套；
+- 当前租户可见目录外的父级引用拒绝；
+- 父级循环拒绝。
+
+### 19.3 验收状态
+
+- 静态源码核对：已执行，确认查询范围与 fail-closed 条件相符。
+- PR #1492：OPEN / Draft / mergeable。
+- 精确 HEAD Workflow Run #9123（ID `47831215979`）：当前 QUEUED；不能记为 PASS。
+- Combined Status：当前无状态项。
+- 本地 Maven/JUnit/PostgreSQL：NOT_RUN；当前会话没有本地仓库执行器。
+- 后续必须读取 Run #9123 的 jobs、steps 和 logs；若 Hosted Runner 日志不可读，则记录 NOT_VERIFIED，并安排精确 SHA Local Runner 验收。
+
+### 19.4 核心边界
+
+本次只修改菜单树 DTO 构建和现有 Controller 测试类中的菜单树单元用例；不修改菜单 SQL、写入 API、登录、Session、TenantContext、角色可管理性校验或通用 RBAC evaluator；没有数据库迁移。
