@@ -302,3 +302,20 @@ Backend main 在本轮继续推进到 `dc26127f8aa26f6768efc09b536906c9bf731bb0`
 - 新增测试尚未执行；本地 Maven/JUnit/PostgreSQL/Local Runner 均 `NOT_RUN`。
 - 真实 PostgreSQL 必须验证 R2DBC 对 `IN (:officeCodes)` 集合参数的展开行为，以及跨租户编码不会被命中。
 - PR #1480 保持 OPEN / Draft，不自动合并。
+
+
+## 17. 批量机构校验移植到最新主线（Backend PR #1481）
+
+原 PR #1480 的四文件授权事务改造已由主线提交 `ab1c979ca875ab8848eebc5d0fdc4cb4c99d707b`（提交信息 `feat(rbac): atomic role menu/permission/office replacement (#1479)`）覆盖。旧 PR #1480 因分支落后并包含重复实现而关闭；其关闭不影响 main 已有代码。
+
+只将尚未进入 main 的批量机构查询优化从最新 main 独立移植为：
+
+- PR：https://github.com/jake1012wj/onevue-webflux/pull/1481
+- 基线 main：`ab1c979ca875ab8848eebc5d0fdc4cb4c99d707b`
+- 分支：`perf/rbac-batch-office-grants-20261207`
+- HEAD：`0a824bc4e197fc9091b3071f0147a1f031ad0c5f`
+- 3 commits ahead / 0 behind；3 个文件。
+- 只包含 RoleRepositoty 批量 IN 查询、RoleServiceImpl 批量完整集合校验和 RoleServiceImplTest 对应覆盖。
+- Run #9085 / ID `47810610674`：queued；Unit tests（Job `146599731694`）、Alert adapter security smoke（Job `146599732176`）、PostgreSQL integration tests（Job `146599732319`）均 queued。
+- 测试代码已编写，尚未执行；本地 Maven/JUnit/PostgreSQL/Local Runner 仍 `NOT_RUN`。
+- PR #1481 OPEN / Draft，mergeable=true（CI 未完成）；不自动合并。
