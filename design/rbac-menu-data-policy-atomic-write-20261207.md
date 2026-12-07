@@ -507,3 +507,21 @@ workflow 已有 `workflow_dispatch` 的 `expected_sha` 精确 SHA 校验入口�
 - 这与此前 Run #9125/#9126 pending 且 Jobs API 空数组不同；目前已经观察到 Job 实例，但尚未开始执行。
 - 本地 Maven/JUnit/PostgreSQL：NOT_RUN。
 - PR #1493 保持 Draft，不自动合并。后续读取三个 Job 的状态、步骤、日志和测试汇总，再更新验收结论。
+
+
+## 24. 角色授权快照孤儿节点验证与控制器异常透传（Backend PR #1493，2026-12-07）
+
+针对第 23 节的业务异常改造继续补强测试，最新 HEAD 为 `9dc869c02aa6fb00296d80ebd44358bc80286fed`，相对 main 8 commits ahead / 0 behind，仍为 4 个文件。
+
+新增/调整：
+- 服务层新增 `load(roleId)` 角色授权快照路径的孤儿菜单测试，验证角色快照、租户菜单目录聚合后仍以 `BizException("MENU_TREE_PARENT_NOT_FOUND")` 失败。
+- 保留 `loadCatalog()` 普通目录读取的孤儿菜单测试，并将测试名改为明确的拒绝语义。
+- DTO 测试明确覆盖可见 GLOBAL 父菜单承载 TENANT 子菜单的合法继承关系。
+- Controller 测试验证服务层业务异常透传，并清理未使用的静态导入。
+- 所有本次新增/修改的自然语言测试注释为中文。
+
+验收状态：
+- 精确最新 SHA `9dc869c02aa6fb00296d80ebd44358bc80286fed` 的 Workflow 查询未返回运行记录。
+- 之前 Run #9129（ID `47833457353`）绑定的是旧 SHA `fbb2e5659221ce5f3309a584439664c1ea4d4758`，三个 Job 仍 QUEUED；不能代替最新 SHA 的验收。
+- 最新 SHA 的 Maven/JUnit/PostgreSQL：NOT_RUN。
+- PR #1493 继续保持 OPEN / Draft，不合并。
