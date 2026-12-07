@@ -39,14 +39,15 @@
 
 - GitHub 源码差异与父级链算法静态审查：已执行。
 - 比较结果：2 个文件、ahead 2 / behind 0。
-- Hosted Run #9059 / ID `47798917983`：当前为 `queued`。
-- Jobs API 当前返回 3 个 Job，均为 `queued`：Alert adapter security smoke、Unit tests、PostgreSQL integration tests。
-- 当前没有测试通过结果；Maven、定向 JUnit、资源树集成、PostgreSQL、Controller HTTP、Local Runner：`NOT_RUN`。
-- 循环与重复主键的运行时行为：`NOT_VERIFIED`，待定向测试实际执行。
+- Hosted Run #9059 / ID `47798917983` 对应精确 HEAD `c0653f329e98c69a61a561af382090b790474c3c`。
+- Unit tests Job（ID `146559643738`）：`completed / success`；可见步骤 Run unit tests、OneVue model Agent tests、WAL retention regression 均成功。
+- Alert adapter security smoke（Job ID `146559643007`）和 PostgreSQL integration tests（Job ID `146559643903`）仍为 `queued`，尚无结果。
+- 未从 Jobs API 获得测试数量或本地 Runner 日志；本地 Maven、定向 JUnit、PostgreSQL、Controller HTTP、Local Runner：`NOT_RUN`。
+- 新增四个 DTO 边界测试是否被当前 Unit tests job 覆盖，需等 Job 结束后读取详细日志/报告确认；当前先记为 `NOT_VERIFIED`。
 
 ## 后续
 
-1. 等待当前精确 HEAD 的 Hosted Run 完成并读取 Job 结果；Hosted CI 失败时必须取得可读 steps/logs，不能猜测根因。
-2. 在本地 Runner 执行新增 DTO 测试和受影响的 RBAC 定向套件。
+1. 等待当前精确 HEAD 的剩余 Job 完成并读取日志；Hosted CI 失败时必须取得可读 steps/logs，不能猜测根因。
+2. 通过本地 Runner 执行新增 DTO 测试和受影响的 RBAC 定向套件，记录命令、退出码、测试数和日志路径。
 3. 设计菜单级数据权限的真实持久化模型与迁移方案，再实现菜单级读取和写入。
 4. 增加真实 PostgreSQL 多租户与 Controller HTTP 验收；不重复运行未受影响的核心登录公共套件。
