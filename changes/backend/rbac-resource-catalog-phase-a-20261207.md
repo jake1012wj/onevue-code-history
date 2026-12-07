@@ -164,3 +164,16 @@ PR #1477 原分支最新 SHA `558dd9dce18eda439871b5aeeea49e2d31569878` 的 Run 
   - Alert adapter security smoke：Job `146581841562`，queued。
 - 所有 Job 尚无执行步骤；Maven/本地 JUnit/PostgreSQL/Local Runner 仍 `NOT_RUN`。
 - PR #1478 保持 Draft，不自动合并。
+
+
+## 菜单节点测试已合并与 Phase C 新 PR（2026-12-07）
+
+- Backend PR #1478 已确认 `closed / merged=true`，HEAD `8d2ad661212f03b2ca431c17e7cb98de703b7172`，补充空菜单节点拒绝测试。对应 main 当前基线 `dc26127f8aa26f6768efc09b536906c9bf731bb0`。
+- 原 PR #1477 仍为 `closed / merged=false`；完整菜单目录修复通过 main 提交 `cd670a725211ecc182db2a067272bd2b9a2ddce2` 进入主线，不把 #1477 的 PR 元数据误报为 merged。
+- Phase C 核心授权写入修复已单独形成 Backend Draft PR #1480：https://github.com/jake1012wj/onevue-webflux/pull/1480
+  - 基线 main：`dc26127f8aa26f6768efc09b536906c9bf731bb0`
+  - HEAD：`09c9f158e688ecc613c2bd15f902a29308128afe`
+  - 4 commits ahead / 0 behind；4 个文件。
+  - Run #9079 / ID `47808864415`：`queued`；最新 Job 明细尚未读取。
+  - 本地 Maven/JUnit/真实 PostgreSQL 回滚/并发锁/Local Runner 仍 `NOT_RUN`。
+- 设计评审与实现进度见 Code History PR #18；PR #1480 保持 Draft，不自动合并。
