@@ -330,3 +330,21 @@ Ops PR #116 最新实现涉及 `agentctl`、`core_suite_planner.py`、`tests/tes
 - 尚无 dispatcher 时每项都明确说明未执行。
 
 Ops PR #116 新增提交：`0bc963fde3c79fffc94e61c2e6277fa9d36584f4`、`deea840fe524d2fae9be1e10557d520d12561086`。最新分支比较 19 ahead / 0 behind，3 files changed。新 HEAD 尚未出现可用 CI run；本地 compile/unittest/Local Runner NOT_RUN。此前 CI 多次在 steps 初始化前失败且日志 BlobNotFound，仍归类 `INFRASTRUCTURE_EVIDENCE_MISSING`。
+
+
+### 12.10 验收摘要不得重复列出同一套件（2026-12-07）
+
+复核 `agentctl verify` 时发现：此前先遍历 `required_suites` 添加 NOT_RUN 摘要，又遍历 `not_run_suites` 再添加一次，导致同一套件在 skipped 输出中重复两次。虽然仍不能误报 PASS，但会污染验收摘要、增加噪声并影响下游消费。
+
+现新增 `core_suite_skip_reasons()`：
+- 校验 required/not_run/review 三组字段存在且类型正确；
+- 每个 required suite 必须且只能对应一个 NOT_RUN 条目；
+- 拒绝重复 NOT_RUN、缺失状态、非 NOT_RUN 状态和空 reason；
+- 按 required 顺序只输出一次每个套件的 NOT_RUN，再追加 REVIEW_REQUIRED；
+- `agentctl verify` 统一调用该函数，畸形计划 fail-closed。
+
+新增测试验证输出一一对应且不重复，以及缺少/重复 NOT_RUN 时拒绝生成摘要。
+
+Ops PR #116 最新提交序列：`c74378ff5e6fbe7e5737feb59c70522cc0c8fd2c`、`1739c57554126ec875045b913e56ea3231883704`、`1f2d370be302f34c4609cc6485ba7fd64be44709`。最新 compare 22 ahead / 0 behind，3 files changed，规划器测试源码 22 项。
+
+Exact-head Run #1428 / `47769084313` 四个 Job 再次在无 steps/logs 的状态下 FAILURE。对 Compile Python Sources Job 发起单 Job rerun 后，重新查询仍显示四个 Job FAILURE 且 `steps=null`、`logs_url=null`；Python Unit Tests 的单独 rerun 请求因该 run 已处于 running 被 GitHub 403 拒绝。该现象进一步支持 GitHub Actions job evidence unavailable，仍不能定位源码故障。Local compile/unittest/Local Runner NOT_RUN。
