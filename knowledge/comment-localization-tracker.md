@@ -225,12 +225,12 @@
 - 仓库：`jake1012wj/onevue-webflux`。
 - PR：[#1472](https://github.com/jake1012wj/onevue-webflux/pull/1472)，分支 `fix/rbac-resource-tree-role-lookup-20261207`。
 - 基线 main：`d2086b17a552d52fdfa2cd21ee906ccdd8945bf7`。
-- 当前 HEAD：`4a6c34562426c0885f3c75c589541ff145c6810d`。
+- 当前 HEAD：`e913a357b55c29bea1340b496a648614e3d30122`。
 - 8 个文件：新增 `RoleMenuSnapshot`，扩展 RoleService/AdminService，资源树聚合改为按 ID 受管理角色快照读取，不再 `listRoles()` 全量读取后内存过滤。
 - 复用 `requireManagedRole`，新增同租户成功、跨租户拒绝、GLOBAL/受保护角色拒绝测试；资源树测试断言不调用 `listRoles()`。
 - 影响边界：未修改认证、Session、TenantContext 实现、RBAC evaluator、数据库 schema、前端 API；原响应 DTO 暴露实体风险仍未修复。
 - PR 当前 OPEN / Draft / mergeable=true。
-- 前一 HEAD `13140959fdbda6fa19743cd94e152e0d1216067e` 对应 Backend Run #9036 / ID `47789102482` 为 pending，Jobs API 返回空数组；随后修正重复测试断言，当前 HEAD 为 `4a6c34562426c0885f3c75c589541ff145c6810d`，该精确 SHA 的 pull_request workflow 查询暂未返回 run。不得将旧 SHA 的 pending 结果记为当前 HEAD 测试结果。
+- 前一 HEAD `13140959fdbda6fa19743cd94e152e0d1216067e` 对应 Backend Run #9036 / ID `47789102482` 为 pending，Jobs API 返回空数组；随后修正重复测试断言，当前 HEAD 为 `e913a357b55c29bea1340b496a648614e3d30122`，该精确 SHA 的 pull_request workflow 查询暂未返回 run。不得将旧 SHA 的 pending 结果记为当前 HEAD 测试结果。
 - Maven、定向测试、Controller HTTP、PostgreSQL、Local Runner：`NOT_RUN`；跨租户运行时结论：`NOT_VERIFIED`。
 - 详细记录：`changes/backend/1472-720e6882.md`；RBAC 读取规则追加至 `knowledge/rules/rbac-authorization.md` 第 8 节。
 
@@ -241,3 +241,14 @@
 - 统一 PUT 的全量预校验、响应式事务回滚、revision CAS 与提交后 Session revoke。
 - Backend CI pending/queued 与 Ops #122 Hosted failure 的可读取步骤/日志。
 - Ops/Backend/Admin 全仓语法级注释扫描和存量中文化覆盖率。
+
+
+## 13.4 Backend #1472 第二阶段：响应 DTO 字段白名单
+
+- 当前精确 HEAD：`e913a357b55c29bea1340b496a648614e3d30122`；基线 `d2086b17a552d52fdfa2cd21ee906ccdd8945bf7`；14 个文件、ahead 23 / behind 0。
+- 新增 `AuthorizationRoleResource`、`AuthorizationMenuResource`、`AuthorizationPermissionResource`、`AuthorizationOfficeResource` 四类 DTO，资源树服务显式映射，不再把持久化实体直接交给 JSON 序列化器。
+- 新增 `AuthorizationResourceTreeSerializationTest`，检查 ID 字符串序列化以及 tenantId、审计字段、删除标记和机构联系方式等字段不出现在响应。
+- 已更新 Backend PR #1472 描述、变更说明和 RBAC 规则第 9 节。
+- Backend Run #9043 / ID `47790364427`：当前 HEAD 对应 pull_request workflow 为 pending；Jobs API 暂无结果。
+- Maven compile、角色服务定向测试、资源树服务定向测试、DTO 序列化测试、PostgreSQL、Controller HTTP、Local Runner：`NOT_RUN`。
+- 完整 DIR/MENU/BUTTON 嵌套树尚未完成。数据库存在 type=3 菜单按钮节点和独立权限码表，但必须先核实真实数据覆盖率/父菜单关系，不通过字符串猜测建立关联。
