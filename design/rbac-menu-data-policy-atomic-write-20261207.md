@@ -587,3 +587,31 @@ workflow 已有 `workflow_dispatch` 的 `expected_sha` 精确 SHA 校验入口�
 7. 旧接口/权限码/菜单导航保持兼容，先双读比对再灰度；不删除历史表、不修改登录链路或通用 RBAC evaluator。
 
 本节为源码复核与实施约束记录，不代表 Phase 1-4 已实现。相关 Issue：Backend #1464。
+
+## 28. RolePage 授权快照调用链补充：读取已合并，编辑与写入仍分离（2026-12-07）
+
+本轮继续追踪 Admin main 的 `RolePage.tsx` 与 `PermissionPage.tsx`，对第 27 节的结论作精确细化：
+
+### 已经具备的能力（避免重复开发）
+- `RolePage` 已调用 `fetchRoleAuthorizationTree(roleId)`，即使用 `GET /system/authorization/resource-tree/{roleId}` 读取菜单、按钮权限、未映射权限和机构目录。
+- `RolePage` 有按 roleId 的快照缓存与进行中请求合并；菜单授权、按钮权限授权、机构授权三个弹窗复用同一份资源树快照，不应再重复造一个同用途 GET。
+- `applyAuthorizationResourceTree` 从同一快照派生菜单勾选、权限码列表、未映射权限及机构选择。
+- 因此“角色授权页分别拉取菜单、权限、机构三组目录”已不是当前准确描述；读取端已做聚合，当前主要差距是编辑交互与写入命令仍分离。
+
+### 仍未完成的部分
+- `RolePage` 仍保留菜单、权限、机构三个独立授权弹窗和三条写入 API：`assignRoleMenus`、`assignRolePermissions`、`assignRoleDepts`。
+- 角色实体编辑仍直接配置 `dataScope`、`bizScope`、`fieldPermissions`；这些是 ROLE 级字段，不是菜单节点的数据策略绑定。
+- `AuthorizationMenuResource` 目前是菜单节点带单一 permission 字段，BUTTON 仍以旧 `OnevueMenu.type=3` 表示，不是稳定的显式资源类型联合。
+- `RolePage` 将菜单节点 permission 和 `unmappedPermissions` 合并成权限选择列表；未映射权限仍是兼容独立列表，不应在数据迁移前丢弃。
+- `MenuPage` 的“菜单管理/按钮权限”仍是两个 Tabs；菜单管理仍同时调用分页菜单与全量菜单接口。这里属于资源管理 UI 的重复读取/分屏问题，与 RolePage 的角色授权快照读取是两个不同问题。
+- `PermissionPage` 本身仍承担权限目录 CRUD，不能在没有把创建/编辑/删除/批量删除能力迁入统一树管理器之前直接删除。
+
+### 调整后的实施优先级
+1. 不重做 RolePage 已有的统一 GET、缓存、并发请求合并；先为其增加契约与网络请求回归测试。
+2. 先把 MenuPage 的独立 PermissionPage Tab 迁移成统一资源树下的 BUTTON 节点管理视图，同时保留未映射权限的兼容管理入口，直到迁移完成。
+3. 设计 DATA_SCOPE 资源定义与 MENU_RESOURCE_DATA_POLICY 角色绑定；明确其和 ROLE.dataScope/bizScope/fieldPermissions 的覆盖/收窄关系，禁止默认继承为扩大权限。
+4. RolePage 改为一个资源树授权编辑器，单一状态管理菜单/按钮/数据策略；机构授权是否仍为独立维度，需基于真实授权语义决定，不能为了“一次请求”强行塞入菜单子树。
+5. 三类写入是否合并成一个事务命令，需独立评审兼容 API、revision 边界、审计、冲突和失败回滚；不能仅因 UI 合并就直接合并数据库写入。
+6. 当前用户有效授权快照仍是独立缺口，先盘点路由、按钮鉴权和数据访问消费方，再决定版本化 endpoint；不得静默改变旧菜单数组 API。
+
+本节纠正了第 27 节中“角色授权页面可能重复分别读取”的过度概括：当前 RolePage 已有一次聚合读取，主要缺口是菜单管理 UI、数据策略节点模型、统一编辑状态/写入及当前用户有效快照。未修改生产代码。
