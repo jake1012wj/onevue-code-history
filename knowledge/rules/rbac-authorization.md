@@ -89,3 +89,19 @@ MUST：
 - Backend PR #1472：新增 `RoleMenuSnapshot` 与 `RoleService.findRoleMenuSnapshot`，并将资源树聚合服务从 `listRoles()` 全量过滤改为受管理角色快照。
 - 基线：`d2086b17a552d52fdfa2cd21ee906ccdd8945bf7`；PR HEAD：`4a6c34562426c0885f3c75c589541ff145c6810d`。
 - PR：OPEN / Draft；Maven、定向测试、PostgreSQL、Local Runner：`NOT_RUN`；运行时租户隔离：`NOT_VERIFIED`。
+
+
+## 9. RBAC 聚合响应必须使用显式字段白名单 DTO
+
+1. Controller/API 响应不得直接返回数据库持久化实体；必须定义用途明确的响应 DTO，并由 Service 显式映射。
+2. 角色、菜单、按钮权限、机构等不同资源分别定义 DTO；只公开页面或调用方实际需要的字段。
+3. 默认不公开 tenantId、createUser、createDept、createTime、updateUser、updateTime、isDeleted 等持久化/审计字段；机构联系方式、地址、备注、roleCodes 等字段也不得因复用实体而自动暴露。
+4. Long 类型 ID 必须遵循现有 API 字符串序列化口径，避免前端 JavaScript 精度损失。
+5. 为聚合响应增加序列化负向测试，验证敏感/非必要字段不会出现在 JSON 中；仅验证 DTO 类型本身不够。
+6. 新接口的 DTO 契约变更应同步更新 API 文档与前端类型；既有接口若要迁移，先盘点消费者和兼容策略，不得直接破坏旧响应。
+
+### 实施记录
+
+- Backend PR #1472 新增 `AuthorizationRoleResource`、`AuthorizationMenuResource`、`AuthorizationPermissionResource`、`AuthorizationOfficeResource`。
+- `AuthorizationResourceTreeSerializationTest` 覆盖必要字段、Long ID 字符串序列化和敏感字段排除。
+- 当前 PR HEAD：`e913a357b55c29bea1340b496a648614e3d30122`；序列化测试与 Maven 仍 `NOT_RUN`。
