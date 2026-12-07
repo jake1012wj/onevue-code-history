@@ -24,7 +24,7 @@
 |---|---|---|---|
 | jake1012wj/onevue-webflux | Java/Kotlin、SQL、YAML、XML、Shell、测试源码与构建脚本 | NOT_RUN | 先按 Maven module 建立清单；排除第三方生成目录 |
 | jake1012wj/onevue-admin | TypeScript/JavaScript、Vue、CSS/SCSS、JSONC、测试源码、构建脚本 | NOT_RUN | 保留 API/路由/i18n key 等英文标识 |
-| jake1012wj/onevue-ops | Shell、Python、YAML、Dockerfile、CI 工作流、运维脚本 | IN_PROGRESS | 首批验收分支扫描器及其测试注释翻译已提交 Ops PR #118；完整扫描与本地验证仍 NOT_RUN |
+| jake1012wj/onevue-ops | Shell、Python、YAML、Dockerfile、CI 工作流、运维脚本 | IN_PROGRESS | Ops PR #118 已合并六文件首批；第二批四文件见 PR #119；完整扫描与本地验证仍 NOT_RUN |
 | jake1012wj/onevue-code-history | Markdown、脚本、模板 | IN_PROGRESS | 已在 Draft PR #14 提交全量中文注释规则；尚未完成全库扫描 |
 | jake1012wj/onevue-ai-dev | 待核实仓库/模块清单 | NOT_VERIFIED | 需确认实际仓库和生产代码边界后纳入 |
 | jake1012wj/onevue-ai / AI Studio / AI Chat | 待核实实际仓库归属 | NOT_VERIFIED | 不凭模块名称推断仓库；与 AI Dev 独立边界保持一致 |
@@ -87,7 +87,7 @@
 - Dispatch 基线/变更 Blob：`c95b44666e22af635544043ab4690c3b48074c05` -> `bb54fea5866eda5ee4bec2a1d08f86a6ce97ab68`
 - Suite Planner 基线/变更 Blob：`ae5d0ac566487244a6d30e1a3c7cce351d3aaa7e` -> `dfee3656cc6f9f837df26c49b03cf6e61b9ca824`
 - Suite Planner 测试基线/变更 Blob：`5fc567b70b3d254768b45b9470a493d6c7bf9127` -> `c87bb22a7a1b788651967bc1fb0b64cd57dad37d`
-- PR：Ops #118（Draft，未合并）
+- PR：Ops #118（已合并；merge commit `7ad5ded8740aed83c0c98e7989aa9b1f56f6796d`）
 - 处理范围：两文件中的自然语言 docstring/行注释；保留 `@author ai` 元数据、Python 标识符、API 字段、命令、状态值、运行时字符串、测试名称和断言。
 - 纳入文件数：6；注释总数/英文自然语言注释总数：未做完整语法级统计，NOT_VERIFIED。
 - 已翻译：已观察到的模块/函数 docstring 与自然语言行注释；精确数量未统计。
@@ -95,13 +95,31 @@
 - 扫描命令/版本/退出码/日志：NOT_RUN。
 - Python 定向单测、compile、docs-sync、Local Runner：NOT_RUN。
 - 行为差异审查：GitHub diff 仅显示注释/docstring 文本变化；未执行本地行为测试，最终需 Runner 验证。
-- 结论：NOT_VERIFIED（六文件注释翻译已提交，不代表批次验收 PASS）。
+- 结论：NOT_VERIFIED（六文件注释翻译已合并，不代表批次验收 PASS）。
 
-## 7. 当前已知事实
+## 7. 第二批实际迁移记录
+
+### BATCH-OPS-CORE-TOOLS-002
+
+- 仓库：`jake1012wj/onevue-ops`
+- 模块/目录：`core_impact.py`、`tests/test_core_impact.py`、`scripts/media-probe.sh`、`scripts/local-acceptance.sh`
+- 基线分支：`main`
+- 基线 SHA：`7ad5ded8740aed83c0c98e7989aa9b1f56f6796d`
+- 变更分支：`docs/comment-localization-ops-batch2-20261207`
+- 变更 SHA：`86e8122a4b8d3214b9b9a36ab114fd93b0401513`
+- PR：Ops #119（Draft，未合并）
+- 文件 Blob：`core_impact.py` `49a7da4cbecdd061a3d72b1ddba51429fb1daf6a` -> `a0b42399c875e09df3b11634db587ec95ad0090e`；`tests/test_core_impact.py` `206118e826247fabf6e64f6f8085db54a5c5b5e8` -> `314f956e498e04fc5d7186eb10312cc2e4657c32`；`scripts/media-probe.sh` `90f341c017b15a050099ad1fc71b180da59a3ecf` -> `03a6ef3a83b15dace3214328330fd3c8f4018691`；`scripts/local-acceptance.sh` `2bdce96662554aac95b2855bb3c358ee55bdde82` -> `3547b104a484e8bf68975e353046538bcdd3ddda`。
+- 处理范围：模块 docstring、Shell 用途/使用说明、Token 来源和验收权威说明；保留环境变量、命令、路径、运行时字符串及 `@author ai`。
+- 注释数量与英文自然语言注释数量：未做语法级统计，NOT_VERIFIED。
+- Python 单测、ShellCheck、Shell 语法检查、docs-sync、Local Runner：NOT_RUN。
+- 源码 compare 显示本批四个源码文件只涉及注释/docstring 文本；完整行为验证仍未执行。
+- 结论：NOT_VERIFIED（变更已提交，不代表批次验收 PASS）。
+
+## 8. 当前已知事实
 
 - 2026-12-07 已将 ENG-RULES-001 第 9 节升级为全仓存量注释中文化强制规则。
 - 规则提交：`def438ccf5c610d9bd66c89466a59ba7dbd0a532`。
 - 规则所在 PR：onevue-code-history #14，Draft、未合并。
 - 本台账为执行治理文件，不代表产品代码已翻译。
-- Ops 首批两文件的注释翻译已提交，但未完成语法级统计和本地测试；该批结论为 NOT_VERIFIED。
+- Ops PR #118 已合并六文件首批；PR #119 已提交第二批四文件，但两批均未完成语法级统计和本地测试，结论均为 NOT_VERIFIED。
 - Backend、Admin 及 AI 相关产品仓库尚无已验证的存量注释翻译批次；对应状态保持 NOT_RUN / NOT_VERIFIED。
