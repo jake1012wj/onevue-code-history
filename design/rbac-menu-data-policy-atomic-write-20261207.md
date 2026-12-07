@@ -692,3 +692,54 @@ workflow 已有 `workflow_dispatch` 的 `expected_sha` 精确 SHA 校验入口�
 2. 迁移时将已映射 BUTTON 和未映射权限分别呈现；未映射权限不得丢弃或凭权限码字符串猜测父菜单。
 3. 复核目录 GET 的 `system:menu:list + system:permission:list + system:office:list` 权限门槛与菜单管理页面实际访问角色的匹配情况。
 4. 完成迁移后才删除独立 PermissionPage Tab；再补管理目录请求次数、API 权限合同、CRUD 和分页 E2E。
+
+
+## 31. Backend main 最新源码复核与菜单数据策略 Phase B 准入清单（2026-12-08）
+
+本轮基于 Backend main 精确提交 `c07db294fae916840c90d8cd937a02c6c5756b50` 重新读取：
+- `onevue-system/src/main/java/com/onevue/system/admin/service/AuthorizationResourceTreeService.java`
+- `onevue-system/src/main/java/com/onevue/system/admin/dto/AuthorizationMenuResource.java`
+- `onevue-system/src/main/resources/db/migration/V54__data_policy.sql`
+
+本节仅更新源码事实和实施准入条件，不代表已批准新增迁移或修改生产授权执行逻辑。
+
+### 31.1 已有能力与明确缺口
+
+1. `AuthorizationResourceTreeService.loadCatalog()` 已聚合当前租户可见菜单、权限目录和机构目录，并将未映射权限保留在 `unmappedPermissions`。
+2. `load(roleId)` 已聚合角色快照、菜单、权限码、机构授权和机构目录；当前角色快照并未包含菜单级数据策略持久化记录。
+3. 当前 `SCOPE_LEVELS` 明确将 `dataScope`、`bizScope`、`fieldPermissions`、`officeCodes` 标记为 ROLE；`ownerlessVisibility` 与 `userDataScope` 分别标记为租户级和用户级策略未纳入。不得将这些字段重新解释为菜单级策略。
+4. `AuthorizationMenuResource` 仍由 `OnevueMenu` 映射，按钮以旧菜单 `type=3` 和 `permission` 字段表达；响应中有 `menuSelected`、`permissionSelected`，但没有显式 `resourceType=BUTTON/DATA_POLICY` 联合模型。
+5. `V54__data_policy.sql` 的 `onevue_data_policy` 是租户级无归属数据可见策略，不能复用为角色菜单数据策略表；其数据库函数还承载既有用户范围判断，修改它会扩大核心数据访问影响面。
+
+### 31.2 Phase B 设计冻结前必须回答的模型问题
+
+以下问题未全部评审前，不创建 Flyway 迁移：
+
+- **策略定义作用域**：菜单允许使用的策略定义属于平台 GLOBAL、租户 TENANT，还是平台定义 + 租户启停覆盖？必须定义 GLOBAL 菜单和 TENANT 菜单同时可见时的合并规则，禁止用 NULL tenant_id 模糊表示所有权。
+- **策略绑定基数**：同一 `tenant + role + menu` 是仅允许一个有效策略，还是允许多个互相收窄的策略？首期建议一个菜单最多一个有效主策略；如需组合，必须定义确定性 AND 语义和参数冲突规则。
+- **菜单可配置能力**：按钮节点不能绑定行级数据策略；仅真实业务菜单且存在服务端领域执行器的资源可配置。没有执行器的策略定义不得暴露为可保存选项。
+- **数据范围收敛**：菜单策略只能在既有角色范围、用户范围、租户无归属策略的交集上进一步收窄；任何策略不得把旧的 DENY/SELF/DEPT 限制扩大为更宽可见范围。
+- **策略版本**：绑定必须保存 `schemaVersion`；服务端提供升级/兼容校验，未知版本 fail closed，不能以默认参数继续执行。
+- **角色 revision**：优先单独评估授权聚合 revision，而不是把普通角色资料编辑也纳入同一冲突域。revision 必须由数据库条件更新原子占有，不能依赖先读后写的应用层比较。
+- **审计与缓存**：成功审计与授权写入同事务；缓存失效在提交后执行或经 Outbox 可靠投递。事务回滚时不得留下成功审计或提前发布的缓存状态。
+
+### 31.3 推荐的最小首期垂直切片
+
+经评审批准后，先选一个已有明确数据所有权字段、已有 PostgreSQL 行级测试且具有稳定业务资源 key 的领域作为试点，不一次性接入文件、消息、CMS 等全部领域。
+
+首期按以下顺序交付：
+
+1. 只读策略注册表：服务端代码注册 `policyId`、`schemaVersion`、适用 resourceType、参数校验器和领域执行器标识；客户端不能提交 SQL、列名、表名、SpEL 或脚本。
+2. 菜单策略 schema 目录：仅返回当前菜单允许配置且有执行器的策略定义；目录 revision 与角色授权 revision 分开。
+3. 持久化模型：菜单允许策略定义与角色菜单策略绑定分表；租户/平台归属显式建模，唯一约束、外键或等价强校验、查询索引和软删除语义一并评审。
+4. 角色快照只读扩展：在既有角色授权树菜单节点上增加明确的策略定义/绑定视图，不改变旧 `dataScope`、`bizScope`、`fieldPermissions` 字段含义。
+5. 单领域执行器：先以真实 PostgreSQL 数据证明策略只能收窄查询结果，并覆盖空值、跨租户、缺失归属、过期 schema、未知策略和恶意参数。
+6. 写入命令另行批准：只有 revision、全量预校验、单 R2DBC 事务、回滚、审计和并发冲突测试设计完成后，才实现聚合 PUT；不以 UI 合并代替后端原子性。
+7. Admin 适配：复用现有角色资源树 GET 和缓存，不重复造 GET；在服务端聚合 PUT 完成前，UI 不得显示“原子保存”或把多条旧 API 的顺序调用伪装成事务。
+
+### 31.4 本轮结论与验收边界
+
+- 本轮读取 Backend main 源码并完成模型差异核对；没有修改 Backend 生产代码、数据库迁移、Security、Session、TenantContext 或 RBAC evaluator。
+- 未执行 Maven、JUnit、PostgreSQL、Admin typecheck/build 或 E2E；这些状态仍为 `NOT_RUN`。
+- 当前可交付结论是：统一授权资源目录的读取基础已经存在；菜单级数据策略 schema、角色菜单策略绑定、领域执行器和原子聚合 PUT 仍未实施。
+- 下一步先完成本节 31.2 的设计决策记录，再以一个领域垂直切片实施；不得跳过核心授权评审直接创建迁移。
