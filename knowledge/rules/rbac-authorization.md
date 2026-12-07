@@ -105,3 +105,21 @@ MUST：
 - Backend PR #1472 新增 `AuthorizationRoleResource`、`AuthorizationMenuResource`、`AuthorizationPermissionResource`、`AuthorizationOfficeResource`。
 - `AuthorizationResourceTreeSerializationTest` 覆盖必要字段、Long ID 字符串序列化和敏感字段排除。
 - 当前 PR HEAD：`e913a357b55c29bea1340b496a648614e3d30122`；序列化测试与 Maven 仍 `NOT_RUN`。
+
+
+## 10. 菜单、按钮权限与角色数据范围使用同一资源树读取
+
+1. 角色授权编辑页打开资源配置时，菜单、按钮权限、角色数据范围、业务范围、字段权限和自定义机构范围应通过一个聚合读取接口取得；不得让页面为每类授权分别发起重复读取。
+2. 菜单层级必须使用数据库真实 `parentId` 关系构建；不得根据 `system:module:action` 等权限码字符串猜测菜单归属。
+3. 菜单 type=3 的按钮节点作为父菜单子节点返回，并分别表达菜单节点分配状态与权限码分配状态。两者语义不同，不得合并成一个含糊布尔值。
+4. 角色级 dataScope、bizScope、fieldPermissions 随角色资源视图返回；自定义机构列表应同时包含当前角色的选中状态。
+5. 权限目录中没有匹配菜单 permission 节点的项目必须显式进入 `unmappedPermissions` 等待治理，不得静默丢弃，也不得虚构父菜单。
+6. 聚合响应应为不可变 DTO；通过单次接口响应测试验证菜单层级、按钮状态、角色数据策略和机构选中状态。
+7. 本规则约束读取聚合，不意味着所有授权配置可以在无事务、无 revision 控制的情况下直接写入；写入仍须独立完成全量预校验、事务回滚和并发冲突控制。
+
+### 实施记录
+
+- Backend PR #1472：资源树使用 `AuthorizationMenuResource.buildTree` 按真实 parentId 嵌套 type=3 按钮节点。
+- 菜单节点分别返回 `menuSelected`、`permissionSelected`；机构返回 `selected`；角色白名单视图携带 dataScope、bizScope、fieldPermissions。
+- 未匹配菜单节点的权限显式进入 `unmappedPermissions`，生产数据覆盖率尚未核验。
+- 当前 HEAD：`7b5c70d2ac25272e06eb82ece78346e42878307c`；自动化测试和 Local Runner 尚未执行。
