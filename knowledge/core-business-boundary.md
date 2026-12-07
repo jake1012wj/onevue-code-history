@@ -221,3 +221,39 @@ reused_core_evidence:
 - `onevue-ai-core` 是 AI runtime shared contract，不是平台登录核心；它的变化通常归类 SHARED_CONTRACT，而不是 CORE_SECURITY。
 - Admin 的 `src/App.tsx` 当前同时包含认证 bootstrap 与主题壳，按文件粒度会有一定误报。后续应拆出稳定的 `AuthSessionProvider` / `PlatformShell`，或通过 diff hunk / suite dependency 降低纯主题变更误报；在此之前宁可保守判定，不得漏掉认证回归。
 - 菜单/权限 seed 属于 METADATA_ONLY 的前提是没有同时修改 RBAC evaluator、TenantContext 或全局权限守卫；同一 PR 同时命中核心安全路径时必须提升为 CORE_SECURITY。
+
+
+## 12. 核心变更方案先行与自动验收规划（2026-12-07）
+
+### 12.1 核心业务允许修改，但必须先完成方案评审
+
+核心业务并非永久冻结。确需修复安全缺陷、满足平台级需求、演进公共契约或解决兼容性问题时，可以修改；但不得先改代码、后补理由。实施前必须提交完整方案，至少包括：
+
+1. 现状问题、业务/安全目标和可观察的目标行为；
+2. 精确到仓库、文件、类/函数、API、表结构/迁移和调用链的变更范围；
+3. 对 Login/Auth、JWT、BFF Session、Cookie/CSRF、MFA、TenantContext、RBAC、菜单授权和旧客户端兼容性的逐项影响；
+4. 至少一个可行替代方案、推荐方案、取舍理由及不采用方案的原因；
+5. 数据迁移、向前兼容、灰度/发布顺序、回滚步骤和故障处理；
+6. 分层测试矩阵：单元、Repository/数据库、API security、租户隔离、前端认证客户端、登录/MFA E2E、受影响模块消费者；
+7. 每项验收的精确命令、环境、退出码、日志/产物位置、证据 SHA、阻塞条件和退出标准。
+
+评审确认方案后再实施。若实施中发现范围、调用链或数据影响超出方案，暂停该核心变更并更新方案；不影响的模块工作继续推进。不能把路径命中直接解释为禁止修改，也不能把“新模块”直接视为不会影响核心。
+
+### 12.2 Ops suite planner 当前实现状态
+
+Ops PR #115 新增 `core_suite_planner.py`，并由 `agentctl verify` 生成 `coreSuitePlan`，纳入验收 receipt/cache key。当前规划策略：
+
+- `NONE`：模块-only 不要求核心登录 E2E；只有调用方提供并独立验证 SHA、suite identity、环境/配置指纹和有效期时才允许标记 REUSED。
+- `METADATA_ONLY`：要求菜单/权限元数据验证；若授权语义变化，必须升级影响级别。
+- `SHARED_CONTRACT`：按 backend/admin 受影响范围规划契约提供方和消费者验证。
+- `CORE_SECURITY`：按 Auth、Gateway、Framework、Tenant/RBAC、Admin auth client 路径规划回归；共享用户/租户/角色/权限实体同时要求 tenant/RBAC suite 与消费者验证。
+- 未映射路径或需要人工确认的情况会作为 `REVIEW_REQUIRED / NOT_RUN` 阻止 PASS。
+- 规划器只输出 required/reusable/NOT_RUN，不执行测试；尚未建立安全的实际 suite dispatcher。任何 required suite 未执行时不能计为 PASS；有副作用的 security-smoke/MFA workflow 不自动触发。
+
+### 12.3 最新实现提交与验收边界
+
+- Ops 分支：`feat/core-impact-diff-gate-20261207`，相对 Ops main `4e9a68bcb3e12cef02290cc7c2244bedaa809429`，最新已核对 compare 为 18 ahead / 0 behind（以 PR 最新 HEAD 再复核为准）。
+- 本轮修复 planner 的 NONE 分支空 `else` 语法问题，并补充 common-database 身份/租户/角色/权限实体的 tenant/RBAC suite 映射。
+- 新增测试覆盖 module-only、有效证据复用、metadata-only、shared provider/consumer、Backend Auth、Admin auth E2E 凭据门禁、common permission entity→tenant/RBAC、未知映射和路径安全。
+- GitHub Actions exact SHA 曾多次返回四个 Job FAILURE，但 steps/logs 均缺失；归类 `INFRASTRUCTURE_EVIDENCE_MISSING`，不能据此判定源码失败或 PASS。最新修复 SHA 的 CI 尚未有可用结果；本地 compile/unittest/Local Runner 均 NOT_RUN。
+- PR #115 和本文档 PR #13 保持 Draft；没有修改产品核心登录源码，没有触发 E2E、MCP Invoke、Worker Apply、TEST_EXECUTION 或 Production Apply。
