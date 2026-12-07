@@ -225,12 +225,12 @@
 - 仓库：`jake1012wj/onevue-webflux`。
 - PR：[#1472](https://github.com/jake1012wj/onevue-webflux/pull/1472)，分支 `fix/rbac-resource-tree-role-lookup-20261207`。
 - 基线 main：`d2086b17a552d52fdfa2cd21ee906ccdd8945bf7`。
-- 当前 HEAD：`13140959fdbda6fa19743cd94e152e0d1216067e`。
+- 当前 HEAD：`4a6c34562426c0885f3c75c589541ff145c6810d`。
 - 8 个文件：新增 `RoleMenuSnapshot`，扩展 RoleService/AdminService，资源树聚合改为按 ID 受管理角色快照读取，不再 `listRoles()` 全量读取后内存过滤。
 - 复用 `requireManagedRole`，新增同租户成功、跨租户拒绝、GLOBAL/受保护角色拒绝测试；资源树测试断言不调用 `listRoles()`。
 - 影响边界：未修改认证、Session、TenantContext 实现、RBAC evaluator、数据库 schema、前端 API；原响应 DTO 暴露实体风险仍未修复。
 - PR 当前 OPEN / Draft / mergeable=true。
-- Backend Run #9036 / ID `47789102482`：pull_request workflow 查询为 pending；Jobs API 返回空数组，未取得测试结果。
+- 前一 HEAD `13140959fdbda6fa19743cd94e152e0d1216067e` 对应 Backend Run #9036 / ID `47789102482` 为 pending，Jobs API 返回空数组；随后修正重复测试断言，当前 HEAD 为 `4a6c34562426c0885f3c75c589541ff145c6810d`，该精确 SHA 的 pull_request workflow 查询暂未返回 run。不得将旧 SHA 的 pending 结果记为当前 HEAD 测试结果。
 - Maven、定向测试、Controller HTTP、PostgreSQL、Local Runner：`NOT_RUN`；跨租户运行时结论：`NOT_VERIFIED`。
 - 详细记录：`changes/backend/1472-720e6882.md`；RBAC 读取规则追加至 `knowledge/rules/rbac-authorization.md` 第 8 节。
 
