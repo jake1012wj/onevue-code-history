@@ -242,3 +242,30 @@ Backend main 在本次核对时的分支基线：`4a8d804acd70f8c7654de7958e60b6
 3. `assignPermissions` 首次 workflow editor 自动补齐模板的历史行为保持不变；已有权限角色再次编辑不自动补齐。
 4. 输入超过 500 个机构编码整体拒绝；空值/重复值按经批准的明确兼容规则处理。
 5. 未知或跨租户 menuId / permissionCode / officeCode 必须在 DELETE 前被发现并整体拒绝，旧授权保持原样。
+
+
+## 14. Phase C 首批实现进展（Backend Draft PR #1479）
+
+- PR：https://github.com/jake1012wj/onevue-webflux/pull/1479
+- 基线 main：`ea784c022e64fd4d833a9aa78fedec8637ee7def`
+- 分支：`fix/rbac-atomic-role-grants-20261207-v2`
+- 最新 HEAD：`1842d00b0e7d73bfcb4bb37dd3792ce341e281f8`
+- 7 commits ahead / 0 behind；4 个文件。
+
+已实现：
+- 新增 `RoleRepositoty.findByIdForUpdate`，通过 `SELECT ... FOR UPDATE` 锁定角色行。
+- `assignMenus`、`assignPermissions`、`assignDataDepts` 增加响应式 `@Transactional`。
+- 三条写路径在 DELETE 前完整校验请求；未知/越租户资源整体拒绝。
+- 每条授权 INSERT 必须影响恰好一行。
+- 保留 AI Studio 首次 workflow editor 自动补齐模板权限的既有行为。
+- 机构授权保留 trim、去重和忽略空白项兼容；超过 500 个不同值整体拒绝。
+- 增加单元测试与 `RoleServiceImplTransactionalProxyTest`，验证 Spring 响应式事务代理与 Publisher 失败时 rollback 调用。
+- 修改范围没有包含登录、Session、TenantContext、RBAC evaluator、历史迁移和用户角色分配。
+
+验收：
+- 源码静态复核已执行。
+- 最新 HEAD 暂无 Hosted workflow run。
+- 前一 SHA `b95afe6846e2da8897fd68a17b7a878731c1e7e3` 的 Run #9074 / ID `47807962134` 为 pending，Jobs API 0 个，不能作为最新 HEAD 证据。
+- 本地 Maven/JUnit、真实 PostgreSQL 中途 INSERT 故障回滚、并发角色锁、Local Runner 均 `NOT_RUN`。
+- 事务代理测试仅证明拦截器调用 rollback，不等于真实 PostgreSQL 数据回滚已验收。
+- PR #1479 保持 Draft，不自动合并。
