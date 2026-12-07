@@ -278,3 +278,6 @@ Ops PR #116 的最新规划细化：
 - Admin auth client：核心认证 E2E；所有 E2E suite 缺凭据时明确 NOT_RUN。
 
 最新 Ops PR #116 HEAD：`9873d441203ce4abd04189238d75d28dd2c23f58`，4 ahead / 0 behind，2 files changed。该 HEAD 尚未观察到 CI Run；本地 compile/unittest/Local Runner NOT_RUN。PR 保持 Draft。
+
+
+最新映射再次补强：common-database 用户/租户/角色/权限实体变更同时要求 tenant-RBAC 与 tenant-isolation E2E；Backend Auth/Gateway 变更要求 core-auth E2E；Framework/System tenant 边界要求 tenant-isolation E2E。缺少 E2E 凭据时必须 NOT_RUN。Ops #116 当前 HEAD：`4b73244ed85059716a21c24ebd0237294ebdf090`，6 ahead / 0 behind，exact-head CI 尚未出现，本地 compile/unittest/Local Runner NOT_RUN。
