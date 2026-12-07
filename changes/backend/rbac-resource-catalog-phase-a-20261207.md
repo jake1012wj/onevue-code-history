@@ -79,3 +79,34 @@
 - Maven 编译、定向 JUnit、Controller HTTP 权限矩阵、PostgreSQL 跨租户测试、Local Runner：`NOT_RUN`。
 - 不将代码已提交、测试已编写或 CI pending 记为 PASS。
 - PR 保持 Draft，不自动合并。
+
+
+## Phase 0 深入核对补充（2026-12-07）
+
+此前“数据范围仍为 ROLE”需要更精确地区分作用域层次。进一步读取 main 精确源码后确认：
+
+- `onevue_role.data_scope`、`biz_scope`、`field_permissions` 是角色级策略字段；`RoleRepositoty.findDataScopesByUserId/findFieldPermissionsByUserId/findBizScopesByUserId` 按用户已分配角色聚合。
+- `onevue_role_dept` 通过 `RoleRepositoty.findDeptCodesByRoleId` 保存角色自定义机构集合，写入时按 tenant_id 校验机构。
+- `onevue_user_data_scope`（V50）是用户级数据范围，维度包括 OFFICE、COMPANY、USER、ROLE。
+- `onevue_data_policy`（V54）是租户级无归属数据可见策略，取值 DENY / ADMIN / TENANT。
+- V51/V53/V54 的 `onevue_data_scope_visible` 函数及文件、消息、CMS 的归属字段/触发器承担了部分真实数据过滤；它们不是菜单级策略绑定。
+- `onevue_menu` 的 `type`、`permission`、`parent_id` 是当前菜单/按钮目录来源；`onevue_role_menu` 保存菜单授权，`onevue_role_permission` 保存权限码授权。
+- 当前仍没有可证实的 `menu_id -> policy/schema` 关系。因此不能把 V50 用户范围或 V54 租户策略误称为菜单级数据权限。
+
+### 发现的现有写入风险（需单独核心变更审批）
+
+当前 `RoleServiceImpl.assignMenus` 先从请求 ID 中筛选当前租户可见菜单，再删除全部旧菜单授权并插入筛选后的 ID；非法或越租户 ID 会被静默丢弃，而不是拒绝整个请求。
+
+当前 `RoleServiceImpl.assignPermissions` 先过滤不存在/不可见权限码，再删除旧授权并写入过滤结果；请求中无效码被静默忽略。
+
+当前 `RoleServiceImpl.assignDataDepts` 对机构编码去重、限量并过滤租户外/不存在机构，再删除旧授权并写入有效项；非法项同样被静默忽略。
+
+这三个路径属于授权核心写入。后续应按“先校验全部请求、发现任何非法项整体拒绝、再在单一事务中替换”的方式修复，必须补充事务回滚、跨租户、重复项、并发和历史兼容测试；本次未修改这些方法。
+
+### 数据模型方案约束
+
+- 不修改 V1-V54 等已发布历史迁移；只追加新版本迁移。
+- 旧角色字段和旧关系在迁移观察期保留，不能将旧 role.data_scope 无依据地复制给每个菜单。
+- 菜单/按钮目录继续以 `onevue_menu` 为来源；历史权限码继续以 `onevue_permission` / `onevue_role_permission` 为兼容来源。
+- 新菜单级策略绑定必须使用服务端注册的策略 ID 与参数 schema，不能接收 SQL、字段名或任意表达式。
+- 新写入必须记录 revision 和审计；乐观锁冲突返回明确冲突，不允许覆盖并发变更。
