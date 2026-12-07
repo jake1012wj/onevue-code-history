@@ -472,3 +472,17 @@ Admin PR #389 已合并，合并 SHA `8f95f19a9e1d9cd66e72066ec5e20f06ed8cc9aa`�
 本地 Maven/JUnit/PostgreSQL：NOT_RUN。
 
 该补充避免了测试预期仍保留旧行为而与 fail-closed 实现相互矛盾。
+
+## 22. 孤儿菜单父级错误统一业务异常（Backend PR #1492，2026-12-07）
+
+在进一步检查 API 异常边界后，发现仅抛出 `IllegalArgumentException` 虽可在 DTO/服务层拒绝错误目录，但不符合项目统一业务错误码契约。已核对 `BizException` 定义：继承 `RuntimeException`，携带 `bizCode`，由全局异常处理器转换为统一响应。
+
+因此将缺失父级错误改为 `new BizException("MENU_TREE_PARENT_NOT_FOUND")`，并同步更新 DTO 与服务层测试，断言异常类型和稳定业务码。
+
+最新 Backend HEAD：`ecf83d62c6826d9ac59742af4e0ee155a3555150`；相对 main：8 commits ahead / 0 behind，仍仅 3 个变更文件。精确 SHA Run #9126（ID `47832718238`）当前 pending，Jobs API 尚无明细。本地 Maven/JUnit/PostgreSQL：NOT_RUN。
+
+### Runner 现状的证据边界
+
+Backend workflow `.github/workflows/backend-ci.yml` 指定三个 Job 使用自托管标签 `[self-hosted, macOS, ARM64, onevue-mac]`。Run #9125 仍 pending 且 Jobs API 返回空数组。该证据表明任务尚未获得可见 Job 执行记录；但当前连接器不能读取仓库 Runner 在线/离线状态，不能断言是 Runner 离线、并发锁还是 GitHub 调度故障。需要仓库管理员在 Actions Runner 页面核对标签匹配的在线 Runner 与队列情况。
+
+workflow 已有 `workflow_dispatch` 的 `expected_sha` 精确 SHA 校验入口；可由有权限的仓库管理员在对应分支对最新 SHA 启动手动验收。不可用不同 SHA 的结果代替本 PR HEAD 的验收。
