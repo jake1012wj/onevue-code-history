@@ -80,18 +80,22 @@
 - 基线分支：`main`
 - 基线 SHA：`7ed13c32bcd904c0ad2cc214d332bd7551e1a873`
 - 变更分支：`docs/comment-localization-first-inventory-20261207`
-- 当前变更 SHA：`c1fae15f19d0e7828496f93b93be7b633470c6a4`
+- 当前变更 SHA：`a749d745709ed4cb4a90b2a3389a71ecf2ff4b9f`
 - 扫描器基线/变更 Blob：`53aabdd82c4f000bbfaa49e7e391a4217e27a727` -> `85424f6ba7464bbe21cc439043abc706880e2c66`
-- 测试基线/变更 Blob：`1d13b069ae3145f3f5fa90c6d4eed85aff9b4bbf` -> `bb1b53e1b0c7de9280c9bdeccc5dac4472ab1285`
+- 扫描器测试基线/变更 Blob：`1d13b069ae3145f3f5fa90c6d4eed85aff9b4bbf` -> `bb1b53e1b0c7de9280c9bdeccc5dac4472ab1285`
+- Runner 基线/变更 Blob：`d069cab02eac557346bc39e94b8769b6efbd87ed` -> `b1aa6e8ec53bb3f87a7881a6267b7d1f6a3eb641`
+- Dispatch 基线/变更 Blob：`c95b44666e22af635544043ab4690c3b48074c05` -> `bb54fea5866eda5ee4bec2a1d08f86a6ce97ab68`
+- Suite Planner 基线/变更 Blob：`ae5d0ac566487244a6d30e1a3c7cce351d3aaa7e` -> `dfee3656cc6f9f837df26c49b03cf6e61b9ca824`
+- Suite Planner 测试基线/变更 Blob：`5fc567b70b3d254768b45b9470a493d6c7bf9127` -> `c87bb22a7a1b788651967bc1fb0b64cd57dad37d`
 - PR：Ops #118（Draft，未合并）
 - 处理范围：两文件中的自然语言 docstring/行注释；保留 `@author ai` 元数据、Python 标识符、API 字段、命令、状态值、运行时字符串、测试名称和断言。
-- 纳入文件数：2；注释总数/英文自然语言注释总数：未做完整语法级统计，NOT_VERIFIED。
+- 纳入文件数：6；注释总数/英文自然语言注释总数：未做完整语法级统计，NOT_VERIFIED。
 - 已翻译：已观察到的模块/函数 docstring 与自然语言行注释；精确数量未统计。
 - 待核实：完整文件语法级扫描及 `@author ai` 元数据是否需要调整（当前保留）。
 - 扫描命令/版本/退出码/日志：NOT_RUN。
 - Python 定向单测、compile、docs-sync、Local Runner：NOT_RUN。
 - 行为差异审查：GitHub diff 仅显示注释/docstring 文本变化；未执行本地行为测试，最终需 Runner 验证。
-- 结论：NOT_VERIFIED（注释翻译已提交，不代表批次验收 PASS）。
+- 结论：NOT_VERIFIED（六文件注释翻译已提交，不代表批次验收 PASS）。
 
 ## 7. 当前已知事实
 
