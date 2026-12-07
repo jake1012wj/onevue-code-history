@@ -615,3 +615,43 @@ workflow 已有 `workflow_dispatch` 的 `expected_sha` 精确 SHA 校验入口�
 6. 当前用户有效授权快照仍是独立缺口，先盘点路由、按钮鉴权和数据访问消费方，再决定版本化 endpoint；不得静默改变旧菜单数组 API。
 
 本节纠正了第 27 节中“角色授权页面可能重复分别读取”的过度概括：当前 RolePage 已有一次聚合读取，主要缺口是菜单管理 UI、数据策略节点模型、统一编辑状态/写入及当前用户有效快照。未修改生产代码。
+
+## 29. Phase 0 API/DTO/权限边界盘点：统一目录接口已具备，消费者尚未迁移（2026-12-07）
+
+本轮重新读取 Admin main 的 `MenuPage.tsx`、`RolePage.tsx`、`src/api/admin.ts`，以及 Backend main 的 `AuthorizationResourceTree`、`AuthorizationMenuResource`、`AuthorizationRoleResource`、`AuthorizationResourceTreeService`、`AuthorizationResourceCatalogController`。以下为当前源码事实，不是目标设计推断。
+
+### Admin 管理端菜单目录消费者
+- `MenuPage.tsx` 的 `MenuManagement.loadMenus()` 使用 `Promise.all([fetchAllMenusPage(...), fetchAllMenus()])`；前者用于当前页表格，后者用于父级选择器、排序快照和完整树。
+- `MenuPage.tsx` 仍导入 `PermissionPage` 并通过 `Tabs` 渲染独立权限 CRUD 页面。
+- `src/api/admin.ts` 还保留 `fetchPermissionsPage`、`fetchPermissions`、`savePermission`、`deletePermission`、`batchDeletePermissions`；这些是实际 CRUD 能力，不可在 Tab 移除时丢失。
+- `src/api/admin.ts` 已定义 `fetchRoleAuthorizationTree(id)`，但本轮未确认 MenuPage 已消费管理目录 GET `/system/authorization/resource-tree`；需要把管理目录 GET 与角色快照 GET 分别接入，不可互相替代。
+- `fetchUserMenus()` 仍请求 `GET /system/menu/findListByUserId`，返回类型为 `MenuItem[]`。它是当前用户导航读取接口，不是管理端全量资源目录。
+
+### RolePage 角色授权消费者
+- `fetchRoleAuthorizationTree(id)` 请求 `GET /system/authorization/resource-tree/{id}`。
+- 当前读取聚合服务同时读取租户菜单、权限目录、角色权限码、角色机构编码和机构目录。
+- RolePage 将响应派生为菜单勾选、按钮权限码、未映射权限和机构勾选；菜单/权限/机构仍有独立弹窗和三条旧写入 API。
+- 旧写入路径仍为 `PUT /system/role/{id}/menus`、`PUT /system/role/{id}/permissions`、`PUT /system/role/{id}/depts`。聚合 GET 并不代表这些写入已成为原子命令。
+
+### Backend 现有 DTO / 服务语义
+- `AuthorizationResourceTree` 字段为 `role`、`menus`、`unmappedPermissions`、`offices`、`scopeLevels`。
+- `AuthorizationMenuResource` 使用菜单实体的 `type`、`permission`、`parentId`、`children`；按钮是旧菜单 type=3 兼容表现，不是独立 BUTTON DTO。
+- `AuthorizationRoleResource` 暴露 `dataScope`、`bizScope`、`fieldPermissions`，均直接从 `OnevueRole` 映射。
+- `AuthorizationResourceTreeService.SCOPE_LEVELS` 明确把 menus 标为 RESOURCE，把 buttonPermissions 标为 MENU_CHILD_WITH_ROLE_PERMISSION，把 dataScope/bizScope/fieldPermissions/officeCodes 标为 ROLE；ownerlessVisibility 与 userDataScope 标为未包含。
+- 管理目录 `GET /system/authorization/resource-tree` 和角色快照 `GET /system/authorization/resource-tree/{roleId}` 已有独立 Controller 方法。
+- 两个 GET 的权限门槛不同：目录要求 `system:menu:list`、`system:permission:list`、`system:office:list`；角色快照另要求 `system:role:list`。这两个权限合同需保留并测试，不能因合并 UI 而降低。
+- `loadCatalog()` 目前会把没有对应菜单 permission code 的权限返回为 `unmappedPermissions`；角色快照同样保留其授权状态。迁移时需显式决定 unmapped 权限的管理/转换/退役流程。
+
+### 重要边界与实施拆分
+1. Phase 1 的最小安全改动应先补管理目录 API 的 Admin 类型与 API 客户端、消费者契约测试；不触碰当前用户导航 API。
+2. MenuPage 统一树应使用目录 GET 的一次响应作为菜单/按钮/兼容未映射权限的数据源；菜单分页搜索可由客户端对完整目录分页，或另行设计服务端分页视图，但不得再次请求全量菜单和权限列表拼装。
+3. 在迁移 PermissionPage CRUD 前，先把权限新增/修改/删除/批量删除能力映射到 BUTTON 或 UNMAPPED_PERMISSION 资源操作，并保持服务端既有权限码校验。
+4. RolePage 继续复用角色快照 GET；统一编辑器可先在前端整合三个旧写入操作的编排，但不能宣称具备原子性。只有 Backend 增加具备 revision 和单事务语义的新命令后，才可将 UI 标记为原子保存。
+5. 当前用户 `fetchUserMenus()` 不应直接改成新对象响应。先盘点菜单 Store、路由守卫、按钮 `Can/usePermission`、登录用户资料缓存等消费者，再增加版本化授权快照 API 与适配层。
+6. 目录 GET 的 `scopeLevels` 是说明元数据，不是可编辑的数据策略 schema；不能把它渲染成数据策略表单。
+
+### 本轮未执行项
+- 未新增生产 DTO、数据库迁移、控制器或写入 API。
+- 未执行前端 typecheck/build、后端 Maven/JUnit 或 PostgreSQL IT。
+- 未改变任何授权数据或核心登录链路。
+- 本节作为 Phase 0 源码盘点及下一步改动准入依据。
