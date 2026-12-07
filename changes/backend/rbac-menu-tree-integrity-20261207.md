@@ -4,9 +4,10 @@
 
 - 仓库：`jake1012wj/onevue-webflux`
 - PR：[#1475](https://github.com/jake1012wj/onevue-webflux/pull/1475)
+- PR 状态：`CLOSED`、未合并；本记录不推断关闭原因，也不自动重开。
 - 分支：`fix/rbac-menu-tree-integrity-20261207`
 - 基线 main：`b391cf87b4a98f196e3c84313d3c709046c7d461`
-- 当前 HEAD：`e5d09e06d45bde74f39a997c11831559d84f630c`
+- 当前分支 HEAD：`e5d09e06d45bde74f39a997c11831559d84f630c`
 - 变更文件：2
 - 比较结果：ahead 3 / behind 0
 
@@ -39,16 +40,16 @@
 ## 验收证据
 
 - GitHub 源码差异与父级链算法静态审查：已执行。
-- 比较结果：2 个文件、3 个提交、ahead 3 / behind 0。
-- 旧精确 HEAD `c0653f329e98c69a61a561af382090b790474c3c` 的 Hosted Run #9059 / ID `47798917983`：Unit tests Job（ID `146559643738`）`completed / success`；可见 Run unit tests、OneVue model Agent tests、WAL retention regression 均成功。
-- 同一旧 SHA 的 Alert adapter security smoke（Job ID `146559643007`）和 PostgreSQL integration tests（Job ID `146559643903`）最近复核仍为 `queued`。
+- 旧精确 HEAD `c0653f329e98c69a61a561af382090b790474c3c` 的 Hosted Run #9059 / ID `47798917983`：Unit tests Job（ID `146559643738`）`completed / success`；可见 AI domain/database boundary、AI domain regression、Maven module reference、Runner diagnostics、Run unit tests、OneVue model Agent tests、WAL retention regression 等步骤成功。
+- 同一旧 SHA 的 Alert adapter security smoke（Job ID `146559643007`）和 PostgreSQL integration tests（Job ID `146559643903`）最新复核仍为 `queued`。
 - 当前精确 HEAD `e5d09e06d45bde74f39a997c11831559d84f630c` 已生成 Hosted Run #9060 / ID `47800014740`，状态 `pending`；Jobs API 暂未返回 Job 明细。
-- 不得把旧 SHA 的 Unit tests success 作为当前 HEAD 的测试结果。
+- 不得把旧 SHA 的 Unit tests success 作为当前 HEAD 的测试结果；新增 null 节点用例仍未获得可引用的精确 HEAD 测试结果。
 - Maven、定向 JUnit、资源树集成、PostgreSQL、Controller HTTP、Local Runner：`NOT_RUN`。
 
 ## 后续
 
-1. 等待当前精确 HEAD 的 Run #9060 进入执行并读取 Job 结果。
-2. 通过本地 Runner 执行新增 DTO 测试和受影响的 RBAC 定向套件，记录命令、退出码、测试数和日志路径。
-3. 设计菜单级数据权限的真实持久化模型与迁移方案，再实现菜单级读取和写入。
-4. 增加真实 PostgreSQL 多租户与 Controller HTTP 验收；不重复运行未受影响的核心登录公共套件。
+1. 核实 PR #1475 关闭后是否需要另开 PR；在关闭原因未确认前不擅自重开。
+2. 等待当前精确 HEAD 的 Run #9060 进入执行并读取 Job 结果。
+3. 通过本地 Runner 执行新增 DTO 测试和受影响的 RBAC 定向套件，记录命令、退出码、测试数和日志路径。
+4. 设计菜单级数据权限的真实持久化模型与迁移方案，再实现菜单级读取和写入。
+5. 增加真实 PostgreSQL 多租户与 Controller HTTP 验收；不重复运行未受影响的核心登录公共套件。
