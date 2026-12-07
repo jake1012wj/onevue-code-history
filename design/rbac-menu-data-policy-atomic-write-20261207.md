@@ -785,3 +785,40 @@ workflow 已有 `workflow_dispatch` 的 `expected_sha` 精确 SHA 校验入口�
 - PR #1500 Run #9189 的 RBAC 用户/机构授权 PostgreSQL IT 已成功；整个 PostgreSQL Job 仍在执行，不能判定整体 PASS。
 - PR #1501 Run #9190 仍 queued；Lombok 版本对齐尚未得到编译验证。
 - 本节为源码事实和下一阶段准入要求，不代表菜单级策略 API 已实施。
+
+
+## 33. RBAC 授权 PostgreSQL CI 全量通过记录（2026-12-08）
+
+### 33.1 精确验收对象
+
+- 仓库：jake1012wj/onevue-webflux
+- PR：#1500（Draft，未合并）
+- 分支：fix/ci-register-rbac-office-scope-postgres-it-20261208
+- 精确 Head SHA：b6c963295eeeee04137414f4800558d03505e706
+- 基线 SHA：c07db294fae916840c90d8cd937a02c6c5756b50
+- Workflow Run：9189，Run ID 47880372748
+- 结果：Run success；Alert adapter security smoke、Unit tests、PostgreSQL integration tests 三个 Job 均为 success。
+
+### 33.2 原始 Job 日志摘要
+
+- Unit tests Job ID：146843169108；原始日志汇总：TOTAL: tests=2350 failures=0 errors=0 skipped=5。
+- PostgreSQL integration tests Job ID：146843169222；原始日志汇总：TOTAL: tests=539 failures=0 errors=0 skipped=1。
+- 同一 PostgreSQL 日志另有 AI Dev XML Gate 子集汇总：AI_DEV_TOTAL: tests=123 failures=0 errors=0 skipped=1。这是 PostgreSQL Job 内专项子集统计，不应与 539 重复相加。
+- RBAC 机构授权：RoleRepositoryOfficeScopePostgresIT: tests=1 failures=0 errors=0 skipped=0。
+- RBAC 用户授权：RoleRepositoryUserScopePostgresIT: tests=4 failures=0 errors=0 skipped=0。
+- 最终 PostgreSQL Job 的步骤 41 AI Dev PostgreSQL XML gate regression tests、步骤 42 Verify scheduled AI Dev PostgreSQL suite XML、步骤 43 Preserve PostgreSQL integration diagnostics 均为 success。
+- Unit 日志中 AuthorizationMenuResourceTest、AuthorizationResourceTreeSerializationTest、AuthorizationResourceTreeServiceTest 和 AuthorizationResourceCatalogControllerTest 均有通过记录。
+
+### 33.3 归档基础设施异常单独记录
+
+三个 Job 的执行结论均为 success，但 Unit 和 PostgreSQL 日志末尾出现 Failed to CreateArtifact: Artifact storage quota has been hit。这是 GitHub Actions Artifact 存储配额/归档问题，不是 Maven 测试失败；对应 workflow artifact 上传步骤为 continue-on-error: true。Run 的测试 Job 仍以成功结束，但该 Run 没有可下载的 workflow artifacts（artifact 列表为空）。
+
+验收报告应同时保留两个事实：测试执行和最终 Job 结论为成功；原始测试 artifact 未成功归档，后续应恢复归档能力或确保日志/测试摘要有可审计的持久化副本。不能把 artifact 上传失败隐去，也不能将其误报成测试失败。
+
+### 33.4 不可混淆的并行构建
+
+PR #1501 / Run #9190（SHA 1b5360f65a7f7dc16b0992399e8f2ba2d99eb506）在本次核查时仍为 queued，三个 Job 均 queued。因此 Lombok annotation processor 版本对齐尚未获得新 SHA 编译证据，不能以 PR #1500 的成功替代该项验收。
+
+### 33.5 结论范围
+
+本次成功证明 PR #1500 所声明的 PostgreSQL suite registration 和当前工作流覆盖范围在精确 SHA 上通过；不能据此宣称菜单级数据策略模型、聚合原子写入 API 或 UI 已实现。PR 仍保持 Draft，未经用户明确授权不得合并。
