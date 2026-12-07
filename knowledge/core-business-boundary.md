@@ -374,3 +374,25 @@ Exact-head Run #1428 / `47769084313` 四个 Job 再次在无 steps/logs 的状�
 - Exact-head CI 尚未出现；本地 compile/unittest/Local Runner NOT_RUN。
 
 Ops #116 的 GitHub PR 状态曾出现 closed/unmerged 与 main 已含对应提交的状态不一致；不要据 PR state 单字段判断是否进入主线，应以 main exact SHA 和文件内容为准。旧分支上的额外 return 修复不再作为新的生产代码变更重复移植；新 PR #117 只补返回值回归测试。PR #117 保持 Draft，未合并。
+
+
+### 12.13 Backend PostgreSQL suite coverage gate 缺失两项 AI Dev 测试（2026-12-07）
+
+Backend main exact SHA `f039583faf0e33b566a2cb4774c2c142c728b612` 的 Run #9011 / `47765102131` 中，PostgreSQL integration job 日志可读，明确执行：
+`python3 scripts/acceptance/check_postgres_suite_coverage.py --strict`
+
+结果：
+- Java 测试源码目录 16 个、Java 测试类 465 个、PostgreSQL 测试类 25 个、CI 显式声明测试类 48 个。
+- 缺失声明：`McpToolDiscoveryAuthorizationPostgresIT`、`PluginRegistryUpdatePostgresIT`。
+- `SUITE_COVERAGE=GAP`，exit code 1；数据库服务启动和后续 PostgreSQL suites 均跳过。
+- 这两项源码实际存在于 `onevue-ai-dev/src/test/java/com/onevue/ai/dev/mcp/` 与 `.../plugin/`，均带 `@Tag("integration")`。
+- 日志后段的 diagnostics artifact 上传失败属于独立的 GitHub Actions storage quota 问题，不是 coverage gate 失败的原因。
+
+修复：Backend Draft PR #1461 将两个测试类追加到现有 AI Dev MCP/Plugin/Vector registry Maven `-Dtest` 列表；只改 workflow，不改产品代码。
+- Base: `f039583faf0e33b566a2cb4774c2c142c728b612`
+- Head: `654a22ec56f0e93f33dc07e4f1232f90b6a8c282`
+- Compare: 1 ahead / 0 behind；1 file changed。
+- Exact-head Run #9012 / `47771148163` 已创建并排队；coverage gate 和 PostgreSQL suites 尚未执行完，当前 NOT_RUN。
+- Local Maven / Local Runner NOT_RUN；不得把旧 SHA Run #9011 结果转移到新 SHA。
+
+这类失败应先修复显式 suite 清单与实际 PostgreSQL 测试源码的映射，再执行 DB 集成测试；不要因为 gate 阻断就跳过或删除真实测试。
