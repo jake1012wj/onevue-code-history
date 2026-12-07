@@ -1,0 +1,224 @@
+# RBAC 菜单级数据权限与原子授权写入方案（Phase 0 评审稿）
+
+## 1. 目标与边界
+
+关联 Backend Issue：[#1464](https://github.com/jake1012wj/onevue-webflux/issues/1464)
+
+本方案把菜单、按钮、菜单级数据策略和角色授权状态放入同一资源树读取；授权保存使用一个 revisioned PUT，在一个 R2DBC 事务中完成全量预校验和原子替换。
+
+本文件是核心授权链路的设计评审稿，不是已批准的生产数据迁移，也不代表已经修改 Security、TenantContext、RBAC evaluator 或业务查询执行端。
+
+## 2. 当前真实模型（已核实源码与迁移）
+
+| 当前模型 | 实际职责 | 不应误认为 |
+|---|---|---|
+| `onevue_menu` | 菜单目录；type=3 节点承载按钮权限码；parent_id 形成父子关系 | 菜单级数据策略存储 |
+| `onevue_permission` | 权限码目录；保留历史/兼容权限 | 菜单树本身 |
+| `onevue_role_menu` | 角色菜单授权关系 | 按钮权限完整授权状态 |
+| `onevue_role_permission` | 角色权限码授权关系 | 菜单数据策略 |
+| `onevue_role.data_scope` | 角色级范围 ALL/DEPT/COMPANY/SELF/CUSTOM | 菜单级策略 |
+| `onevue_role.biz_scope` | 角色级公司范围字符串 | 菜单级策略 |
+| `onevue_role.field_permissions` | 角色级字段白名单字符串 | 菜单字段资源注册表 |
+| `onevue_role_dept` | 角色自定义机构集合，含 tenant_id | 用户级范围 |
+| `onevue_user_data_scope`（V50） | 用户级 OFFICE/COMPANY/USER/ROLE 范围 | 角色菜单级策略 |
+| `onevue_data_policy`（V54） | 租户级无归属数据可见 DENY/ADMIN/TENANT | 菜单数据范围 |
+| V51/V53/V54 SQL 函数与归属字段 | 文件、消息、CMS 等领域的部分真实行级过滤 | 通用菜单可见性控制 |
+
+历史迁移 V1-V54 视为不可改写的已发布迁移；后续变更只能追加迁移。
+
+## 3. 当前授权写入风险（已定位，尚未修改）
+
+源码 `RoleServiceImpl` 的现有行为：
+
+1. `assignMenus`：从请求 menuIds 中筛选可见菜单，之后删除旧关系并插入筛选结果；非法或跨租户 ID 会被静默丢弃。
+2. `assignPermissions`：筛选当前可见权限码，再删除旧关系并插入筛选结果；未知/不可见权限码被静默丢弃。
+3. `assignDataDepts`：过滤空值、去重、限量并筛除不属于当前租户的机构编码，再删除旧关系并写入筛选结果。
+
+这些实现可能造成“请求看似成功但部分授权未保存”。修复属于核心 RBAC 写路径，必须先评审完整方案并增加回归矩阵；不能只把过滤改成抛异常而不同时解决事务、并发和兼容问题。
+
+## 4. 推荐资源目录结构
+
+资源目录以现有菜单表为基础适配，不复制一份菜单/按钮主数据：
+
+- `DIR`：现有目录节点；
+- `MENU`：现有菜单节点；
+- `BUTTON`：现有 type=3 子节点，权限码从菜单节点读取，并与 onevue_permission / onevue_role_permission 双向校验；
+- `DATA_SCOPE`：由服务端策略注册表根据 MENU 的业务资源类型动态生成的子节点，不允许前端自行定义策略；
+- `FIELD_POLICY`：由服务端字段资源注册表提供的可选字段权限定义。
+
+每个节点提供稳定 `resourceKey`、`resourceType`、`parentResourceKey`、`revision` 和服务端可编辑能力。建议菜单键采用不可变主键派生值（例如 `menu:<id>`），不能使用可修改的菜单名称、路由文本或权限码作为唯一身份。
+
+管理端全量目录与角色已选授权快照必须明确区分：
+- 不带 roleId：返回目录定义、策略 schema、当前目录 revision；
+- 带 roleId：在同一次读取中返回该角色的 menu/button/data/office/field grants 和 role revision；
+- 当前用户有效权限：独立快照，只供导航/按钮显隐使用，不代替管理员目录。
+
+## 5. 新增数据模型提案（待评审）
+
+### 5.1 菜单允许使用哪些数据策略
+
+建议追加表 `onevue_menu_data_policy_schema`：
+
+- `id`：主键；
+- `tenant_id`：租户范围；平台 GLOBAL 菜单需明确平台级记录所有权，不能用 NULL 与租户记录混淆；
+- `menu_id`：真实菜单主键；
+- `policy_id`：服务端注册策略 ID；
+- `schema_version`：策略参数 schema 版本；
+- `status`、`create_time`、`update_time`；
+- 唯一约束：作用域 + menu_id + policy_id；
+- 索引：tenant_id + menu_id。
+
+此表只声明“这个菜单允许配置哪些服务端策略”，不保存任意 SQL/表达式。
+
+### 5.2 角色在菜单上的数据策略配置
+
+建议追加表 `onevue_role_menu_data_policy`：
+
+- `id`；
+- `tenant_id`；
+- `role_id`；
+- `menu_id`；
+- `policy_id`；
+- `schema_version`；
+- `parameters_json`：通过服务端 JSON Schema 校验的参数；
+- `revision`；
+- `create_time`、`update_time`；
+- 唯一约束：tenant_id + role_id + menu_id + policy_id；
+- 外键/复合约束或写入前强校验，确保 role、menu、策略 schema 同属允许作用域。
+
+如果一个菜单只允许一种有效数据策略，可将唯一键收敛为 tenant_id + role_id + menu_id；最终基数必须由业务确认，不能在迁移时假设。
+
+### 5.3 revision 与审计
+
+- 为角色授权聚合建立单调递增 revision（优先评估在 onevue_role 上新增 authorization_revision；若角色通用 revision 会引入不相关冲突，再独立建立授权版本表）。
+- 每次聚合写入要求客户端提交 expectedRevision。
+- 通过带 revision 条件的 UPDATE 原子占有版本；影响行数为 0 时返回明确 409 / REVISION_CONFLICT。
+- 增加授权审计记录：tenant、role、actor、旧/新 revision、变更摘要、请求关联 ID、时间；敏感策略参数按审计规范脱敏或摘要化。
+- 如需异步发布授权变更事件，使用同事务 Outbox，避免数据库提交后事件丢失。
+
+## 6. 服务端策略注册表
+
+策略定义由后端代码注册，至少包含：
+
+- `policyId`、`schemaVersion`、支持的 resourceType；
+- 参数 JSON Schema / 必填字段 / 枚举范围 / 最大长度；
+- 参数规范化与语义校验器；
+- 领域查询执行器标识；
+- 是否允许 GLOBAL 菜单、是否允许特定角色范围；
+- 向后兼容与废弃版本规则。
+
+禁止接受客户端提交的 SQL、表名、列名、JPQL、SpEL、任意脚本或自由表达式。前端只能选择注册策略并提交 schema 参数。
+
+字段资源注册表同样由服务端维护，字段 key 必须是业务稳定标识；不能让前端传数据库列名直接拼接查询。
+
+## 7. 单次 GET / 单次 PUT 契约
+
+### GET 管理目录
+
+`GET /system/authorization/resource-tree`
+
+返回目录节点、按钮节点、策略 schema、字段资源 schema 和目录 revision。此接口不返回某个角色的已选授权状态。
+
+### GET 角色授权快照
+
+`GET /system/authorization/roles/{roleId}/resource-tree`
+
+一次返回：
+- role 基础信息与 authorization revision；
+- 菜单勾选；
+- 按钮权限码勾选；
+- 角色机构集合；
+- 角色菜单数据策略配置；
+- 角色字段权限配置；
+- 兼容孤儿权限与迁移状态。
+
+不得继续并行请求菜单、权限码、数据范围、机构四类授权接口拼装页面状态。
+
+### PUT 角色授权聚合
+
+`PUT /system/authorization/roles/{roleId}/resource-tree`
+
+请求至少包含：
+- `expectedRevision`；
+- `menuIds`；
+- `permissionCodes`；
+- `officeCodes`；
+- `dataPolicies[]`（menuId/resourceKey、policyId、schemaVersion、parameters）；
+- 新字段资源模型经批准后的 `fieldGrants[]`。
+
+响应返回新 revision 和规范化后的资源授权摘要。请求不允许客户端指定 tenantId、actorId 或 SQL 片段；租户和操作者从可信上下文取得。
+
+## 8. 全量校验与原子写入顺序
+
+1. 从可信 TenantContext / SecurityContext 取得 tenant、actor、平台管理员状态；不信任请求体中的租户字段。
+2. 校验 role 存在、可管理、scopeType、保护角色和租户归属。
+3. 校验 expectedRevision，预留并发版本。
+4. 校验请求集合非 null 项、唯一性、长度上限和资源数量上限；重复或非法输入明确拒绝，不静默丢弃。
+5. 一次性查询所有 menuIds，确认每个都属于当前可见 GLOBAL/TENANT 范围；返回缺失 ID 清单但不泄露其他租户资源信息。
+6. 校验 permissionCodes 全部存在且在当前租户可用；按钮节点 permission 必须与目录映射一致；未映射历史权限按显式兼容规则处理。
+7. 校验 officeCodes 全部属于当前 tenant。
+8. 校验每个 data policy 的 menu、schema、resourceType、policyId、schemaVersion 和 parameters。
+9. 以上全部通过后，使用一个 `TransactionalOperator` 在同一 R2DBC 事务中替换 role_menu、role_permission、role_dept、role_menu_data_policy 及批准的字段授权。
+10. 写审计/Outbox，递增 revision，事务提交；任一步失败全部回滚。
+
+事务约定：响应式 R2DBC 写路径使用同一事务上下文，不在事务中切换阻断式线程或丢失 Reactor Context；禁止对单条写操作分别提交后再拼成“聚合成功”。
+
+## 9. 迁移与兼容
+
+- 旧 `onevue_role.data_scope/biz_scope/field_permissions`、`onevue_role_dept` 和现有权限关系先保留。
+- 不将角色级 ALL/DEPT/COMPANY/SELF/CUSTOM 自动复制到每个菜单：旧字段没有 menu_id，无法推断目标业务资源。旧值继续按原角色级兼容路径生效，并在响应标注 `scopeLevel=ROLE_LEGACY`。
+- V50 用户级范围、V54 租户无归属策略保持独立，不迁移为菜单授权。
+- 新菜单策略仅对显式配置的菜单/领域执行器生效；未配置时按旧策略兼容，不得默认放宽数据访问。
+- 迁移先双读对账，再灰度新写入；设置可回滚窗口。只有所有消费者迁移、历史数据审计和回滚窗口关闭后，才讨论删除旧字段/接口。
+
+## 10. 核心变更影响面与回归矩阵
+
+| 层 | 必测 |
+|---|---|
+| RoleService | 合法集合、未知 ID、跨租户 ID、重复项、空集合语义、角色保护范围 |
+| Transaction | 第 N 项写入故障后全部回滚；revision 不增加；审计不出现成功记录 |
+| Concurrency | 两个相同 revision 并发，仅一个成功，另一个 409 |
+| Tenant | TENANT 角色/菜单/机构跨租户拒绝；GLOBAL 仅平台主体可修改 |
+| Permission | type=3 按钮与 permission code 映射一致；孤儿权限显式兼容 |
+| Data policy | 每个注册策略参数 schema 校验；缺省、过期版本、非法字段、任意 SQL 注入输入拒绝 |
+| Domain query | 文件、消息、CMS 及后续业务模块用真实 PostgreSQL 数据验证行级范围 |
+| Compatibility | 旧菜单、旧授权 API、旧角色范围字段、缓存刷新与旧客户端响应 |
+| HTTP | 401/403/404/409/422 的稳定语义与权限矩阵 |
+| Admin E2E | 菜单管理首次加载一个 GET；角色授权一次 GET + 一次 PUT；无额外权限/范围请求 |
+
+不重复执行与本次变更无关的登录公共 E2E；但本方案若改变 Security 或 TenantContext，必须提交完整核心影响方案并重新评估相关回归。
+
+## 11. 分阶段实施与审批门槛
+
+- A：完成目录只读 API 和契约测试（当前 PR #1476 是部分基础，不代表完整 Phase A）。
+- B：评审并批准本文件的数据模型、GLOBAL/TENANT 资源归属、策略基数和 revision 方案。
+- C：先修复现有三个授权写入路径的静默过滤与原子性，单独 PR 和测试。
+- D：追加迁移与服务端策略注册表；旧字段继续兼容。
+- E：实现聚合角色 GET/PUT 和 WebTestClient/PostgreSQL 测试。
+- F：Admin 页面单次 GET/PUT 切换和 Playwright 网络断言。
+- G：按领域接入真实数据范围执行器，逐模块验收。
+- H：双读一致、审计和回滚窗口结束后再评估旧模型清理。
+
+**本设计尚未获核心变更批准。未经评审，不新增迁移、不改变生产授权写入、不修改登录/Session/TenantContext/RBAC evaluator。**
+
+## 12. 本次核对的源码基线
+
+Backend main 在本次核对时的分支基线：`4a8d804acd70f8c7654de7958e60b6f71a0729be`。
+
+关键文件：
+- `OnevueRole.java`
+- `OnevueMenu.java`
+- `OnevuePermission.java`
+- `RoleRepositoty.java`
+- `RoleService.java`
+- `RoleServiceImpl.java`
+- `OnevueMenuRepository.java`
+- `RoleMenuSnapshot.java`
+- `AdminController.java`
+- `V2__field_permissions_and_password_policy.sql`
+- `V50__user_data_scope.sql`
+- `V51__domain_data_ownership.sql`
+- `V53__ownerless_data_visibility.sql`
+- `V54__data_policy.sql`
+
+核对结论是代码静态读取，不是数据库现场迁移检查或运行时 PostgreSQL 验收。
