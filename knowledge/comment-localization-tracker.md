@@ -261,3 +261,16 @@
 - RBAC 统一写入的全量预校验、响应式事务回滚、revision 并发冲突和提交后权限缓存/Session 撤销策略。
 - Ops Hosted Job 日志 BlobNotFound 的根因；不得在无证据时将 failure 归因于注释变更。
 - Ops、Backend、Admin 全仓注释中文化扫描与覆盖率：未完成项保持 `NOT_VERIFIED`。
+
+
+## 13.6 Backend/Admin #1464/#386 Phase 0 真实模型审计补充
+
+- 新增静态审计文档：`changes/backend/rbac-unified-resource-tree-phase0-audit-20261207.md`。
+- Backend 基线：`62bb5a9379fac14d0425a511e9d14d848c480f8a`；Admin 盘点基线：`688e0597b94cd1d70e63d23cae6286f3f3ea41e0`。
+- 已记录精确源码 Blob：MenuController `85b9a4b406a100ea53773acdfef18598ad52bdb1`、MenuVO `7fe1aa103e7b05dccfb9428f14f6967d6f7e80d2`、OnevueRole `b1e405656c4edeb933e325ca6dfdf8d6a0b6063d`、RoleRepositoty `008fd9e0f8fb9318b14a5c40d9aa3e8b0a7fad82`、PermissionRepositoty `b017a38c7ae8bc65dc53856c69e4dac789f223b3`、DataPolicyController `eaec4812932df0db89f61aa9e2ce37b031cb7ea0`、AdminServiceImpl `4c3a1a8fbaa02245b766c787ae784b82381cc815`、UserListItem `238a5bc34c7cee1c8cc28b6eed68c87ab91188d3`、OnevueMenuRepository `3f9b9eaa33497dec226583806b2ccf2dc3ca9efe`、OnevueMenuServiceImpl `f38fe00b9e7f7770442488451a7110d8e6d6f2a4`、RoleServiceImpl `a82bdfed914e31eb985a442383f9cab7ce8a5446`、R2dbcMultiDataSourceConfig `785e80ff839d775dc88546524eb87b928c488253`。
+- 已确认菜单 type=3 与 `onevue_permission` 由 MenuController 双写/孤儿清理；第一阶段必须保留兼容。
+- 已确认 dataScope/bizScope/fieldPermissions 在角色行，officeCodes 在 role_dept；不存在 menuId -> dataScope 绑定。
+- 已确认租户级 `ownerless_visibility` 与用户级 `onevue_user_data_scope` 不是角色菜单 grant。
+- 已确认角色授权旧写入对非法菜单 ID、权限码和机构编码存在静默过滤后替换旧值的风险；R2dbcTransactionManager 已配置，但旧授权替换方法无可见事务边界证据。
+- 字段权限当前可见执行点是 AdminServiceImpl.queryUsers 对 UserListItem 的遮罩；不能推断所有业务域均已执行字段权限。
+- Maven、PostgreSQL、Controller HTTP、Playwright、Local Runner：`NOT_RUN`；生产菜单/按钮映射覆盖率：`NOT_VERIFIED`。
