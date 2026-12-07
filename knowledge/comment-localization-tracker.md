@@ -150,3 +150,21 @@
 - Ops #119/#120：Python compile、定向/全量单测、Schema 校验、Shell 语法、ShellCheck、docs-sync、Local Runner 均 `NOT_RUN`；完整注释扫描 `NOT_RUN`，全仓覆盖 `NOT_VERIFIED`。
 - PR 状态：Ops #119、#120 均 OPEN / Draft / 未合并；Code History #14 OPEN / Draft / 未合并。Ops #118 已合并，merge commit `7ad5ded8740aed83c0c98e7989aa9b1f56f6796d`。
 - 本次复核时间：2026-12-07 17:00（UTC+8）。本节仅记录可核实状态，不把 Hosted failure 或 queued 解释为本地验收结果。
+
+
+## 11. Ops CI 工作流注释迁移批次
+
+### BATCH-OPS-CI-WORKFLOW-004
+
+- 仓库：`jake1012wj/onevue-ops`
+- 文件：`.github/workflows/ci.yml`
+- 基线分支：`main`；基线提交：`7ad5ded8740aed83c0c98e7989aa9b1f56f6796d`
+- 文件基线 Blob：`a6c528097d787af398eabc7ca594a46e41e8e1fc`
+- 变更分支：`docs/comment-localization-ci-workflow-20261207`
+- 变更提交：`7d9af30c6803c8ca6d46b773c12c8c2250fa3b94`
+- 变更 Blob：`e9c586b044d1d2580f6742644cfbefa0c3dd9cf6`
+- PR：Ops #121（Draft，未合并）
+- 修改内容：仅将工作流顶部三行自然语言注释翻译为中文；保持工作流名称、触发器、权限、并发策略、Job/Step 标识、命令、依赖版本、路径和 YAML 结构不变。
+- 对变更提交查询 Hosted workflow runs：返回空列表，当前未观察到对应 PR workflow run。
+- YAML 解析、Actions workflow 校验、docs-sync、Local Runner：`NOT_RUN`。
+- 结论：`NOT_VERIFIED`；静态范围为注释变更，不代表工作流验收通过。
