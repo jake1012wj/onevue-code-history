@@ -904,3 +904,12 @@ PR #1501 的 PostgreSQL Job 却在测试启动前因严格 coverage gate 缺少 
 - 重放后 PR #1502 的有效 diff 仅剩 pom.xml 的 Lombok annotationProcessorPaths 版本对齐，避免重复修改已经合并的 workflow。
 - 新 SHA 对应 Run #9195 / 47883752894 已触发，状态 pending；另有旧重放前 SHA 对应 Run #9194 / 47883536872，不能混用其验收结果。
 - PR #1502 保持 Draft、未合并。等待 Run #9195 的当前 Head SHA 完整验收。
+
+
+### 35.5 旧 Head Run 的 coverage gate 已通过（不替代当前 Head）
+
+- Run #9194 / 47883536872 对应重放前 SHA 7a434e119f83e28a0dc39ecf2df7934997c8ed6a。
+- PostgreSQL Job 146854372981 的步骤 3 Verify PostgreSQL suite coverage 已 success；依赖启动、空数据库检查、schema migration、Flyway、Ollama、Auth/MFA 等步骤已成功。
+- 当前执行 Tenant role isolation IT，尚未完成全套 PostgreSQL 测试。
+- 这证明旧 Head 的 workflow 变更消除了 coverage gap 并实际启动 PostgreSQL suites；但不是当前 PR Head 82822e89a71fdf3a0e5327f7eb8fca5166d2cc7b 的验收结果。
+- 当前 Head 的 Run #9195 / 47883752894 仍 pending；继续等待并只以该 SHA 的最终结果作当前 PR 验收。
