@@ -895,3 +895,12 @@ PR #1501 的 PostgreSQL Job 却在测试启动前因严格 coverage gate 缺少 
 - PR #1500 / #1501 保持原状作为历史验收证据，不将旧分支的结果挪用为 #1502 的验收结果。
 - Artifact storage quota exceeded 继续单独跟踪。
 - PR #1502 保持 Draft，未经用户明确授权不得合并。
+
+
+### 35.4 PR #1500 合并与组合修复分支重放结果（2026-12-08）
+
+- PR #1500 已 merged；main 当前 SHA：79dc5d435a9f7903fcdeea8b8d0b1b7d22ad40a9；main commit message：ci(rbac): register office scope PostgreSQL integration test (#1500)。main 的 backend-ci.yml 已包含 RoleRepositoryOfficeScopePostgresIT 独立步骤。
+- PR #1502 分支已基于该最新 main 重放，Head SHA 更新为 82822e89a71fdf3a0e5327f7eb8fca5166d2cc7b；base SHA 为 79dc5d435a9f7903fcdeea8b8d0b1b7d22ad40a9；compare ahead 1 / behind 0。
+- 重放后 PR #1502 的有效 diff 仅剩 pom.xml 的 Lombok annotationProcessorPaths 版本对齐，避免重复修改已经合并的 workflow。
+- 新 SHA 对应 Run #9195 / 47883752894 已触发，状态 pending；另有旧重放前 SHA 对应 Run #9194 / 47883536872，不能混用其验收结果。
+- PR #1502 保持 Draft、未合并。等待 Run #9195 的当前 Head SHA 完整验收。
