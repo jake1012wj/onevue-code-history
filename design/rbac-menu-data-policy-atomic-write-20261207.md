@@ -743,3 +743,45 @@ workflow 已有 `workflow_dispatch` 的 `expected_sha` 精确 SHA 校验入口�
 - 未执行 Maven、JUnit、PostgreSQL、Admin typecheck/build 或 E2E；这些状态仍为 `NOT_RUN`。
 - 当前可交付结论是：统一授权资源目录的读取基础已经存在；菜单级数据策略 schema、角色菜单策略绑定、领域执行器和原子聚合 PUT 仍未实施。
 - 下一步先完成本节 31.2 的设计决策记录，再以一个领域垂直切片实施；不得跳过核心授权评审直接创建迁移。
+
+
+## 32. Backend RBAC Swagger 与租户级数据策略边界复核（2026-12-08）
+
+本轮进一步读取 Backend main 的两个 Controller，补充 API 合同层核对：
+
+- `onevue-system/src/main/java/com/onevue/system/controller/admin/AuthorizationResourceCatalogController.java`
+- `onevue-system/src/main/java/com/onevue/system/controller/admin/DataPolicyController.java`
+
+### 32.1 统一授权资源接口 Swagger 合同
+
+`AuthorizationResourceCatalogController` 已具备：
+
+- `GET /system/authorization/resource-tree`：一次读取当前租户菜单/按钮资源、未映射权限兼容目录、机构目录及作用域说明。
+- `GET /system/authorization/resource-tree/{roleId}`：一次读取指定角色菜单、按钮权限、角色级数据策略、机构授权和当前选择状态。
+- 两个接口均有 `@Operation`、`@ApiResponses`、`@Schema` 响应模型说明；角色路径参数有 `@Parameter` 描述。
+- 目录接口的权限合同为 `system:menu:list`、`system:permission:list`、`system:office:list`；角色快照另要求 `system:role:list`。后续 UI 改造必须保持这些权限门槛，不得通过放宽后端鉴权来解决页面可见性问题。
+- Controller、Service、DTO 的类注释与主要方法注释已使用中文；接口描述和字段说明也已提供中文 Swagger 元数据。
+
+### 32.2 租户级数据策略与角色菜单策略严格分离
+
+`DataPolicyController` 暴露的是 `/system/data-policy` 租户级无归属数据可见策略：
+
+- GET/PUT 的租户 ID 均从可信 `TenantContext` 取得，请求体不能覆盖租户边界。
+- 允许值限定为 `DENY`、`ADMIN`、`TENANT`，未配置时兼容默认值为 `ADMIN`。
+- 入口要求租户管理角色；该接口不是角色授权树的子资源，也不是菜单级数据策略绑定 API。
+- 请求体和返回 DTO 目前有基础 Swagger 描述；若后续扩展字段，必须同步补充 Schema 字段级说明、约束和示例。
+
+### 32.3 下一步准入与验收补强
+
+1. 不要把现有 `PUT /system/data-policy` 改造成菜单级策略写入接口；两者的主体、作用域、权限门槛和持久化语义不同。
+2. 菜单策略若进入实施，必须新增明确命名的策略目录/角色菜单绑定 DTO 与 API，不得复用租户级 `DataPolicy` DTO。
+3. Swagger 验收除检查 OpenAPI 文档能生成外，还要核对每个接口的路径参数、请求体字段、响应字段、错误码、权限要求、租户来源和示例；不能只检查 Controller 有无 `@Operation`。
+4. 角色授权 GET 的既有字段和租户级数据策略 API 均保持向后兼容；新能力先以独立只读策略目录/快照扩展开始。
+5. 需要补充 Controller 层契约测试，覆盖未登录、权限不足、跨租户 roleId、无效 roleId、租户上下文缺失、请求体租户字段伪造及 Swagger Schema 可见性。
+
+### 32.4 本轮验收状态
+
+- 本轮仅做源码复核并更新项目历史文档，没有修改 Backend 生产代码、数据库迁移、登录/Session、TenantContext 或 RBAC evaluator。
+- PR #1500 Run #9189 的 RBAC 用户/机构授权 PostgreSQL IT 已成功；整个 PostgreSQL Job 仍在执行，不能判定整体 PASS。
+- PR #1501 Run #9190 仍 queued；Lombok 版本对齐尚未得到编译验证。
+- 本节为源码事实和下一阶段准入要求，不代表菜单级策略 API 已实施。
