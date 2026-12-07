@@ -110,3 +110,17 @@
 - 菜单/按钮目录继续以 `onevue_menu` 为来源；历史权限码继续以 `onevue_permission` / `onevue_role_permission` 为兼容来源。
 - 新菜单级策略绑定必须使用服务端注册的策略 ID 与参数 schema，不能接收 SQL、字段名或任意表达式。
 - 新写入必须记录 revision 和审计；乐观锁冲突返回明确冲突，不允许覆盖并发变更。
+
+
+## Phase A 补强：完整租户菜单目录（Backend PR #1477）
+
+- PR：https://github.com/jake1012wj/onevue-webflux/pull/1477
+- 基线 main：`34992b65943d189b361f2076a3a76f252fe243f3`
+- 分支：`fix/rbac-complete-menu-catalog-20261207`
+- HEAD：`1098f009b756acfeee8503755df2746a0f3e355b`
+- 3 commits ahead / 0 behind；3 个文件。
+- 发现 `OnevueMenuRepository.findAllList(tenantId)` 从 `parent_id=0` 开始递归，孤儿父级/不可达节点在 SQL 层就会被丢弃，DTO 树构建器无法再将其作为根节点兼容处理。
+- 新增 `findAllForTenant(tenantId)`：按 GLOBAL 或当前 tenant_id 一次查完整未软删除菜单，不从根节点递归；资源目录和角色授权快照读取改用该方法。
+- 新增缺失父级菜单服务测试，确保节点可到达树构建器并按兼容规则保留。
+- SQL 租户过滤和软删除过滤静态复核已执行；新增 JUnit 未执行，Maven/PG/Local Runner 均 `NOT_RUN`。
+- PR #1477 OPEN / Draft；不自动合并。
