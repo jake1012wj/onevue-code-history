@@ -257,3 +257,11 @@ Ops PR #115 新增 `core_suite_planner.py`，并由 `agentctl verify` 生成 `co
 - 新增测试覆盖 module-only、有效证据复用、metadata-only、shared provider/consumer、Backend Auth、Admin auth E2E 凭据门禁、common permission entity→tenant/RBAC、未知映射和路径安全。
 - GitHub Actions exact SHA 曾多次返回四个 Job FAILURE，但 steps/logs 均缺失；归类 `INFRASTRUCTURE_EVIDENCE_MISSING`，不能据此判定源码失败或 PASS。最新修复 SHA 的 CI 尚未有可用结果；本地 compile/unittest/Local Runner 均 NOT_RUN。
 - PR #115 和本文档 PR #13 保持 Draft；没有修改产品核心登录源码，没有触发 E2E、MCP Invoke、Worker Apply、TEST_EXECUTION 或 Production Apply。
+
+
+### 12.4 PR 分支收敛（2026-12-07）
+
+- Ops 原 PR #115 已关闭（未合并）；其核心分类与初版 planner 已在 Ops main 中，剩余 RBAC suite 映射增量迁移到 PR #116，避免继续使用落后分支。
+- 当前增量 PR：`onevue-ops#116`，链接：https://github.com/jake1012wj/onevue-ops/pull/116；base `85caa87286b1f440cda156e2539d5cd29b7d3187`，head `0703a69aa8e14406124b65fa78511a00e27218f0`，2 ahead / 0 behind。
+- PR #116 exact-HEAD Run #1408 的四个 Job 均缺少 steps/logs，归类 `INFRASTRUCTURE_EVIDENCE_MISSING`；本地 compile/unittest/Local Runner 仍 NOT_RUN。
+- 本文档 PR #13 当前分支相对 code-history main：5 ahead / 0 behind；文档新增核心变更方案先行及 suite planner 当前状态。
