@@ -104,7 +104,7 @@ MUST：
 
 - Backend PR #1472 新增 `AuthorizationRoleResource`、`AuthorizationMenuResource`、`AuthorizationPermissionResource`、`AuthorizationOfficeResource`。
 - `AuthorizationResourceTreeSerializationTest` 覆盖必要字段、Long ID 字符串序列化和敏感字段排除。
-- 当前 PR HEAD：`e913a357b55c29bea1340b496a648614e3d30122`；序列化测试与 Maven 仍 `NOT_RUN`。
+- 该 DTO 实现提交 `e913a357b55c29bea1340b496a648614e3d30122` 已成为当前 main 历史祖先；当前 main 复核 HEAD 为 `b391cf87b4a98f196e3c84313d3c709046c7d461`。Maven/定向测试仍 `NOT_RUN`。
 
 
 ## 10. 菜单、按钮权限与角色数据范围使用同一资源树读取
@@ -119,16 +119,16 @@ MUST：
 
 ### 实施记录
 
-- Backend PR #1472：资源树使用 `AuthorizationMenuResource.buildTree` 按真实 parentId 嵌套 type=3 按钮节点。
+- Backend PR #1473 已合并：资源树使用 `AuthorizationMenuResource.buildTree` 按真实 parentId 嵌套 type=3 按钮节点。
 - 菜单节点分别返回 `menuSelected`、`permissionSelected`；机构返回 `selected`；角色白名单视图携带 dataScope、bizScope、fieldPermissions。
 - 未匹配菜单节点的权限显式进入 `unmappedPermissions`，生产数据覆盖率尚未核验。
-- 当前 HEAD：`7b5c70d2ac25272e06eb82ece78346e42878307c`；自动化测试和 Local Runner 尚未执行。
+- 合并提交：`8210aa5bce57ccf094c4f423b8e1f1efaa6e91e0`；当前 main 复核 HEAD：`b391cf87b4a98f196e3c84313d3c709046c7d461`。Backend Run #9056 仍 queued；自动化测试和 Local Runner 尚无执行完成证据。
 
 
 ## 11. RBAC 资源树主线与分支状态
 
 - 第一阶段角色安全快照和第二阶段响应 DTO 白名单已进入 Backend 当前 main；当前 main 基线 `62bb5a9379fac14d0425a511e9d14d848c480f8a` 的祖先历史包含实现提交 `e913a357b55c29bea1340b496a648614e3d30122`。
 - 原 PR #1472 已关闭且未合并，不得再将其标记为开放或合并；以当前 main 文件内容作为第一、二阶段事实来源。
-- 第三阶段菜单按钮嵌套树在 PR #1473 独立开发，基线必须为最新 main，不得继续复用已落后主线的旧分支。
+- 第三阶段菜单按钮嵌套树已通过 PR #1473 合并，merge commit `8210aa5bce57ccf094c4f423b8e1f1efaa6e91e0`；后续分支必须基于当前 main。
 - PR #1473 通过真实 `parentId` 组装 type=3 按钮节点，分别表达菜单分配和权限码分配状态；未匹配菜单节点的权限显式列入 `unmappedPermissions`。
-- PR #1473 的 CI queued/pending 不代表 PASS；Maven、定向测试、PostgreSQL、Controller HTTP 和 Local Runner 未执行时必须保持 `NOT_RUN`。
+- PR #1473 对应 Run #9056 的三个 Job 仍 queued，不代表 PASS；Maven、定向测试、PostgreSQL、Controller HTTP 和 Local Runner 未执行时必须保持 `NOT_RUN`。
