@@ -330,3 +330,61 @@ Backend main 在本轮继续推进到 `dc26127f8aa26f6768efc09b536906c9bf731bb0`
 - Run #9086 / ID `47811082234`：pending，Jobs API 暂无明细。
 - 单元与 PostgreSQL 集成测试已编写但尚未执行；本地 Maven/JUnit/PG/Local Runner 仍 `NOT_RUN`。
 - PR #1481 仍 OPEN / Draft，当前 GitHub 元数据 mergeable=true；等待验收结果。
+
+
+
+## 18. Backend 最新主线资源树源码复核（2026-12-07 13:23 UTC）
+
+本节基于本轮直接读取的 Backend `main` 源文件追加；属于静态源码核对，不代表构建、数据库迁移或运行时验收。相关文件 Blob SHA：
+
+- `AuthorizationResourceTree.java`：`3505803b3a69940aec3b0a6688200d47ec9f07ac`
+- `AuthorizationResourceTreeService.java`：`608042134d239518a294c9cf696d11d8f2467f93`
+- `AuthorizationMenuResource.java`：`acb282710c0ff59f96e1a156e511c0c2bc94a5f6`
+- `AuthorizationRoleResource.java`：`b37705d2a1caceb409a90b20de44328d590dc4ed`
+- `AuthorizationOfficeResource.java`：`b53528e502d9a49933448ec927abffbedafe663b`
+- `AuthorizationResourceCatalogController.java`：`02a1a539ca44fd2bd9b60379c6132ec6d568d754`
+
+### 18.1 已确认进入主线的能力
+
+1. `AuthorizationResourceTree` 使用专用白名单 DTO，不再直接将 OnevueRole、OnevueMenu、OnevuePermission、OnevueOffice 实体作为整棵资源树响应字段。
+2. 角色 DTO 明确返回角色基础字段及 `dataScope`、`bizScope`、`fieldPermissions`；机构 DTO 仅返回机构白名单字段和 selected 状态。
+3. 菜单 DTO 通过 `parentId` 建立目录/菜单/按钮嵌套关系，返回 menuSelected 与 permissionSelected；按钮关系不再依赖权限码字符串猜测父级。
+4. 菜单树构建检查空节点、重复 ID 和父级循环，避免重复节点与循环引用进入递归响应。
+5. 角色快照先调用 `adminService.getRoleMenuSnapshot(roleId)`，再聚合当前租户菜单目录、权限目录、角色权限码、角色机构范围和机构目录；没有回退到全量角色目录后再按 ID 过滤的实现。
+6. 角色资源树 GET 路由为 `GET /system/authorization/resource-tree/{roleId}`，控制器要求角色、菜单、权限、机构四类 list authority。
+7. 同时存在不带角色 ID 的目录读取 `GET /system/authorization/resource-tree`，用于一次读取菜单、按钮权限目录及机构目录。
+
+### 18.2 当前作用域仍然严格分层
+
+当前服务端 `SCOPE_LEVELS` 明确：
+
+- 菜单目录：`RESOURCE`
+- 菜单下按钮权限：`MENU_CHILD_WITH_ROLE_PERMISSION`
+- `dataScope`、`bizScope`、`fieldPermissions`、`officeCodes`：`ROLE`
+- `ownerlessVisibility`：`TENANT_POLICY_NOT_INCLUDED`
+- `userDataScope`：`USER_POLICY_NOT_INCLUDED`
+
+这意味着当前 GET 聚合了多类现有授权信息，但**没有建立 menuId 到数据策略配置的持久化关系**。不得把菜单 `scopeType`、角色 `dataScope` 或租户 `onevue_data_policy` 解释成菜单级数据策略。菜单级策略注册表、菜单绑定、角色菜单策略配置、策略 schema/revision 均未由本次源码核对证实为已实现。
+
+### 18.3 仍需验证的菜单树边界
+
+`AuthorizationMenuResource.buildTree` 对 parentId 查找不到当前节点集合中父节点的情况，会将该节点作为根节点返回；当前静态代码没有在此处区分“允许的全局/租户目录边界”与“真实孤儿菜单”。
+
+后续应结合 `findAllForTenant` 的实际查询语义和 GLOBAL/TENANT 菜单归属约束，明确并测试：
+- 租户菜单是否允许挂载到 GLOBAL 父菜单；
+- 父节点因租户过滤而不在结果集时是否应保留为根；
+- 同租户真实孤儿节点是否必须拒绝；
+- 子节点跨租户引用父节点时必须拒绝且不能泄露其他租户数据。
+
+在确认查询语义之前，不直接把“缺失父节点提升为根”改成异常，以免破坏合法 GLOBAL/TENANT 继承关系。
+
+### 18.4 后续实现边界与验收门槛
+
+- 先完成菜单 GLOBAL/TENANT 继承与孤儿关系契约，再确定 schema 的复合唯一键、外键/应用层校验和索引。
+- 菜单策略 schema 与角色菜单策略绑定必须分开建模：前者定义菜单可用哪些服务端策略，后者保存某角色在该菜单上的配置；不能混为一张含糊的策略表。
+- revision 必须明确覆盖范围：目录 schema revision 与角色授权 revision 分离，避免策略定义变更和角色授权修改互相造成无关冲突。
+- 聚合 GET 应返回明确策略层级和配置版本；当前 GET 的 scopeLevels 仅是层级说明，不是策略配置。
+- 在数据库 migration、实体、Repository、服务、Controller、DTO 和 Admin UI 切换之前，先完成核心方案评审；不得仅新增表后宣称数据权限生效。
+- 真实 PostgreSQL 验收覆盖跨租户、GLOBAL/TENANT 继承、非法策略配置、revision 冲突、事务中途失败回滚、并发写入和旧角色兼容。
+
+本节未修改 Backend 生产代码、数据库迁移、登录、Session、TenantContext 或通用 RBAC evaluator。
