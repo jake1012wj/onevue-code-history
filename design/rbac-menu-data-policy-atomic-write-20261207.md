@@ -319,3 +319,14 @@ Backend main 在本轮继续推进到 `dc26127f8aa26f6768efc09b536906c9bf731bb0`
 - Run #9085 / ID `47810610674`：queued；Unit tests（Job `146599731694`）、Alert adapter security smoke（Job `146599732176`）、PostgreSQL integration tests（Job `146599732319`）均 queued。
 - 测试代码已编写，尚未执行；本地 Maven/JUnit/PostgreSQL/Local Runner 仍 `NOT_RUN`。
 - PR #1481 OPEN / Draft，mergeable=true（CI 未完成）；不自动合并。
+
+
+### PR #1481 新增真实 PostgreSQL 参数展开测试
+
+最新增量：
+- HEAD：`5dea74b0bd4d105b1cc4ac65a4767bb28ed89143`
+- 4 commits ahead / 0 behind；4 个文件。
+- 新增 `RoleRepositoryOfficeScopePostgresIT`：使用隔离 PostgreSQL 临时表，在单一事务内执行 `IN (:officeCodes)` 集合参数查询，验证 tenant_id=7 只能返回本租户的 A/C，不会混入 tenant_id=8 的 B。
+- Run #9086 / ID `47811082234`：pending，Jobs API 暂无明细。
+- 单元与 PostgreSQL 集成测试已编写但尚未执行；本地 Maven/JUnit/PG/Local Runner 仍 `NOT_RUN`。
+- PR #1481 仍 OPEN / Draft，当前 GitHub 元数据 mergeable=true；等待验收结果。
