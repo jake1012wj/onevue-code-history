@@ -449,3 +449,26 @@ Admin PR #389 已合并，合并 SHA `8f95f19a9e1d9cd66e72066ec5e20f06ed8cc9aa`�
 - 本轮未取得可读构建错误、失败测试或本地精确 SHA 验收结果。
 
 结论：Admin 主线代码已包含修复，但 Run #2785 为 FAILURE / NOT_VERIFIED，认证 E2E SKIPPED；不能宣称主线构建通过，亦不能推断失败由 RolePage 修改造成。后续应修复 artifact/log retention 与 job-step 可观测性，或对精确 SHA 执行 Local Runner build、lint 和目标测试。
+
+
+
+## 21. PR #1492 验收前冲突测试清理（2026-12-07）
+
+在检查 Backend main 现有测试后，发现两处旧用例仍把“缺失父级提升为根节点”当作兼容行为：
+- `AuthorizationMenuResourceTest.keepsNodeWithMissingParentVisibleAsRoot`
+- `AuthorizationResourceTreeServiceTest.keepsMenuWithMissingParentForTreeCompatibility`
+
+若只修改 DTO 实现而不更新这两处旧断言，CI 会因预期行为冲突而失败。因此在 PR #1492 中继续完成：
+1. 将 DTO 旧测试改为断言 `MENU_TREE_PARENT_NOT_FOUND`。
+2. 在 DTO 测试中增加 GLOBAL 父节点 + TENANT 子节点正常嵌套用例。
+3. 增加显式 `parentId == null` 根节点用例，确保根节点契约没有被误伤。
+4. 将服务层旧兼容用例改为断言目录 GET 对孤儿父级失败。
+5. 增加角色授权快照 GET 对同一异常失败的服务层测试。
+6. 移除先前临时加在 Controller 测试类中的重复 DTO 逻辑用例，将结构测试集中在 DTO 测试类。
+
+最新提交：`c362ea516a2e3f1684cf9d19fb3fd3cdad9bdc14`
+相对 main：5 commits ahead / 0 behind，3 files。
+精确 SHA Workflow Run #9125（ID `47832095823`）：当前 pending，Jobs API 尚无明细；不能宣称通过。
+本地 Maven/JUnit/PostgreSQL：NOT_RUN。
+
+该补充避免了测试预期仍保留旧行为而与 fail-closed 实现相互矛盾。
