@@ -858,3 +858,12 @@ PR #1500 的唯一代码差异是在 .github/workflows/backend-ci.yml 中新增 
 ### 34.5 本节验收范围
 
 本节仅记录 CI 原始日志、PR diff 与分支比较结果；没有修改 Backend 生产代码或数据库迁移。Artifact storage quota exceeded 仍是单独的报告归档问题，不能与本次 coverage gate failure 混淆。
+
+
+### 34.6 Unit Job 完成后的最终结果（补记）
+
+- Unit tests Job ID：146844275767，最终 conclusion success。
+- 原始 Maven 日志包含 BUILD SUCCESS；最终汇总 TOTAL: tests=2350 failures=0 errors=0 skipped=5。
+- 因此在 PR #1501 的精确 Head SHA 1b5360f65a7f7dc16b0992399e8f2ba2d99eb506 上，Lombok dependency 与 annotationProcessorPaths 对齐后的 Maven 编译/单元测试 Job 成功；这是构建证据，不是仅凭 POM 文本推断。
+- Run #9190 整体仍为 failure，因为 PostgreSQL Job 的 coverage gate 在测试启动前退出；Alert adapter security smoke 成功。PostgreSQL IT 本轮仍为 NOT_RUN。
+- Unit Job 也遇到 Artifact storage quota exceeded，测试结果不受其影响，但原始 Artifact 归档未成功。
