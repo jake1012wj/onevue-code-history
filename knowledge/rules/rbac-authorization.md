@@ -123,3 +123,12 @@ MUST：
 - 菜单节点分别返回 `menuSelected`、`permissionSelected`；机构返回 `selected`；角色白名单视图携带 dataScope、bizScope、fieldPermissions。
 - 未匹配菜单节点的权限显式进入 `unmappedPermissions`，生产数据覆盖率尚未核验。
 - 当前 HEAD：`7b5c70d2ac25272e06eb82ece78346e42878307c`；自动化测试和 Local Runner 尚未执行。
+
+
+## 11. RBAC 资源树主线与分支状态
+
+- 第一阶段角色安全快照和第二阶段响应 DTO 白名单已进入 Backend 当前 main；当前 main 基线 `62bb5a9379fac14d0425a511e9d14d848c480f8a` 的祖先历史包含实现提交 `e913a357b55c29bea1340b496a648614e3d30122`。
+- 原 PR #1472 已关闭且未合并，不得再将其标记为开放或合并；以当前 main 文件内容作为第一、二阶段事实来源。
+- 第三阶段菜单按钮嵌套树在 PR #1473 独立开发，基线必须为最新 main，不得继续复用已落后主线的旧分支。
+- PR #1473 通过真实 `parentId` 组装 type=3 按钮节点，分别表达菜单分配和权限码分配状态；未匹配菜单节点的权限显式列入 `unmappedPermissions`。
+- PR #1473 的 CI queued/pending 不代表 PASS；Maven、定向测试、PostgreSQL、Controller HTTP 和 Local Runner 未执行时必须保持 `NOT_RUN`。
