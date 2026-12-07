@@ -132,3 +132,11 @@
 - 完整租户菜单目录修复 PR #1477 的精确 HEAD `1098f009b756acfeee8503755df2746a0f3e355b` 触发 Run #9067 / ID `47803768131`，当前 `queued`。PostgreSQL integration tests（Job `146576245145`）、Unit tests（Job `146576245628`）、Alert adapter security smoke（Job `146576245794`）均 queued，尚无执行步骤。
 - 本地 Maven/JUnit/PostgreSQL/Local Runner 仍 `NOT_RUN`。
 - PR #1477 保持 OPEN / Draft。
+
+
+## PR #1477 最新提交补充
+
+- PR #1477 最新 HEAD 已推进到 `558dd9dce18eda439871b5aeeea49e2d31569878`，4 commits ahead / 0 behind，4 个文件。
+- 在缺失父级服务测试之外，补充 `AuthorizationMenuResourceTest.rejectsNullMenuEntry`，覆盖空节点拒绝。
+- Run #9067 / ID `47803768131` 对应前一 SHA `1098f009b756acfeee8503755df2746a0f3e355b`，不能作为最新 HEAD 证据；最新 SHA 尚未检索到 Hosted workflow run。
+- 最新 JUnit/Maven/PG/Local Runner 仍 `NOT_RUN`。
