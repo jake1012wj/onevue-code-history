@@ -655,3 +655,40 @@ workflow 已有 `workflow_dispatch` 的 `expected_sha` 精确 SHA 校验入口�
 - 未执行前端 typecheck/build、后端 Maven/JUnit 或 PostgreSQL IT。
 - 未改变任何授权数据或核心登录链路。
 - 本节作为 Phase 0 源码盘点及下一步改动准入依据。
+
+## 30. Admin PR #390：菜单管理接入统一授权资源目录（2026-12-07）
+
+### 代码提交
+- 仓库：`jake1012wj/onevue-admin`
+- PR：`[Draft][RBAC] Load menu management from unified authorization catalog`，#390，OPEN / Draft。
+- 分支：`feat/rbac-unified-resource-catalog-20261207`
+- 当前 HEAD：`bed34583c88f29d427fc3d7a9bba00228cb057ff`
+- 相对 main：12 commits ahead / 0 behind。
+- 变更文件：
+  - `src/api/admin.ts`：增加 `AuthorizationResourceCatalog` 和 `fetchAuthorizationResourceCatalog()`；保存/删除菜单 ID 支持 string | number。
+  - `src/pages/admin/MenuPage.tsx`：菜单管理由 `fetchAllMenusPage + fetchAllMenus` 双读切换为单次目录 GET；本地按根节点筛选分页；排序修改更新完整树状态。
+  - `src/pages/admin/menuResourceCatalog.mjs` 与 `.d.mts`：资源树适配、字符串 ID 保留、筛选分页实现和类型声明。
+  - `tools/menu-resource-catalog.test.mjs`：4 个单元测试。
+- 未修改 `PermissionPage`、当前用户导航 API、Backend、数据库、登录、Session、TenantContext 或通用 RBAC evaluator。
+
+### 行为合同
+- 菜单分页仍按根节点分页，当前页每个根节点保留完整子树。
+- 名称/路径筛选沿用旧后端语义：命中节点保留完整子树；仅子节点命中时保留祖先链和命中分支。
+- AuthorizationMenuResource 的 Long ID 以字符串返回，适配层不执行 Number 转换；保存和删除请求保留字符串主键，避免超过 JS 安全整数范围时精度损失。
+- 排序编辑更新完整树，而不是只更新当前页显示数组。
+- 当前用户导航 `GET /system/menu/findListByUserId` 保持原有 `MenuItem[]` 合同。
+- PermissionPage CRUD 与 Tab 保留，直到 BUTTON / UNMAPPED_PERMISSION CRUD 完整迁移并验收；本 PR 不是最终统一编辑器。
+
+### 验收证据与限制
+- Node 22.16.0 下，按 PR 当前 helper 与 test 内容在隔离目录执行 `node --test tools/menu-resource-catalog.test.mjs`：4 tests passed / 0 failed。
+- 完整 Admin 仓库 `npm ci`、`npx tsc -b`、ESLint、Vite build：NOT_VERIFIED。
+- PR #390 的 GitHub `frontend-ci` Run `47838277518` 在 Typecheck and build Job 失败；Job steps/logs API 返回空，无法判定失败发生于 Runner 初始化、依赖安装、TypeScript 还是构建阶段。重跑后仍为 failure，不能将其当作代码失败根因，也不能宣称通过。
+- 初次提交 package.json 测试脚本时曾触发既有 Ollama Probe workflow；日志不可用。将原有 probe 文件按 main 版本在 Node 22.16.0 本地复现：`node --check` 成功，3 项既有测试通过。随后撤销 package.json 改动，最终 PR 不包含 package.json。
+- Admin E2E：NOT_RUN；Backend/PostgreSQL：NOT_RUN。
+- PR 保持 Draft，不合并。
+
+### 下一阶段
+1. 将 PermissionPage 的创建、编辑、删除、批量删除、分页筛选能力迁入统一资源目录管理视图。
+2. 迁移时将已映射 BUTTON 和未映射权限分别呈现；未映射权限不得丢弃或凭权限码字符串猜测父菜单。
+3. 复核目录 GET 的 `system:menu:list + system:permission:list + system:office:list` 权限门槛与菜单管理页面实际访问角色的匹配情况。
+4. 完成迁移后才删除独立 PermissionPage Tab；再补管理目录请求次数、API 权限合同、CRUD 和分页 E2E。
