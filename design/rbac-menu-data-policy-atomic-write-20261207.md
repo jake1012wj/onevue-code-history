@@ -434,3 +434,18 @@ https://github.com/jake1012wj/onevue-webflux/pull/1492
 ### 19.4 核心边界
 
 本次只修改菜单树 DTO 构建和现有 Controller 测试类中的菜单树单元用例；不修改菜单 SQL、写入 API、登录、Session、TenantContext、角色可管理性校验或通用 RBAC evaluator；没有数据库迁移。
+
+
+
+## 20. Admin 主线合并后持续验收复核（2026-12-07 13:31 UTC）
+
+Admin PR #389 已合并，合并 SHA `8f95f19a9e1d9cd66e72066ec5e20f06ed8cc9aa`。Admin main 当前角色页面源码 Blob SHA `fcee304619c00cbbcf96dc40bf5d302ba1fa1c6f`，确认授权编辑弹窗互斥修复仍在主线。
+
+主线后续提交 `db6d154c5ef195fc93dd1f718c7d63f7eebb1a14` 对应 Run #2785（ID `47829722530`）：
+- Typecheck and build：FAILURE，Job ID `146665134635`。
+- 两个认证 E2E：SKIPPED，Job IDs `146665160581`、`146665161938`。
+- Jobs API 返回的 steps 为 null。
+- Build 日志下载返回 BlobNotFound 404。
+- 本轮未取得可读构建错误、失败测试或本地精确 SHA 验收结果。
+
+结论：Admin 主线代码已包含修复，但 Run #2785 为 FAILURE / NOT_VERIFIED，认证 E2E SKIPPED；不能宣称主线构建通过，亦不能推断失败由 RolePage 修改造成。后续应修复 artifact/log retention 与 job-step 可观测性，或对精确 SHA 执行 Local Runner build、lint 和目标测试。
