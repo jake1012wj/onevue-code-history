@@ -296,3 +296,11 @@ Ops PR #116 已收紧为与 manifest 对齐的路径：
 Ops PR #116 当前 HEAD：`acd99f5f9bc2d05636f52a12049064aeec272cdb`，8 ahead / 0 behind，2 files changed。exact-HEAD Run #1414 / ID `47767126721` 四个 Job 均 FAILURE，但 steps=null；逐个下载 Job logs 均返回 BlobNotFound。归类 `INFRASTRUCTURE_EVIDENCE_MISSING`，不是可归因的源码失败或 PASS。本地 Python compile/unittest/Local Runner 仍 NOT_RUN。
 
 同时修正文档索引与统一验收规则：核心业务不是永久冻结；模块变更默认使用扩展点，确需改变核心行为时必须完整方案先行并经评审。PR #13 标题更新为“govern core business changes and module boundaries”，当前文档分支 11 ahead / 0 behind。
+
+
+### 12.7 证据复用字段与 Admin 精确路径映射补强（2026-12-07）
+
+- 核心认证 E2E 的 REUSE 不再只接受 `valid=true + sha`。现在要求调用方显式提供 `verified=true`、`suite_key=core-auth-e2e`、40 位 SHA、`freshness=FRESH`、非空 environment fingerprint 和 config fingerprint；不完整证据不进入 reusable 列表。
+- Admin auth suites 仅由 manifest 明确列出的 App/session/auth/BFF/token/MFA/Login/AdminApp 路径触发；普通 AI Studio 页面在同一 PR 另有 Backend Auth 改动时，也不会误触发 Admin core-auth UI suite。
+- 新增单测覆盖不完整 REUSE 证据拒绝，以及 Backend Auth + Admin AI Studio 页面混合变更不误触发 Admin core-auth build/E2E。
+- Ops PR #116 当前 HEAD：`d526d17cf1f7cf2de0c7590624f0f6bd1f68d21d`，12 ahead / 0 behind，2 files changed；该 exact SHA 尚未观察到 CI run。前一 SHA Run #1414 日志 BlobNotFound，归类 `INFRASTRUCTURE_EVIDENCE_MISSING`。本地 compile/unittest/Local Runner NOT_RUN。
