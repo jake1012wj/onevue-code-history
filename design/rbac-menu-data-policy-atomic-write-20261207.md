@@ -222,3 +222,23 @@ Backend main 在本次核对时的分支基线：`4a8d804acd70f8c7654de7958e60b6
 - `V54__data_policy.sql`
 
 核对结论是代码静态读取，不是数据库现场迁移检查或运行时 PostgreSQL 验收。
+
+
+## 13. 实现前补充核对：现有事务基础设施与兼容行为
+
+继续读取 main 的实际服务与配置后，补充确认：
+
+- `R2dbcMultiDataSourceConfig` 已提供 `ReactiveTransactionManager` Bean，类型为 `R2dbcTransactionManager`，使用 `routingConnectionFactory`。因此可优先评估在响应式服务写方法上使用 Spring 响应式 `@Transactional`，而不是额外创建第二套事务管理器。
+- `RoleServiceImpl` 当前没有事务边界；三个替换方法都先执行 DELETE，再通过 `concatMap` 逐条 INSERT。若中途失败，现有代码没有显式保证回滚。
+- `assignPermissions` 存在必须保留的历史兼容：角色首次获得 `ai:studio:workflow:write` 时，会自动补齐当前可见的 `ai:studio:workflow:template:*` 权限；后续编辑保持手工选择。原子化改造必须在“先完整校验”后仍保留这一首次分配规则。
+- `assignDataDepts` 当前会 trim、去重、最多 500 条；改造时应明确保留 500 条上限，但重复值与空白值的语义需在 API 兼容评审中明确，不能无声地改变现有客户端行为。
+- `assignUsers` 也存在未知用户静默过滤，但本阶段范围限定为菜单、权限码和机构授权三条路径；不要顺带修改用户分配，避免扩大核心变更范围。
+- `RoleServiceImplTest` 当前直接实例化服务并使用 Mockito 验证仓储调用；它无法验证 Spring 事务代理或真实数据库回滚。必须另加真实 PostgreSQL 集成测试，不能仅依赖现有单元测试宣称事务原子性。
+
+### 核心实施验收新增项
+
+1. 响应式 `@Transactional` 代理确实覆盖返回的 Publisher 生命周期。
+2. 在第 N 个 insert 人为触发唯一键/数据库异常后，验证此前 DELETE 和前 N-1 个 INSERT 全部回滚。
+3. `assignPermissions` 首次 workflow editor 自动补齐模板的历史行为保持不变；已有权限角色再次编辑不自动补齐。
+4. 输入超过 500 个机构编码整体拒绝；空值/重复值按经批准的明确兼容规则处理。
+5. 未知或跨租户 menuId / permissionCode / officeCode 必须在 DELETE 前被发现并整体拒绝，旧授权保持原样。
