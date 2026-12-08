@@ -89,3 +89,8 @@
 - `knowledge/AUTHORIZATION_MODEL_COMPARISON.md`：RBAC、Permission-Based PBAC、ABAC、Policy-Based PBAC 的概念边界与评审问题（DRAFT / REVIEW_REQUIRED）。
 - `knowledge/ONEVUE_UNIFIED_AUTHORIZATION_ARCHITECTURE.md`：统一授权架构、Grant/Policy、PDP/PEP/PIP/PAP、数据范围、撤权与审计（DRAFT / REVIEW_REQUIRED）。
 - `knowledge/AUTHORIZATION_MIGRATION_PHASES_V2.md`：统一授权迁移路线 V2 候选；未批准前不覆盖旧计划（DRAFT / REVIEW_REQUIRED）。
+
+### 统一授权模型评审补充（2026-12-09）
+
+- `knowledge/RBAC_LEGACY_SEMANTICS_TEST_MATRIX_V2.md`：历史 RBAC 多角色/空值/租户语义矩阵与参数化测试设计；源码定位和测试执行状态明确区分。
+- `knowledge/AUTHZ_GRANT_POLICY_REVOCATION_CROSSWALK.md`：Grant、Policy、ABAC 属性变化与 JWT/BFF Session/File delegated Token/异步任务撤权交叉矩阵。
