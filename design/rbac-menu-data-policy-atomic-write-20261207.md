@@ -1066,3 +1066,12 @@ PR #1502 的 Head SHA `82822e89a71fdf3a0e5327f7eb8fca5166d2cc7b` 对应 Run #919
 - Backend main 当前 HEAD 仍为 `469a507ede4e7915c5ee39e6d42263841aca61ec`，与 PR base 一致，未发现需 rebase 的基线漂移。
 - 继续等待 Run #9198 三个 Job 的最终状态；只在新 SHA 所有必需 Job 完成成功后，才将 PR #1503 当前版本标记为通过。不得以旧 SHA Run #9197 替代。
 - 本轮不改生产 Controller、数据库迁移、登录、Session、TenantContext 或 RBAC evaluator；PR 保持 Draft，不合并。
+
+
+### 37.11 新 SHA PostgreSQL 集成 Job 完成（2026-12-08）
+
+- 验收对象仍为 Backend PR #1503 Head `30459335ba0beb4e93d51c070c8030f4e57495ef`，Run #9198 / `47969426433`。
+- PostgreSQL integration Job `147151423583` 已 completed / success。已读取该 Job 完整日志，汇总为 `TOTAL: tests=539 failures=0 errors=0 skipped=1`；其中 AI Dev 子集 `AI_DEV_TOTAL: tests=123 failures=0 errors=0 skipped=1`，不可重复计数。
+- PostgreSQL 执行包含数据库初始化/Flyway、RBAC 用户授权、RBAC 机构授权、AI Dev 生命周期与授权相关集成测试等；日志末尾另有 Artifact storage quota exceeded，报告上传失败不改变测试 Job 的 success 结论。
+- Unit Job `147151424052` 当前 in_progress，已进入 Run unit tests 步骤；Alert security smoke Job `147151424121` queued。Unit Job 日志接口暂返回 BlobNotFound，故暂时不能确认单测总数或结果。
+- 新 SHA 整体验收继续 NOT_VERIFIED；必须等待 Unit 与 Alert 两项最终结果。旧 SHA 的测试结果不作为当前 SHA 的替代证据。
