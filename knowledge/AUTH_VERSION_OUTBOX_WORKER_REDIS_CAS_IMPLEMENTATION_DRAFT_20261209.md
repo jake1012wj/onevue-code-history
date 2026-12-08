@@ -272,3 +272,31 @@ D. **授权写入口 PR**：在锁序/授权代际评审批准后，逐个入口
 E. **Gateway 一致性 PR**：在撤权 SLA 决策后设计 DB 回源/缓存策略，证明最大撤权延迟或严格即时语义。
 
 每个 PR 独立验收；A/B/C 不得被授权写入口设计阻塞，但不能在 D/E 完成前宣称端到端撤权闭环。
+
+
+## 15. V290 状态约束复核补充（2026-12-09）
+
+再次逐项对照 V290 migration 的 CHECK 约束后，正常领取 SQL 必须显式清理上一次失败留下的 `last_error_code`：
+
+- V290 的 `ck_auth_version_outbox_failure` 要求只有 `RETRY/DEAD` 状态允许 `last_error_code IS NOT NULL`。
+- 因此 `RETRY -> CLAIMED` 时，如果领取语句只更新 status、attempt_count 和租约字段，却保留旧 `last_error_code`，整条 UPDATE 会违反 CHECK 约束并失败。
+- 正常领取 SQL 的 SET 子句必须包含 `last_error_code = NULL`。这对 `PENDING -> CLAIMED` 是幂等清理，对 `RETRY -> CLAIMED` 则是必要条件。
+- `CLAIMED -> RETRY/DEAD` 仍必须写入符合白名单格式的错误码；`CLAIMED -> DELIVERED` 必须清空错误码并满足 delivered_at 约束。
+
+修订后的领取 SQL 关键片段：
+
+```sql
+UPDATE onevue_auth_version_outbox o
+SET status = 'CLAIMED',
+    attempt_count = o.attempt_count + 1,
+    claimed_by = :worker_id,
+    claim_token = gen_random_uuid(),
+    claimed_until = CURRENT_TIMESTAMP + :lease_interval,
+    last_error_code = NULL,
+    updated_at = CURRENT_TIMESTAMP
+FROM candidates c
+WHERE o.event_id = c.event_id
+RETURNING o.*;
+```
+
+这是与现有 V290 schema 一致性修正，不改变状态机、不改变运行时行为；Worker 实施时必须有 PostgreSQL IT 覆盖 `RETRY -> CLAIMED` 且旧错误码被清理的路径。
