@@ -1075,3 +1075,14 @@ PR #1502 的 Head SHA `82822e89a71fdf3a0e5327f7eb8fca5166d2cc7b` 对应 Run #919
 - PostgreSQL 执行包含数据库初始化/Flyway、RBAC 用户授权、RBAC 机构授权、AI Dev 生命周期与授权相关集成测试等；日志末尾另有 Artifact storage quota exceeded，报告上传失败不改变测试 Job 的 success 结论。
 - Unit Job `147151424052` 当前 in_progress，已进入 Run unit tests 步骤；Alert security smoke Job `147151424121` queued。Unit Job 日志接口暂返回 BlobNotFound，故暂时不能确认单测总数或结果。
 - 新 SHA 整体验收继续 NOT_VERIFIED；必须等待 Unit 与 Alert 两项最终结果。旧 SHA 的测试结果不作为当前 SHA 的替代证据。
+
+
+### 37.12 新 SHA Run #9198 三项必需 Job 全部通过；PR 状态变更单独记录（2026-12-08）
+
+- 验收对象：Backend PR #1503 Head `30459335ba0beb4e93d51c070c8030f4e57495ef`，Base `469a507ede4e7915c5ee39e6d42263841aca61ec`，Run #9198 / `47969426433`。
+- PostgreSQL integration Job `147151423583`：completed / success；日志汇总 `TOTAL: tests=539 failures=0 errors=0 skipped=1`；AI Dev 子集 123 / 0 / 0 / 1（已包含，不重复累计）。
+- Unit tests Job `147151424052`：completed / success；命令 `./mvnw -B -ntp test`；日志 `BUILD SUCCESS`；`TOTAL: tests=2353 failures=0 errors=0 skipped=5`；`DataPolicyControllerTest: tests=3 failures=0 errors=0 skipped=0`。
+- Alert adapter security smoke Job `147151424121`：全部步骤 completed / success，包括 Alert adapter and render smoke 与 diagnostics preservation。
+- 因此 Run #9198 的三项必需 Job 均 completed / success；精确 Head SHA 的自动化测试验收通过。两个测试 Job 的 Artifact 上传因 GitHub 存储配额耗尽失败，Artifacts 不可用；这是报告归档问题，不是测试失败。
+- 另行发现 PR #1503 在本次复核时 state=closed、merged=false，Head SHA 未变。此前 PR 为 Draft/open；当前无法从 PR 评论确定关闭原因。尊重当前关闭状态，不擅自重开，也不创建重复 PR；该状态不改变 Run #9198 的测试结论，但代码尚未合入 main。
+- 本次仅确认既有测试提交的验收结果，不改生产代码、数据库迁移、登录、Session、TenantContext 或 RBAC evaluator。
