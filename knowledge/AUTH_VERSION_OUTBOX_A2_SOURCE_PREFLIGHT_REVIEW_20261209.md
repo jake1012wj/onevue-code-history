@@ -979,3 +979,83 @@ AUTHZ-WRITE-031：`AdminService.assignRoles` 通过 `replaceRoles` 直接删除�
 - PG-041：deleteUser 每个数据库步骤故障注入和外部会话撤销补偿边界。
 
 PG-040、PG-041 均 `NOT_RUN`。这是基于真实源码与外键定义形成的可验证风险，不是已观测到的生产死锁或已发生的数据损坏。本轮未修改 Backend 产品代码、测试代码或运行时授权行为；未连接 PostgreSQL；锁环尚未通过实际数据库复现确认。
+
+
+## 19. V290 事件类型与 AdminService.deleteUser 的撤权事件缺口（2026-12-09）
+
+### 19.1 V290 的事件白名单是封闭集合
+
+Backend main `5df7b836c9793bc510819073324b4388827a7a10` 的 V290 Blob `3722b4514304f70b00c0789058163e8193268d5f` 明确限制 `event_type` 为以下九种：
+
+| V290 event_type | 语义范围（按名称和既有模型作待确认映射） |
+|---|---|
+| `USER_ROLE_ASSIGNMENT` | 用户角色分配变化 |
+| `USER_DATA_SCOPE` | 用户级数据范围变化 |
+| `ROLE_PERMISSION` | 角色权限关系变化 |
+| `ROLE_MEMBERSHIP` | 角色成员集合变化 |
+| `ROLE_DATA_SCOPE` | 角色数据范围变化 |
+| `USER_STATUS` | 用户状态变化 |
+| `TENANT_MEMBERSHIP` | 用户租户成员关系变化 |
+| `PASSWORD_CHANGE` | 密码变更 |
+| `USER_DELETION` | 用户删除墓碑 |
+
+V290 还定义 `UNIQUE(user_id, auth_version)`，故同一用户同一版本只能写入一条事件；事件聚合/合并规则不能由 Worker 擅自决定。Outbox `user_id` 是 NOT NULL，但没有指向 `onevue_user` 的外键，允许用户行删除后保留 `USER_DELETION` 墓碑。
+
+### 19.2 deleteUser 实际删除租户成员关系，但没有认证版本与 Outbox 写入
+
+Backend `AdminServiceImpl.java` Blob `83ceb3835b87ab023fe4b0fc9cc1d5fea7fef0d1`，`deleteUser(Long id)` 当前顺序：
+1. 校验当前租户成员关系与目标权限；
+2. 读取用户；
+3. 调用 `sessionRevoker.revokeAll(id)`；
+4. 删除当前租户 `onevue_employee`；
+5. 删除当前租户 `onevue_user_tenant`；
+6. 查询该用户剩余租户成员数；
+7. 若为零，删除 password_history 并调用 `userRepository.deleteById(id)`。
+
+方法本身没有 `@Transactional`；`deleteUsers` 使用 `concatMap(this::deleteUser)` 逐个调用，批量入口也没有把多个用户删除包成一个整体事务。
+
+在同一个审计基线中：
+- `UserRepository.bumpAuthVersion(id)` 只执行 `UPDATE onevue_user SET auth_version = auth_version + 1 WHERE id = :id`（Blob `aa7247f48f9b9a04990569100fcbb8ebcd207c8e`）。
+- `UserServiceImpl.bumpAuthVersion(id)` 只委托该 SQL（Blob `0f5bc9abc845b5cbfc0d322a8b71d01c311dbe15`），没有 Outbox insert。
+- V290 迁移只创建表/约束/索引/触发器；没有消费者，也没有自动把旧的 bump SQL 转换成 Outbox 事件。
+- `deleteUser` 当前路径没有调用 bumpAuthVersion，也没有写 `TENANT_MEMBERSHIP` 或 `USER_DELETION`。
+
+因此，当前方法至少存在两类待验证的授权新鲜度缺口：
+A. 用户仍属于其他租户时，当前租户成员关系被删除，但 user-global auth_version 没有在同一事务递增，也没有 `TENANT_MEMBERSHIP` 事件。
+B. 用户最后一个租户成员关系被删除并进一步删除 user 行时，没有先在同一数据库事务中产生 user-global 新版本和 `USER_DELETION` 墓碑。现有 sessionRevoker 外部副作用不能替代 DB 权威版本与 Outbox 记录。
+
+此处结论限定于审计基线源码；不能据此推断当前生产数据库已发生 JWT 放行或 Redis 陈旧问题。Gateway 读取路径和会话撤销语义仍需分别验收。
+
+### 19.3 PG-042：两条删除分支的版本/事件/墓碑验收
+
+新增 PG-042，真实 PostgreSQL 测试必须覆盖：
+
+**分支 A：保留其他租户**
+- 用户 U 属于 T1、T2；在 T1 上调用真实 `AdminService.deleteUser(U)`。
+- 断言 T1 的 employee 与 user_tenant 关系删除，T2 的成员关系与 user 行保留。
+- 断言 user-global auth_version 恰好递增一次，且同一事务存在一条 `TENANT_MEMBERSHIP` Outbox 事件，tenant_id 记录触发租户 T1。
+- 若任一步失败，关系、版本与 Outbox 均回滚；会话撤销副作用单独核对，不得伪装成事务回滚。
+
+**分支 B：最后一个租户**
+- 用户 U 仅属于 T1；调用真实删除路径。
+- 断言在 user 行最终删除之前，DB 事务内写入递增后的版本及 `USER_DELETION` 事件；事务提交后 user 行不存在而 Outbox 墓碑仍存在。
+- 在 user 删除或 Outbox 写入任一步故障时，必须验证整个 DB 事务回滚；不得留下已删除 user 但无墓碑的状态，也不得留下墓碑但 user 仍被部分删除的状态。
+
+**事件唯一性和多操作聚合**
+- 同一用户、同一事务内若需要同时记录 `TENANT_MEMBERSHIP` 与 `USER_DELETION`，受 `UNIQUE(user_id, auth_version)` 限制，不能对同一版本插两条。
+- PG-042 不决定采用单一 `USER_DELETION` 覆盖成员删除、还是以单一聚合事件表达两者；需由事件语义评审确定唯一事件类型及 aggregate_key，测试再按批准方案固定断言。
+- 若事件类型/聚合策略未批准，PG-042 的版本递增、事务原子性、墓碑留存结构测试可运行，但事件类型选择验收标记 `NOT_VERIFIED`，不可判完整 PASS。
+
+### 19.4 实施准入
+
+不在本轮给 `deleteUser` 直接添加 `@Transactional`：先撤销会话再开始数据库事务可能造成会话已撤销而 DB 回滚；先提交 DB 再撤销会话则可能形成撤权延迟。应比较事务内 Outbox 事件、事务后异步撤销、幂等会话撤销和失败补偿，明确安全窗口与重试语义。
+
+也不在本轮修改 `UserRepository.bumpAuthVersion`：它是当前旧入口，若只给该方法补 Outbox 而未把关系写入与版本/事件置于同一事务，仍不满足原子撤权契约。
+
+### 19.5 本轮状态
+
+新增：
+- AUTHZ-WRITE-033：`AdminService.deleteUser` 删除租户成员关系及最后用户删除时缺少 user-global auth_version + Outbox 事务。
+- PG-042：多租户保留分支、最后租户删除墓碑分支、故障回滚与事件唯一性。
+
+PG-042 为 `NOT_RUN`；事件类型/聚合策略为 `NOT_APPROVED`。本轮未修改 Backend 产品代码、测试代码、V290 Schema 或 Gateway；未连接 PostgreSQL。该发现是源码层缺口，不代表已确认生产事故。
