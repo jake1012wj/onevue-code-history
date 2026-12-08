@@ -983,3 +983,16 @@ PR #1502 的 Head SHA `82822e89a71fdf3a0e5327f7eb8fca5166d2cc7b` 对应 Run #919
 ### 37.4 变更意图
 
 该测试保护现有 `/system/data-policy` 租户级无归属数据可见策略与可信租户边界，避免后续菜单级 DATA_SCOPE 功能错误复用租户级 DTO/API。它不代表菜单级策略注册表、菜单策略绑定或聚合授权 PUT 已实现。
+
+
+### 37.5 Run #9197 中途复核补记（2026-12-08）
+
+- 精确 Head SHA 仍为 `f3833c5ff99b8dfa343aac6e137f81c1b8436093`；PR base SHA `469a507ede4e7915c5ee39e6d42263841aca61ec`，与本轮核实的 Backend main 基线一致。
+- Alert adapter security smoke Job `147147265693`：`completed / success`。
+- Unit tests Job `147147266096`：`queued`，没有测试数量，仍为 NOT_RUN。
+- PostgreSQL integration tests Job `147147266234`：`in_progress`。截至本次步骤快照，Flyway empty/upgrade、Ollama model lifecycle、Auth persistence/MFA concurrency、Tenant role isolation、PostgreSQL routing、RBAC 用户授权、RBAC 机构授权、Auth Redis session/limiter、AI Studio persistence/resource estimate/convergence、AI Dev snapshot lease 与 acceptance receipt 等步骤均 success；当前正在执行 AI Dev MCP、Plugin、Vector registry PostgreSQL IT，后续 suites 仍 pending。
+- Run API 返回 `status=queued`、`conclusion=null`；不能将已完成的前置步骤解释为整个 PostgreSQL suite 或整个 Run 通过。
+- PostgreSQL Job 在运行中读取日志返回 BlobNotFound；本轮仅使用 GitHub Job Steps 快照作为中途证据，待完成后再获取原始日志、测试汇总与最终 Job 结论。
+- Run artifacts 当前为空；运行未结束前不据此断言最终归档失败。
+- 已在 Backend PR #1503 追加验收状态评论（评论 ID `7503002647`），明确上述精确 SHA、Job 状态、日志限制与未合并边界。
+- 生产代码未改动；PR #1503 继续 Draft / open / unmerged。
