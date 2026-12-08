@@ -1,0 +1,104 @@
+# GitHub 中文化第三批：活跃 Issue 与分支备注登记（2026-12-08）
+
+## 一、活跃 Issue 标题中文化补充
+
+本轮补齐此前开放 Issue 清单中剩余的英文标题。技术术语、协议名、产品名、类名和 API 保留原文。
+
+### Backend
+- #1078：[AI Dev] 实现仅元数据的 Git 连接状态与无网络授权能力
+- #901：[AI Studio] 将 Upscale 能力版本固化到执行依赖快照
+- #899：[AI Studio] 将已审查的 Upscale DAG 预算接入混合 ComfyUI 阶段 Worker
+- #863：[AI Studio] 将 Model Upscale 倍数预算绑定到实际部署模型能力
+- #858：[AI Studio] 完成图像生成 T2I/I2I/Inpaint/Upscale/ControlNet/IPAdapter 真实推理验收
+- #856：[AI Studio] 完成视频 Range 浏览器验收与 Wan T2V/I2V 端到端生成证据
+- #853：[AI Dev] 补齐 WorkspaceSnapshotProvider 的 TOCTOU 防护与 PostgreSQL/R2DBC 集成验收
+- #1284：[AI Studio] 为 ComfyUI 配置菜单提供安全的运行时配置管理 API
+- #1193：[AI Dev] 实现 Worker v2 阶段 Outbox 认领、租约、重试调度器与可信进程环境
+- #975：[AI Dev] 完成剩余阶段模型路由运行时与测试 Runner 分离
+- #973：[AI Dev] 实现向量库连接、Embedding 配置与项目隔离检索
+- #972：[AI Dev] 实现功能插件 Registry、版本化能力声明与授权策略
+- #971：[AI Dev] 实现 MCP Server 动态注册、作用域与受控工具权限
+
+### Admin
+- #387：[Admin] 角色授权改为在菜单树内聚合按钮与数据权限
+- #363：[CI] 排查前端 Actions 重复发生的步骤前失败及日志缺失
+- #304：[修复] 稳定批量关闭标签页 E2E 期间的上下文菜单弹窗
+- #278：[测试] 完成动态配置中心合并后的验收
+- #269：[功能] 构建八大区域动态配置中心与任务快照视图
+
+### Ops
+- #114：[验收] 增加核心影响差异门禁，避免仅模块变更重复执行核心登录 E2E
+- #106：[CI] 排查 Worker Apply PR #104 在 Runner 执行前失败的问题
+- #105：[AI Dev Apply] 在回执签名器中强制校验候选结果与回读结果一致
+- #33：[AI Dev] 集成签名 Worker 快照与独立授权的 TEST_EXECUTION Runner
+
+本轮以上标题修改均由 GitHub Issue 更新接口返回成功。未修改历史提交信息、外部引用和第三方评论。
+
+## 二、分支分页盘点
+
+GitHub branches API 每页 100 条。本轮读取情况：
+
+| 仓库 | 第 1 页 | 第 2 页 | 第 3 页 | 说明 |
+| --- | ---: | ---: | ---: | --- |
+| Backend | 100 | 100 | 100 | 至少 300 条；尚未读到末页，继续分页 |
+| Admin | 100 | 100 | 100 | 至少 300 条；尚未读到末页，继续分页 |
+| Ops | 100 | 48 | 0 | 已读到末页，共 148 条 |
+| Code History | 24 | 0 | 0 | 已读到末页，共 24 条 |
+
+Backend/Admin 不能将前 300 条当作完整分支清单。对它们仍需继续翻页，直到返回少于 100 条。
+
+## 三、活跃候选分支中文备注登记
+
+以下分支因名称包含近期任务日期或与当前工作主题直接相关，被列为优先核对候选。此处仅记录远程分支 HEAD；没有证据证明它们仍在开发或与某 Issue 对应，因此状态和关联任务保持“待确认”，不能自动视为活跃或已验收。
+
+| 仓库 | 分支 | HEAD SHA | 中文备注/目标 | 关联任务 | 状态 |
+| --- | --- | --- | --- | --- | --- |
+| Backend | chore/chinese-openapi-layered-docs-20261208 | dea73a25bd984cf30c9d07ca5e908c57e42d0694 | OpenAPI 分层中文文档治理 | 待确认 | 待确认 |
+| Backend | architecture/full-domain-framework-decoupling-20261207-v2 | 92fa40306de6128b44ef8c9eb2de85ecccf01414 | 全域模块与框架边界解耦 | 待确认 | 待确认 |
+| Admin | chore/enforce-admin-page-standard-20261208 | b4af3cfdb9f8bcbd18715dde5f27971d73175f4b | 管理端页面标准强制检查 | 待确认 | 待确认 |
+| Admin | feat/ai-chat-dynamic-provider-picker-20261203 | 4ffb5d0275f80d5ad7aa18ceba0d6ec356b91fea | AI 对话动态模型供应商选择 | 待确认 | 待确认 |
+| Ops | docs/acceptance-i18n-rbac-20261208 | 69747abcce8ea92e5b99de6a3d78581b3626d708 | 国际化与 RBAC 验收规则文档 | 待确认 | 待确认 |
+| Ops | evidence/rbac-concurrency-revocation-20261208 | 496135c0b2af3ac787cbdd7653d45af20b5c6429 | RBAC 并发与撤权验收证据 | 待确认 | 待确认 |
+| Ops | docs/model-assisted-local-acceptance-20261208 | 4dc08364e0ca7c998e8454765af9f1661934f1a5 | 模型辅助本地验收规范 | 待确认 | 待确认 |
+| Code History | docs/backend-i18n-resource-files-20261208 | 4ca7d19e7643853a2708b9dd5251fd2ad2760fab | 后端按语言管理国际化资源文件 | 待确认 | 待确认 |
+
+每条分支的基准 SHA、关联 Issue/PR、最近提交时间、风险和验收命令尚未完成核验。GitHub Git ref 不支持通用备注字段，需将完整中文备注写入关联 Issue/PR 或仓库分支登记文档。
+
+## 四、标签迁移结论
+
+当前没有可用的安全标签创建/编辑工具接口。本轮不直接重命名 accessibility、bug、documentation、enhancement、duplicate、good first issue、help wanted、invalid、question、security、wontfix 等现有标签，避免破坏 GitHub Actions、Runner 或查询逻辑。
+
+建议中文显示名映射（仅作为迁移提案，尚未执行）：
+
+| 现有标签 | 建议中文名 |
+| --- | --- |
+| accessibility | 无障碍 |
+| bug | 缺陷 |
+| documentation | 文档 |
+| enhancement | 功能增强 |
+| duplicate | 重复问题 |
+| good first issue | 适合新贡献者 |
+| help wanted | 需要协助 |
+| invalid | 无效问题 |
+| question | 问题咨询 |
+| security | 安全 |
+| wontfix | 不予修复 |
+
+必须先完成 workflow、脚本、Runner、自动化查询和报表引用扫描，再决定是否新增中文标签并迁移现有任务。当前标签引用扫描为 NOT_VERIFIED。
+
+## 五、下一批执行
+
+- [ ] Backend/Admin 分支 API 继续分页，直到末页；记录总数和完整 SHA。
+- [ ] 将分支候选与开放 Issue/PR、最近提交和部署引用关联，确认真实活跃状态。
+- [ ] 对优先分支补充中文备注，包括基准 SHA、目标、范围、风险、验收证据。
+- [ ] 检查 Issue 正文与 PR 描述的英文维护者内容，分批翻译；保留命令、代码和历史引用。
+- [ ] 检查标签引用和自动化影响，再执行中文标签迁移。
+- [ ] 检查仓库简介、里程碑、Wiki、发布说明及项目看板说明。
+
+## 六、验收状态
+
+- 本轮 GitHub Issue 标题写入：已返回成功。
+- 分支分页：Backend/Admin 未完成；Ops/Code History 已读到末页。
+- 分支活跃性与基准 SHA：NOT_VERIFIED。
+- 标签引用扫描与迁移：NOT_VERIFIED。
+- 本地 YAML 校验、构建、单元测试、集成测试、E2E：NOT_RUN。
