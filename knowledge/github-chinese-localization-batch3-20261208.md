@@ -142,3 +142,32 @@ Backend 分支数量异常庞大，含大量 acceptance、carry、backup、pr、
 - Ops：#106 Worker Apply Runner 启动前失败、#105 晋级回执候选/回读一致性、#33 独立授权 TEST_EXECUTION Runner。
 
 本轮更新接口均返回成功。正文中的英文历史证据未删除，避免破坏命令、日志和技术上下文。尚未对其余所有 Issue 正文及评论完成全量语言盘点。
+
+
+## 十、第四批：开放任务核对与跨仓验收规则补强（2026-12-08）
+
+### 10.1 开放任务状态核对
+
+重新读取四仓库 GitHub API：Backend 当前开放 Issue 30 个，Admin 10 个，Ops 5 个，Code History 0 个；四仓库当前开放 PR 均为 0。开放 PR 为 0 只表示当前没有 open 状态 PR，不代表没有未合并分支、Draft 记录或待处理工作。活跃开发仍需以 Issue、分支 HEAD、最近提交和本地 Runner 证据交叉判断。
+
+### 10.2 RBAC 撤权与资源树依赖补强
+
+已在 Backend #1559 追加中文执行顺序：先保证角色/数据权限变更的授权版本失效与持久化补偿，再确定 DB auth_version 与 Redis 缓存权威关系，明确 user-global/tenant-scoped 粒度；同时要求 #1557 先固化现有多角色/空值兼容语义。Backend #1464 与 Admin #386/#387 必须共享统一资源树契约，不能由前端拼装旧接口。生产 ABAC PEP 切换与旧 RBAC 表删除继续禁止。
+
+### 10.3 E2E 与 core-impact 联动
+
+已在 Admin #409 和 Ops #114 追加规则：普通业务 E2E 使用 Runner 独立 BrowserContext 和隔离 storageState，单任务复用认证状态；登录/登出/过期/刷新恢复等破坏性测试独立隔离。core-impact 决定需要运行哪些 suite，但无论类别如何都不得接管用户当前浏览器。证据需记录 browser_isolated、user_browser_touched、auth_login_count、full_page_reload_count、login_redirect_count、auth_failure_count、retry_count、auth_state_reused，不记录凭据或 storageState 内容。
+
+### 10.4 本轮修改记录
+
+- Backend #1559：追加撤权优先级和跨仓依赖评论，评论 ID 7521688540。
+- Admin #409：追加 E2E 会话保护边界评论，评论 ID 7521689391。
+- Ops #114：追加 core-impact 与 E2E 隔离联动评论，评论 ID 7521690498。
+
+### 10.5 仍需执行
+
+- [ ] 将 2,318 条分支与最近提交、开放 Issue、部署引用、保护规则关联，识别真正活跃分支及归档候选。
+- [ ] 全量盘点活跃 Issue/PR 正文、评论和评审意见的语言；当前只完成若干批次。
+- [ ] 扫描 workflow、Runner、脚本和报表对现有标签的引用后，再决定中文标签迁移。
+- [ ] 取得可写平台元数据的授权接口后，再处理仓库简介、标签、里程碑、Wiki 和项目看板说明。
+- [ ] YAML 解析、Git 提交模板本地启用、构建、单元、集成、E2E 仍保持 NOT_RUN，除非本地可信 Runner 提供精确 SHA 的执行证据。
