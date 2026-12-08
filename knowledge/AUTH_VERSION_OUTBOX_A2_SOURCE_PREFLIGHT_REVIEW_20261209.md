@@ -672,3 +672,114 @@ PG-016/018/019/020 已覆盖的同一父行锁、同一权限行锁和基础等�
 授权写入通道进一步划分为在线 Service、数据库 FK 级联、人工/运维 SQL、Flyway 部署迁移、测试 Fixture。新发现的核心遗漏是部署迁移和人工批量授权也会改变有效权限，必须声明执行阶段、影响用户集合与版本失效策略。
 
 本轮只更新 Code History 审计 Draft；未修改 Backend 产品代码、Flyway 文件、运维脚本或运行时授权行为。未连接 PostgreSQL，未验证目标部署 migration history/pg_constraint，未执行新增 PG-028..033。新增测试为 `NOT_RUN`，生产迁移执行状态为 `NOT_VERIFIED`。
+
+
+## 16. user-global 撤权影响用户集算法与锁序准入门禁（2026-12-09）
+
+### 16.1 真实 schema / Repository 依据
+
+审计基线仍为 Backend main `5df7b836c9793bc510819073324b4388827a7a10`。本节依据以下文件的精确 Git blob：
+
+| 文件 | Blob SHA | 关键事实 |
+|---|---|---|
+| `V290__auth_version_transactional_outbox.sql` | `3722b4514304f70b00c0789058163e8193268d5f` | Outbox user_id NOT NULL；无 user 外键；唯一约束 `(user_id, auth_version)`；tenant_id 只是触发租户审计信息；支持 USER_DELETION 等事件 |
+| `UserRepository.java` | `aa7247f48f9b9a04990569100fcbb8ebcd207c8e` | `bumpAuthVersion` 只执行 user.auth_version + 1 |
+| `RoleRepositoty.java` | `e6e8a2e77661fa4f487ab6984e40d969ad1971ee` | role_permission、role_menu、role_dept、user_role 写入口；按 role_id/tenant_id 查询成员 |
+| `PermissionRepositoty.java` | `c33e1cac6b3147f492ffc7ee527878b6a33f7d6f` | permission 行 FOR UPDATE；role_permission 引用计数为普通 COUNT |
+| `RoleServiceImpl.java` | `c5834465b981d94148bfddeb8fe50ab00a3a6aa4` | 角色父行锁后替换菜单、权限、机构、成员关系 |
+| `PermissionServiceImpl.java` | `e15a159a6090e242b16574bfb3beeae02223a7ba` | 权限行锁、引用检查、删除/批量删除 |
+| `UserServiceImpl.java` | `0f5bc9abc845b5cbfc0d322a8b71d01c311dbe15` | bumpAuthVersion 仅转调 Repository |
+| `AdminServiceImpl.java` | `83ceb3835b87ab023fe4b0fc9cc1d5fea7fef0d1` | assignRoles/replaceRoles 直接替换 user_role；deleteUser 删除 user_tenant 并可能继续物理删除用户 |
+
+V290 未建立 outbox.user_id 到 onevue_user.id 的外键。因此用户删除后仍可保留撤权事件，但也意味着消费者不能假设事件关联用户行一定存在。该行为需要被明确设计为删除墓碑投影，而不是由外键级联清理事件。
+
+### 16.2 影响用户集的来源定义
+
+user-global auth_version 的受影响集合必须按 `user_id` 去重，而不能按 `(tenant_id, user_id)` 去重。tenant_id 不改变版本作用域。
+
+| 变更种类 | 候选受影响用户集 | 必须纳入的边界 |
+|---|---|---|
+| ROLE_PERMISSION | 变更前后该 role 的全部 user_role 成员 | GLOBAL role 可在多个 tenant_id 下拥有成员；同一用户可能经多个租户/角色重复出现 |
+| ROLE_DATA_SCOPE / ROLE_FIELD_SCOPE | 变更前后该 role 的全部成员 | 角色范围、字段权限改变会改变已有用户的数据可见性 |
+| ROLE_MEMBERSHIP / assignUsers | 变更前后该 role 的成员并集 | 旧成员被移除、新成员被加入，二者都要失效 |
+| USER_ROLE_ASSIGNMENT | 目标用户自身 | 必须对比旧角色集合与新角色集合；空集合代表清空，不是 no-op |
+| USER_DATA_SCOPE | 目标用户自身 | 旧/新范围集合变化都应纳入；仅顺序变化或规范化后无语义差异不应误判 |
+| TENANT_MEMBERSHIP | 目标 user_id | 停用/移除成员关系会影响租户上下文；user-global 版本仍只递增该用户一次 |
+| USER_STATUS / USER_DELETION | 目标 user_id | 删除前必须形成持久撤权墓碑事件；不能依赖被删除的 user 行供消费者查询 |
+| Permission catalog | 通过变更前后 role_permission 关系反查角色，再反查成员 | 仅描述/展示元数据变化不必然是授权变化；code、status、deleted、scope 等影响有效授权时才进入差异集 |
+| Menu assignment | 暂不自动等同于 API 授权撤权 | 若菜单只是导航数据，应使用菜单缓存失效；若菜单参与服务端授权判定，必须证明该关系到 PDP/PEP 的执行链后再纳入 auth_version |
+
+查询候选集时，不能只筛 `onevue_user_tenant.status=1` 或 `onevue_user.status=1`。停用用户虽当前不能登录，但可能重新启用；若其授权关系已改变，未来重新启用前必须持有新版本。因此建议默认按所有仍存在的 user_id 计算（是否排除软删除用户须与 USER_DELETION 生命周期统一定义），再按 user_id 去重。
+
+### 16.3 变更前后集合并集，而非仅查询变更后成员
+
+对 role 级别变更，影响集定义为：
+
+`AffectedUsers = DISTINCT(UsersBefore ∪ UsersAfter)`
+
+只读取变更后的 user_role 会漏掉刚被移除的成员；只读取变更前集合会漏掉新成员。对角色删除、批量权限关系替换、Flyway DELETE+INSERT、人工 SQL 同样适用。
+
+对用户角色替换：
+
+`AffectedUsers = {userId} if Normalize(oldRoleIds) != Normalize(newRoleIds), otherwise ∅`
+
+对用户数据范围：
+
+`AffectedUsers = {userId} if Canonicalize(oldScopes) != Canonicalize(newScopes), otherwise ∅`
+
+Canonicalize 必须定义去重、排序、空值/空集合语义；不能把空集合当作“未提供”而跳过清理。实际数据修改、版本递增和 Outbox insert 必须处于同一 PostgreSQL 事务；任一环节失败全部回滚。
+
+### 16.4 GLOBAL role 与多租户用户的去重规则
+
+`onevue_user_role` 带有 tenant_id，即使角色本身为 GLOBAL，成员关系仍按租户上下文存储。GLOBAL role 权限发生一次变更时：
+1. 先确定该 role 在所有租户的 user_role 成员关系；
+2. 将所有租户的 user_id 合并并 DISTINCT；
+3. 同一用户即使在多个租户/多个受影响角色中出现，本次事务按 user_id 只形成一次撤权版本更新；
+4. 对每个 user_id 递增一次 user-global auth_version；
+5. Outbox 的 tenant_id 只表达触发租户审计上下文。若本次变更是平台级/跨多个租户的统一变更，不能随意选取其中一个租户伪装成唯一触发租户；建议明确 null 代表平台级/跨租户变更，或在后续事件模型中另设触发范围字段。该语义需评审确认，不改变现有 V290 字段含义。
+
+### 16.5 V290 单版本唯一约束带来的事件聚合决策
+
+V290 约束 `UNIQUE(user_id, auth_version)`，意味着同一用户同一版本不能插入多条不同 event_type 的事件。一次业务事务中，一个用户可能同时受到多个角色/权限变更影响，因此实现前必须明确聚合策略：
+
+- 推荐评审方向：同一用户、同一事务只递增一次版本，写一条 Outbox；event_type 选择统一的授权变更类型（当前枚举没有通用 AUTHORIZATION_CHANGED），aggregate_key 使用稳定、可审计的规范化变更集合标识。
+- 备选方向：一次事务按原因多次递增版本、每个版本写一条事件；必须论证版本跳跃对 Gateway/Redis CAS、审计和重试没有负面影响。
+- 不允许：相同 user_id/auth_version 插入多条事件后依赖唯一约束碰撞；也不允许吞掉冲突后仍宣称投影成功。
+
+建议新增通用事件类型前先检查所有消费者/Schema 枚举兼容性；A2 Worker 不应擅自扩展枚举，A3 投影也不能从事件顺序推断缺失的授权原因。
+
+### 16.6 并发锁序目前不能直接冻结
+
+当前代码存在一个必须先解决的锁序冲突：
+- RoleService.assignUsers 路径先锁 role 父行，再通过 `findExistingUserIdsInTenant` 锁定 user_tenant 与 user 行（按 user_id 排序）。
+- AdminService.assignRoles 路径先校验/读取目标 user，再读取角色集合，随后 `replaceRoles` 替换 user_role；当前实现尚未证明其与 RoleService 成员变更遵守同一父行锁协议。
+- 若简单规定 AdminService 先锁 user、RoleService 先锁 role，就可能形成 role→user 与 user→role 的环路。
+- 若只锁当前已知成员，成员集合在等待期间可能变化；PostgreSQL READ COMMITTED 的 SELECT FOR UPDATE 不会锁住尚不存在的未来关联行。
+
+因此不能在此阶段声称“统一按 user_id 排序即可避免死锁”。实施前必须选定一个全局、可被所有写入者遵守的锁层级，并证明：
+1. 旧/新角色候选集合在锁定后重新读取且稳定；
+2. 多角色、多用户集合按同一确定顺序锁定；
+3. 角色成员写入、用户角色替换、用户删除/租户移除、权限关系替换不会形成循环等待；
+4. 旁路 SQL、Flyway、批量导入有同等维护窗口或互斥机制；
+5. 发生死锁/序列化失败时，重试的是完整事务及其快照计算，不是只重试最后一条 INSERT。
+
+候选方案包括：统一的授权变更协调器按聚合根收集锁集合后统一锁定；或采用明确的 per-user 授权变更串行化机制并改造所有角色成员写者。两者都需要以真实 PostgreSQL 双连接测试证明，当前仅作为 Draft 方案，不选定、不实施。
+
+### 16.7 新增验收矩阵 PG-034..039
+
+- PG-034：GLOBAL role 跨多个租户的权限变更，同一 user_id 多租户重复成员时只递增一次 auth_version，Outbox 恰好一条。
+- PG-035：ROLE_MEMBERSHIP 替换前后成员并集；覆盖被移除用户、新增用户、停用用户、空集合及中途失败回滚。
+- PG-036：AdminService.assignRoles 与 RoleService.assignUsers 同用户/不同角色交错；证明最终成员集合和用户角色集合无丢失更新、无死锁。
+- PG-037：deleteUser / tenant membership delete 与 RoleService.assignUsers、AdminService.assignRoles 并发；验证 FK CASCADE、用户物理删除和 USER_DELETION 墓碑 Outbox。
+- PG-038：同一事务多个角色/权限变更影响同一 user_id；验证选定的“一用户一版本一事件”聚合策略和唯一约束。
+- PG-039：Flyway/人工 SQL 对 GLOBAL role 的授权变更，变更前后用户集并集、平台级 tenant_id 审计语义和回滚完整性。
+
+以上 PG-034..039 全部 `NOT_RUN`。既有 PG-016..033 的测试定义不因此变为已执行。
+
+### 16.8 评审结论与实施边界
+
+本节形成 user-global 撤权影响集与事件聚合 Draft。当前可冻结的是数据语义：受影响集合按 user_id 去重；角色级变更取变更前后成员并集；GLOBAL role 必须跨租户计算；版本递增与 Outbox insert 必须与授权关系变更处于同一事务；用户删除事件必须支持 user 行已不存在的墓碑语义。
+
+当前不可冻结的是具体锁层级、事件聚合类型和跨租户 tenant_id 的最终表达。这三项需并发矩阵评审后再决定。没有得到用户明确批准前，不修改 Backend 授权写入路径、锁序、事件枚举、V290 schema 或 Gateway 撤权行为。
+
+本轮只增加 Code History Draft；未运行 PostgreSQL、未执行 PG-034..039，全部 `NOT_RUN`；未做本地 Maven/Redis 验证。
