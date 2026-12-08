@@ -1334,3 +1334,22 @@ Admin PR #390 与 Backend PR #1503 均为关闭且未合并；Backend Run #9198 
 - Codegen 分层：Controller → `controller.codegen`；Apply/Preview Service → `service.codegen`；CodegenManifest → `domain.codegen`；DTO → `dto.codegen`。已移除 Controller 残留旧 DTO import，最新 Head 的 import 核验通过。
 - 三个开放 PR 均 Draft/open/unmerged；CI 处于 pending 且 Jobs 暂不可读取；本地 Maven NOT_RUN。当前主线完成 35 类；待验收 16 类，合计提案范围 51 类，不能把待验收批次计入主线完成数。
 - 最新分支重建仍遵循：从当前 main tree 作为 base，按原分支 blob 精确移植目标路径，删除旧路径；逐个 compare 1 ahead / 0 behind；仅使用新 Head 的 CI 结果。
+
+
+### 37.30 文件管理模块真实分层迁移（2026-12-08）
+
+- 新建 Backend Draft PR #1512：`https://github.com/jake1012wj/onevue-webflux/pull/1512`，基于 main `0918753274db1d895bca707a8222726bddfbd09f`。
+- Head：`df08939dc20380d6edc66d2404de40cf86026c19`；compare 1 ahead / 0 behind。
+- FileManagerController → `controller.files`；FileManagerService → `service.files`；FileStorageProperties → `config.files`；FileDtos → `dto.files`。
+- 4 个生产 Java 类真实迁移，4 个旧 feature-first 路径删除；同步 Controller/Service/Config/DTO imports。
+- FileStorageProperties 保留原有 `@Component`、`@ConfigurationProperties(prefix = "onevue.file")`、配置字段和默认值；未改变配置键。
+- FileManagerServiceTenantIT 改为 service.files 包并更新 DTO/配置引用；FileTenantGuardTest 仅统一中文作者注释，测试行为不变。
+- 不改变文件上传/下载、租户边界、权限、存储路径校验、数据库事务、文件清理或数据库结构。
+- Run `47980130514` queued；Maven NOT_RUN，尚未验收。
+
+### 37.31 当前主线与待验收批次统计（2026-12-08）
+
+- 当前 main `0918753274db1d895bca707a8222726bddfbd09f` 的 Git Tree 已核实 35 个生产类进入职责包：Audit 8、BizCategory/ChangeLog 6、DataSource/DBMeta/IO 9、Modules/Monitor 12；这些领域旧 feature-first 路径已删除。
+- 待验收 Draft：CMS #1509 6 类（Head `c2f0713b70fc082e1408e8ba912788669ae8b76f`，Run `47979599762` pending）；SSO #1510 5 类（Head `eee957b16fbaad8a33e8ed2688ca9860903e574c`，Run `47979615945` pending）；Codegen #1511 5 类（Head `7be9091f7b2400b494f4bf0d5f1bfd0263aef506`，Run `47979632589` pending）；Files #1512 4 类（Head `df08939dc20380d6edc66d2404de40cf86026c19`，Run `47980130514` queued）。
+- 四个待验收 PR 均 1 ahead / 0 behind，Draft/open/unmerged；CI Jobs 暂不可读取，本地 Maven NOT_RUN。
+- 目前主线完成 35 类；待验收提案 20 类；合计规划范围 55 类。不能将待验收提案计入主线完成数。
