@@ -561,3 +561,114 @@ PermissionRepositoty 中：
 ### 14.7 本轮结论
 
 审计范围已从 Service 直接写入扩展至 Repository SQL、FK 级联和运维 seed DML。当前最大的覆盖缺口是：**数据库级联和人工 SQL 可改变授权状态，却不会自动产生 user-global auth_version + Outbox 事件。** 这是运行时撤权设计必须覆盖的写入边界。没有修改 Backend 产品代码，没有执行新测试，没有批准授权运行时行为变更。
+
+
+## 15. 全仓库授权 SQL 通道扩展与既有 PostgreSQL 测试覆盖校准（2026-12-09）
+
+### 15.1 审计范围
+
+Backend 基线仍为 `5df7b836c9793bc510819073324b4388827a7a10`。本轮读取完整 Git tree（3052 个文件，tree API `truncated=false`），筛选 SQL、Java Repository/Service、Flyway 迁移及 PostgreSQL IT，逐文件检查授权表 INSERT/UPDATE/DELETE。当前仓库没有传统 MyBatis Mapper XML；关键写入主要位于 R2DBC Repository 注解、Service/DatabaseClient 和 SQL 文件。本结论是当前仓库静态审计，不代表目标部署数据库状态，也不宣称已穷尽所有动态 SQL。
+
+### 15.2 新发现的人工/运维 SQL 授权入口
+
+| 文件 | Blob SHA | DML |
+|---|---|---|
+| `doc/sql/onevue-permissions-tenant-admin.sql` | `854b1c9ad203afb4d74d45c292051e0c077424d9` | INSERT role、user_role、role_permission、role_menu |
+| `doc/sql/seed_member_role_baseline_menus.sql` | `f4e6c7d0a629a331bef734b23b2f54eb1e8314d5` | DELETE + INSERT role_menu |
+| `doc/sql/seed_menu_list_permission_all_roles.sql` | `78308ba3908e36d3f6b123a3ec6d65638598865f` | 向非 member 角色 INSERT role_permission（文件注明仅开发/测试库） |
+| `doc/sql/ai_studio_template_permissions_grant.sql` | `9baf0f92669cf1b74ae645fd4ce54d5e1923f156` | 按 tenant_id + role_name 批量 INSERT role_permission，明确提供 psql 人工授予方式 |
+| `doc/sql/onevue-bpm-definition-permissions.sql` | `e45fa23954d1c1cdc90a52eb0ce71d5c4249d125` | INSERT permission + role_permission |
+| `doc/sql/onevue-bpm-form-permissions.sql` | `c8e63f6e8a299528ec3dd83e23a7977588dd7811` | INSERT permission + role_permission |
+| `doc/sql/onevue-bpm-permissions.sql` | `3886782f4faf6ef4506be7183c799221ec086e16` | INSERT permission |
+| `doc/sql/onevue-bpm-script-permissions.sql` | `c3f892b1c38c2ad9e096a892797f78223c99ac49` | INSERT permission + role_permission |
+| `doc/sql/onevue-employee-crud-permissions.sql` | `2ac3912ecda54983f5d06d92f62c8689a91ce85f` | INSERT permission + role_permission |
+| `doc/sql/onevue-file-authz.sql` | `0ea51a37c21a5168617c71d36490a6536c2f8add` | INSERT permission + role_permission |
+| `doc/sql/onevue-file-tenant-authz.sql` | `026fc74a6125b83f8c892ab301ebcce8456283de` | INSERT role_permission |
+| `doc/sql/onevue-menu-user-audit.sql` | `dbfc18e9a3d228b3c88a4f29c20b1fd83463d16d` | INSERT role_menu |
+| `doc/sql/onevue-admin-seed.sql` | `1453d248c172f487cf3b42f6a97ff74a05db56b8` | INSERT demo roles/users/user_role；文件声明仅本地/演示环境，user_role 示例为旧二列形态 |
+
+上一节已记录的 `onevue-permissions-catalog.sql`、`onevue-permissions-system.sql` 继续纳入同一治理清单。
+
+分类要求：
+- 明确标注仅开发/测试/演示的脚本属于发布误用防护，不直接等同于线上正在执行。
+- `onevue-permissions-tenant-admin.sql` 与 `ai_studio_template_permissions_grant.sql` 面向指定租户/角色执行真实授权动作，必须登记执行审批、操作者、目标租户/角色、前后差异和回滚记录。
+- 若允许在已有活跃会话的环境执行人工 SQL，必须提供与 Service 等价的受影响用户计算和版本事件机制；否则必须限定初始化/停机维护窗口并留存验证证据。
+
+### 15.3 Flyway 迁移也是授权写入者
+
+本轮检查权限/角色/授权命名的 Flyway 迁移，确认以下代表性迁移存在直接授权 DML：
+
+| 迁移 | Blob SHA | DML |
+|---|---|---|
+| V109 `ai_studio_provider_execution_cancel_permission` | `a6756c08b50074c6e601f21302266d58a54b0105` | INSERT permission |
+| V120 `ai_studio_execution_read_role` | `16eea89e10451034c39eabc18833a38404dcdaf0` | INSERT role_permission |
+| V124 `ai_studio_model_inventory_permissions` | `bbc4a07518d72f01ea9cd8e7c5e533e15916f072` | INSERT role_permission |
+| V144 `ai_studio_workflow_template_permissions` | `634a260485263cc00b1ed82582c04ce9f4cb8f6a` | INSERT permission + role_permission |
+| V145 `ai_studio_workflow_template_permissions_existing_roles` | `ca34c3105e64d7792d84044d9e3ce9e430b46cdb` | INSERT role_permission |
+| V146 `ai_studio_admin_all_permissions` | `1657b170767c6cec753afaeeb43460dba05e22ff` | INSERT role_permission |
+| V186 `ai_studio_execution_read_permission` | `d03acfca5464395a15eb2300383c9de0f3d0a823` | INSERT permission + role_permission |
+| V187 `file_read_permission_for_admin` | `2aa0016a91ef5f84748962a9f72dcc1ab6b0ea37` | INSERT permission + role_permission |
+| V207 `ai_dev_workspace_provision_permission` | `0a54b10a69090c84744df86b99dc1e88ab9a5661` | INSERT/UPDATE permission、DELETE + INSERT role_permission |
+| V230 `ai_dev_test_execution_grant_permissions` | `6f6511885cdc674f6865c1b8fd432dcce711cb23` | INSERT/UPDATE permission、DELETE + INSERT role_permission |
+| V233 `ai_dev_mcp_tool_grants_and_audit` | `d44cf5236122220eecf72dae40c94a1b8f081bf4` | INSERT/UPDATE permission、DELETE + INSERT role_permission |
+| V238 `normalize_dynamic_model_provider_permissions` | `5cc8d7e16a28035a668b021f3cae7254588bd16a` | UPDATE permission、DELETE + INSERT role_permission |
+| V239 `ai_dev_patch_approval_grant_lifecycle` | `c7b8b32524160aa72e9cafd102b18f190c6e2dfb` | INSERT/UPDATE permission、DELETE + INSERT role_permission |
+| V259 `ai_dev_worker_reconciliation_permissions` | `c69b3b219c651f6affb063d5bc2a254b008ee8b3` | INSERT/UPDATE permission、DELETE + INSERT role_permission |
+| V260 `ai_dev_worker_stage_dispatch_permission` | `37662c34349ddfd26655288522209abc1de678af` | INSERT/UPDATE permission、DELETE + INSERT role_permission |
+| V262 `ai_studio_execution_version_marker_permissions` | `5b4ba4978a9f8e32974486449c2e775dfa8fe5` | INSERT/UPDATE permission、INSERT role_permission |
+| V272 `ai_local_environment_scan_permissions` | `4e76c6369f31b6a7ab07ffe5760c8009de49a03a` | INSERT/UPDATE permission、DELETE + INSERT role_permission |
+
+Flyway 与人工在线 SQL 不应混为一谈：迁移通常在应用部署/升级阶段执行，但可能运行在已有用户、角色和活跃会话的数据库上。每个迁移必须声明它是纯权限目录新增，还是改变现有角色有效权限；是否删除/替换授权；影响哪些 GLOBAL/TENANT 角色；如何计算角色成员；是否需要对每个受影响用户按 user-global 语义递增 auth_version 并写同事务 Outbox。若无法安全计算影响用户，必须明确维护窗口、强制会话失效/缓存清理策略和验证证据。不能简单给所有迁移一律 bump，也不能假设 Flyway 变更不影响线上会话。
+
+### 15.4 既有 PostgreSQL IT 覆盖校准，避免重复测试
+
+Backend main 已包含：
+- `PermissionRepositoryLockingPostgresIT`（282 行、2 个测试）：GLOBAL/TENANT 权限行锁查询范围与状态过滤；两个独立连接对同一 permission 行 FOR UPDATE 等待。
+- `RoleRepositoryUserScopePostgresIT`（455 行、4 个测试）：用户集合租户/状态过滤、角色用户关联替换失败回滚、同一 role 父行锁下并发 assignUsers 等待。
+- `RoleRepositoryOfficeScopePostgresIT`（100 行、1 个测试）：机构编码集合参数和租户/状态过滤。
+
+因此，不重复创建同一 permission 行锁或同一 role 父行锁的基础用例。既有测试尚未覆盖：
+1. PermissionService.delete/deleteBatch 权限行锁 + 普通引用 COUNT，与 RoleService.assignPermissions（先锁角色、再锁权限、后插入 role_permission）的跨 Service 双连接交错。
+2. AdminService.assignRoles/replaceRoles 的 user_role 直接 DELETE + INSERT 与 RoleService.assignUsers、deleteUser/租户成员 FK CASCADE 的交错。
+3. AdminService 旧成员集合锁定与成员快照漂移。
+4. Flyway/人工 SQL 绕过 Service 锁和事件协议。
+5. 授权写入与 user-global auth_version + Outbox 同事务断言。
+
+源码中存在测试不代表本轮执行；某个历史 CI Job 是否运行这些类必须由其命令和报告证明。本轮未重新执行 PostgreSQL。
+
+### 15.5 认证版本递增入口与授权写入连接缺口
+
+`UserRepository.bumpAuthVersion` 只执行 `UPDATE onevue_user SET auth_version = auth_version + 1 WHERE id = :id`；`UserServiceImpl.bumpAuthVersion` 仅转调 Repository，不包含 Outbox insert。
+
+本轮读取的 `AdminServiceImpl`、`RoleServiceImpl`、`PermissionServiceImpl` 中，未发现重点授权写入路径调用该 bump 方法或将写入与 `AuthVersionOutboxRepository` 绑定在同一事务。限定为已审查的关键实现，不扩大为全仓库无调用结论。
+
+- `AdminServiceImpl.assignRoles` 普通 SELECT 角色范围，`replaceRoles` 直接 DELETE 当前 user_id + tenant_id 的 user_role 后逐条 INSERT；无显式用户/成员/旧新角色锁，无版本递增。
+- `AdminServiceImpl.deleteUser` 先 sessionRevoker，再删 employee、user_tenant；sessionRevoker 成功不等于 PostgreSQL auth_version + Outbox 已同事务提交。
+- `AdminServiceImpl.saveUserDataPermissions` 有事务保证数据范围替换原子性，但未写 auth_version + Outbox。
+- `RoleServiceImpl` 的角色父行锁只保护其自身关联写入，不自动传播受影响用户版本。
+- `PermissionServiceImpl` 引用检查为普通 COUNT，未写 Outbox。
+
+### 15.6 新增写入口分类 AUTHZ-WRITE-026..030
+
+- AUTHZ-WRITE-026：人工 SQL 批量授权（tenant-admin、AI Studio 模板、BPM、Employee、File）的执行者/目标角色/租户审计与版本事件或维护窗口策略。
+- AUTHZ-WRITE-027：菜单授权脚本直接 DELETE/INSERT role_menu，必须纳入授权差异和用户影响集。
+- AUTHZ-WRITE-028：Flyway 迁移直接变更 permission / role_permission 的升级契约，区分目录新增与有效授权改变。
+- AUTHZ-WRITE-029：AdminService.assignRoles/replaceRoles 直接替换 user_role 的锁序、成员快照与 user-global 版本事件。
+- AUTHZ-WRITE-030：UserRepository/UserService 的 auth_version bump 不等于 Outbox 原子写入，需统一事务契约。
+
+### 15.7 新增 PostgreSQL 验收项与去重规则
+
+- PG-028：PermissionService.delete 与 RoleService.assignPermissions 跨 Service 两连接交错；验证锁等待、引用 COUNT 的 READ COMMITTED 快照、最终关系、回滚与错误码。
+- PG-029：AdminService.assignRoles 与 RoleService.assignUsers 并发，覆盖同用户多角色、空集合替换、角色删除和锁序。
+- PG-030：AdminService.deleteUser 与并发 assignRoles/assignUsers，验证 user_tenant 删除、user_role CASCADE、物理删除和 Outbox 同事务行为。
+- PG-031：Flyway V207/V230/V233/V238/V239/V259/V260/V262/V272 迁移前后有效角色权限差异与受影响用户版本事件。
+- PG-032：tenant-admin、AI Studio grant、menu baseline 等人工 SQL 执行前后角色/权限/菜单快照、执行审计与回滚。
+- PG-033：GLOBAL role 权限变化跨租户影响用户集，按 user_id 去重、固定顺序锁定并逐个递增 user-global auth_version，验证 Outbox 唯一约束无丢失。
+
+PG-016/018/019/020 已覆盖的同一父行锁、同一权限行锁和基础等待场景不重复执行；PG-028..030 聚焦跨 Service、真实 AdminService 和数据库级联缺口。PG-028..033 全部 `NOT_RUN`。
+
+### 15.8 本轮结论与限制
+
+授权写入通道进一步划分为在线 Service、数据库 FK 级联、人工/运维 SQL、Flyway 部署迁移、测试 Fixture。新发现的核心遗漏是部署迁移和人工批量授权也会改变有效权限，必须声明执行阶段、影响用户集合与版本失效策略。
+
+本轮只更新 Code History 审计 Draft；未修改 Backend 产品代码、Flyway 文件、运维脚本或运行时授权行为。未连接 PostgreSQL，未验证目标部署 migration history/pg_constraint，未执行新增 PG-028..033。新增测试为 `NOT_RUN`，生产迁移执行状态为 `NOT_VERIFIED`。
