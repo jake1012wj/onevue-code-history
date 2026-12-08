@@ -450,3 +450,83 @@ RETURNING o.*;
 这些发现证明当前撤权闭环仍未完成，但不构成批准运行时变更。A1/A2 Worker 可独立实现，不得伪造/补发授权事件；D 阶段必须先通过锁序与授权代际评审，再一次性改造所有生产写入口。E 阶段须独立决策撤权 SLA 和 Redis 旧值窗口。
 
 本轮没有修改 Backend 产品代码；未执行 Maven/PostgreSQL/Redis 测试，全部专项仍为 NOT_RUN。
+
+
+## 19. A1 Worker 生产落点与可实施接口冻结（2026-12-09）
+
+本节基于 Backend main `a434debf855c0fbf4e0924eb4d78a563adf7502f` 实际读取的模块 POM、Application、R2DBC 配置与参考 Worker 源码形成。这里只冻结实施边界与接口，不表示已创建产品代码。
+
+### 19.1 模块落点结论：放在 onevue-auth，不放 onevue-system / common-database
+
+证据：
+- 根 POM 将 `onevue-auth`、`onevue-system` 分别作为独立可运行模块；当前根 POM Java source/target 为 25、Spring Boot 4.0.9。
+- `onevue-auth/pom.xml` 已直接依赖 `onevue-common-database` 与 `onevue-framework`，且 `AuthVersionStore` 位于 auth 模块；认证服务本身就是 Gateway 版本检查所对应的认证运行时。
+- `AuthApplication` 与 `SystemApplication` 都使用 `@SpringBootApplication(scanBasePackages = {"com.onevue"})`，因此 auth 包下的普通组件也会被 system 扫描。不能仅依赖包路径隔离 Worker。
+- `R2dbcMultiDataSourceConfig` 在 common-database 提供主/从 RoutingConnectionFactory、主 DatabaseClient Bean 与基于同一个 RoutingConnectionFactory 的 Reactive R2dbcTransactionManager。Worker 必须注入现有主 DatabaseClient/事务管理器，不得自行创建第二套连接工厂或事务管理器。
+- `onevue-system` 虽然包含 V290 Flyway migration 与 Migration IT，但它不是认证版本投影 Worker 的最佳运行时宿主；把 Worker 放入 system 会令撤权投影依赖管理后台服务生命周期。
+
+因此建议生产类路径：
+- `onevue-auth/src/main/java/com/onevue/auth/outbox/AuthVersionOutboxRepository.java`
+- `onevue-auth/src/main/java/com/onevue/auth/outbox/AuthVersionOutboxWorker.java`
+- `onevue-auth/src/main/java/com/onevue/auth/outbox/AuthVersionOutboxWorkerProperties.java`
+- `onevue-auth/src/main/java/com/onevue/auth/outbox/AuthVersionRedisProjection.java`
+
+### 19.2 防止 system 应用误启动的双门禁
+
+由于两个应用都扫描 `com.onevue`，Worker 必须同时满足：
+1. `spring.application.name=onevue-auth`；
+2. `onevue.auth-version.outbox-worker.enabled=true`。
+
+默认 enabled=false。只在 auth 服务专属部署配置显式开启；不得把开关写入所有服务共用的 Nacos common 配置。system 即使扫描到 Bean 类也必须因 application.name 不匹配而不创建 Worker。多副本 auth 可同时启用，依靠 `FOR UPDATE SKIP LOCKED` 与 claim_token 竞争，不使用单实例假设。
+
+### 19.3 A1 Repository 最小 API 与 SQL 语义
+
+Repository 仅处理 PostgreSQL Outbox，不触碰 Redis：
+- `claimBatch(workerId, batchSize, leaseDuration) -> Flux<ClaimedAuthVersionEvent>`
+- `releaseExpiredLeases(batchSize, maxAttempts) -> Mono<Integer>`
+- `renewLease(eventId, workerId, token, leaseDuration) -> Mono<Boolean>`
+- `markDelivered(eventId, workerId, token) -> Mono<Boolean>`
+- `markRetry(eventId, workerId, token, errorCode, retryAt) -> Mono<Boolean>`
+- `markDead(eventId, workerId, token, errorCode) -> Mono<Boolean>`
+
+硬约束：
+- Claim 只允许 PENDING/RETRY 到期行，`ORDER BY available_at, created_at, event_id LIMIT :batchSize FOR UPDATE SKIP LOCKED`；同一 SQL CTE 原子写 CLAIMED、attempt_count +1、新 UUID token、owner、lease。
+- RETRY -> CLAIMED 必须清空 `last_error_code`，否则 V290 CHECK 会失败。
+- CLAIMED -> CLAIMED 只续租，不得更换 owner/token。
+- 过期租约回收先将 CLAIMED 转 RETRY（或超过 maxAttempts 时转 DEAD），清空租约并写合法错误码 `LEASE_EXPIRED`；下一轮再由 claim SQL 领取并换新 token。禁止直接 CLAIMED -> CLAIMED 替换 token。
+- 每个 ack/retry/dead/renew SQL 必须同时匹配 event_id + status + worker_id + claim_token；只有当前且未过期租约可改变状态，旧 token 返回 false。
+- 所有数据库方法返回 Mono/Flux；不使用 `.block()`、`.subscribe()`、JDBC、跨线程事务上下文或事务外副作用。
+- 事务注解使用现有响应式事务管理器；集成测试显式以相同 RoutingConnectionFactory 构建 R2dbcTransactionManager 验证连接资源绑定。
+- claimBatch 对外发出结果必须在事务提交后；禁止在未提交租约时启动投影。
+
+### 19.4 A2 PostgreSQL 同源 IT 的数据库隔离要求
+
+当前 `AuthVersionOutboxPostgresIT` 是 JDBC 状态机测试，不等于 R2DBC Repository 集成测试。A2 必须新增真实 R2DBC IT，并仅使用专用 `ONEVUE_IT_DB_URL`、APP_USER、APP_PASSWORD；Schema 管理账号只用于准备/检查，不能让业务 Repository 使用管理员凭据。
+
+测试不可清空共享 Outbox 表；每例使用唯一 user_id/event_id，事务回滚或精确删除自己的事件。不得复制 AI Dev IT 中“全表 DELETE 清队列”的做法到共享认证 Outbox。
+
+必须覆盖：
+- 两个独立 Repository/Worker 并发领取同一批事件，领取集合不重叠；
+- PENDING/RETRY claim，RETRY 错误码清空、attempt_count 精确 +1；
+- 当前 token 续租、旧 token/错误 owner/过期租约 ack 均返回 false；
+- CLAIMED -> RETRY -> 新 token CLAIMED 的两阶段过期回收；
+- maxAttempts 边界转 DEAD；
+- 事务中途故意抛错时状态/租约整体回滚；
+- 数据库断连、Worker 重启后未过期租约等待，过期租约按规则回收；
+- 原始 V290 Trigger/CHECK 保持启用，测试不得放宽约束或直接禁用 Trigger。
+
+### 19.5 A3 投影交互的关键语义
+
+- DB `onevue_user.auth_version` 是权威值；处理某个 Outbox 事件时从 DB primary 读取该 user 当前版本，而不是盲目将事件中的旧版本写 Redis。
+- Redis 使用十进制字符串比较与 Lua 原子 CAS；禁止 JavaScript/Double/Redis 浮点比较 BIGINT。
+- Redis 已有版本大于等于 DB 当前版本时视为幂等成功，不允许回退；Redis 小于 DB 当前版本时原子提升。
+- Redis 故障必须令事件进入 RETRY；Redis 成功后 DB markDelivered 若失败，重试时 CAS 幂等收敛。
+- 事件按 user_id 合并批次可以作为优化，但不能跳过每条事件最终 DELIVERED/DEAD 的持久状态；先以逐事件正确性实现。
+
+### 19.6 参考代码使用边界
+
+`AiDevWorkerStageOutboxDispatcher` 可参考 DatabaseClient + CTE + SKIP LOCKED + owner/token fencing 的编码形态；不能复制其业务状态机。AI Dev 的过期租约进入 DEAD/OUTCOME_UNKNOWN 是因为外部 Worker 可能已产生不可逆副作用；认证版本投影是可重放、单调 CAS 的幂等副作用，V290 允许 CLAIMED -> RETRY，因此认证 Worker 可按退避策略重试，语义不能混同。
+
+### 19.7 本轮审查结论
+
+已完成模块落点、运行时双门禁、现有 R2DBC 事务资源复用、A1 API、A2 专用数据库隔离与 A3 单调投影契约审查。尚未创建 Backend 生产类、未修改 Backend POM/配置、未运行编译或测试。A1/A2/A3 均继续标记 NOT_RUN。
