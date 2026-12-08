@@ -191,3 +191,21 @@ A2 第一切片开始前，至少满足：
 4. 不得以 A1 已合并的三项旧测试或其他工作流的结果替代本次 SHA 的复验。
 
 如修复后的 PG Job 仍失败，应先按新日志修复测试/生产代码的真实根因，再重新跑该 SHA；不能以跳过测试或缩减断言方式获得绿灯。
+
+
+## 12. A1 修复 SHA 的 PostgreSQL 专项阶段性通过（2026-12-09）
+
+Backend PR #1572 修复提交 `0e68494c409757c8f392bff00285960edfc91bd0`，Workflow `48139257186`。
+
+截至本次刷新，PostgreSQL Job `147737206006` 仍 IN_PROGRESS，但以下实际执行步骤已 SUCCESS：
+
+- `授权版本 Outbox PostgreSQL 状态机集成测试`；
+- `授权版本 Outbox R2DBC 仓储 PostgreSQL 并发集成测试`；
+- 前置 Flyway empty/upgrade、Ollama 生命周期、Auth/MFA 并发、Tenant role isolation、RBAC 用户/机构/菜单数据策略及权限仓储行锁步骤；
+- Auth Redis session multi-instance 与 Auth Redis limiter 步骤。
+
+Unit Job `147737205411` SUCCESS；Alert Job `147737206282` SUCCESS。
+
+这已证明修复 SHA 的 A1 Repository PostgreSQL IT 所在步骤真实执行并成功，不再是 NOT_RUN。但目前尚未取得该步骤对应 XML 的精确 tests/failures/errors/skipped 数量，也未取得 PostgreSQL Job 最终结论。后续仍需等待 AI Studio、AI Dev、File 等剩余 PG 套件和报告发布步骤完成，不能把单个步骤 SUCCESS 等同整个 PG Job 或 Workflow SUCCESS。
+
+A2 第一切片准入门槛更新为：A1 Repository 专项步骤成功已满足；完整 PG Job最终成功、测试 XML 数量与事务回滚用例独立断言仍待确认。
