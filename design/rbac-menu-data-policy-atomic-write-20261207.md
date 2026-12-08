@@ -1190,3 +1190,15 @@ Admin PR #390 与 Backend PR #1503 均为关闭且未合并；Backend Run #9198 
 7. 全模块检查 package 声明、import、Spring 扫描、OpenAPI、测试与文档。
 
 每个领域迁移独立 Draft PR；先盘点依赖与测试，再搬移文件和修复引用，最后执行编译、单测、PostgreSQL 集成测试及必要 E2E。核心登录、Session、TenantContext、RBAC evaluator 不作为目录重构的顺手修改对象。
+
+
+### 37.16 分层迁移第二个领域切片：业务分类（2026-12-08）
+
+- 在同一架构重构 Draft PR #1504 中继续迁移业务分类，避免为同一分层目标拆成多个重复 PR。
+- 原路径 `com.onevue.system.bizcategory.BizCategoryController` → `com.onevue.system.controller.bizcategory.BizCategoryController`。
+- 原路径 `com.onevue.system.bizcategory.BizCategoryService` → `com.onevue.system.service.bizcategory.BizCategoryService`。
+- 原路径 `com.onevue.system.bizcategory.BizCategoryDtos` → `com.onevue.system.dto.bizcategory.BizCategoryDtos`。
+- 同步更新 package 声明与 Controller/Service/DTO 引用；为 Service 的 list/count/save/delete 补充中文 Javadoc。已有 Controller OpenAPI 描述与 DTO Schema 保留。
+- 第二批提交：`9c21f63597c48a575c3e9f84533836a10e66223f`。PR #1504 当前 Head 为该 SHA，Base `37b4997ca8e06562f1a6ee6ecf7bcee51fdc9cea`，compare main...branch：2 commits ahead / 0 behind。
+- 当前 PR 迁移实体和业务分类两个完整垂直切片，共 6 个 Java 类：2 个 Controller、2 个 Service、2 个 DTO；文件均已进入职责包，旧 feature 混合包路径移除。
+- 第二个提交触发的 CI Run `47973350696` 当前状态 pending；尚无 Job 结果，不得标记验收通过。首个提交的旧 Run 不再作为最新 Head 的验收证据。
