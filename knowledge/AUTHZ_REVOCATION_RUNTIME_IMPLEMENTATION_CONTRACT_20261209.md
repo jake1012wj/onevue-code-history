@@ -208,3 +208,45 @@ return stored_version
 4. 评估 Outbox 存放在 system 数据库模块的实际依赖与迁移机制；共享契约放在低层模块，禁止 system 依赖 auth。
 5. 在实现 PR 中附带真实本地 Runner 命令与结果；未执行保持 NOT_RUN。
 
+
+
+## 11. 2026-12-09 主线与实施状态增量校正
+
+> 本节为后续增量状态记录；前文第 1、9、10 节中的旧 Backend 基线和旧 PR 状态应以本节为准。架构不变量仍有效。
+
+### 11.1 当前 Backend 主线
+
+- Backend `main` 当前基线：`04ab9825739a406a5500b94d7527fb74a87f40be`。
+- 该主线已包含 `onevue-system/src/main/resources/db/migration/V290__auth_version_transactional_outbox.sql`、`AuthVersionOutboxMigrationTest` 和 `AuthVersionOutboxPostgresIT`。
+- V290 明确第一阶段仍采用 user-global auth_version；`tenant_id` 仅记录触发变更的租户上下文，不表示 tenant-scoped 版本隔离。
+- V290 约束事件唯一性为 `UNIQUE(user_id, auth_version)`，并通过数据库 trigger 限制事件身份不可变、状态转换、认领次数、claim_token fencing 和 DELIVERED 终态不可变。
+- V290 只提供数据契约，不等于生产授权写入口、Worker、Redis CAS 或 Gateway DB 回源已实现。
+
+### 11.2 Backend 当前开放 Draft PR
+
+| PR | HEAD | 当前范围 | 当前验收状态 |
+|---|---|---|---|
+| #1563 | `ea1881bbe8c30f89d7edc0c7f9ab16820e5ffbe8` | 用户数据权限 DELETE+INSERT 的响应式事务原子性与 PostgreSQL 故障注入测试 | Hosted backend-ci queued；Maven/PostgreSQL IT/本地可信 Runner NOT_RUN |
+| #1564 | `075eba419e38f0512b158473f8cd2f69e518be3c` | 普通 API JWT 缺失 Claim fail-closed、Redis miss 拒绝、Redis 故障 503、fallback Mono.defer | Hosted backend-ci pending；Gateway Maven/单测/本地可信 Runner NOT_RUN |
+| #1565 | `45e466379d971de34a7e213ab4efdaf2b028d045` | V290 测试命名与注释修正 | Hosted backend-ci queued；Maven/PostgreSQL IT/本地可信 Runner NOT_RUN |
+
+以上均为 Open/Draft；workflow queued/pending 不得记为 PASS。#1563 只保证数据权限替换原子性；#1564 只修复 Gateway 验证端，当前 Redis miss 仍 fail-closed，不包含 DB 回源；#1565 不改变运行时行为。
+
+### 11.3 最新 P0 源码审计
+
+基于 Backend `main=04ab9825739a406a5500b94d7527fb74a87f40be`：
+
+1. `AdminServiceImpl.assignRoles/replaceRoles` 仍未在同一事务内锁定用户与租户成员、递增 `onevue_user.auth_version` 并插入 V290 Outbox。
+2. `AdminServiceImpl.assignRolePermissions` 仍先读取角色成员集合，再更新角色权限并逐用户远程撤销 Session；存在成员集合 TOCTOU 风险，Session revoke 不等于 JWT 撤权。
+3. 现有 `FencingOutboxConsumer` 消费的是另一张 `onevue_fencing_outbox_event`，不是 V290 的 `onevue_auth_version_outbox`，不能作为认证撤权 Worker 已实现的证据。
+4. `AuthVersionStore` 的 Redis SET/INCR 不是数据库权威版本的单调 CAS 投影。
+5. `AuthVersionFilter` 的 PR #1564 暂时采用 Redis miss 拒绝；契约要求的 DB 回源和 CAS 重建仍是后续独立实现项。
+6. 普通 API JWT 与 File delegated Token 必须继续按 audience/purpose/scope 隔离验证。
+
+### 11.4 下一批不可跳过的交付门槛
+
+- B 批：用户角色关系、DB auth_version bump、Outbox INSERT 同事务；用户行/租户成员行锁与跨租户并发测试。
+- C 批：角色权限和角色成员变更共用锁序/代际协议；旧成员与新成员均进入受影响用户集合。
+- E 批：独立消费 V290 表的 Worker，覆盖短事务认领、租约过期重领、新 claim_token、Redis 单调 CAS、条件 ACK、重试和死信。
+- F 批：Gateway Redis miss DB 回源、回源失败拒绝、缓存重建及 Token 类型隔离。
+- 每批必须记录精确 SHA、实际命令、退出码、测试数、失败详情和日志路径；未执行写 NOT_RUN，静态审查写 NOT_VERIFIED。
