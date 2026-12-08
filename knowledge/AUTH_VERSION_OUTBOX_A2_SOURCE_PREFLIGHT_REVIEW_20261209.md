@@ -476,3 +476,88 @@ V290 只创建表、索引和状态约束触发器；迁移注释明确不创建
 - PG-022：角色菜单/权限/数据范围/成员替换故障注入，验证关联表回滚；不得把当前缺失的 auth_version/Outbox 误报为通过。
 
 以上测试均为 `NOT_RUN`。本节只记录静态源码证据和待验证假设；没有修改 Backend 产品代码，也没有批准运行时授权行为变更。
+
+
+## 14. Repository 锁查询、数据库级联与运维 SQL 旁路复核（2026-12-09）
+
+### 14.1 本轮证据基线
+
+Backend main checkout SHA：`5df7b836c9793bc510819073324b4388827a7a10`。本轮通过 Git tree 和原始文件再次读取以下文件：
+
+| 文件 | Blob SHA | 直接复核范围 |
+|---|---|---|
+| `RoleRepositoty.java` | `e6e8a2e77661fa4f487ab6984e40d969ad1971ee` | 421 行，角色/菜单/权限/成员/机构关系 SQL |
+| `PermissionRepositoty.java` | `c33e1cac6b3147f492ffc7ee527878b6a33f7d6f` | 155 行，权限锁、引用统计、权限查询 |
+| `doc/script/db/onevue.sql` | `a046e5d82e9092f6228742677f9f78cad9c6c32c` | 初始表结构与旧 FK 形态 |
+| `doc/sql/onevue-permissions-catalog.sql` | `d067edca5db52e78f1fad24cd9865257ab47f092` | 权限目录和角色权限种子 SQL |
+| `doc/sql/onevue-permissions-system.sql` | `4cf86c0e2c0e2c2d583c1522feaa38c0dbb33605` | 系统权限及 ADMIN 角色授权种子 SQL |
+| `doc/sql/onevue-user-role-tenant-upgrade.sql` | `93656818dd597b158b9de20a12feb436854ca17a` | 租户成员迁移、外键和级联 |
+| `doc/sql/onevue-role-dept.sql` | `393d07efd07be1a094c6bebccf9bfce5972d3b04` | 角色机构范围 FK |
+
+### 14.2 Repository 层直接写 SQL 与锁查询的实际边界
+
+RoleRepositoty 中直接提供：
+- 角色父行锁：`findByIdForUpdate`，SQL 为 `SELECT * FROM onevue_role WHERE id = :roleId FOR UPDATE`。
+- 角色菜单关系：`deleteRoleMenus` / `insertRoleMenu`，按 role_id 删除并逐条插入。
+- 角色权限关系：`deleteRolePermissions` / `insertRolePermission`，按 role_id 删除并逐条插入。
+- 角色机构范围：`deleteRoleDepts` / `insertRoleDept`，按 role_id + tenant_id 删除并逐条插入。
+- 角色成员关系：`deleteRoleUsers` / `insertRoleUser`，按 role_id + tenant_id 删除并逐条插入。
+- 角色成员读取：`findUserIdsByRoleId`，普通 SELECT，不带 FOR UPDATE。
+- 目标成员验证：`findExistingUserIdsInTenant`，按 user_id 排序并 `FOR UPDATE OF ut, u`，锁定 `onevue_user_tenant` 与 `onevue_user` 行。
+
+这进一步确认：当前服务可以先锁 role，再锁请求目标用户的 membership/user 行；但 `findExistingUserIdsInTenant` 只接收请求中的 userIds，不能代替读取并锁定旧成员集合。旧成员被删除或从角色中移除时，必须另外显式锁定完整旧+新集合，且锁后重读关系。普通 `findUserIdsByRoleId` 不具备行锁保护。
+
+PermissionRepositoty 中：
+- `findByIdForUpdate` 对单权限行加锁；
+- `findVisibleForUpdateByCodes` 按权限 id 排序并 `FOR UPDATE`；
+- `countRoleReferencesByCode` 对 `onevue_role_permission` 做普通 COUNT，不锁引用关系行，也不锁引用角色行。
+
+因此 PermissionService 的“先锁 permission、再 COUNT 引用”仍须在 PostgreSQL 双连接环境验证竞态。COUNT 本身不是对未来新增引用的谓词锁；不能只依据方法注释宣称引用检查与新授权关系完全串行化。唯一约束、外键和锁等待后的语句快照共同决定最终结果，必须用可重复屏障测试证明。
+
+### 14.3 数据库级联带来的授权事件缺口
+
+本轮核对到租户升级 SQL：
+- `onevue_user_role` 增加 `tenant_id NOT NULL`；
+- 新增复合外键 `(user_id, tenant_id) REFERENCES onevue_user_tenant(user_id, tenant_id) ON DELETE CASCADE`；
+- `onevue_user_role` 增加 `UNIQUE(user_id, role_id, tenant_id)`；
+- 因而删除 `onevue_user_tenant` 成员关系时，数据库会自动删除该成员在该租户下的角色分配。
+
+这意味着 `deleteUser` 或任何直接删除 `onevue_user_tenant` 的路径，即使没有显式调用 `deleteRoleUsers`，也可能通过 FK 级联移除角色授权。级联 SQL 不会自动调用 Java Service，也不会自动写 auth_version/Outbox。必须把“租户成员删除 → user_role 级联删除 → user-global 版本事件”作为一个原子业务边界评审。
+
+`onevue_role_dept` DDL 声明 role_id 与 tenant_id 外键均为 ON DELETE CASCADE；角色删除或租户删除会清理该表关系，但数据库级联本身同样不会生成每个受影响用户的版本事件。角色删除当前 Service 对仍有成员的角色返回 ROLE-IN-USE，仍需覆盖并发成员变更及绕过 Service 的直接 SQL。
+
+初始 `doc/script/db/onevue.sql` 中旧版 `onevue_user_role` 仅有 user_id + role_id 唯一约束，并对 user/role 使用 ON DELETE CASCADE；该文件是历史初始结构。当前租户升级脚本把成员外键改为复合 membership 外键。部署现状必须以目标数据库实际 Flyway/运维迁移历史和 `pg_constraint` 为准，不能把旧 bootstrap DDL 当成当前线上约束。
+
+### 14.4 运维/种子 SQL 是 Service 之外的授权写入方
+
+本轮确认仓库至少有两份可执行 SQL 脚本直接向 `onevue_role_permission` 插入权限关系：
+- `doc/sql/onevue-permissions-catalog.sql`：在事务中补充权限目录，并向 GLOBAL ADMIN 与 TENANT tenantAdmin 角色插入角色权限关系。
+- `doc/sql/onevue-permissions-system.sql`：在事务中补充系统权限目录，并向 GLOBAL ADMIN 角色插入角色权限关系。
+
+这些脚本的 DML 不经过 RoleService 的父角色锁，也不经过任何业务 Service 的 auth_version bump + Outbox 契约。虽然它们属于人工/运维种子 SQL，而非在线 API，但只要允许在运行环境执行，就属于授权状态写入通道。必须明确分类：
+1. 仅全新环境初始化、尚未有活跃用户/会话时执行；或
+2. 作为受控在线变更流程执行，必须锁定受影响角色/用户并同事务写 user-global auth_version + Outbox；或
+3. 明确禁止在已运行环境直接执行，改由受控 Service/迁移工具处理。
+
+不能以“SQL 文件只是 seed”默认为生产环境没有风险；执行权限、发布手册和数据库审计需要形成可验证约束。
+
+### 14.5 新增阻断项 AUTHZ-WRITE-022..025
+
+- AUTHZ-WRITE-022：租户成员删除触发 `onevue_user_role` FK CASCADE，级联前后 user-global auth_version + Outbox 的同事务语义。
+- AUTHZ-WRITE-023：`onevue_role_dept` 角色/租户删除级联与受影响用户集合版本传播。
+- AUTHZ-WRITE-024：`onevue-permissions-catalog.sql` / `onevue-permissions-system.sql` 等人工种子 SQL 直接授予角色权限的发布治理。
+- AUTHZ-WRITE-025：PermissionRepository 普通 COUNT 引用检查与并发新授权插入的 PostgreSQL 可见性/唯一约束/死锁证明。
+
+### 14.6 新增 PostgreSQL 验收项
+
+- PG-023：删除 user_tenant 成员并验证 user_role FK CASCADE；在当前实现中确认不会误报 Outbox 已写入，待未来集成后断言成员删除、级联和 Outbox 同事务提交/回滚。
+- PG-024：RoleService.delete 与 role_dept FK CASCADE 并发，独立连接核对菜单/权限/机构关联残留和用户版本事件。
+- PG-025：权限 seed SQL 重复执行与 Service 并发变更，验证唯一约束、事务原子性及运维执行策略；生产执行必须纳入受控授权变更。
+- PG-026：PermissionService.delete 与 RoleService.assignPermissions 交错，设置双连接屏障，确认权限锁等待后引用 COUNT 的快照行为、失败码和最终关联；覆盖权限编码租户唯一键 `(tenant_id, code)`，不能假定 code 在所有租户全局唯一。
+- PG-027：旧 bootstrap schema 与 tenant upgrade 后 schema 的约束差异验证，使用 `pg_constraint` / `pg_indexes` 读取真实数据库定义，不以 SQL 文件静态内容替代部署事实。
+
+上述新增测试全部 `NOT_RUN`。本轮尚未连接真实 PostgreSQL 实例，也没有读取生产数据库的 `pg_constraint`；级联结论仅针对已审查 SQL 文件中明确声明的 FK，部署是否已执行该升级脚本仍 NOT_VERIFIED。
+
+### 14.7 本轮结论
+
+审计范围已从 Service 直接写入扩展至 Repository SQL、FK 级联和运维 seed DML。当前最大的覆盖缺口是：**数据库级联和人工 SQL 可改变授权状态，却不会自动产生 user-global auth_version + Outbox 事件。** 这是运行时撤权设计必须覆盖的写入边界。没有修改 Backend 产品代码，没有执行新测试，没有批准授权运行时行为变更。
