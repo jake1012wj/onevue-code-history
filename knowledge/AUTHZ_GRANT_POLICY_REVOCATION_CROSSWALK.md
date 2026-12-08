@@ -137,3 +137,32 @@ Outbox payload 不包含 JWT、密码、敏感属性明文或完整用户数据�
 - 即时撤权与最终一致撤权有明确 SLO、威胁模型和业务批准。
 - 真实实现通过本地可信 Runner，记录精确 SHA、命令、退出码、测试数和日志。
 - 本文档不表示任何代码修复已完成；当前代码验收状态仍由 #1559 记录。
+
+
+## 11. 2026-12-09 Backend main 源码复核补充
+
+本节基于当前重新读取的 Backend main：`42d49971297a056982a6da7c131c3042caf4f61f`。文件 Blob SHA 与定位如下；这是源码静态复核，不是测试执行结果。
+
+| 文件 | Blob SHA | 复核位置 | 结果 |
+| --- | --- | --- | --- |
+| `AdminServiceImpl.java` | `e3c431d8db015418126990ab7830c4f496154038` | 1507–1520 | `saveUserDataPermissions` 删除并重建用户范围，当前方法体未见 `@Transactional`、authVersion bump 或 session revoke |
+| `AdminServiceImpl.java` | 同上 | 3814–3824 | `assignRolePermissions` 先保存角色权限，再逐用户 `sessionRevoker.revokeAll`；未见事务包围该方法，仍有写入与撤销分离风险 |
+| `AdminServiceImpl.java` | 同上 | 3854–3890 | `assignRoles` 有 `@Transactional` 并校验角色 scope，最终执行 `replaceRoles`；方法链未见 authVersion bump 或 session revoke |
+| `AuthVersionStore.java` | `fadc9e8f83d36b7b870e56533dc07dc4b4d3103e` | 10–17 | Redis `set` 直接覆盖，`bump` 独立 INCR；无 DB revision 参数、Outbox eventId 或 CAS |
+| `AuthVersionFilter.java` | `9a229a324d80c1d272849e604f28fec072305b05` | 37–45 | 普通认证 Token 缺少 authVersion 或 userId 时返回 true；Redis key miss 通过 `defaultIfEmpty(false)` 拒绝 |
+| `AuthVersionFilter.java` | 同上 | 47–54 | 校验失败返回 401；未见 DB 权威版本回源 |
+
+### 本轮复核结论
+
+1. #1559 仍然是 P0 运行时代码缺口；设计文档合并/存在于 main 不代表实现修复。
+2. `assignRoles` 的数据库角色替换已有事务边界，但授权版本失效仍未在该方法链中体现。
+3. `saveUserDataPermissions` 的删除+重建链需要先补事务一致性，再与 revision/Outbox 原子提交；不能先独立 bump Redis。
+4. `assignRolePermissions` 应优先将角色权限变更和受影响角色 revision/Outbox 事件原子化；避免在数据库提交后依赖逐用户同步撤销来保证 JWT 失效。
+5. Gateway 缺 claim 放行与 Redis miss 拒绝并存，必须通过 Token 类型/历史 Token 迁移契约解决，不能简单改成“所有缺 claim 都拒绝”或“Redis miss 默认放行”。
+
+### 本轮验收状态
+
+- 源码静态复核：已完成，证据绑定 Backend main SHA `42d49971297a056982a6da7c131c3042caf4f61f`。
+- 代码修改：未执行。
+- 构建、单元、集成、API、E2E：NOT_RUN。
+- 生产授权行为：未改变。
