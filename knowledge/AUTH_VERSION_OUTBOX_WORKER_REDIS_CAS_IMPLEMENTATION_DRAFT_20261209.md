@@ -365,3 +365,46 @@ RETURNING o.*;
 | D 授权写入口运行时改造 | 待评审，不批准 |
 | E Gateway 撤权 SLA 实施 | 待安全决策，不批准 |
 
+
+
+## 17. Backend 主线源码复核与实现前置门禁（2026-12-09）
+
+本轮重新读取 Backend 默认分支源码，确认以下事实（以本节记录的 blob SHA 为准）：
+
+| 文件 | Blob SHA | 源码事实 | 影响 |
+|---|---|---|---|
+| `AuthVersionStore.java` | `fadc9e8f83d36b7b870e56533dc07dc4b4d3103e` | `set` 仅 Redis SET；`bump` 仅 Redis INCR | 不是 PostgreSQL 权威版本写入器，也不产生 Outbox |
+| `V290__auth_version_transactional_outbox.sql` | `3722b4514304f70b00c0789058163e8193268d5f` | 创建 Outbox 表、索引、CHECK 与状态触发器 | Schema 已有，但 migration 明确不创建消费者、不改变授权写入口 |
+| Backend main | `a434debf855c0fbf4e0924eb4d78a563adf7502f` | 当前已核对基线 | 后续实现分支必须从最新主线创建并记录 checkout SHA |
+
+### 17.1 从 V290 Trigger 推导的状态迁移矩阵
+
+| 当前状态 | 目标状态 | 允许性 | 必须满足的条件 |
+|---|---|---|---|
+| PENDING | CLAIMED | 允许 | attempt_count 精确 +1；设置完整租约；last_error_code=NULL |
+| RETRY | CLAIMED | 允许 | attempt_count 精确 +1；设置新 token；清除 last_error_code |
+| CLAIMED | CLAIMED | 仅续租 | claimed_by 与 claim_token 不变；只延长 claimed_until |
+| CLAIMED | RETRY | 允许 | 清空租约；last_error_code 非空且符合错误码格式 |
+| CLAIMED | DELIVERED | 允许 | 清空租约与错误码；delivered_at 非空 |
+| CLAIMED | DEAD | 允许 | 清空租约；last_error_code 非空 |
+| DEAD | RETRY | 允许 | 清空租约；保留合法错误码；审计重放身份不变 |
+| DELIVERED | 任意变化 | 禁止 | 终态不可变 |
+
+注意：触发器允许 CLAIMED->CLAIMED 的租约续期，但禁止在续期时改变 claimed_by/claim_token；过期租约回收不能直接换 token。状态迁移必须按两步回收并重新领取。
+
+### 17.2 实现前必须先解决的旧 API 兼容问题
+
+不能直接把现有 `AuthVersionStore.bump(userId)` 改为 DB UPDATE 后仍保留 Mono<Void> 而不审计调用方。必须先列全调用点、登录签发读取点、Redis key 初始化/预热点、异常补偿和回滚路径；区分“业务事务中递增 DB 权威版本并插入 Outbox”与“登录/请求读取 Redis 投影”。在完成调用图审查前，不改旧 API、不删除 Redis INCR、不进行双写试探。
+
+### 17.3 生产代码 PR 的明确范围边界
+
+- A1/A2 可先实现纯 Outbox 消费 Repository 与 Worker 生命周期，不新增任何 Outbox 生产入口。
+- A1/A2 必须以 V290 原表/触发器执行，禁止为测试放宽 CHECK、禁用 Trigger 或引入仅测试专用 SQL。
+- A3 仅负责 DB 当前版本到 Redis 的单调投影，不承担 auth_version 递增。
+- D 阶段才触及用户/角色/权限写入口；必须在锁序/授权代际方案正式批准后实施。
+- E 阶段才修改 Gateway 缓存/回源语义；必须先确定可接受撤权 SLA。
+- 不允许将 `AuthVersionStore.bump` 的 Redis INCR 结果当成 DB 权威版本，也不允许将 Worker 异步完成时间宣称为事务提交时刻。
+
+### 17.4 本轮状态
+
+本轮只完成默认分支源码复核和 Draft 契约补充，没有修改 Backend 产品代码，没有执行 Maven、PostgreSQL 或 Redis 测试。A1/A2/A3 均为 NOT_RUN；生产写入入口与 Gateway 行为维持原样。
