@@ -1293,3 +1293,12 @@ Admin PR #390 与 Backend PR #1503 均为关闭且未合并；Backend Run #9198 
 - PR #1508 Modules + Monitor：12 个生产类，2 个测试更新，Head `dfebbc38c0242cb81e3abc4f8e1dc07869b94ac0`，Run `47976177849`。
 - 当前四批共 35 个生产 Java 类真实迁移，更新 3 个测试文件；所有 PR 均 Draft/open/unmerged，从相同最新 main 基线分别建立，避免互相取消 CI。
 - 各 CI 目前处于 queued/in_progress，未取得完整必需 Job 的最终结果；当前均不能标记验收 PASS。
+
+### 37.26 主线合并与并行 PR 基线修正（2026-12-08）
+
+- PR #1505 Audit 已由仓库端合并，merge commit/main SHA：`6a7cdbe717c1f330d10e0e2a977f15a167186aa9`。这意味着此前第 37.19 节中“PR #1505 open/unmerged”的状态已经过期；审计 8 个类现已进入 main。
+- PR #1506 初次重建时误复用了旧 tree SHA，导致审计旧包路径被带回；已立即发现并纠正，最终 tree `98df6f274e881e995ec730d8914e13f3568934f8`，commit/Head `0966bc52e6712fb83193218e604321c9808611f0`。直接核对最新 commit tree：audit 旧目录不存在，controller/service/dto.audit 新路径存在。Compare 1 ahead / 0 behind，仅 6 个 BizCategory/ChangeLog rename。
+- PR #1507 已重新对齐 main，Head `f967b1f930eb415a74024555bc775dbc3d3ae815`，1 ahead / 0 behind；tree 核实 audit 新路径保留，9 个 DataSource/DBMeta/IO 类迁移。
+- PR #1508 已重新对齐 main，Head `517cf094d1579bd4fe581eb96361f943e45f5455`，1 ahead / 0 behind；tree 核实 audit 新路径保留，12 个 Modules/Monitor 类迁移并更新 2 个测试。
+- 三个 PR 的新 Head 对应 Run：#1506 `47977082807` pending；#1507 `47976567649` pending；#1508 `47976637220` pending。旧 Head 的 CI 不可复用。
+- 本次复盘新增规则：分支重建后必须直接检查 commit tree 的关键已合并路径，不能只依据 compare summary 或 create_tree 成功返回；若发现回退必须先修复，再更新 PR 和 Code History。
