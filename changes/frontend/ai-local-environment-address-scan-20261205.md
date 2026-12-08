@@ -539,3 +539,51 @@ AI 配置页需要新增“本地环境地址”管理：用户先配置地址�
 - 因此本轮明确不迁移该测试、不复制该清理方式。安全方向是将该测试放在一次性隔离的 PostgreSQL database/schema 生命周期中，整个隔离环境销毁来清除 append-only 事件；不能通过业务 DELETE 或全局 disable trigger 清理生产语义数据。
 - 另检查 `AiDevTestExecutionGrantIssuerPostgresIT`，其注释已说明 disposable DB + unique tenant，且会 disable/enable patch apply attempt 状态 guard；该类也不适合直接迁移为普通 DELETE callback，需先统一设计隔离 DB 生命周期。
 - PR #1371 最新 HEAD `9846b5f9baa3143eefc0a5da24203bac8de10a2a` 的 Run #8450（ID `47485015009`）仍 PENDING，Jobs API 当前空；Maven/JUnit、PostgreSQL IT NOT_RUN。
+
+
+## AI Studio 本地环境扫描并发版本保护（2026-12-05 17:25 +0800）
+
+- 新建 Admin PR #376：fix(ai-studio): discard stale local environment scan results。
+- 修复 AiLocalEnvironmentPanel 扫描竞态：扫描期间若保存或刷新得到更新的 target version/baseUrl，旧扫描响应不得用闭包捕获的旧 target 覆盖当前状态；保留最新 target，并将状态标记为 STALE，要求重新扫描。
+- 新增 Playwright E2E：先保存 version 1，挂起其扫描响应，再保存 version 2，最后释放 version 1 的扫描响应；断言页面仍保留 version 2 地址，并提示需重新扫描。
+- PR #376 基于 Admin main `7e62cf5993e0361e3d7430a08d7b5ba69b454349` 创建，HEAD `748ad7a96f2e06bdaf777e66b0c65b95121f0a53`，Draft/open，未合并。
+- TypeScript、ESLint、Vite、Playwright 本地验收 NOT_RUN；等待 exact-head CI。既有 Admin main 构建失败无 steps/logs/artifacts，不可视为此改动通过或失败。
+
+
+## PR #376 exact-head CI recheck（2026-12-05 17:27 +0800）
+
+- Exact-head Run #2713 / ID `47498524397` completed FAILURE：Typecheck/build FAILURE；Authenticated AI Studio/video E2E SKIPPED；AI Dev isolation E2E SKIPPED。
+- Jobs API 三个 Job 均 steps=null、logs_url=null，Artifacts 0。无法取得 TypeScript 或 Vite 具体错误，也没有 Playwright 执行证据。
+- 该状态与当前 Admin main Run #2712 的无 steps/无 artifacts 失败形态一致，暂时归类为 CI execution evidence unavailable，不将其当作本 PR 源码错误，也不标记通过。
+- PR #376 保持 Draft；本地 TypeScript/ESLint/Vite/Playwright NOT_RUN。
+
+
+## PR #376 server-version fence and latest run（2026-12-05 17:30 +0800）
+
+- 进一步补强扫描回执校验：除比较当前 UI target.version/baseUrl 与发起扫描时快照外，也要求 result.targetVersion 与发起扫描版本一致；任何一个版本不匹配都保留最新 target 并标记 STALE。
+- 最新 PR #376 HEAD `098e62ce1b07849b7ff5f7bb792f0bc8153c6e03`；Run #2714 / ID `47498644143` completed FAILURE，Typecheck/build FAILURE，AI Dev isolation E2E 与 AI Studio/video E2E SKIPPED。三个 Job 均 steps=null/logs_url=null，Artifacts 0。
+- 不能从该 run 推断 TS 错误；本地 TypeScript/ESLint/Vite/Playwright 仍 NOT_RUN。PR #376 保持 Draft。
+
+
+## PR #376 fixture correction and stale-result feedback（2026-12-05 17:36 +0800）
+
+- 修复 Playwright 竞态测试末尾误引用 `stored` 的 TypeScript 变量错误，统一读取 fixture 的 `state.stored`。
+- AiLocalEnvironmentPanel 增加 latest target ref：异步扫描结束时再次检查当前 target version/baseUrl 与请求快照及服务端 `targetVersion`；如果已变化，保留最新配置、标记 STALE，并显示警告，不再显示与页面状态矛盾的 ONLINE 成功 toast。
+- 最新 Admin PR #376 HEAD `42eec53cf3c3b0c2605e803738be9760df0a83c7`；Run #2716 / ID `47498900613` completed FAILURE，Typecheck/build FAILURE，两个认证 E2E SKIPPED；Jobs steps/logs_url 均为空，Artifacts 0。不能推断源码具体错误；本地 TS/ESLint/Vite/Playwright NOT_RUN。
+- PR #376 继续 Draft，不合并。
+
+
+## PR #376 closed-state correction（2026-12-05 17:39 +0800）
+
+- GitHub 当前返回 Admin PR #376 `CLOSED`、`merged=false`，closed_at `2026-12-05T08:24:38Z`。不重新打开，也不自动创建重复 PR。
+- 相关分支 `fix/ai-local-environment-scan-version-race-20261205` 后续仍有提交，最新 HEAD `235a0c10c588fff4399ea97a892485e2adb8160d`：将 latest target ref 同步封装为事件处理器内的 `updateTargets`，避免在 render 阶段写 ref；扫描返回时比较当前 URL/version 与 server targetVersion，旧结果只标记 STALE 并显示警告。
+- 最新分支提交发生在 PR 关闭之后，没有对应的 exact-head CI run。此前 Run #2716 / `47498900613` 对 HEAD `42eec53...` 仍是 Typecheck/build FAILURE、认证 E2E SKIPPED、steps/logs/artifacts 均无；不能代表后续 HEAD。
+- Admin main 当前 HEAD `bdb0af858a40d6c31109721f29f8584f7174e342`；本地 TS/ESLint/Vite/Playwright 仍 NOT_RUN。代码分支保留供后续审查，不视为已合并或验收通过。
+
+
+## PR #377 clean follow-up from latest main（2026-12-05 16:34 +0800）
+
+- PR #376 已 CLOSED 且未合并；未重新打开旧 PR。对比最新 Admin main `bdb0af858a40d6c31109721f29f8584f7174e342` 与后续修复分支，差异仅为 `AiLocalEnvironmentPanel.tsx`，E2E 竞态用例已经存在于 main。
+- 新建分支 `fix/ai-local-scan-stale-result-guard-20261205`，基于最新 main 创建 Draft PR #377。
+- 仅移植面板修复：使用 `updateTargets` 统一同步 state/ref 写入；不在 render 阶段赋值 ref；扫描完成比较当前 URL/version 和服务端 targetVersion；过期结果保留最新配置、标记 STALE 并提示重新扫描。
+- 最新 HEAD `256965b54e3b8e8bd475b56031c4f64a08fc5c0b`。Run #2718 / `47499769697` completed FAILURE：Typecheck/build FAILURE，两个认证 E2E SKIPPED，steps/logs_url 均空、Artifacts 0。无法归因具体编译错误；本地 TypeScript/ESLint/Vite/Playwright NOT_RUN。PR #377 保持 Draft。
