@@ -783,3 +783,123 @@ V290 约束 `UNIQUE(user_id, auth_version)`，意味着同一用户同一版本�
 当前不可冻结的是具体锁层级、事件聚合类型和跨租户 tenant_id 的最终表达。这三项需并发矩阵评审后再决定。没有得到用户明确批准前，不修改 Backend 授权写入路径、锁序、事件枚举、V290 schema 或 Gateway 撤权行为。
 
 本轮只增加 Code History Draft；未运行 PostgreSQL、未执行 PG-034..039，全部 `NOT_RUN`；未做本地 Maven/Redis 验证。
+
+
+## 17. PG-034..039 可执行测试协议与确定性并发编排（2026-12-09）
+
+### 17.1 现有测试设施可复用项
+
+Backend main 中已读取的 `PermissionRepositoryLockingPostgresIT` 使用真实 R2DBC PostgreSQL、独立连接池、`TransactionalOperator`、两个 Executor 任务、CountDownLatch，并通过 `pg_stat_activity.wait_event_type='Lock'` 证明第二连接确实阻塞，而不是仅凭线程启动顺序推断竞争。它的并发用例连接池 maxSize=3，临时 schema 使用随机 UUID 隔离，finally 释放 latch、关闭 executor、DROP schema、dispose pool。
+
+`RoleRepositoryUserScopePostgresIT` 已覆盖角色用户集合过滤、替换失败回滚及同一 role 父行锁竞争。新测试应复用其 IntegrationTestEnvironment 连接配置和事务边界，但每个竞争参与者必须使用独立 PostgreSQL connection/transaction；不可在一个连接上串行执行两段 SQL 伪装并发。
+
+测试执行约束：
+- 所有对象放在随机 schema；每个事务执行 `SET LOCAL search_path`，禁止共享公共表/固定测试用户。
+- 竞争池至少有 3 个连接（两个业务事务 + 一个观测连接），不可沿用简单 Repository 测试 maxSize=1。
+- 用 CountDownLatch/CyclicBarrier 控制先后阶段；通过 `pg_stat_activity` 的 application_name、wait_event_type、wait_event 证明数据库真实等待。
+- 每个事务设置 statement_timeout / lock_timeout 的测试级保护；超时需作为失败证据，不能被吞掉后继续。
+- finally 必须释放全部等待信号、等待任务终止、回滚/清理 schema、关闭连接池；失败场景也要断言没有遗留连接/锁。
+- 不允许只用 Thread.sleep 推断竞态成立；短轮询 pg_stat_activity 只用于观察已经提交到数据库的等待状态。
+- 所有测试使用真实 PostgreSQL，不使用 H2 代替锁、FK CASCADE 或 READ COMMITTED 行为。
+
+### 17.2 PG-034：GLOBAL role 跨租户用户集去重
+
+**Fixture：** 建立一个 GLOBAL role，租户 7 和 8 的 user_role 各有成员；同一个 user_id 同时出现在两个租户，另有仅租户 7、仅租户 8 的用户。创建两条可区分的 role_permission 前后状态。
+
+**事务序列：**
+1. T1 开始，读取变更前成员快照，不能过滤 status=0 用户。
+2. T1 锁定目标授权聚合及受影响用户，按最终批准锁序执行。
+3. T1 修改 role_permission。
+4. T1 对 DISTINCT user_id 各递增一次 auth_version，并为每人写一条唯一 Outbox。
+5. T1 提交。
+6. T2 查询用户版本和事件，核对跨租户重复成员只有一个版本增量。
+
+**断言：**
+- 受影响集合严格等于变更前后成员 user_id 并集；
+- 同一 user_id 即使跨租户重复关联也只 bump 一次；
+- 每个受影响 user_id 的版本增量与 Outbox 一一对应；
+- 非成员用户无版本变化；
+- 任意事件 insert 失败则 role_permission、所有用户版本和 Outbox 全部回滚。
+
+**隔离重点：** GLOBAL role 的 tenant_id 语义必须是 NULL/平台级触发信息，不得把其中一个成员租户冒充为全局变更唯一租户。当前 schema 对 tenant_id nullable；测试先验证拟定值与审计消费者兼容，不能自行改变字段含义。
+
+### 17.3 PG-035：角色成员替换的前后集合并集
+
+**Fixture：** role R 初始成员 A、B、停用用户 C；请求新成员 B、D。覆盖空集合请求和中途插入失败两个独立子场景。
+
+**断言：**
+- 有效变更时影响集合 A、B、C、D（按 user_id 去重），而不是仅新成员 B、D；
+- 停用成员 C 不能因当前 status=0 被漏掉；
+- 空集合语义为删除全部旧成员，旧成员都要递增版本并写事件；
+- 规范化后新旧集合相同则不产生无意义版本递增；
+- 第 N 个成员 insert 或 Outbox insert 故障时，全部成员关系、auth_version 和 Outbox 回滚到原状态。
+
+### 17.4 PG-036：AdminService.assignRoles 与 RoleService.assignUsers 交错
+
+该测试必须调用真实 Service bean/事务代理，不能只复制 SQL。通过两个线程分别执行：
+- T1：用户 U 替换角色集合（旧角色 R1 → 新角色 R2）；
+- T2：角色 R1 或 R2 替换成员集合（包含 U 与另一用户 V）。
+
+使用可控数据库锁点形成两种相反的竞争次序，并在每种次序下验证：
+- PostgreSQL 未发生 deadlock（SQLSTATE 40P01）；
+- 若设计允许某事务因明确的锁超时/序列化冲突失败，必须完整重试整个业务事务，而不是只重试最后一条 INSERT；
+- 最终 user_role 与 user_role membership 的双向关系满足业务操作的线性化顺序，不出现只在一个方向存在的幽灵关系；
+- 所有旧/新受影响用户恰好 bump 一次，Outbox 无缺失、无重复；
+- 不允许测试仅断言两个 CompletableFuture 都完成；必须核验数据库最终状态及版本事件。
+
+若当前实现无法建立统一锁序，PG-036 应作为证明现状缺陷的红测留在 Draft，不得为了通过测试而放宽断言。
+
+### 17.5 PG-037：用户/租户删除与授权写入及 FK CASCADE
+
+**Fixture：** 创建用户 U、tenant membership、多个 user_role 关系、对应 outbox 空状态；另有并发角色成员替换请求。
+
+**竞争序列：**
+- T1 执行真实 deleteUser（包括 session revoke 调用边界的测试替身，但必须验证数据库事务范围）。
+- T2 执行真实 assignRoles 或 assignUsers。
+- 在 FK delete/insert 关键语句前后使用显式屏障，分别覆盖删除先取得锁、授权写入先取得锁两种次序。
+
+**断言：**
+- user_tenant 删除触发的 user_role FK CASCADE 与显式删除语义一致；
+- 不允许授权关系在用户/租户成员删除提交后复活；
+- USER_DELETION Outbox 必须能在 user 行已不存在时保留并由 Worker 读取；
+- 删除和 Outbox 在同事务时，失败回滚后用户、成员关系和事件一致；
+- sessionRevoker 外部副作用不能被误认为 PostgreSQL 事务已提交；失败补偿/重试语义单独记录。
+
+### 17.6 PG-038：一个事务多种授权变化与一用户一版本一事件
+
+V290 允许的 event_type 是固定 CHECK 集合，且 `UNIQUE(user_id, auth_version)` 禁止同一版本多事件。测试先覆盖两种候选策略，不提前假设已批准：
+- 策略 A：同一业务事务对同一 user_id 只 bump 一次，聚合为一条现有类型事件；需要定义混合变更类型的确定性优先级和 aggregate_key 编码。
+- 策略 B：同一事务对同一 user_id 多次 bump，每个版本一条事件；验证 Gateway/Redis CAS 能接受版本连续递增、事件中间失败回滚、投影不会错误跳过撤权。
+
+**验收门禁：** 在策略未获批准前，测试只验证当前 schema 的唯一约束确实拒绝同 user/version 第二条事件，并证明事务失败时无部分授权变更；不把 A/B 任一策略标为通过。最终策略须由架构评审批准后，新增正向验收。
+
+### 17.7 PG-039：Flyway / 人工 SQL 授权差异与执行门禁
+
+本测试不直接在共享生产库运行 migration 或人工 SQL。使用临时 PostgreSQL schema/database clone：
+1. 建立变更前权限目录、GLOBAL/TENANT 角色、跨租户成员、用户版本和 Outbox 基线。
+2. 运行指定迁移/脚本，捕获角色权限和菜单关系差异。
+3. 对差异做规范化并计算旧/新影响用户并集。
+4. 验证发布执行器是否要求审批记录、维护窗口/授权协调锁和明确的 user-global 版本事件策略。
+5. 发生中途 SQL 错误时验证 migration transaction/脚本事务的回滚边界；Flyway 不可事务化操作需独立标记和补偿步骤。
+6. 迁移重复执行/repair 不得无意中重复 bump 用户版本或重复授权事件。
+
+**禁止**在没有真实部署 migration history、执行权限和快照证据时宣称生产数据库已执行或已安全升级。
+
+### 17.8 统一验收证据格式
+
+每个 PG 用例至少输出：
+- 完整 40 位 Backend SHA、branch、PR、workflow/run ID；
+- 测试类/方法、数据库产品版本、隔离 schema 标识；
+- 事务 T1/T2 每一步的开始/提交/回滚顺序；
+- pg_stat_activity 等待证据、SQLSTATE、lock_timeout/statement_timeout；
+- 变更前后 role/user/permission 关系快照；
+- 每个 user_id 的 old_auth_version/new_auth_version 和 Outbox event_id/event_type/aggregate_key；
+- 测试数、失败数、错误数、跳过数、exit code、原始日志路径；
+- 清理结果（连接池、事务、schema）；
+- 若未执行，明确 `NOT_RUN`，不得以设计评审或测试源码存在代替 PASS。
+
+### 17.9 当前可执行性结论
+
+本轮已将 PG-034..039 从抽象测试标题细化为 fixture、事务时序、故障注入点和数据库断言。仍需先确定 PG-036 的统一锁序和 PG-038 的事件聚合策略，才能将其转为正向通过测试；在此之前允许形成证明当前缺陷的红测，不得降低断言以获得绿色结果。
+
+本轮仅更新 Code History Draft；未修改 Backend 测试源码或产品源码，未连接 PostgreSQL，PG-034..039 全部 `NOT_RUN`，本地 Maven/Redis `NOT_RUN`。
