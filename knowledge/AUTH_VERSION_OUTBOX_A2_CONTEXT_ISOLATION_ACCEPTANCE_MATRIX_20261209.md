@@ -175,3 +175,79 @@ A2-G 完成不代表 A2-PG、A3、D、E 完成。
 - 授权写入口同事务 auth_version + Outbox：未闭环。
 - Gateway Redis 旧版本命中窗口与撤权 SLA：未闭环。
 - 本地 Maven / Spring Context / PostgreSQL / Redis：NOT_RUN。
+
+## 12. 第二轮 Review #6248119260 的逐项落实补充
+
+本节将 Review 中的六项意见转成可执行验收约束，避免“文档提到”但实现时遗漏。
+
+### 12.1 Bean 装配、Scheduler 注册、执行许可三者分离
+
+必须区分三个状态，不能用单一 enabled 属性代表全部语义：
+
+- **Bean 装配许可**：仅由启动期应用身份与 Worker enabled 双门禁决定。
+- **Scheduler 注册许可**：A2-G 第一切片默认关闭；若尚无独立 Scheduler 需求，优先不注册轮询任务。不得在 Scheduler 构造/启动时触发首次 claim。
+- **事件执行许可**：A2-G 默认关闭且独立于 Bean 是否存在。即使 Bean 已装配，claim 入口仍须在任何 Repository 调用前拒绝执行。
+
+A2-G 测试必须分别观察三项：Worker Bean 数量、Scheduler task 数量、Repository claim 调用数。只断言其中一项不构成隔离证明。A2-G 第一切片建议采用“允许验证 Bean 装配，但不接入轮询 Scheduler、不开放事件执行许可”的最小设计。
+
+### 12.2 CTX-06 测试适配器的严格限制
+
+- 适配器只能放在 test source set，使用显式测试配置导入；生产扫描路径不得发现该 Bean。
+- 任何投影方法调用必须立即抛出测试专用异常，绝不能返回成功或模拟 Redis 已写入。
+- 独立 claim 执行许可必须关闭；Repository claim、Redis、投影调用计数均必须为 0。
+- 必须增加生产 classpath/组件扫描检查，证明测试适配器不进入生产制品。
+- 若不能可靠隔离，则删除 CTX-06 的“启动成功”路径，只保留 CTX-05 缺依赖启动失败测试。
+
+### 12.3 Nacos refresh 的配置快照与执行语义
+
+对“启动时 enabled=true，refresh 后 enabled=false”的同一 Context 测试，必须同时断言：
+
+1. 启动期条件 Bean 不会被 refresh 自动销毁；
+2. refresh 不得改变已冻结的启动期身份判定；
+3. 事件执行许可保持独立关闭，不因 refresh 的 true/false 值而打开；
+4. Scheduler 不得因 refresh 新建、重复注册或意外销毁；
+5. claim、Redis、投影调用计数始终为 0。
+
+因此，“Bean 仍存在”仅证明条件装配未动态重算，不证明 Worker 仍可执行。实际启停变更必须滚动重启实例，并由部署配置审查保证。
+
+### 12.4 shutdown、取消与迟到完成竞态
+
+必须用受控 Publisher/Repository 夹具覆盖以下交错顺序：
+
+- **S1**：shutdown 先发生，随后到达 scheduler tick：不得开始 claim。
+- **S2**：claim 已发起但事务尚未提交，shutdown 发生：不得假定取消等于数据库回滚；测试必须观察事务最终提交/回滚结果。
+- **S3**：claim 已提交并返回租约，业务处理尚未结束，shutdown 超时：不得 ack/markDelivered；只能让租约自然过期或按仍有效的 claim_token 执行明确安全的释放策略。
+- **S4**：shutdown 超时返回后 Publisher 迟到成功：不得继续投影或 ack；必须再次检查生命周期状态和 claim_token 所有权。
+- **S5**：ack 请求已发出时 shutdown 开始：以 PostgreSQL fencing 的实际结果为准，不得把未知结果记录为成功。
+- **S6**：重复 shutdown 与并发 scheduler tick：终止副作用只能发生一次，claim 计数不再增长。
+
+取消信号只表示上游取消请求，不等同于底层数据库操作已停止。若无法证明事务取消传播，则必须通过租约和 claim_token fencing 确保迟到操作不会错误确认或覆盖新 Worker 的所有权。
+
+### 12.5 启动失败用例的副作用证据
+
+CTX-05、CTX-08 等预期启动失败用例也必须记录：
+- Context 启动异常类型及最深层根因；
+- Bean 创建到失败点的顺序摘要；
+- Repository claim、Redis、投影端口调用计数；
+- Scheduler 注册计数；
+- 失败后是否残留线程、定时任务或未关闭资源。
+
+预期启动失败不能豁免副作用审计。任何副作用计数非零都判定该用例失败，即使 Context 最终按预期启动失败。
+
+### 12.6 测试与制品边界
+
+A2-G 证据按单项用例分别记录，启动失败测试也必须生成可审查报告。CI Workflow 通过、Artifact 上传成功、测试全部通过是三个独立事实；Artifact 上传失败不得篡改测试结论，Artifact 缺失也不得声称证据已归档。未执行一律 NOT_RUN。
+
+### 12.7 A2-G 第一切片实现建议（仍待批准）
+
+优先选择最小风险切片：
+- 增加启动期 Properties 与校验；
+- 增加应用身份 + enabled 双门禁的条件配置；
+- 不创建轮询 Scheduler，不调用 Repository claim；
+- 事件执行许可常量/配置默认关闭，并且不提供运行时打开入口；
+- 增加 Context 启动矩阵和生产扫描隔离测试；
+- 仅验证生命周期骨架，不接入投影、不处理事件、不 ack。
+
+若评审要求保留 Scheduler Bean，则必须证明它仅注册惰性触发器且无首轮执行，并由独立关闭的执行许可在 Repository 调用前拦截。两种方案不得混合或含糊描述。
+
+**状态更新：** 本节是评审意见落实到文档的增量，不是代码实现或验收结果。PR #29 仍 Draft；A2-G 测试 NOT_RUN；Backend 产品代码无变更；A2-PG、A3、授权写入口事务闭环与 Gateway SLA 均未完成。
