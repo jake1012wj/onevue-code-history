@@ -1053,3 +1053,16 @@ PR #1502 的 Head SHA `82822e89a71fdf3a0e5327f7eb8fca5166d2cc7b` 对应 Run #919
 - 因此旧 PR #1481 的 coverage gap 是旧分支/旧 CI suite 基线不一致导致的早期门禁失败，不是当前 main 的剩余缺陷；不应重开或重复移植已在 main 的改动。后续验收一律以最新 main 精确 SHA 和当前 CI 测试登记为准。
 - PR #1481、#1482 均保持 closed / unmerged；当前无需重复开发机构批量查询优化。
 - 新 SHA PR #1503 的 Run #9198 / `47969426433`：PostgreSQL Job `147151423583` 已 in_progress（本次复核时执行 Flyway schema migrations）；Unit Job `147151424052` 与 Alert smoke Job `147151424121` queued。新 SHA `30459335ba0beb4e93d51c070c8030f4e57495ef` 仍 NOT_VERIFIED。
+
+
+### 37.10 新 SHA Run #9198 进行中复核（2026-12-08）
+
+- 当前验收对象：Backend PR #1503，Head SHA `30459335ba0beb4e93d51c070c8030f4e57495ef`，Base SHA `469a507ede4e7915c5ee39e6d42263841aca61ec`；PR 仍为 Draft / open / unmerged。
+- 前一 SHA `f3833c5ff99b8dfa343aac6e137f81c1b8436093` 的 Run #9197 / `47968208252` 已最终 completed / success：Unit `2353 / 0 / 0 / 5`，PostgreSQL `539 / 0 / 0 / 1`，Alert security smoke success。该结果仅属于旧 SHA。
+- 新 SHA Run #9198 / `47969426433`：PostgreSQL Job `147151423583` 当前 in_progress；Unit Job `147151424052` queued；Alert smoke Job `147151424121` queued。新 SHA 整体验收仍 NOT_VERIFIED。
+- 新 SHA PostgreSQL Job 已完成 suite coverage gate、依赖启动、数据库空库检查、schema/Flyway、Ollama 生命周期、Auth/MFA、租户隔离、RBAC 用户授权、RBAC 机构授权、Redis session/limiter、AI Studio 多项集成步骤；当前正在执行 AI Dev task/workspace lifecycle PostgreSQL IT，后续步骤 pending。
+- 对 Run #9197 的原始日志复核确认：Unit 执行命令 `./mvnw -B -ntp test`，日志包含 `BUILD SUCCESS` 与 `TOTAL: tests=2353 failures=0 errors=0 skipped=5`；PostgreSQL 日志包含 `BUILD SUCCESS` 与 `TOTAL: tests=539 failures=0 errors=0 skipped=1`。AI_DEV_TOTAL 123 项为 PostgreSQL 539 项的子集，不重复累计。
+- Run #9197 的 Unit 与 PostgreSQL Job 均报告 Artifact storage quota exceeded，Artifacts API 返回空数组；不影响测试 Job success，但报告归档未成功。
+- Backend main 当前 HEAD 仍为 `469a507ede4e7915c5ee39e6d42263841aca61ec`，与 PR base 一致，未发现需 rebase 的基线漂移。
+- 继续等待 Run #9198 三个 Job 的最终状态；只在新 SHA 所有必需 Job 完成成功后，才将 PR #1503 当前版本标记为通过。不得以旧 SHA Run #9197 替代。
+- 本轮不改生产 Controller、数据库迁移、登录、Session、TenantContext 或 RBAC evaluator；PR 保持 Draft，不合并。
