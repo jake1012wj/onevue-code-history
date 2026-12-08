@@ -1059,3 +1059,104 @@ B. 用户最后一个租户成员关系被删除并进一步删除 user 行时�
 - PG-042：多租户保留分支、最后租户删除墓碑分支、故障回滚与事件唯一性。
 
 PG-042 为 `NOT_RUN`；事件类型/聚合策略为 `NOT_APPROVED`。本轮未修改 Backend 产品代码、测试代码、V290 Schema 或 Gateway；未连接 PostgreSQL。该发现是源码层缺口，不代表已确认生产事故。
+
+
+## 20. GLOBAL 角色传播范围、角色有效属性与权限状态更新审计（2026-12-09 增量）
+
+### 20.1 GLOBAL 角色的成员查询实际被 tenant_id 限定
+
+本节重新读取 Backend main `5df7b836c9793bc510819073324b4388827a7a10` 的以下真实源码 Blob：
+
+- `AdminServiceImpl.java`：`83ceb3835b87ab023fe4b0fc9cc1d5fea7fef0d1`
+- `RoleServiceImpl.java)：`c5834465b981d94148bfddeb8fe50ab00a3a6aa4`
+- `RoleRepositoty.java`：`e6e8a2e77661fa4f487ab6984e40d969ad1971ee`
+- `PermissionServiceImpl.java`：`e15a159a6090e242b16574bfb3beeae02223a7ba`
+- `PermissionRepositoty.java`：`c33e1cac6b3147f492ffc7ee527878b6a33f7d6f`
+
+RoleRepository 的 `findUserIdsByRoleId(roleId, tenantId)` SQL 明确为：
+
+```sql
+SELECT user_id FROM onevue_user_role
+WHERE role_id = :roleId AND tenant_id = :tenantId
+```
+
+它不是 GLOBAL 角色的全租户成员查询，也没有按 user_id 跨租户去重。RoleService.findUserIds 将 tenantId 原样传入该方法。AdminService.getRoleUserIds 和 assignRolePermissions 又都使用当前 TenantContext 的 tenantId。
+
+更关键的是，AdminService.assignRolePermissions 的实际顺序是：
+1. 先调用 `roleService.findUserIds(id, currentTenantId, platformAdmin)` 读取当前租户成员快照；
+2. 再调用 `roleService.assignPermissions(...)` 修改该 role_id 对应的角色权限关系；
+3. 完成后只对前一步快照中的用户逐个调用 `sessionRevoker.revokeAll`。
+
+因此，当目标角色为 GLOBAL 且其 `onevue_user_role` 关系分布在多个 tenant_id 时，这条入口的成员快照及会话撤销集合仅覆盖当前租户。角色权限关系按 role_id 修改，却没有证明其他租户的成员获得相应版本更新、Outbox 事件或会话处置。即使调用者是平台管理员，当前成员查询 SQL 仍有 tenant_id 条件。
+
+该问题与第16节的“GLOBAL 角色影响集必须跨租户”规则形成明确实现差距；不能把“已识别 GLOBAL 语义”误认为当前 Repository 已支持全局影响集。
+
+### 20.2 RoleService.save 可更新多个会影响授权决策的角色字段
+
+RoleServiceImpl 的角色更新路径先通过 `findByIdForUpdate(roleId)` 读取角色，再在 update 方法中按请求更新：
+
+- `status`
+- `data_scope`
+- `biz_scope`
+- `field_permissions`
+
+这些字段不只是展示名称或排序元数据；它们可能改变角色是否有效、数据范围、业务范围和字段可见性。现有更新路径未见根据角色旧/新成员集合生成 user-global auth_version + Outbox 事件，也未证明 GLOBAL 角色会遍历全部租户成员。
+
+应区分：
+- `name`、`sort` 等纯展示/排序字段：是否需要撤权版本变化，应按实际鉴权消费点确认，不能一概递增；
+- `status`、`data_scope`、`biz_scope`、`field_permissions`：必须追踪其运行时鉴权消费点，并按实际有效语义纳入撤权影响集；若该字段变化会改变用户可访问范围，则必须纳入同事务版本/Outbox 契约。
+- no-op 更新：必须基于规范化后的旧/新有效值比较，避免无实际授权变化却重复产生撤权事件。
+
+### 20.3 PermissionService.save 的 status 更新与权限引用检查不对称
+
+PermissionServiceImpl.save 更新已有权限时，先通过 `PermissionRepositoty.findByIdForUpdate(id)` 锁定权限行。若权限 code 变化，会调用 `countRoleReferencesByCode(existing.code)` 并在仍被角色引用时拒绝改码；但 code 不变时直接调用 `saveUpdatedPermission`。
+
+`saveUpdatedPermission` 会更新 name，并在请求 status 非 null 时更新 status。也就是说，已有权限被角色引用时，status 仍可被更新；该路径没有计算引用该 permission_code 的角色及这些角色的成员，也没有写 user-global auth_version + Outbox。
+
+PermissionRepositoty.findVisibleForUpdateByCodes 明确只返回 `status = 1` 且未删除的权限。这证明 status 至少影响权限目录可分配性；但本轮尚未完整追踪所有运行时鉴权消费者是否在每次请求时也过滤 permission.status。因此“status 变化对既有会话/在线鉴权的即时影响”仍标记 `NOT_VERIFIED`，不能未经追踪就宣称 status=0 已在所有鉴权路径即时拒绝。
+
+需要进一步区分权限名称更新与状态更新：名称通常是元数据；状态可能改变权限可分配/有效性。不得将二者合并为同一撤权判定。
+
+### 20.4 新增验收项
+
+**AUTHZ-WRITE-034：GLOBAL 角色权限变更影响集被当前租户查询限制**
+
+- 对同一个 GLOBAL role，在 T1、T2 分别配置成员，至少包含同一 user_id 在多租户重复出现的情况。
+- 通过真实 AdminService.assignRolePermissions 修改权限。
+- 断言变更影响集覆盖 `onevue_user_role WHERE role_id = :roleId` 的所有租户成员，按 user_id 去重；不得只覆盖当前 TenantContext。
+- 同时加入成员快照读取后并发加入/移除成员的屏障，验证成员变化不会被遗漏。
+- 检查当前源码路径只对快照用户调用 sessionRevoker；在统一撤权方案批准前，不规定运行时修复实现。
+- 所有受影响用户的 auth_version 与 Outbox 应在授权关系事务内一致；事件聚合语义未批准时，相关事件类型验收保持 `NOT_VERIFIED`。
+
+**PG-043：GLOBAL 角色跨租户影响集与成员快照竞态**
+
+- T1/T2 独立事务与真实 PostgreSQL 双连接；
+- 覆盖 GLOBAL role 多租户成员、重复 user_id、停用用户、并发成员加入/移除；
+- 采集锁等待、最终 user_role 关系、逐用户 auth_version、Outbox 和 session revoke 调用集合；
+- 当前预期基线是暴露遗漏而非预设通过；未完成实现和执行前均为 `NOT_RUN`。
+
+**AUTHZ-WRITE-035 / PG-044：角色有效属性变化的撤权传播**
+
+- 分别改变 TENANT 与 GLOBAL role 的 status、data_scope、biz_scope、field_permissions；
+- 先由真实鉴权读取路径确认每个字段是否参与有效决策，再据此冻结需递增版本的字段集合；
+- GLOBAL role 影响集跨所有 tenant_id；旧/新成员集合按 user_id 去重，包含停用用户；
+- 断言版本/Outbox 与角色字段变更同事务提交，注入失败时全部回滚；
+- 纯元数据字段与规范化 no-op 不应被误判为有效授权变化；
+- 尚未追踪完鉴权消费点前，字段级“即时撤权”结论为 `NOT_VERIFIED`。
+
+**AUTHZ-WRITE-036 / PG-045：被引用权限的 status 更新传播**
+
+- 对仍被一个或多个 TENANT/GLOBAL role 引用的 permission_code，分别测试 status 1→0、0→1；
+- 追踪并验证 permission.status 在运行时鉴权路径中的真实消费语义；若状态变化影响有效权限，则影响集为所有引用角色的全租户成员并集，按 user_id 去重；
+- 并发覆盖 RoleService.assignPermissions 与 PermissionService.save 的权限行锁顺序，检查是否存在等待环或引用快照竞态；
+- 验证版本/Outbox原子性、故障回滚和旧会话行为；
+- 在鉴权消费点及事件聚合策略未完成评审前，完整撤权结论为 `NOT_VERIFIED`。
+
+### 20.5 本轮结论与状态
+
+本轮新增的是可定位到真实 SQL/服务调用顺序的实现差距：
+1. GLOBAL role 的成员枚举 Repository 明确受当前 tenant_id 限定，而角色权限变更作用于 role_id；AdminService.assignRolePermissions 因而无法从当前实现证明全租户成员覆盖。
+2. RoleService.save 可更新角色状态、数据范围、业务范围和字段权限，但尚无相应 user-global 版本/Outbox传播。
+3. PermissionService.save 对被角色引用的权限仍允许 status 更新；状态对在线鉴权的完整影响路径尚未确认，必须保持 NOT_VERIFIED。
+
+PG-043、PG-044、PG-045 均为 `NOT_RUN`。本轮只更新 Code History 评审文档；未修改 Backend 产品代码、测试代码、V290 Schema 或 Gateway；未连接 PostgreSQL；未批准事件聚合、锁序或任何运行时授权行为变更。
