@@ -954,3 +954,32 @@ PR #1502 的 Head SHA `82822e89a71fdf3a0e5327f7eb8fca5166d2cc7b` 对应 Run #919
 - 重新核查当前 RBAC 源码：统一资源目录 GET 与角色授权快照 GET 已存在；菜单树中已有旧 type=3 按钮节点；角色级 dataScope/bizScope/fieldPermissions 仍是 ROLE 语义；`/system/data-policy` 仍是租户级无归属数据策略。
 - 菜单级策略注册表、策略 schema/绑定持久化、真实领域执行器、角色菜单策略 revision 和聚合原子 PUT 仍未实现。不得把现有 ROLE/TENANT/USER 数据策略字段重解释为菜单级授权。
 - 本轮未修改 Backend 生产业务代码、Flyway migration、登录、Session、TenantContext 或 RBAC evaluator。
+
+
+## 37. 租户级数据策略 Controller 契约测试补强（Backend PR #1503，2026-12-08）
+
+### 37.1 变更对象
+
+- PR：https://github.com/jake1012wj/onevue-webflux/pull/1503（Draft / open / 未合并）。
+- 分支：`test/rbac-tenant-data-policy-controller-contract-20261208`。
+- Base SHA：`469a507ede4e7915c5ee39e6d42263841aca61ec`。
+- Head SHA：`f3833c5ff99b8dfa343aac6e137f81c1b8436093`。
+- 仅新增 `onevue-system/src/test/java/com/onevue/system/controller/admin/DataPolicyControllerTest.java`，不改生产代码、Flyway、登录、Session、TenantContext 或 RBAC evaluator。
+
+### 37.2 新增测试合同
+
+1. GET 使用 `TenantContext.requireTenantId()` 返回的可信 tenantId 调用 `DataPolicyService.get`。
+2. PUT 保存同样使用可信 tenantId，不接受请求调用方提供的租户边界。
+3. 反射核对 `/system/data-policy` 路由、GET/PUT 方法、TENANT_OWNER/TENANT_ADMIN 权限声明、中文 OpenAPI 描述及请求体注解。
+4. 新增类与测试方法说明均使用中文。
+
+### 37.3 验收状态
+
+- Run #9197 / ID `47968208252` 对应精确 Head SHA `f3833c5ff99b8dfa343aac6e137f81c1b8436093`。
+- 记录时 Alert adapter security smoke 为 in_progress；Unit tests 与 PostgreSQL integration tests 为 queued。
+- 当前测试结果 `NOT_VERIFIED`，不得因测试文件已提交或 Run 已创建而标记通过。
+- PR 保持 Draft，不合并。
+
+### 37.4 变更意图
+
+该测试保护现有 `/system/data-policy` 租户级无归属数据可见策略与可信租户边界，避免后续菜单级 DATA_SCOPE 功能错误复用租户级 DTO/API。它不代表菜单级策略注册表、菜单策略绑定或聚合授权 PUT 已实现。
