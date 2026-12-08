@@ -209,3 +209,45 @@ Unit Job `147737205411` SUCCESS；Alert Job `147737206282` SUCCESS。
 这已证明修复 SHA 的 A1 Repository PostgreSQL IT 所在步骤真实执行并成功，不再是 NOT_RUN。但目前尚未取得该步骤对应 XML 的精确 tests/failures/errors/skipped 数量，也未取得 PostgreSQL Job 最终结论。后续仍需等待 AI Studio、AI Dev、File 等剩余 PG 套件和报告发布步骤完成，不能把单个步骤 SUCCESS 等同整个 PG Job 或 Workflow SUCCESS。
 
 A2 第一切片准入门槛更新为：A1 Repository 专项步骤成功已满足；完整 PG Job最终成功、测试 XML 数量与事务回滚用例独立断言仍待确认。
+
+## 13. A1 修复 SHA 完整 Workflow 最终验收通过（2026-12-09）
+
+本节为第11、12节历史阶段状态的最终更正；后续准入判断以本节记录为准。
+
+### 13.1 精确执行对象
+
+- Backend 仓库：`jake1012wj/onevue-webflux`
+- PR：#1572，分支 `test/auth-version-outbox-a1-lease-boundaries-20261209`
+- 完整 40 位 head SHA：`0e68494c409757c8f392bff00285960edfc91bd0`
+- base branch：`main`
+- base SHA：`d03e6f5036d9c86cba4cc4e388e97849d4dc7e6d`
+- Workflow：`48139257186`，run number 9546，结论 `completed / success`。
+
+### 13.2 Job 与测试汇总
+
+| Job | Job ID | 结论 | 测试汇总 |
+|---|---:|---|---|
+| Unit tests | 147737205411 | SUCCESS | 2466 tests / 0 failures / 0 errors / 5 skipped |
+| PostgreSQL integration tests | 147737206006 | SUCCESS | 551 tests / 0 failures / 0 errors / 1 skipped |
+| Alert adapter security smoke | 147737206282 | SUCCESS | Job SUCCESS；该Job不以JUnit测试计数作为验收口径 |
+
+专项结果：
+- `AuthVersionOutboxRepositoryPostgresIT`：6 tests / 0 failures / 0 errors / 0 skipped。
+- AI Dev PostgreSQL XML 子集：123 tests / 0 failures / 0 errors / 1 skipped，属于 PostgreSQL 551 总数子集，不重复累计。
+- PostgreSQL XML gate、scheduled AI Dev suite XML 校验、诊断保留步骤均 SUCCESS。
+- PostgreSQL 与 Unit 的 Maven 日志均报告 `BUILD SUCCESS`。
+
+### 13.3 Artifact 与本地验收边界
+
+- GitHub Artifact 上传因 storage quota hit 失败；这属于证据附件发布失败，不改变已完成 Job 的测试结论。
+- Job logs 已可读取，已从日志提取 PG/Unit 精确汇总和 A1 专项 XML 数量。
+- 本地 Maven/PostgreSQL/Redis：`NOT_RUN`。GitHub Actions 的成功不能伪装成本地 Runner 验收。
+
+### 13.4 PR 状态与 A2 准入更新
+
+- PR #1572 已从 Draft 转为 Ready for review，仍 Open、未合并，mergeable=true。
+- 变更仅涉及 `AuthVersionOutboxRepositoryPostgresIT` 测试文件与 nullable SQL 字段测试辅助读取；没有修改生产 Repository、V290 Schema、Worker、Redis、授权写入口或 Gateway。
+- A2 第一切片的 A1 前置条件现已满足：完整 PG Job SUCCESS、六项边界 IT 全部通过、外层事务回滚用例整体成功且验证 `status=PENDING` 与 `claim_token IS NULL`。
+- A2 仍须遵循既定范围：第一切片只实现双启动门禁、默认关闭、生命周期与无副作用测试；不得实现/宣称 Redis 投影成功，不得修改授权写入口或 Gateway。
+- A2 第二切片的生产处理/重试/关闭与双实例 PostgreSQL 验收，必须与 A3 Redis CAS 故障注入联动；没有 A3 真实实现时不得注入空投影器冒充端到端成功。
+- 本次 A1 通过不代表 A2 Worker、A3 Redis CAS、写入口事务性 auth_version/Outbox 或 Gateway 撤权 SLA 完成。
