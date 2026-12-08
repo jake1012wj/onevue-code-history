@@ -1,0 +1,210 @@
+# 授权撤权运行时实施契约与分批落地清单（2026-12-09）
+
+> 状态：实施前技术契约 / REVIEW_REQUIRED  
+> 性质：设计与任务拆分，不是运行时代码修复  
+> Backend 基准：`main` = `42d49971297a056982a6da7c131c3042caf4f61f`
+
+## 1. 本轮状态校正
+
+Backend PR #1560 元数据为 CLOSED 且 `merged_at=null`，但 Backend main 的 `42d4997` 提交信息为 `docs(authz): authorization version transactional outbox design (#1560)`，且设计文件已存在于 main。因此准确表述是：PR 对象未合并，但设计内容通过 main 提交进入主线。不得再说设计文档完全不在 main；也不得把文档进入 main 误判为运行时代码已实现。
+
+Backend 当前设计文件：
+`doc/architecture/AUTH_VERSION_TRANSACTIONAL_OUTBOX_DESIGN_20261208.md`
+
+文件状态明确写着“尚未实现产品代码”。#1559 P0 仍需以代码和测试证据关闭。
+
+## 2. 不可妥协的系统不变量
+
+1. **唯一权威源**：PostgreSQL `onevue_user.auth_version`；Redis 永远只是可丢弃、可重建的投影。
+2. **原子提交**：影响用户有效身份/授权的 DB 变更、每个受影响用户的 auth_version 递增、对应 Outbox 事件必须在同一 PostgreSQL 事务。
+3. **无漏用户**：角色权限、角色成员、角色数据范围变更时，受影响用户集合必须与授权关系写入处于同一事务快照/锁定协议。
+4. **单调投影**：Redis 版本只能增大，不能被旧事件、重复事件或并发消费者回退。
+5. **类型隔离**：普通用户 JWT、File delegated Token、服务身份/任务 Token 必须按明确类型分别验证；不能把缺少普通 JWT claim 当作 delegated Token 豁免。
+6. **失败关闭**：对受保护请求，身份/版本/租户属性不可验证时拒绝；公开端点按明确 allowlist 独立处理。
+7. **撤权承诺诚实**：异步 Outbox + Redis 投影提供最终一致性，不等于零窗口即时撤权。
+8. **审计可追踪**：每次决策可关联用户、租户、auth_version、事件 ID、Token 类型和策略版本；不得记录 Token 原文、密码或敏感秘密。
+
+## 3. Outbox 数据契约细化
+
+沿用 Backend 主线设计的 `onevue_auth_version_outbox`，实现前必须落实以下契约。
+
+### 3.1 建议字段
+
+| 字段 | 约束/用途 |
+|---|---|
+| event_id UUID | 主键；生产者生成 |
+| user_id BIGINT | 受影响用户 |
+| auth_version BIGINT | DB 事务中递增后的版本，必须大于 0 |
+| tenant_id BIGINT NULL | 变更来源租户；user-global 版本允许为空的系统级事件 |
+| event_type VARCHAR | 固定枚举，不接受任意客户端字符串 |
+| aggregate_key VARCHAR | 稳定聚合标识，仅用于追踪/分组 |
+| status VARCHAR | PENDING / CLAIMED / RETRY / DELIVERED / DEAD |
+| attempt_count INTEGER | 非负 |
+| available_at TIMESTAMPTZ | 可重试时间 |
+| claimed_by VARCHAR NULL | Worker 标识 |
+| claim_token UUID NULL | 每次认领唯一 fencing token |
+| claimed_until TIMESTAMPTZ NULL | 租约截止时间 |
+| delivered_at TIMESTAMPTZ NULL | 成功投影时间 |
+| last_error_code VARCHAR NULL | 脱敏错误码 |
+| created_at / updated_at | UTC 时间 |
+
+### 3.2 幂等键与约束
+
+- `event_id` 是消息投递幂等主键。
+- 第一阶段每次用户 auth_version 递增只产生一条“该用户新版本已生效”事件，因此建议增加 `UNIQUE(user_id, auth_version)`，而不是把 event_type/tenant_id 放入唯一键导致同一版本可能被多条事件重复表示。
+- 若实现确实需要同一版本多种独立副作用（例如 Session revoke 与 JWT projection），应将它们建模为同一授权版本事件的独立消费者/投递目标，或单独的 side-effect 表；不得为同一用户同一版本重复递增或让多个事件争夺版本权威。
+- 版本递增必须返回数据库实际写入的新版本；不能由应用先读后加，也不能使用 Redis INCR 生成权威版本。
+- 状态约束：CLAIMED 必须同时具有 claimed_by、claim_token、claimed_until；非 CLAIMED 必须清空租约字段；DELIVERED 必须有 delivered_at。
+- 只允许服务端受控 event_type；事件不携带 JWT、Session ID、密码、MFA 秘密、完整权限快照。
+
+## 4. 事务与并发协议
+
+### 4.1 单用户授权变更
+
+在一个 R2DBC 事务内：
+1. 校验操作者、目标用户、租户成员关系及角色租户归属。
+2. 对目标授权聚合执行必要的行锁/乐观版本检查。
+3. 写入角色/数据范围/权限关系。
+4. 执行数据库原子递增：`UPDATE onevue_user SET auth_version = auth_version + 1 WHERE id = :userId RETURNING auth_version`。
+5. 使用返回的新版本插入 Outbox。
+6. 事务提交。
+
+任何一步失败，授权关系、版本和事件全部回滚。不得在事务内调用远程 Session revoke 或 Redis 网络操作。
+
+### 4.2 角色级变更与受影响用户集合
+
+角色权限、角色成员、角色机构范围等变更会影响多名用户。必须解决“先查成员、后改权限”之间的 TOCTOU：
+
+- 先对角色聚合行取得稳定锁（或使用经证明等价的串行化/乐观冲突协议）。
+- 在同一事务中查询该角色受影响的有效用户集合。
+- 对角色授权关系执行替换。
+- 对受影响用户 ID 去重、稳定排序，按固定顺序递增 auth_version 并写 Outbox，降低死锁概率。
+- 角色成员新增/删除必须同时纳入旧成员与新成员集合：旧成员需要撤销被移除的角色权限，新成员需要让新签发 Token 读取新权限。
+- 角色级数据范围变更影响该角色全部有效成员。
+- 若租户成员状态、用户停用或密码重置发生变化，按对应身份影响范围递增用户版本。
+
+**规模门禁**：在测量最坏角色成员数量、事务耗时、锁等待和 WAL 影响之前，不设定臆测的固定批量阈值。超过实测安全阈值时，必须先设计不会漏授权窗口的分片协议；禁止先提交角色权限，再异步慢慢递增用户版本，却声称即时撤权。
+
+### 4.3 R2DBC 事务注意事项
+
+- 先核对实际注入的 `ReactiveTransactionManager`、事务注解是否作用于代理边界、返回类型是否为 Publisher。
+- 所有 DatabaseClient/R2dbcEntityTemplate/Repository 操作必须参与同一 Reactor Context 事务。
+- 不允许在事务链中调用 `.subscribe()`、`.block()` 或启动脱离上下文的异步任务。
+- 测试必须证明在第 N 个用户版本递增或 Outbox 插入失败时，前面的角色关系、版本递增和事件全部回滚。
+- 仅看到 `@Transactional` 不算事务正确证据；必须用 PostgreSQL 集成测试验证。
+
+## 5. Outbox Worker 状态机
+
+### 5.1 认领
+
+- 在短事务内使用 `FOR UPDATE SKIP LOCKED` 选择到期 PENDING/RETRY 事件和租约过期 CLAIMED 事件。
+- 每次认领生成新的 claim_token，递增 attempt_count，写入 claimed_by/claimed_until。
+- 事务提交后再访问 Redis；不持有数据库行锁执行网络调用。
+
+### 5.2 投影
+
+Redis Lua/CAS 的逻辑必须等价于：
+
+```text
+current = GET(key)
+if current is absent or incoming_version > current:
+    SET(key, incoming_version)
+else:
+    keep current
+return stored_version
+```
+
+- 只有返回存储版本大于等于事件版本，才可继续 ack。
+- Worker ack 必须条件匹配 event_id、claim_token、CLAIMED 状态及租约有效性。
+- 旧 Worker 租约过期后即使迟到，也不能覆盖新版本或确认新 Worker 的任务。
+- Redis 成功但 DB ack 失败时允许重复投递，CAS 保证幂等。
+- Redis 写失败则 RETRY；达到阈值进入 DEAD 并告警，不能静默丢弃。
+
+### 5.3 运维与恢复
+
+必须提供：
+- pending 数量、最老事件年龄、重试数、dead 数、投递延迟、租约过期数、Redis 错误率。
+- DEAD 事件人工重放入口，重放保留原 event_id 与版本，不重新 bump DB。
+- Redis key miss 按 DB auth_version 回源并 CAS 重建。
+- Redis 全量丢失时按 DB 当前版本批量重建；未投递 Outbox 继续重放。
+- DB 不可用时受保护请求拒绝或采用明确经过安全评审的短时策略；不得默认版本 1 或静默放行。
+
+## 6. Gateway 校验与 Token 分类
+
+| Token 类型 | 必需校验 |
+|---|---|
+| 普通用户 Access JWT | 签名、issuer/audience、token type、userId、authVersion、租户/成员状态 |
+| File delegated Token | 专用 audience、精确 purpose allowlist、scope、asset/execution 绑定、jti/单次消费、短 TTL |
+| 服务身份 Token | 独立主体类型、服务 audience、最小权限、调用方身份和撤销版本 |
+| 异步任务 Token | 任务主体、任务资源绑定、执行时重新检查用户/租户授权，不因入队时授权有效就永久有效 |
+
+- 缺少普通用户 JWT 必需 claim 的 Token 必须拒绝；File delegated Token 只允许进入独立、严格验证的过滤链。
+- Redis miss 先回源 DB 当前 auth_version；回源成功后 CAS 重建。DB miss/error 不得降级成放行。
+- 版本不一致立即拒绝并记录脱敏审计原因。
+- 任何本地缓存必须定义 TTL、失效传播和节点重启行为。
+- 若产品承诺严格即时撤权，必须采用请求时 DB 权威校验或经过论证的同步强一致机制；若采用异步投影，必须声明并监控最大撤权延迟，超 SLA 时 fail-closed。
+
+## 7. 代码落地分批顺序
+
+| 批次 | 变更范围 | 前置条件 | 必须交付 |
+|---|---|---|---|
+| A | Outbox Migration、实体、Repository、约束 | 刷新 Flyway 最大版本、确认 DB/模块归属 | DDL、Repository、PostgreSQL 约束测试 |
+| B | 单用户入口：assignRoles、saveUserDataPermissions | 验证事务管理器与调用代理 | 事务内 bump + Outbox；回滚测试 |
+| C | 角色级入口：assignRolePermissions、assignUsers、assignDataDepts | 定义角色锁、受影响用户查询 | 并发成员变更测试、全用户版本递增 |
+| D | 身份安全入口：停用、删除租户成员、重置密码、本人改密 | 确认跨租户语义和账号生命周期 | Token/Session 分离撤权测试 |
+| E | Auth Outbox Worker + Redis CAS | A 完成；共享契约不引入 System→Auth 反向依赖 | 租约、重试、死信、乱序/重复消费测试 |
+| F | Gateway 版本校验和 DB 回源 | Token 类型清单完整 | claim 缺失、Redis miss、DB 故障和 delegated token 回归 |
+| G | 全链路并发/故障/安全验收 | A-F 独立完成 | 可复现报告、精确 SHA、命令、退出码、测试数和日志 |
+
+每批独立 PR；未完成某批不得把依赖批次描述为完成。优先以本地可信 Runner 执行，Hosted CI 只作为补充证据。
+
+## 8. 必须覆盖的验收矩阵
+
+### 事务原子性
+- 授权关系写入失败：auth_version 和 Outbox 不变。
+- auth_version bump 失败：授权关系回滚。
+- Outbox insert 失败：授权关系和 auth_version 回滚。
+- 批量影响第 N 个用户失败：所有用户版本与角色授权关系全部回滚。
+
+### 并发
+- 同一角色两次并发权限更新。
+- 角色成员增删与角色权限变更交错。
+- 同一用户被两个角色同时影响。
+- 事件按新→旧、旧→新顺序消费。
+- Worker A 租约过期，Worker B 接管，A 迟到 ack。
+
+### 故障
+- Redis 不可用、超时、key miss、全量清空。
+- DB 不可用、Outbox backlog、dead letter。
+- Redis 成功但 DB ack 失败。
+- Worker 重启、重复投递、租约过期。
+
+### Token 与租户
+- 旧 authVersion JWT 拒绝，新版本 JWT 通过。
+- 缺 userId/authVersion/token type 的普通 JWT 拒绝。
+- File delegated Token 的合法与非法 purpose/scope/asset/jti。
+- 用户在租户 A 被撤权，不得错误授予其在租户 B 的权限；user-global 版本允许跨租户过度撤权，但不能跨租户放宽。
+- 用户退出租户后，租户成员状态必须在受保护请求中被验证。
+
+## 9. 当前验收状态
+
+| 项目 | 状态 |
+|---|---|
+| Backend main 设计文件存在性 | 已核实 |
+| 撤权入口抽样静态审计 | 已完成（范围见入口审计文档） |
+| 全仓库授权写入点扫描 | NOT_VERIFIED |
+| Outbox Migration / Worker 实现 | NOT_RUN（尚未实现） |
+| Backend 构建 | NOT_RUN |
+| 单元 / PostgreSQL 集成 | NOT_RUN |
+| 并发 / 故障注入 | NOT_RUN |
+| Gateway / API / E2E | NOT_RUN |
+| 独立安全验收 | NOT_RUN |
+
+## 10. 下一轮直接执行清单
+
+1. 刷新 Backend main 和 Flyway 最大迁移版本，读取现有 Outbox/任务表的 DDL 与 Worker 模式。
+2. 逐一定位所有授权写入口，生成 Controller → Service → Repository → SQL → 受影响用户集合的全链路索引。
+3. 先为 Outbox DDL 与约束建立单独实现 PR，不同时改 Gateway，缩小回滚面。
+4. 评估 Outbox 存放在 system 数据库模块的实际依赖与迁移机制；共享契约放在低层模块，禁止 system 依赖 auth。
+5. 在实现 PR 中附带真实本地 Runner 命令与结果；未执行保持 NOT_RUN。
+
