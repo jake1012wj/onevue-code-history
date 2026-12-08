@@ -298,3 +298,37 @@ Backend PR #1570 对应 Workflow run `48125626930` 的 PostgreSQL Job `147690272
 本次 PostgreSQL Job 日志 checkout 行显示 `HEAD is now at a434deb`，对应 Backend main 完整 SHA `a434debf855c0fbf4e0924eb4d78a563adf7502f`。不得与上一组 Workflow `48125626930` 的 PR merge checkout `477f52e0c010cb7c73eec3d2620e15ed7972ee6f` 混用。
 
 **专项缺口保持不变：** V290 生产 R2DBC Worker claim SQL、双 Worker `FOR UPDATE SKIP LOCKED`、过期租约与旧 token fencing、Redis BIGINT 十进制字符串 CAS、授权关系 + user-global auth_version + Outbox 同事务、角色完整旧/新成员集合并发、Gateway 撤权 SLA 均未由本组测试证明，继续标记 NOT_RUN / 未实施或待评审。PR #25/#26 保持 Draft；本节不批准运行时授权锁序或行为变更。
+
+
+## 11. Backend main 授权写入口源码复核增量（2026-12-09）
+
+复核基线：Backend main `a434debf855c0fbf4e0924eb4d78a563adf7502f`。
+
+源码 Blob：
+- `AdminServiceImpl.java`: `83ceb3835b87ab023fe4b0fc9cc1d5fea7fef0d1`
+- `RoleServiceImpl.java`: `c5834465b981d94148bfddeb8fe50ab00a3a6aa4`
+- `UserRepository.java`: `aa7247f48f9b9a04990569100fcbb8ebcd207c8e`
+
+本次逐段复核确认：
+
+| 写入口 | 当前源码行为 | 并发/撤权缺口 |
+|---|---|---|
+| `AdminServiceImpl.assignRoles` | 有事务，校验后调用 `replaceRoles` | 未显式锁完整旧/新角色及用户集合；无版本/Outbox |
+| `assignRolePermissions` | 先读成员快照，再替换角色权限，最后逐用户远程撤销 | 成员快照与角色更新竞态；远程撤销不等于 DB 原子事件 |
+| `RoleServiceImpl.assignPermissions` | 事务内锁角色并替换权限 | 未锁完整受影响用户集合；无版本/Outbox |
+| `RoleServiceImpl.assignUsers` | 事务内校验并替换角色成员 | 未锁完整旧成员+新成员集合；空集合必须处理旧成员撤权 |
+| `RoleServiceImpl.assignDataDepts` | 事务内替换角色数据范围 | 未形成受影响用户版本/Outbox闭环 |
+| `AdminServiceImpl.saveUserDataPermissions` | 显式事务内删除重建用户数据范围 | 缺同事务 auth_version/Outbox |
+| `updateUserStatus/deleteUser/resetPassword/changeOwnPassword` | 通过 SessionRevoker 远程撤销，再修改用户状态/密码/关系 | 远程撤销不是 DB auth_version + Outbox 原子提交 |
+
+### 11.1 矩阵新增强制场景
+
+1. assignUsers：旧集合非空→空集合；空集合→新集合；旧/新有交集；完全不相交。
+2. assignRolePermissions：先读成员快照后并发新增/移除成员，验证不会漏撤权或多撤权。
+3. 两个角色的旧/新用户集合有交集，正序/逆序并发提交，验证 user_id 升序锁无死锁。
+4. 角色权限、角色成员、角色数据范围、用户直接数据范围四类入口两两并发。
+5. 用户密码/状态/删除与角色授权变更并发。
+6. 锁后成员集合发生漂移时整事务回滚；新事务重读后再尝试，不允许原事务动态追加锁。
+7. 同一 user-global auth_version 多入口并发递增不得丢失；每个提交版本恰有一条唯一 Outbox 事件。
+
+本轮是源码审计与测试矩阵扩充，不代表锁序方案已获批准。运行时写入口仍禁止改动；以上测试均 NOT_RUN。
