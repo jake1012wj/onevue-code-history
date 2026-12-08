@@ -333,3 +333,10 @@ Backend Draft PR #1560 已更新设计文档，最新提交 `ad2b26002e73c75a07e
 安全设计要求普通 JWT 与 File delegated Token 分离校验。File 例外必须同时满足签名验证、onevue-file audience、精确 purpose allowlist、scope、资源绑定、短 TTL，并保留 File 本地方法/路径/JTI 校验，不能仅凭 audience 放行。
 
 已向 Backend #1559 追加复核评论 ID `7522321195`。PR #1560 仍 Draft，未修改运行时代码；本地测试 NOT_RUN。
+
+
+## 十八、第十一次并行验收状态刷新（2026-12-08）
+
+- Backend PR #1560：Open/Draft，最新 HEAD `ad2b26002e73c75a07e083678c4e5f14a29ab8aa`，基于 main `3af2824802e463019daa0d32779a6b497f6859a9`，领先 2 个提交、落后 0；仅增加/更新授权撤权设计文档。未修改运行时代码，未运行测试。
+- Admin PR #410：Open/Draft，HEAD `05dacbe96177aace0037ebc83f1ce16513c5428d`，基于 main `9023311d29b63bc4846b6f4b04c96008478aa954`，领先 4 个提交、落后 0；仅修改 `e2e/fixtures/session-aware-test.ts`。TypeScript、Playwright、产物泄漏扫描均 NOT_RUN。
+- 已向 Admin #409 追加指标证据边界评论 ID `7522341654`；向 Backend #1559 追加 delegated Token/Redis 投影复核评论 ID `7522321195`；向 Ops #129 追加同步记录评论 ID `7522330574`。
