@@ -281,3 +281,20 @@ Backend PR #1570 对应 Workflow run `48125626930` 的 PostgreSQL Job `147690272
 - 第40–46步待执行。
 
 因此第32–38步现已全部SUCCESS，连续完成7个AI Dev/配置/Redis相关集成步骤。PostgreSQL Job仍IN_PROGRESS，最终汇总和XML gate尚未完成；运行中日志接口未提供可用完整日志，不记录未经确认的测试总数。第41步AI Dev Stage Outbox仍是AI Dev独立业务Outbox测试，不等于V290认证撤权Worker。
+
+
+### 10.8 第二组 PostgreSQL Workflow 最终验收（2026-12-09）
+
+已重新读取 Workflow `48124043421` 的 Jobs、PostgreSQL Job 全部步骤与完整日志；本组此前第39步仍在执行的记录已由最终结果取代：
+
+- Unit Job `147682105881`：completed / SUCCESS，`tests=2466 failures=0 errors=0 skipped=5`。
+- PostgreSQL Job `147682106284`：completed / SUCCESS；46个主要步骤及收尾步骤均完成，最终汇总 `tests=545 failures=0 errors=0 skipped=1`。
+- AI Dev PostgreSQL XML 专项：`tests=123 failures=0 errors=0 skipped=1`，属于 PostgreSQL 总数子集，不可相加。
+- Alert adapter security smoke Job `147682106377`：completed / SUCCESS。
+- `AiDevWorkerStageOutboxDispatcherPostgresIT`：`tests=9 failures=0 errors=0 skipped=0`，属于 AI Dev Stage Outbox，不是 V290 认证撤权 Worker。
+- 报告复制：`copied=110 failed=0`，Runner 临时目录 `/Users/davey/actions-runner-webflux/_work/_temp/onevue-ci-reports/integration/48124043421-1`；日志显示目录内共111个文件。
+- GitHub Artifact 上传明确失败：`Failed to CreateArtifact: Artifact storage quota has been hit`；Workflow Artifact 列表为空。测试 Job SUCCESS 不等于远程报告上传成功。
+
+本次 PostgreSQL Job 日志 checkout 行显示 `HEAD is now at a434deb`，对应 Backend main 完整 SHA `a434debf855c0fbf4e0924eb4d78a563adf7502f`。不得与上一组 Workflow `48125626930` 的 PR merge checkout `477f52e0c010cb7c73eec3d2620e15ed7972ee6f` 混用。
+
+**专项缺口保持不变：** V290 生产 R2DBC Worker claim SQL、双 Worker `FOR UPDATE SKIP LOCKED`、过期租约与旧 token fencing、Redis BIGINT 十进制字符串 CAS、授权关系 + user-global auth_version + Outbox 同事务、角色完整旧/新成员集合并发、Gateway 撤权 SLA 均未由本组测试证明，继续标记 NOT_RUN / 未实施或待评审。PR #25/#26 保持 Draft；本节不批准运行时授权锁序或行为变更。
