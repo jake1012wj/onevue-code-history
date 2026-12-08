@@ -1310,3 +1310,14 @@ Admin PR #390 与 Backend PR #1503 均为关闭且未合并；Backend Run #9198 
 - 因此代码合并状态为 merged，但该 SHA 的完整三项验收尚未全部完成；不得把 queued PostgreSQL Job 写成 PASS。
 - PR #1506 新 Head Run `47977082807` pending，Jobs 尚不可读取；PR #1507 Run `47976567649` pending，PR #1508 Run `47976637220` pending。三批本地 Maven 均 NOT_RUN。
 - 当前进展必须分别报告“是否合并”与“是否完成验收”，不可互相替代。
+
+
+### 37.28 主线最新合并与三批分层迁移扩展（2026-12-08）
+
+- 最新 main：`7aff40ac8bc328641a7f857c191ec977ea817965`，提交标题 `refactor(system): move datasource/table/import-export into layered packages (#1507)`。main 文件树确认 DataSource、DBMeta、IO 的 9 个类已进入职责包；PR #1507 REST 状态为 closed/merged=true，merge commit `5ee0cb67686eb0f2d3641e1f2fc39ec260992db2`。
+- PR #1508 Modules/Monitor 已重新基于最新 main，Head `4c48cba7fda4c5a87eb92e6c305e7c83aa69a4ca`，1 ahead / 0 behind；12 个生产类识别为 rename，2 个权限测试文件修改；Run `47978829340` pending。
+- 新建 PR #1509 CMS：`https://github.com/jake1012wj/onevue-webflux/pull/1509`。Head `5387fa4653feae5004dd0db1945dfc19f22255b5`，1 ahead / 0 behind。CmsController → `controller.cms`；CmsService、CmsTemplateRenderer、CmsHtmlSanitizer、CmsTemplateSyntax → `service.cms`；CmsDtos → `dto.cms`。6 个生产类真实迁移、6 个旧路径删除，两个 sanitizer/template syntax 测试调整包声明；保留包级模板语法访问边界。Run `47978844256` pending。
+- 新建 PR #1510 SSO/OAuth2：`https://github.com/jake1012wj/onevue-webflux/pull/1510`。Head `480af12574fcdb5e2c04f1045580b45c148c0f89`，1 ahead / 0 behind。OAuth2ClientController、SsoAppController → `controller.sso`；OAuth2ClientService、SsoAppService → `service.sso`；SsoAppDtos → `dto.sso`。5 个生产类真实迁移、5 个旧路径删除，import 同步。Run `47978856733` pending。
+- #1508/#1509/#1510 均从 main `7aff40ac8bc328641a7f857c191ec977ea817965` 重建，均 Draft/open/unmerged；旧 SHA CI 不可复用。本地 Maven 均 NOT_RUN，不能标记验收 PASS。
+- 当前按已核实主线累计进入职责包的生产类：Audit 8 + BizCategory/ChangeLog 6 + DataSource/DBMeta/IO 9 = 23 个；另有 Modules/Monitor 12、CMS 6、SSO 5 三批待验收 Draft，累计提案迁移 46 个生产类。三批待验收不能计入主线已完成数量。
+- 主线对齐规则继续强化：每次 main 前进后，对所有开放 Draft 重新 compare；以最新 main tree 为 base 重建目标分支，逐个检查 rename 与旧路径删除；只用新 Head 的 CI 结果。
