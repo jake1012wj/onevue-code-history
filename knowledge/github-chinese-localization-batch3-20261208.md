@@ -217,3 +217,42 @@ Code History 仓库当前未发现 `.github/workflows` 目录。
 - Issue/PR 全量正文、评论和评审意见中文化：仍未完成。
 - 本地 YAML 解析、Git 提交模板启用、构建、单元、集成、API、E2E：`NOT_RUN`。
 
+
+
+## 十二、第六批：RBAC 与 E2E 当前源码复核（2026-12-08）
+
+### 12.1 Backend RBAC 静态源码证据
+
+本轮重新读取 Backend `main`：`3af2824802e463019daa0d32779a6b497f6859a9`。
+
+- `AdminServiceImpl.saveUserDataPermissions`（约第 1507 行）替换 `onevue_user_data_scope` 后未见授权版本 bump 或 session revoke。
+- `AdminServiceImpl.assignRoles`（约第 3854 行）使用 `@Transactional` 并调用 `replaceRoles`，当前方法体未见授权版本 bump 或 session revoke。
+- `AdminServiceImpl.assignRolePermissions`（约第 3814 行）先调用 `roleService.assignPermissions`，再逐用户执行 `sessionRevoker.revokeAll`；需要核实事务传播边界，并补充失败补偿/可靠重试。
+- `AuthVersionStore` 使用 Redis user-global key：`onevue:auth:user:auth-version:<userId>`，提供 set/bump。
+- `AuthVersionFilter` 对缺少 `authVersion` 或 `userId` claim 的认证 Token 当前返回 true；Redis key 缺失时按 false 处理并返回 401。必须验证所有受保护 JWT 都包含必要 claim，以及 Redis 初始化/重建流程。
+- `AuthServiceImpl` 登录上下文从 DB 用户记录读取 `auth_version`（null 默认 1）；`UserRepository.bumpAuthVersion` 已定义 DB 递增查询，但本轮未证明授权变更入口调用它。
+
+已将以上证据追加到 Backend #1559 正文。当前确认两个 P0 授权变更入口缺少可见版本失效调用，但尚未全仓证明其他调用链或事务行为。未修改产品代码，未执行测试。
+
+### 12.2 Admin E2E 静态源码证据与判断纠正
+
+本轮重新读取 Admin `main`：`9023311d29b63bc4846b6f4b04c96008478aa954`。
+
+- `playwright.config.ts` 已有 `ai-config-auth-setup` 与 `ai-config-authenticated` project，后者依赖 setup 并使用 `test-results/.auth/ai-config-user.json`。
+- `e2e/ai-config.setup.ts` 已存在，执行登录并生成 storageState。
+- `.gitignore` 已忽略 `test-results`，降低认证状态文件被 Git 跟踪的风险。
+- `e2e/fixtures/session-aware-test.ts` 中 `user_browser_touched`、`auth_state_secret_persisted` 为固定/空值，不能作为真实检查结果；`auth_state_reused` 只根据 project.use.storageState 是否为字符串推断，证据强度不足。
+- 仅检查了 AI Configuration 和会话刷新专项 spec，不能推断所有普通业务 spec 已完成迁移。
+
+因此修正此前“没有 setup 文件”的不准确描述：当前属于“已有局部认证复用雏形，但证据真实性、凭据/产物隔离和普通 spec 全量迁移未完成”。已向 Admin #409 追加评论，评论 ID：`7521847669`。本轮未执行 Playwright，仍为 `NOT_RUN`。
+
+### 12.3 Ops 总控记录
+
+已向 Ops #129 追加第六批源码复核记录，评论 ID：`7521856535`。所有未执行测试继续标记 `NOT_RUN`；标签全仓依赖、分支活跃性和其余 GitHub 内容语言盘点继续标记 `NOT_VERIFIED`。
+
+### 12.4 下一步实施门禁
+
+1. Backend 先明确 DB auth_version 权威源、Redis 初始化/故障恢复、事务后可靠补偿/outbox 与 user-global/tenant-scoped 语义，再修改授权入口。
+2. Admin 修正会话指标，验证专用账号、storageState 文件权限、trace/report/artifact 泄漏边界，并盘点普通 spec 的重复登录和无条件导航。
+3. Backend 与 Admin 分开执行本地定向验收；任何一方失败不得阻塞另一方开发。
+4. 当前无产品代码提交；本地构建、单元、集成、API、E2E 均为 `NOT_RUN`。
