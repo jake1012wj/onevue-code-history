@@ -212,3 +212,34 @@ Backend PR #1570 对应 Workflow run `48125626930` 的 PostgreSQL Job `147690272
 - 授权关系 + DB auth_version + Outbox 同事务故障注入：NOT_RUN。
 
 本节是测试设计和证据边界更新，不是运行时授权锁序批准，也不授权修改产品运行行为。
+
+
+### 10.5 PostgreSQL Job 最终完成证据（2026-12-09）
+
+随后重新刷新 Workflow `48125626930` 的 PostgreSQL Job `147690272779`，其最终状态为 **completed / SUCCESS**。步骤 39–46 全部 SUCCESS：
+
+- File object staging and cleanup IT；
+- run-scoped disposable database 检查；
+- AI Dev Worker Stage Outbox dispatcher PostgreSQL IT；
+- 依赖清理；
+- per-suite test summaries；
+- AI Dev PostgreSQL XML gate regression tests；
+- scheduled AI Dev PostgreSQL suite XML 验证；
+- PostgreSQL diagnostics 保存步骤。
+
+从 Job 完整日志取得的测试汇总：
+
+- PostgreSQL integration 总计：`tests=545 failures=0 errors=0 skipped=1`；
+- AI Dev PostgreSQL XML 专项汇总：`tests=123 failures=0 errors=0 skipped=1`；
+- `AiDevWorkerStageOutboxDispatcherPostgresIT`：`tests=9 failures=0 errors=0 skipped=0`；
+- XML gate 回归命令：`python3 -m unittest discover -s scripts/acceptance/tests -p 'test_verify_ai_dev_postgres_suite_xml.py' -v`，实际执行 10 tests，全部 OK；
+- XML 验证命令：`python3 scripts/acceptance/verify_ai_dev_postgres_suite_xml.py --reports-dir "$RUNNER_TEMP/onevue-ci-reports/integration/$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" --github-summary "$GITHUB_STEP_SUMMARY"`，步骤 SUCCESS；
+- 报告复制：110 个报告文件，`copied=110 failed=0`，本地 Runner 临时目录为 `/Users/davey/actions-runner-webflux/_work/_temp/onevue-ci-reports/integration/48125626930-1`。
+
+本次 Job checkout SHA 为 `477f52e0c010cb7c73eec3d2620e15ed7972ee6f`（PR merge commit），合并基线为 `e009ba431a508b39a399234dbe6087285f2babc7`。这不是 Backend main 当前 SHA `a434debf855c0fbf4e0924eb4d78a563adf7502f` 的同 SHA 全量验收。
+
+**Artifact 归档例外：** 最后上传 `postgres-integration-diagnostics` 时 GitHub 明确返回 `Failed to CreateArtifact: Artifact storage quota has been hit`。该上传步骤未能远程归档，Workflow 的测试 Job 仍为 SUCCESS；本地 runner 临时报告目录复制成功，但它不是可从 GitHub 下载的 Artifact。
+
+**授权撤权范围仍需严格区分：** 本 Job 通过的是当前 CI 声明的集成套件。V290 Outbox 现有 IT 仍为 schema/state-machine 覆盖；AI Dev Worker Stage Outbox 的 9 个测试属于 AI Dev 自身的 Stage Outbox Dispatcher，不是 `onevue_auth_version_outbox` 的撤权 Worker。V290 R2DBC Worker、Redis CAS、Gateway 撤权 SLA、角色成员集合并发、授权关系+auth_version+Outbox 同事务仍为 NOT_RUN / 未实现或待评审。
+
+本节只记录已完成 Job 的验收事实和证据边界，不改变运行时授权模型或批准锁序方案。
