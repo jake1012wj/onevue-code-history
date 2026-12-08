@@ -1008,3 +1008,15 @@ PR #1502 的 Head SHA `82822e89a71fdf3a0e5327f7eb8fca5166d2cc7b` 对应 Run #919
 - PostgreSQL Job 日志读取返回 BlobNotFound；不能从原始日志提取 TOTAL 测试数量。步骤快照可证明 Job 成功，但不能据此补造测试数。Run artifacts API 当前返回空列表；在 Unit Job 和 Run 完成前，不判断最终归档状态。
 - 已在 PR #1503 追加进展评论（评论 ID `7503093434`），记录 PostgreSQL Job 成功、Unit Job 执行中及日志限制。
 - PR #1503 保持 Draft / open / unmerged；本轮未修改生产代码、数据库迁移、登录、Session、TenantContext 或 RBAC evaluator。
+
+
+### 37.7 权限声明断言差距（待补强）
+
+静态复核 Backend main 的 `DataPolicyController` 后发现，GET 与 PUT 的 `@PreAuthorize` 均为 `hasAnyRole('ADMIN', 'TENANT_OWNER', 'TENANT_ADMIN')`。PR #1503 当前 `DataPolicyControllerTest` 只断言 `TENANT_OWNER` 与 `TENANT_ADMIN`，尚未断言 `ADMIN`；同时只检查 PUT 的 `@Operation` 和请求体注解，GET 的 OpenAPI operation / response 描述尚未被完整核对。
+
+处理约束：
+1. 不修改生产 Controller 的既有权限声明。
+2. 待当前 Run #9197 Unit Job 完成后，在测试分支补充 ADMIN 权限断言，并分别核对 GET/PUT 的 operationId、中文 summary/description、响应码描述；PUT 继续核对请求体 Schema。
+3. 变更后形成新 Head SHA，重新运行完整 CI；旧 SHA 的 Run #9197 结果不能替代新 SHA。
+4. 当前差距属于测试覆盖不完整，不是已发现生产权限缺陷；不应据此扩大到 Security 或 RBAC evaluator 改造。
+5. 已在 Backend Issue #1464 追加评论（评论 ID `7503102649`），明确当前测试覆盖差距和待补强顺序。
