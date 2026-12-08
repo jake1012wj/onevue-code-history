@@ -301,3 +301,67 @@ RETURNING o.*;
 ```
 
 这是与现有 V290 schema 一致性修正，不改变状态机、不改变运行时行为；Worker 实施时必须有 PostgreSQL IT 覆盖 `RETRY -> CLAIMED` 且旧错误码被清理的路径。
+
+
+## 16. Worker 基础 PR 的可执行拆分与合并门禁（2026-12-09）
+
+本节将第14节 A 批次细化为可独立审查的实现顺序。它是 Draft 验收契约，不是运行时授权。
+
+### A1. 生产 Repository 契约
+
+先定义并实现单一生产 Repository API，Worker 与 PostgreSQL IT 必须调用同一实现，不允许测试复制近似 SQL：
+
+- `claimBatch(workerId, batchSize, leaseDuration)`：在短 R2DBC 事务中完成 PENDING/RETRY 领取并返回带 claim_token 的记录。
+- `releaseExpiredLeases(now, limit)`：仅将过期 CLAIMED 转 RETRY，清空租约字段并写入受控错误码；不得直接更换 token。
+- `renewLease(eventId, claimToken, leaseUntil)`：条件更新，返回受影响行数；0 行即失去租约。
+- `markDelivered(eventId, claimToken, deliveredAt)`：仅当前 CLAIMED token 可确认。
+- `markRetry(eventId, claimToken, errorCode, availableAt)`：仅当前 token 可失败重试。
+- `markDead(eventId, claimToken, errorCode)`：仅当前 token 可进入死信。
+
+方法签名最终按项目现有响应式风格评审；不得为方便测试暴露绕过状态条件的通用 update。
+
+### A2. PostgreSQL 同源测试最小集合
+
+每个测试使用真实 PostgreSQL 和独立连接/事务；必须通过生产 Repository 执行。至少覆盖：
+
+1. PENDING 首次领取，状态、token、worker、租约、attempt_count 全部正确。
+2. RETRY 再领取，旧 last_error_code 被清空，避免违反 `ck_auth_version_outbox_failure`。
+3. 两个并发 Worker 领取同一批次，事件集合不重叠；批次不足时第二个 Worker 可领取其他未锁定行。
+4. 领取事务提交前回滚，事件仍可由其他 Worker 领取，attempt_count 不产生已提交的虚增。
+5. 过期 CLAIMED 先转 RETRY，再领取为新 token；触发器拒绝直接 CLAIMED 换 token。
+6. 旧 token 的 renew / delivered / retry / dead 更新均影响 0 行。
+7. 当前 token 可成功 DELIVERED，DELIVERED 终态不可被再次修改。
+8. Redis 不可用与 PostgreSQL 状态更新失败分别注入，事件不能错误进入 DELIVERED。
+9. worker 重启后租约回收可继续处理，不依赖进程内存状态。
+
+### A3. Redis 投影 PR 的强制契约
+
+- 事件只提供 user_id；投影值必须重新读取 PostgreSQL 主库当前 auth_version。
+- Lua CAS 以十进制字符串比较，测试覆盖 2^53 附近、超过 2^53、BIGINT 上限、前导零输入、非法字符、相等、乱序并发。
+- Redis 写入超时/断连/脚本错误时不得 DELIVERED。
+- Redis 已有高于 DB 读取值时不得降级；Redis 缺 key 时旧 Outbox 事件仍投影 DB 当前版本。
+- 测试验证返回值语义，不得仅断言 Redis key 最终存在。
+
+### A4. 合并前必须提供的证据
+
+每个 PR 的验收报告必须记录：精确 40 位 checkout SHA、分支、PostgreSQL/Redis 版本、实际执行命令、exit code、测试类/方法、tests/failures/errors/skipped、Surefire XML 路径、日志路径、故障注入结果。Hosted CI queued/pending 不算通过；没有运行的项目写 NOT_RUN。Artifact 上传失败必须独立记录，不得覆盖测试结论。
+
+### A5. 与授权写入口及 Gateway 的边界
+
+- A1/A2 Worker 可以先行实施，不等待角色锁序批准；但不允许自行创建或变更 auth_version 事件生产入口。
+- A3 Redis 投影可以独立实施，但不能声称授权事务提交时立即撤权。
+- D 批次授权写入口仍须等锁序/授权代际评审批准。
+- E 批次 Gateway 必须基于安全负责人批准的撤权 SLA，明确缓存最大陈旧时间、DB 主库回源条件和故障时 fail-closed 行为。
+- File delegated JWT audience/purpose/scope 仍走独立验证路径，不得因 Worker 改造扩大普通 API JWT audience。
+
+### A6. 当前状态
+
+| 工作 | 状态 |
+|---|---|
+| A1 生产 R2DBC Repository | NOT_RUN / 未实施 |
+| A2 同源 PostgreSQL IT | NOT_RUN |
+| A3 Redis Lua CAS | NOT_RUN |
+| A4 证据自动汇总/归档 | 部分已有；远程 Artifact 配额阻塞 |
+| D 授权写入口运行时改造 | 待评审，不批准 |
+| E Gateway 撤权 SLA 实施 | 待安全决策，不批准 |
+
