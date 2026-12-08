@@ -275,3 +275,28 @@ GitHub compare 确认分支仅修改一个文件；PR 保持 Draft。TypeScript 
 已向 Admin #409 追加 PR 进展评论 ID：`7521936305`；向 Ops #129 追加第七批评论 ID：`7521940889`。
 
 Backend #1559 本轮仍未修改产品代码，DB auth_version/Redis/Gateway 撤权链修复仍是 P0 未完成项。此处必须保持真实状态，不得以 Admin E2E 的代码进展代替 Backend 验收。
+
+
+## 十四、第八批：E2E 指标口径与 Backend 撤权依赖边界复核（2026-12-08）
+
+### Admin E2E 代码增量
+
+- PR：https://github.com/jake1012wj/onevue-admin/pull/410
+- 分支 HEAD：`a07667d3978b3291e2fba189eb5efc47edaa353b`
+- 基准 main：`9023311d29b63bc4846b6f4b04c96008478aa954`
+- compare：领先 main 3 个提交，变更范围仍为单文件 `e2e/fixtures/session-aware-test.ts`。
+- 指标将 `full_page_reload_count` 拆为 `page_reload_api_count` 和 `main_frame_navigation_count`，分别统计显式 `page.reload()` 调用与主框架导航请求，避免漏计 `page.goto()` 等文档导航。
+- 不可由页面 fixture 证明的凭据泄漏状态保持 null。
+- PR 当前 open、Draft、未合并；commit status pending 且无具体状态项。TypeScript、Playwright、trace/report/artifact 泄漏扫描均为 `NOT_RUN`。
+
+### Backend 授权版本链路的模块边界
+
+本轮复核 `onevue-system/pom.xml`、`AdminServiceImpl`、`UserRepository`、`AuthVersionStore` 与 Gateway `AuthVersionFilter`：
+
+1. `onevue-system` 依赖 `onevue-common-database` 和 `onevue-framework`，没有直接依赖 `onevue-auth`；`AdminServiceImpl` 已持有 `UserRepository`。
+2. 角色分配和用户数据范围变更可以在 R2DBC 数据库事务中递增 DB `auth_version`，但 Gateway 当前仅从 Redis key `onevue:auth:user:auth-version:<userId>` 读取版本。仅递增 DB 不会立即撤销旧 JWT；新签发 Token 与旧 Redis 值不一致还可能导致新 Token 被拒绝。
+3. 不应从 system 模块直接依赖 auth 模块的 `AuthVersionStore`，以免形成模块反向依赖。需要共享持久化 Outbox/事件契约，由 auth/gateway 侧可靠消费并同步 Redis，或调整 Gateway 权威校验路径。
+4. Redis 清空、重建、超时、事件重复/乱序、多实例并发和消费失败必须有明确策略；不能把 BFF Session revoke 当成 Bearer JWT 撤销。
+5. `AuthVersionFilter` 对缺少 `authVersion` 或 `userId` claim 的 Token 目前放行。改为 fail-closed 前必须盘点所有 JWT 签发路径及窄范围 File delegated token 的兼容要求，不能误伤受限授权。
+
+本轮没有修改 Backend 生产代码，没有运行 Backend 测试；#1559 仍为 P0 未完成。已向 Admin #409 追加增量评论（ID `7522020561`），向 Ops #129 追加第八批记录（ID `7522031400`）。
