@@ -256,3 +256,22 @@ Code History 仓库当前未发现 `.github/workflows` 目录。
 2. Admin 修正会话指标，验证专用账号、storageState 文件权限、trace/report/artifact 泄漏边界，并盘点普通 spec 的重复登录和无条件导航。
 3. Backend 与 Admin 分开执行本地定向验收；任何一方失败不得阻塞另一方开发。
 4. 当前无产品代码提交；本地构建、单元、集成、API、E2E 均为 `NOT_RUN`。
+
+
+## 十三、第七批：Admin E2E 指标真实性代码改造（2026-12-08）
+
+本轮首次在 Admin 产品代码仓库创建实际修复分支与 Draft PR：
+
+- PR：Admin #410（https://github.com/jake1012wj/onevue-admin/pull/410）
+- 分支：`fix/e2e-session-metrics-evidence-20261208`
+- HEAD：`5e94dbbc230a929d69d234d40f0604afce476b3f`
+- 基准 main SHA：`9023311d29b63bc4846b6f4b04c96008478aa954`
+- 变更文件：`e2e/fixtures/session-aware-test.ts`。
+
+实际改造：将页面 fixture 无法证明的凭据泄漏指标由固定 `false` 改为 `null`；将 storageState 路径已配置与认证状态已复用分开判断，仅在认证复用项目中报告复用。保留请求/导航计数，产物泄漏仍需扫描 HTML、JSON、trace 和 artifact。
+
+GitHub compare 确认分支仅修改一个文件；PR 保持 Draft。TypeScript 检查、Playwright 定向运行、产物泄漏扫描均为 `NOT_RUN`，不得宣称通过。
+
+已向 Admin #409 追加 PR 进展评论 ID：`7521936305`；向 Ops #129 追加第七批评论 ID：`7521940889`。
+
+Backend #1559 本轮仍未修改产品代码，DB auth_version/Redis/Gateway 撤权链修复仍是 P0 未完成项。此处必须保持真实状态，不得以 Admin E2E 的代码进展代替 Backend 验收。
