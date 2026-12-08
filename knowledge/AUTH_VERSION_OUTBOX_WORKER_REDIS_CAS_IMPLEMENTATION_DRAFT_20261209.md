@@ -1,0 +1,274 @@
+# V290 认证版本 Outbox 消费者与 Redis 单调投影实施设计（Draft，2026-12-09）
+
+## 1. 文档状态与边界
+
+- 状态：**Draft / 待架构、安全与数据库评审**。
+- 本文是实施设计，不代表已批准改变生产认证行为。
+- 本文不修改 V290 表结构，不改变第一阶段 user-global `auth_version` 语义。
+- `tenant_id` 仅记录触发变更的租户上下文，不是 tenant-scoped 版本键。
+- 不把 Redis 投影成功等同于数据库事务提交；不把异步 Outbox 等同于即时撤权。
+- 不复用 `onevue-fencing` 的阻塞式 `JdbcTemplate` 消费者作为实现模板。
+
+基线：
+- Backend main：`e009ba431a508b39a399234dbe6087285f2babc7`
+- V290 migration：`onevue-system/src/main/resources/db/migration/V290__auth_version_transactional_outbox.sql`，blob `3722b4514304f70b00c0789058163e8193268d5f`
+- `AuthVersionStore`：blob `fadc9e8f83d36b7b870e56533dc07dc4b4d3103e`
+- Gateway `AuthVersionFilter`：blob `f32f0fd3218a630613f47ad3a7faaf0a33034b7b`
+- 当前主线 Git tree 尚未发现消费 `onevue_auth_version_outbox` 的生产 Worker/Dispatcher。
+
+## 2. 当前契约与已知边界
+
+V290 表包含：
+- 身份：`event_id`、`user_id`、`auth_version`、`tenant_id`、`event_type`、`aggregate_key`；
+- 状态：`PENDING`、`CLAIMED`、`RETRY`、`DELIVERED`、`DEAD`；
+- 重试/租约：`attempt_count`、`available_at`、`claimed_by`、`claim_token`、`claimed_until`；
+- 结果：`delivered_at`、`last_error_code`、时间戳；
+- 唯一约束：`UNIQUE(user_id, auth_version)`；
+- 触发器约束事件身份不可变、状态迁移、租约字段、attempt_count 和 DELIVERED 终态。
+
+数据库 `onevue_user.auth_version` 是权威版本。Redis key 当前约定为：
+
+```text
+onevue:auth:user:auth-version:{userId}
+```
+
+现有 `AuthVersionStore.set/bump` 只写 Redis（`bump` 为 Redis INCR），不是数据库权威版本递增，也没有写 V290 Outbox。迁移到 DB 权威模型前必须审计其全部调用方、登录签发、缓存预热和回滚路径；禁止直接删除或改变旧 API 语义。
+
+## 3. 目标组件边界
+
+建议在认证/授权基础设施中提供以下独立组件，最终模块归属需架构评审：
+
+1. **OutboxClaimRepository（R2DBC）**：只负责领取、续租、确认、重试、死信和过期租约回收。
+2. **AuthVersionProjection（Reactive Redis）**：只负责将数据库权威版本单调投影到 Redis。
+3. **AuthVersionOutboxWorker**：编排批次、并发度、退避、超时、优雅关闭和指标；不承载授权业务规则。
+4. **AuthVersionAuthorityReader（R2DBC）**：从 PostgreSQL 主库读取当前 `onevue_user.auth_version`，禁止从只读副本或可能延迟的缓存读取。
+5. **ReconciliationJob**：可恢复 Redis 丢失/漂移；按用户分页从主库读取权威版本重建投影，不依赖历史事件仍全部保留。
+
+所有数据库访问使用当前应用的 R2DBC `DatabaseClient` / `R2dbcEntityTemplate` 和同一连接工厂；不得在 WebFlux Worker 中引入阻塞 `JdbcTemplate`、`.block()`、手工 `.subscribe()`。认领事务应短小，Redis 网络调用不得持有数据库事务和行锁。
+
+## 4. 认领与租约状态机
+
+### 4.1 正常领取
+
+单次领取在一个短 R2DBC 事务中完成：
+- 选择 `PENDING/RETRY` 且 `available_at <= now()` 的事件；
+- 按 `available_at, created_at, event_id` 稳定排序；
+- 使用 `FOR UPDATE SKIP LOCKED` 避免多 Worker 争抢同一事件；
+- 更新为 `CLAIMED`，设置 `claimed_by`、新 UUID `claim_token`、`claimed_until`，并将 `attempt_count` 精确增加 1；
+- 返回完整事件与 token；
+- 立即提交事务，再执行 Redis 操作。
+
+SQL 结构示意（需按实际 R2DBC 方言/绑定方式验证）：
+
+```sql
+WITH candidates AS (
+  SELECT event_id
+  FROM onevue_auth_version_outbox
+  WHERE status IN ('PENDING', 'RETRY')
+    AND available_at <= CURRENT_TIMESTAMP
+  ORDER BY available_at, created_at, event_id
+  FOR UPDATE SKIP LOCKED
+  LIMIT :batch_size
+)
+UPDATE onevue_auth_version_outbox o
+SET status = 'CLAIMED',
+    attempt_count = o.attempt_count + 1,
+    claimed_by = :worker_id,
+    claim_token = gen_random_uuid(),
+    claimed_until = CURRENT_TIMESTAMP + :lease_interval,
+    updated_at = CURRENT_TIMESTAMP
+FROM candidates c
+WHERE o.event_id = c.event_id
+RETURNING o.*;
+```
+
+生产实现必须验证 PostgreSQL 对 CTE、`UPDATE ... RETURNING` 和 R2DBC 映射的兼容性，并以真实 PostgreSQL IT 证明并发领取不重复。
+
+### 4.2 过期租约回收必须遵循 V290 触发器
+
+V290 触发器不允许一个仍为 `CLAIMED` 的事件直接替换其 `claim_token`。因此不得使用“过期 CLAIMED 直接更新为新 CLAIMED 并换 token”的伪 fencing 方案。
+
+回收分两步：
+1. 对 `status='CLAIMED' AND claimed_until <= now()` 的事件执行条件更新：转为 `RETRY`，清空 `claimed_by/claim_token/claimed_until`，写入受控错误码（例如 `LEASE_EXPIRED`），设置可立即或退避后的 `available_at`。
+2. 后续由正常领取路径从 `RETRY` 转为新的 `CLAIMED`，生成新 token，attempt_count 按触发器要求增加 1。
+
+回收/确认/失败更新都必须携带 `event_id + status='CLAIMED' + claim_token` 条件。旧 Worker 即使晚到，也不能确认或覆盖新 Worker 的租约。
+
+### 4.3 续租
+
+续租只允许同一个 token 延长 `claimed_until`，不得替换 token。条件更新必须匹配 event_id、CLAIMED、claim_token；更新影响行数为 0 表示租约已丢失，Worker 必须停止对该事件进行状态确认。续租不可无限延长，应有最大处理时长和告警。
+
+## 5. Redis 投影：数据库权威读取 + 十进制字符串单调 CAS
+
+### 5.1 不直接把事件版本写入 Redis
+
+消费旧事件时，Redis 可能已经包含更高版本；更重要的是 Redis key 可能因故障/清理而丢失，而数据库用户版本已推进到远高于该旧事件的值。
+
+因此每个事件处理时：
+1. 由事件取得 `user_id`；
+2. 从 PostgreSQL 主库读取该用户**当前** `onevue_user.auth_version`；
+3. 将这个当前权威版本投影到 Redis；
+4. 确认 Redis 中的版本大于或等于本次读取的权威版本后，才允许将当前事件标记为 DELIVERED。
+
+若用户已删除，必须按用户删除语义评审 tombstone/拒绝策略；不能将“查无用户”静默当成成功，也不能未经设计删除 Redis key 使旧 JWT 再次可用。
+
+### 5.2 CAS 必须避免 Lua number 精度丢失
+
+PostgreSQL BIGINT 可超过 JavaScript/Lua IEEE-754 双精度整数安全范围。Redis Lua 中 `tonumber(version)` 比较可能在大整数下丢失精度，禁止以数值转换比较 BIGINT 版本。
+
+建议 Lua 将正整数规范化为无前导零的十进制字符串：
+- 先校验仅包含数字；
+- 去除前导零（保留单个 0；auth_version 正值约束意味着实际应大于 0）；
+- 长度较长者更大；
+- 长度相同按字典序比较；
+- 仅当 incoming 大于 current 时 SET；
+- incoming 等于 current 时返回幂等成功；
+- incoming 小于 current 时不覆盖，返回当前更高值。
+
+脚本在单次 Redis 原子执行中完成比较和写入。不得在应用层先 GET 再 SET，以免并发覆盖。需要对 Redis Cluster key slot、脚本缓存/重载和异常响应做集成验证。
+
+### 5.3 DELIVERED 判定
+
+投影脚本返回的 Redis 当前版本必须可解析且满足：
+
+```text
+redis_version >= db_authoritative_version
+```
+
+这里的比较使用同一套精确十进制字符串比较语义。只有满足条件才能标记当前事件 DELIVERED。若 Redis 已有更高版本，当前事件可视为已被更高权威版本覆盖；若 Redis 低于权威版本且脚本未成功更新，则必须 RETRY。
+
+## 6. 事件确认、失败和死信
+
+### 成功确认
+
+`UPDATE ... SET status='DELIVERED', delivered_at=now(), 清空租约字段, last_error_code=NULL`，必须匹配当前 claim_token。影响行数为 0 表示 fencing 失败，记录指标并停止旧 Worker 后续动作；不能覆盖新租约。
+
+### 失败重试
+
+- 只允许白名单错误码写入 `last_error_code`，不存储凭证、Token、用户隐私或原始异常文本。
+- `CLAIMED -> RETRY` 时清空租约字段，写入错误码与指数退避后的 `available_at`。
+- 退避建议采用有上限的指数退避并加入随机抖动；具体参数由运行容量评审确定。
+- attempt_count 在每次成功领取时递增，不在失败状态更新时递增。
+- Redis 超时、连接异常、DB 主库不可用等可重试故障与非法事件/不可恢复约束错误必须区分。
+
+### DEAD 与人工恢复
+
+达到最大尝试次数或明确不可恢复条件时，条件更新为 DEAD，清空租约并记录错误码。必须有死信数量、最老事件年龄和按错误码分类的告警。
+
+人工重放必须通过受审计的管理动作将 DEAD 转 RETRY（符合触发器允许状态迁移），保留原事件身份，不得修改 user_id/auth_version/event_id。若需要新业务事件，必须由业务事务产生新版本和新 Outbox 行。
+
+## 7. 顺序、并发和幂等
+
+- `UNIQUE(user_id, auth_version)` 保证每个用户版本最多一个事件。
+- Redis 投影按 user_id 的 DB 当前权威版本单调 CAS，不依赖事件到达顺序。
+- 不要求所有事件全局串行；可按用户或分片控制并发，但必须避免单个用户大量事件造成无界队列。
+- 多个 Worker 可以重复处理同一用户的不同版本；DB 权威读取 + Redis max-CAS 保证不降级。
+- DELIVERED 事件由 V290 触发器保护为不可变。
+- claim_token 只 fencing Outbox 行状态更新；Redis CAS 本身以版本单调性 fencing，不依赖 claim_token 作为 Redis 值。
+- 处理流程按至少一次投递设计，不能假设 exactly-once。数据库提交与 Redis 写入之间的崩溃由租约超时和重试恢复。
+
+## 8. 即时撤权一致性：当前 Gateway 不能仅依赖异步 Worker
+
+这是上线前必须单独决策的安全边界：
+
+- 授权事务提交后，Outbox Worker 才能异步更新 Redis；在投影完成前，Gateway 可能仍看到旧 Redis 版本并接受旧 JWT。
+- 因此“授权写入 + Outbox 同事务”解决的是事件不丢，不自动保证提交瞬间的请求撤权。
+- 当前 Gateway `AuthVersionFilter` Redis 命中且版本相等就放行；只有 miss 才 fail-closed，Redis 异常返回 503。仅增加异步 Worker 会留下事务提交到 Redis 投影之间的可见窗口。
+- 若产品安全要求为严格即时撤权，必须在部署前选择并证明额外机制，例如 Gateway 对版本缓存设置严格上限并在关键请求回源主库、使用带一致性证明的同步失效/写穿策略，或将敏感操作的授权决策绑定到 DB 权威版本。任何缓存 TTL 方案只能给出明确的最大撤权延迟，不可称为即时。
+- Redis key 丢失/重建期间必须 fail-closed 或主库回源，不能因为旧事件投影较低版本而恢复旧 Token。
+- Redis 不可用时维持当前 fail-closed/503 行为；不得改为放行。
+
+此处需要安全负责人确认撤权 SLA（严格即时还是可接受的最大延迟），再确定 Gateway DB 回源和缓存策略。Worker 不能单独关闭该风险。
+
+## 9. 可观测性与运维
+
+最低指标：
+- outbox_pending_count、outbox_retry_count、outbox_claimed_count、outbox_dead_count；
+- oldest_pending_age_seconds、oldest_claimed_age_seconds；
+- claim_batch_size、claim_conflict_count、lease_expired_count；
+- projection_success/failure、projection_lag（DB 权威版本与 Redis 版本差距）；
+- retry_count by error_code、dead_letter_count；
+- worker_loop_lag、DB/Redis latency、R2DBC pool saturation。
+
+日志字段：
+- event_id、user_id（如合规要求需脱敏）、auth_version、worker_id、claim_token 的不可逆摘要、attempt_count、错误码。
+- 不记录 JWT、密码、Redis 凭证、原始异常中可能包含的 SQL 参数和个人数据。
+
+告警：
+- DEAD > 0；
+- 最老 PENDING/RETRY 超过撤权 SLA；
+- CLAIMED 租约持续过期；
+- Redis 投影低于 DB 权威版本；
+- DB/Redis 不可用或 Worker 连续失败；
+- Redis key 重建/全量校准未完成。
+
+## 10. 故障恢复与对账
+
+- Worker 重启：依赖租约过期回收，不需要内存 checkpoint。
+- Redis 清空/故障恢复：以 PostgreSQL `onevue_user.auth_version` 为唯一权威源分页重建；在重建完成前 Gateway 必须采用 fail-closed/DB 回源策略。
+- Outbox 历史归档：DELIVERED 归档策略必须保留审计所需证据；不能删除仍需重试或对账的事件。
+- 对账任务比较数据库权威版本与 Redis 当前版本；Redis 小于 DB 时向上修复，Redis 大于 DB 时不得自动向下覆盖，先报警并按数据恢复策略确认。
+- 用户删除：设计明确 tombstone 生命周期与 key 清理时机，确保删除前签发的 JWT 不会因 key 被删除而绕过校验。
+
+## 11. 必需 PostgreSQL / Redis 集成验收
+
+### PostgreSQL IT
+1. 两个 Worker 并发领取同一批事件：无重复有效 claim。
+2. SKIP LOCKED 在事务锁持有期间能领取其他事件。
+3. claim_token 变化后，旧 Worker 的 DELIVERED/RETRY 更新影响 0 行。
+4. 过期 CLAIMED 必须先转 RETRY，再由新 token 领取；验证触发器拒绝直接替换 token。
+5. attempt_count 每次领取恰好 +1，失败更新不增加。
+6. RETRY 到期才可领取；退避时间正确。
+7. DEAD 可审计重放为 RETRY；事件身份不可修改。
+8. 所有状态迁移均满足 V290 CHECK/trigger。
+
+### Redis 集成测试
+1. Redis key 不存在时正确初始化为 DB 权威版本。
+2. 新版本覆盖旧版本；旧版本不能覆盖新版本。
+3. 相同版本重复投影幂等。
+4. 并发投影乱序最终保持最大版本。
+5. BIGINT 超过 2^53、接近 BIGINT 上限时字符串比较正确。
+6. Redis 超时/断连不会将事件标记 DELIVERED。
+7. Redis key 被清空后，旧 Outbox 事件仍读取 DB 当前版本，不得投影旧事件版本。
+
+### 端到端验收
+1. 授权写入事务提交后 Outbox 行可见，事务回滚时无事件。
+2. Worker 投影后旧 JWT 被 Gateway 拒绝，新 JWT 按新版本行为正确。
+3. 明确测量提交至 Gateway 拒绝旧 Token 的最大时间窗口。
+4. Redis 不可用、Worker 停机、数据库主库不可用、租约过期、重启恢复均 fail-closed。
+5. File delegated Token 仍按独立 audience/purpose/scope 验证，不误入普通 API authVersion 逻辑。
+
+## 12. 评审决策清单
+
+- [ ] Worker 模块归属与启动/关闭生命周期。
+- [ ] R2DBC 事务管理器与 DatabaseClient 是否同一连接工厂。
+- [ ] 认领批量大小、租约长度、续租周期、最大尝试次数、退避上限。
+- [ ] 错误码白名单与 DEAD 人工重放权限。
+- [ ] Redis Lua 十进制字符串 CAS 实现与 Redis Cluster 兼容性。
+- [ ] Redis 重建与用户删除 tombstone 语义。
+- [ ] Gateway 撤权 SLA、DB 回源/缓存策略及最大可见窗口。
+- [ ] 监控、告警、审计保留与容量压测。
+- [ ] 与授权写入口统一锁序、DB auth_version 原子递增、Outbox 同事务方案联合评审。
+
+## 13. 当前验收状态
+
+| 项目 | 状态 |
+|---|---|
+| V290 schema 静态读取 | 已核对 |
+| Outbox Worker 主线实现 | 未发现 |
+| R2DBC Worker 实现 | NOT_RUN / 未实施 |
+| Redis Lua CAS | NOT_RUN / 未实施 |
+| PostgreSQL IT | NOT_RUN |
+| Redis 集成测试 | NOT_RUN |
+| Gateway 撤权 SLA 决策 | 待评审 |
+| 本文 | Draft，未经批准不得作为运行时改造授权 |
+
+## 14. 实施拆分建议
+
+A. **基础 Worker PR**：R2DBC claim/lease/retry/dead 状态机 + PostgreSQL IT，不接 Gateway 行为。
+B. **Redis 投影 PR**：精确十进制字符串 CAS、DB 权威版本读取、Redis 故障/乱序/大整数集成测试。
+C. **恢复与可观测 PR**：reconciliation、metrics、alerts、死信运维入口。
+D. **授权写入口 PR**：在锁序/授权代际评审批准后，逐个入口实现授权关系 + DB auth_version + Outbox 同事务。
+E. **Gateway 一致性 PR**：在撤权 SLA 决策后设计 DB 回源/缓存策略，证明最大撤权延迟或严格即时语义。
+
+每个 PR 独立验收；A/B/C 不得被授权写入口设计阻塞，但不能在 D/E 完成前宣称端到端撤权闭环。
