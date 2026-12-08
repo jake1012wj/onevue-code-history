@@ -71,3 +71,5 @@
 - `code/frontend/admin-module-map.md`：React 管理端路由、页面功能域、权限与 API 组织方式。
 
 - changes/backend/pr1326-dcd77c1a.md、pr1328-c2bee8b7.md、pr1330-fa242f0a.md、pr1331-57d1bc93.md：Provider 迁移账本与增量指纹 PR 生命周期记录。
+
+- `knowledge/authorization-revocation-propagation-audit-20261208.md`：**撤权传播第四轮核查**；对照 JWT authVersion、Redis 版本存储、BFF 会话撤销、角色分配/权限码和用户级数据范围变更，记录未覆盖路径与跨模块租户过滤差异。
