@@ -156,3 +156,38 @@ Hosted CI queued/in_progress 不是 PASS。CI 完成但没有本地 Runner 证�
 - 本轮仅形成实施 Draft，不修改 Backend 产品代码、不创建 Worker Bean、不启用任何开关。
 - PR #1572 当前 CI 状态需以 Backend GitHub 最新 Workflow/Job 结果为准；新增边界测试未实际执行前仍为 NOT_RUN。
 - A2 Worker、A3 Redis CAS、授权写入口运行时改造均未验收；不得标记完成。
+
+
+## 11. A1 前置门禁的真实失败与修复记录（2026-12-09）
+
+本节用于防止 A2 在 A1 边界测试尚未稳定时误进入实现验收；后续状态必须按新 SHA 和新 Workflow 更新。
+
+### 11.1 原始边界测试结果
+
+- PR：Backend #1572，原始 SHA：`34c3cb125a8f8e489d77d7a7e99088351d80cc88`。
+- Workflow：`48137898190`。
+- PostgreSQL Job：`147731242826`，结论 FAILED。
+- 新增测试类：`AuthVersionOutboxRepositoryPostgresIT`，6 tests / 0 failures / 2 errors / 0 skipped。
+- PG Job 汇总：55 tests / 0 failures / 2 errors / 0 skipped。
+- 两个错误均为测试辅助读取 SQL NULL 时，R2DBC RowMapper 返回 Java null，Reactor map 不接受 null，抛出 `NullPointerException: data`。受影响字段为 `last_error_code` 与 `claim_token`。
+- 事务回滚测试的 `status=PENDING` 断言在后续 nullable token 读取异常前已通过；由于整项测试抛错，不能据此判定完整测试通过，也不能据此宣称事务回滚机制已完全验收。
+
+### 11.2 修复提交与独立复验
+
+- Backend PR #1572 修复提交：`0e68494c409757c8f392bff00285960edfc91bd0`。
+- 修复范围仅为测试辅助方法：使用 `Optional.ofNullable(row.get(...))` 保证 RowMapper 返回非空值，再在 Mono 终止后解包 nullable 结果。
+- 没有修改生产 Repository、V290 Schema、Gateway、Redis 投影或授权写入口。
+- 修复 SHA 的 Workflow：`48139257186`。
+- 最近一次状态刷新：Unit Job `147737205411` IN_PROGRESS；PostgreSQL Job `147737206006` QUEUED；Alert Job `147737206282` QUEUED。
+- 因 PostgreSQL Job 尚未开始，修复后的六项边界测试仍为 NOT_RUN；不得从原始 SHA 的失败/其他 Job 成功推导修复已通过。
+
+### 11.3 A2 准入条件
+
+A2 第一切片开始前，至少满足：
+
+1. 修复 SHA 的 PostgreSQL Job 完成，`AuthVersionOutboxRepositoryPostgresIT` 六项测试 0 failures、0 errors；完整 PG Job 的总数和结果有日志证据。
+2. 事务回滚用例不仅检查 PENDING 状态，还检查 claim_token 为空；该测试整体成功。
+3. A2 自身的双启动门禁测试证明 system 应用不创建 Worker、不执行认领；auth 应用默认关闭，只有显式开启才创建 Worker。
+4. 不得以 A1 已合并的三项旧测试或其他工作流的结果替代本次 SHA 的复验。
+
+如修复后的 PG Job 仍失败，应先按新日志修复测试/生产代码的真实根因，再重新跑该 SHA；不能以跳过测试或缩减断言方式获得绿灯。
