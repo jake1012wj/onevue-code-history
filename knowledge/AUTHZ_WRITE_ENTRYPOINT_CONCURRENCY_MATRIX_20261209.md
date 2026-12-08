@@ -264,3 +264,20 @@ Backend PR #1570 对应 Workflow run `48125626930` 的 PostgreSQL Job `147690272
 本组不能沿用前一组 Workflow `48125626930` 的545项汇总。必须分别按本组 checkout SHA、Job最终日志和XML报告形成独立验收结论。
 
 授权范围继续严格区分：本组第24步 Outbox 状态机、第25步 Permission 行锁，以及 AI Dev Stage Outbox 测试都不能替代 V290 `onevue_auth_version_outbox` 生产Worker、Redis CAS、角色成员完整集合并发及授权关系+auth_version+Outbox同事务测试。运行时授权改造仍待Draft评审，不因CI进度自动批准。
+
+
+### 10.7 第二组 PostgreSQL 验收推进至 File staging（2026-12-09）
+
+继续刷新同一 Workflow `48124043421` / PostgreSQL Job `147682106284`，步骤状态再次推进：
+
+- 第32步 AI Dev snapshot lease and parent admission：SUCCESS；
+- 第33步 AI Dev acceptance receipt：SUCCESS；
+- 第34步 AI Dev MCP/Plugin/Vector registry：SUCCESS；
+- 第35步 AI Dev task and workspace lifecycle：SUCCESS；
+- 第36步 AI Dev patch approval and grant lifecycle：SUCCESS；
+- 第37步 AI Configuration Provider dual-PostgreSQL migration：SUCCESS；
+- 第38步 AI Redis shared-state：SUCCESS；
+- 第39步 File object staging and cleanup：IN_PROGRESS；
+- 第40–46步待执行。
+
+因此第32–38步现已全部SUCCESS，连续完成7个AI Dev/配置/Redis相关集成步骤。PostgreSQL Job仍IN_PROGRESS，最终汇总和XML gate尚未完成；运行中日志接口未提供可用完整日志，不记录未经确认的测试总数。第41步AI Dev Stage Outbox仍是AI Dev独立业务Outbox测试，不等于V290认证撤权Worker。
