@@ -1042,3 +1042,14 @@ PR #1502 的 Head SHA `82822e89a71fdf3a0e5327f7eb8fca5166d2cc7b` 对应 Run #919
 - 新 SHA 的 Run #9198 / ID `47969426433` 于 2026-12-08 02:16:14 UTC 创建，当前记录状态为 `queued`、`conclusion=null`。旧 SHA Run #9197 的 PASS 不可替代新 SHA 验收；新 SHA 当前 NOT_VERIFIED。
 - 已在 PR #1503 增加完整旧 SHA 验收事实和新 SHA 等待验收说明（评论 ID `7503134018`）。
 - PR #1503 保持 Draft / open / unmerged；不修改生产 Controller、Flyway、登录、Session、TenantContext 或 RBAC evaluator。
+
+
+### 37.9 机构批量校验历史验收纠偏（PR #1481/#1482）
+
+- 旧 PR #1481（HEAD `5dea74b0bd4d105b1cc4ac65a4767bb28ed89143`）已关闭、未合并。其 Run #9086 / `47811082234` 的 Unit Job `146664586005` 成功，Unit TOTAL 为 2329 tests / 0 failures / 0 errors / 5 skipped；PostgreSQL Job `146664586472` 在实际数据库测试启动前，被 `check_postgres_suite_coverage.py --strict` 拦截，输出 `MISSING RoleRepositoryOfficeScopePostgresIT`、`SUITE_COVERAGE=GAP`，exit code 1；该 Job 的 TOTAL=0，不能说 PostgreSQL IT 失败或通过，因为测试根本未运行。
+- PR #1481 关闭评论说明该分支落后 main，后续已有重建分支；PR #1482 也已关闭，关闭原因为当前 main 已包含其批量校验改动、无剩余 diff。
+- 本轮直接检查 Backend main（SHA `469a507ede4e7915c5ee39e6d42263841aca61ec`）的 `RoleRepositoty.java`、`RoleServiceImpl.java`，确认批量机构查询方法和批量校验流程已存在；真实 PostgreSQL 测试类 `RoleRepositoryOfficeScopePostgresIT.java` 也在 main。
+- 更重要的是 Run #9197 / `47968208252` 的当前 main 基线完整验收已通过：PostgreSQL TOTAL 539 tests / 0 failures / 0 errors / 1 skipped；`RoleRepositoryOfficeScopePostgresIT` 明确执行 1/0/0/0，`RoleRepositoryUserScopePostgresIT` 执行 4/0/0/0。该 Run 的 43 个 PostgreSQL Job 步骤均成功。
+- 因此旧 PR #1481 的 coverage gap 是旧分支/旧 CI suite 基线不一致导致的早期门禁失败，不是当前 main 的剩余缺陷；不应重开或重复移植已在 main 的改动。后续验收一律以最新 main 精确 SHA 和当前 CI 测试登记为准。
+- PR #1481、#1482 均保持 closed / unmerged；当前无需重复开发机构批量查询优化。
+- 新 SHA PR #1503 的 Run #9198 / `47969426433`：PostgreSQL Job `147151423583` 已 in_progress（本次复核时执行 Flyway schema migrations）；Unit Job `147151424052` 与 Alert smoke Job `147151424121` queued。新 SHA `30459335ba0beb4e93d51c070c8030f4e57495ef` 仍 NOT_VERIFIED。
