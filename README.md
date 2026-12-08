@@ -4,6 +4,9 @@
 
 ## 目录
 
+- `knowledge/github-chinese-localization-batch3-20261208.md`：第三批活跃 Issue 标题中文化、四仓库分支分页盘点、优先分支中文备注登记及标签迁移安全策略。
+
+
 - `knowledge/github-chinese-localization-batch2-20261208.md`：GitHub 中文化第二批盘点、活跃 Issue 标题翻译、分支中文备注格式、标签迁移安全策略与 NOT_VERIFIED 清单。
 
 
