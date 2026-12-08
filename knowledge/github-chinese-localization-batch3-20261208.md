@@ -300,3 +300,12 @@ Backend #1559 本轮仍未修改产品代码，DB auth_version/Redis/Gateway 撤
 5. `AuthVersionFilter` 对缺少 `authVersion` 或 `userId` claim 的 Token 目前放行。改为 fail-closed 前必须盘点所有 JWT 签发路径及窄范围 File delegated token 的兼容要求，不能误伤受限授权。
 
 本轮没有修改 Backend 生产代码，没有运行 Backend 测试；#1559 仍为 P0 未完成。已向 Admin #409 追加增量评论（ID `7522020561`），向 Ops #129 追加第八批记录（ID `7522031400`）。
+
+
+## 十五、第九批：认证复用指标与 JWT 签发路径复核（2026-12-08)
+
+本批 Admin PR #410 最新 HEAD `05dacbe96177aace0037ebc83f1ce16513c5428d`，基于 main `9023311d29b63bc4846b6f4b04c96008478aa954`，领先 4 个提交，仅修改 `e2e/fixtures/session-aware-test.ts`。将 `auth_state_reused` 保持 null，新增 `auth_state_reuse_configured`，只报告 Playwright project 配置，不把配置误判为 BrowserContext 已成功应用；同时识别 storageState 文件路径和内联对象。PR 仍 open/Draft/未合并，TypeScript、Playwright 和 trace/report/artifact 泄漏扫描均为 `NOT_RUN`。
+
+Backend 源码核对确认：`AuthServiceImpl.authenticate` 与 `authenticateExternal` 从 DB 用户记录读取 authVersion（null 默认 1）；常规 `TokenServiceImpl.generateToken(AuthContext, Duration)` 签发 `userId` 和 `authVersion`；`AuthVersionStore` 将 Redis 当前值保存在 `onevue:auth:user:auth-version:<userId>`；`UserRepository.bumpAuthVersion` 有 DB 递增查询，但未找到授权变更入口调用证据。Gateway `AuthVersionFilter` 对缺失 claim 放行，对有 claim 但 Redis key 缺失的 Token 拒绝。TokenServiceImpl 另有 AI Studio 文件用途受限的 delegated token 签发路径，claim 集合不同于常规 JWT；缺失 claim 的处理必须区分 audience/purpose/scope，建立明确 token 类型和最小权限白名单，不能粗暴统一放行或拒绝。
+
+本批仅完成静态源码复核、PR/Issue/报告更新，未修改 Backend 产品代码、未运行 Backend 测试；#1559 仍是 P0 未完成。Admin PR #410 测试仍 `NOT_RUN`。
