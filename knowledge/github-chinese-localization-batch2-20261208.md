@@ -83,3 +83,25 @@ GitHub Git ref 本身没有通用可写备注字段。所有活跃任务分支�
 - 全部分支分页与活跃性判断：NOT_VERIFIED。
 - 全部标签引用扫描：NOT_VERIFIED。
 - 仓库简介、Wiki、里程碑和项目看板全量中文化：NOT_VERIFIED。
+
+## 8. 第二批追加落地：Issue 与提交模板
+
+在四个仓库均新增：
+- `.github/ISSUE_TEMPLATE/01-问题反馈.yml`：中文问题反馈模板，要求背景、复现步骤、预期/实际结果、环境版本和验收证据。
+- `.github/ISSUE_TEMPLATE/02-功能需求.yml`：中文功能需求模板，要求业务背景、目标、范围、不做事项、验收标准、风险和关联任务。
+- 根目录 `.gitmessage`：中文 Conventional Commit 提交说明模板。
+
+Backend、Admin、Ops、Code History 的文件均已通过 GitHub 文件读取接口复核存在。此项只证明文件可读取，不等于 YAML 解析、Git 本地提交钩子或 GitHub 新建 Issue 表单已实际运行验证。
+
+各仓库中文协作规范已补充本地启用命令：
+`git config commit.template .gitmessage`
+
+注意：该命令需要开发者在本地仓库执行；远程提交历史不会被自动改写。Code History 当前无 docs/development 目录，因此其规范入口仍以根目录 README、全仓权威规范和模板文件为准。
+
+本次模板写入 SHA：
+- Backend .gitmessage：c0f3db6e499cf28cdb96490b2cf7574e85a51537
+- Admin .gitmessage：a5ab36dac0dd197a63ffd3bbfe44ebd1ac9f5a4e
+- Ops .gitmessage：e811d31f4a718ab00fad4fbb265735fdcbbf99cb
+- Code History .gitmessage：736a421b9304b03ea53d69b6f951ce495646ae67
+
+本地 YAML 解析、Git 提交模板启用验证和浏览器端 Issue 表单验证仍为 NOT_RUN。
