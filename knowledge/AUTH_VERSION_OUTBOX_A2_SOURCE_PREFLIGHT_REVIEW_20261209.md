@@ -164,3 +164,51 @@ Outbox Worker 异步投影不等于事务提交时即时撤权。Redis miss fail
 - 在明确评审批准前，以上均为审计发现和实施前置条件，不授权修改 Backend 产品代码。
 
 **复核结论：** A1 Repository 合并没有自动闭合任何业务写入口。当前 main 上可确认仍缺少授权变更与 user-global auth_version + Outbox 的原子集成；本节不表示 A2/D/E 已实现或测试通过。
+
+## 10. 授权写入口到 15 项 PostgreSQL 并发矩阵的逐项映射（2026-12-09 增量）
+
+### 10.1 基线与判定口径
+
+- Backend checkout SHA：5df7b836c9793bc510819073324b4388827a7a10。
+- 真实入口审计及文件 Blob SHA 见第 9 节；Blob SHA 不是完整提交 SHA。
+- 下表“当前缺口”来自静态源码审查；“待实现/待测”不是已执行测试结果。
+- 锁序候选沿用 PR #26 的角色保护行 → 完整用户集合 → 租户成员行顺序，仅供评审，不构成批准。
+- 评审批准前不得修改 Backend 运行时授权行为。
+
+### 10.2 15 项场景逐项追踪
+
+| 矩阵编号 | 对应真实入口/交错点 | 旧/新受影响用户集合 | 当前源码锁与版本/Outbox情况 | 空集合/边界 | 必须新增的确定性断言 |
+|---|---|---|---|---|---|
+| AUTHZ-RACE-001 | assignRolePermissions 与 assignUsers 同角色并发新增成员 | 旧成员 U；并发新增 V；权限变更应以锁后成员快照为准 | 权限入口先读成员快照再改权限；成员入口锁角色但未证明权限入口共享完整集合锁；均无同事务版本/Outbox | V 不得因快照过期漏掉；空旧集合也要覆盖 | 屏障控制 V 在旧快照后加入；断言事务串行化/重试，U∪V 最终授权、版本与 Outbox 一致 |
+| AUTHZ-RACE-002 | assignRolePermissions 与 assignUsers 移除旧成员并发 | 被移除成员 U_old 与保留/新增 U_new；影响集合按最终串行顺序确定 | 旧快照可能包含已移除用户或漏掉新成员；远程 Session revoke 不提供数据库原子证明 | 失去最后一条相关授权的旧成员必须有版本事件 | 两事务交错，断言无漏撤权；多撤权语义如允许也须明确记录 |
+| AUTHZ-RACE-003 | 两个 assignUsers 并发替换同一角色成员 | 旧集合 O、目标集合 N1/N2；影响集合 O∪N1∪N2 中实际变更者 | 当前锁角色行；新用户集合按 user_id 锁，但旧成员集合未显式纳入统一锁定/锁后重读；无版本/Outbox | 非空→非空、交集、完全不相交 | 两连接屏障并发；断言无死锁、最终关系等价于某一串行顺序，用户版本/事件数符合冻结粒度 |
+| AUTHZ-RACE-004 | assignUsers 清空与另一个成员新增/替换并发 | 清空前 O、并发新成员 N；完整集合至少考虑 O∪N | 角色行锁是否被所有成员写入口遵守仍需证明；空集合路径直接删除，缺完整用户锁和事件 | 非空→空、空→新、清空与新增交错 | 断言不存在清空后并发插入但没有版本/Outbox 的窗口；空集合不能短路为无变更 |
+| AUTHZ-RACE-005 | AdminServiceImpl.assignRoles 与 RoleServiceImpl.assignUsers 交叉角色变更 | 用户旧角色 R_old、目标 R_new；角色侧旧/新成员集合 | assignRoles 未证明锁完整旧/新角色保护行；assignUsers 只锁目标角色和新用户集合；无统一锁序、无版本/Outbox | 清空用户角色、移除最后成员均覆盖 | 两路径反向输入顺序并发；断言统一 role_id/user_id 排序、无死锁、集合漂移回滚并新事务重试 |
+| AUTHZ-RACE-006 | assignRoles 清空用户角色与角色权限变更并发 | 被清空用户 U、目标角色 R 的旧/新成员 | assignRoles 缺旧/新角色集合锁；assignRolePermissions 先读成员快照；无共同锁序、无版本/Outbox | 空角色集合是有效撤权 | 屏障控制两事务；断言最终关联与 user-global 版本/Outbox 不漏、不重复 |
+| AUTHZ-RACE-007 | assignDataDepts 与角色成员新增/移除并发 | 角色旧/新成员 U_old∪U_new | assignDataDepts 锁角色后替换范围，但未锁完整成员集合；assignUsers 未证明共享用户集合锁；无版本/Outbox | 自定义范围清空及恢复默认范围须定义语义 | 两连接交错，断言范围变更覆盖锁后成员，成员增删按串行顺序生效 |
+| AUTHZ-RACE-008 | saveUserDataPermissions 与同用户其他授权写入并发 | 单用户 U；多个入口影响同一用户时按事务去重 | 该入口有显式事务，但无用户版本行锁+bump+Outbox；业务事务不等于撤权闭环 | 空权限集合/清空范围是有效变更 | 两入口并发；断言最终范围、auth_version 单调、每个提交版本唯一 Outbox，插入失败时授权回滚 |
+| AUTHZ-RACE-009 | 同一业务请求内多项授权关系变更 | 去重用户集合 U；同一用户涉及多个角色/数据范围 | 各入口独立执行，尚无统一版本服务契约；bumpAuthVersion 仅返回影响行数，不返回新值、不写 Outbox | 幂等重复请求与空集合清理必须区分 | 单事务多次修改同一用户，断言版本递增粒度、唯一键(user_id,auth_version)和事件数一致 |
+| AUTHZ-RACE-010 | 两租户同时变更同一用户 | 同一 user_id 跨租户影响集合；tenant_id 仅作触发上下文 | user-global 版本模型；入口无同事务 bump/Outbox；不可按 tenant 分片 | 无关联变化的租户不得伪造事件 | 两租户连接并发；断言全局版本严格单调、每版本一条事件、tenant_id 不改变版本作用域 |
+| AUTHZ-RACE-011 | 任一入口在版本 bump 后 Outbox INSERT 故障 | 本次事务全部受影响用户 U | 当前业务入口未接入统一事务契约；bump 与 Outbox 未封装 | 空集合清理同样遵守原子性 | Outbox INSERT 前注入异常；授权关系、auth_version、Outbox 全部回滚 |
+| AUTHZ-RACE-012 | 授权关系写后、事务提交前故障 | 本次入口完整集合 U | 各入口事务边界不同；须证明关系写、版本写、Outbox 写共享同一 R2DBC 事务上下文 | 包括清空关系后故障 | 在关系写后、版本写后注入异常；独立连接读取，三类数据恢复原状 |
+| AUTHZ-RACE-013 | 多角色/多用户集合按相反输入顺序并发 | 所有角色集合并集及用户集合并集 | assignRoles、assignUsers、assignPermissions 锁路径不同，尚无跨入口统一排序证据 | 空集合不能绕过角色保护锁 | 两连接分别传入正序/逆序集合；断言统一排序、无死锁、版本无丢失 |
+| AUTHZ-RACE-014 | 锁前候选集合与锁后真实集合漂移 | 锁前 O0/N0、锁后 O1/N1；以锁后重读为准 | assignRolePermissions 快照先于角色锁；assignUsers 旧成员集合未锁；未发现统一漂移检测/新事务重试契约 | 空集合与最后成员移除也要检测漂移 | 强制锁前后插入成员变化；原事务完整回滚，新事务重读重试；禁止同一事务动态追加锁后继续 |
+| AUTHZ-RACE-015 | deleteUser、updateUserStatus、resetPassword、changeOwnPassword 与角色授权并发 | user-global 单用户 U；角色侧可能同时改变成员/权限 | 当前路径含远程 Session revoke，但未证明与用户/授权行锁、版本 bump、Outbox 同事务 | 停用/启用、最后租户成员删除、物理删除、密码修改分别定义事件与 tombstone | 多连接并发并覆盖失败回滚；断言用户/关联、auth_version、Outbox/tombstone 一致；远程 revoke 仅为附加动作 |
+
+### 10.3 15 项共同测试契约
+
+1. 使用真实 PostgreSQL、多独立连接和屏障控制交错；Mockito/单线程顺序测试不能证明行锁、幻行或提交顺序。
+2. 每项记录精确 checkout SHA、测试类/方法、实际命令、退出码、Surefire XML、PostgreSQL 版本及测试数/失败数/错误数/跳过数。
+3. 每个事务结束后从独立连接读取授权关系、auth_version、Outbox 的 user_id/auth_version/tenant_id/status，不能只断言 Repository 返回值。
+4. 失败注入覆盖授权关系写后、版本 bump 后、Outbox INSERT 前；三个持久化结果必须共同提交或共同回滚。
+5. 受影响用户按 user_id 去重；同一业务事务对同一用户的版本递增粒度必须经评审冻结。
+6. 远程 Session revoke、Redis SET/INCR、JWT 缓存失效均不能替代数据库同事务事件；事务中禁止阻塞式调用、手工订阅或第二连接池。
+7. 旧/新成员集合不稳定时必须整事务回滚，并由新事务重读；禁止持有不完整快照继续写。
+8. 本节全部场景目前是设计映射，尚无新产品实现或新测试执行；全部标记 NOT_RUN。
+
+### 10.4 当前映射结果
+
+- 已映射：15/15 个并发场景均对应真实入口、旧/新受影响用户集合和必须断言。
+- 共性缺口：统一锁序、锁后重读/漂移重试、user-global 版本原子递增、Outbox 同事务插入、空集合撤权、删除 tombstone。
+- 未完成：锁序/代际架构评审批准、Backend 产品实现、15 项 PostgreSQL IT、A2-G/A2-PG、A3 Redis CAS、Gateway 撤权 SLA。
+- 本地 Maven/PostgreSQL/Redis：NOT_RUN；本轮未运行产品测试。
