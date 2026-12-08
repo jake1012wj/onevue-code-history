@@ -1,0 +1,148 @@
+# 授权撤权写入入口并发矩阵与回归验收计划（2026-12-09）
+
+## 1. 文档状态
+
+- 状态：源码审计与测试计划；**不是运行时变更批准**。
+- Backend main：`a434debf855c0fbf4e0924eb4d78a563adf7502f`。
+- 本次 main 相对旧基线 `e009ba431a508b39a399234dbe6087285f2babc7` 仅前进授权 PostgreSQL CI 清单提交；以下业务源码 blob 与此前审计一致。
+- 目标仍是 PBAC 双重含义（Permission-Based + Policy-Based）与 RBAC 兼容、ABAC 属性约束统一；本文只讨论撤权版本写入正确性，不改变模型语义。
+- V290 第一阶段仍为 user-global auth_version；tenant_id 是审计上下文，不是 tenant-scoped 版本隔离。
+
+## 2. 本次源码基线
+
+| 文件 | Blob |
+|---|---|
+| `AdminServiceImpl.java` | `83ceb3835b87ab023fe4b0fc9cc1d5fea7fef0d1` |
+| `RoleServiceImpl.java` | `c5834465b981d94148bfddeb8fe50ab00a3a6aa4` |
+| `RoleRepositoty.java` | `e6e8a2e77661fa4f487ab6984e40d969ad1971ee` |
+| `UserRepository.java` | `aa7247f48f9b9a04990569100fcbb8ebcd207c8e` |
+| `AuthVersionStore.java` | `fadc9e8f83d36b7b870e56533dc07dc4b4d3103e` |
+
+## 3. 写入入口矩阵
+
+| 入口 | 当前事务/锁证据 | 当前撤权证据 | 主要缺口 |
+|---|---|---|---|
+| `AdminServiceImpl.assignRoles` | `@Transactional`；读取目标角色后调用 `replaceRoles` | 未见 DB auth_version + V290 Outbox | 未锁用户/当前角色集合/目标角色集合；删除旧关联并重建，空集合也会删除全部旧角色；需在锁后读取完整旧+新集合 |
+| `AdminServiceImpl.assignRolePermissions` | 先 `findUserIds` 快照，再调用角色权限写入 | 写完后逐用户调用远程 `sessionRevoker.revokeAll` | 快照先于角色锁，成员可并发变化；远程 Session revoke 不是 JWT auth_version/Outbox 原子撤权 |
+| `RoleServiceImpl.assignPermissions` | `@Transactional(transactionManager="transactionManager")`；`requireManagedRoleForUpdate` 锁角色 | 未见 DB auth_version + Outbox | 角色行锁不能自动保护此前读取的用户快照；也未覆盖完整成员集合与版本更新 |
+| `RoleServiceImpl.assignUsers` | 事务；先锁角色；非空时 `findExistingUserIdsInTenant` 按 user_id 排序锁新用户成员和用户行；再删除重建 | 未见 DB auth_version + Outbox | 旧成员集合未被显式锁定；空集合分支直接删除全部角色成员；仅新集合锁不足以证明旧+新完整影响集合 |
+| `RoleServiceImpl.assignDataDepts` | 事务；锁角色后替换数据机构范围 | 未见 DB auth_version + Outbox | 未锁定并处理受该角色影响的完整用户集合；范围变更未与版本/Outbox 同事务 |
+| `AdminServiceImpl.saveUserDataPermissions` | 显式事务；删除并重建用户数据范围 | 未见 DB auth_version + Outbox | 数据范围变更事务原子性不等于撤权版本闭环 |
+| `AdminServiceImpl.updateUserStatus` | 转发至 `updateUser`，需继续追踪状态字段落库与事务边界 | 目前未确认 DB auth_version + Outbox | 停用/启用都要定义 token 语义；不能仅凭远程会话撤销 |
+| `AdminServiceImpl.deleteUser` | 先 `sessionRevoker.revokeAll`，后删除员工/租户关系 | 未见同事务 DB 版本/Outbox；删除后需 tombstone 语义 | 远程撤会话与 DB 删除不原子；Redis key 删除可能让旧 JWT miss，Gateway 当前 miss fail-closed，但重建流程必须保留 tombstone |
+| `AdminServiceImpl.resetPassword` | 校验密码后远程撤销会话，再执行密码更新；事务边界需进一步核对 | 未见 DB auth_version + Outbox | 密码修改必须同事务递增版本并插 Outbox；远程 revoke 不能替代 JWT 撤权 |
+| `AdminServiceImpl.changeOwnPassword` | 校验旧密码/策略后修改密码并撤会话；事务边界需进一步核对 | 未见 DB auth_version + Outbox | 同上，需覆盖自助改密和失败回滚 |
+| `UserRepository.bumpAuthVersion` | 单条 DB UPDATE，返回 `Mono<Integer>` | 只递增用户表字段，不返回新版本且不插 Outbox | 应改为受统一服务封装的原子 `UPDATE ... RETURNING auth_version`，与 Outbox INSERT 在同一事务 |
+| `AuthVersionStore.set/bump` | Redis 操作 | 只写 Redis SET/INCR | 不是数据库权威版本写入口；需审计所有调用方并设计迁移/兼容期，禁止直接删除 |
+
+## 4. 关键竞态证明
+
+### 4.1 角色权限变化与成员集合竞态
+
+当前调用顺序：
+1. `AdminServiceImpl.assignRolePermissions` 调用 `roleService.findUserIds` 读取成员快照；
+2. `RoleServiceImpl.assignPermissions` 才获取角色行锁并替换权限；
+3. 完成后根据旧快照远程撤销会话。
+
+并发交错：
+- T1 读取旧成员集合 U；
+- T2 对同一角色新增用户 V 并提交；
+- T1 锁角色并替换权限；
+- T1 只对 U 做后续撤销，V 没有纳入受影响用户集合。
+
+即使角色权限更新持有角色锁，锁前读取的快照也不会自动刷新。修复必须让“锁角色 → 锁定/稳定完整成员集合 → 锁用户/成员行 → 锁后重读 → 更新授权 → bump auth_version + Outbox”处于同一个数据库事务，或采用经过证明的授权代际方案。
+
+### 4.2 assignUsers 旧成员与新成员集合不对称
+
+当前 `findExistingUserIdsInTenant` 对传入的新用户集合执行 `ORDER BY ut.user_id FOR UPDATE OF ut,u`。它不自动包含被删除的旧成员。空集合分支更是直接删除角色全部成员。
+
+必须先在角色保护锁下读取旧成员集合，再合并新成员集合，按 user_id 排序锁完整影响用户及成员行，锁后重新读取并验证集合稳定。若集合漂移，整个事务回滚并在新事务重试；不得在同一已失效快照上继续执行。
+
+### 4.3 assignRoles 与 assignUsers 跨入口竞态
+
+`assignRoles` 是用户侧修改用户角色关联，`assignUsers` 是角色侧替换成员集合。两条入口必须共享同一角色保护行协议，否则只在其中一条路径加锁无法建立全局串行化保证。
+
+对 `assignRoles`，必须先稳定读取当前角色和目标角色 ID 集合，按 role_id 升序锁定所有角色保护行，再锁 user 行与 tenant membership 行，锁后重读旧集合；若集合变化则回滚重试。角色集合为空、清空全部角色、角色被删除/停用等路径必须纳入。
+
+### 4.4 user-global 版本的跨租户影响
+
+任一租户内授权变化递增 user-global auth_version，会使该用户其他租户签发的旧 Token 同样失效。这是当前 V290 第一阶段明确语义，不可误称 tenant-scoped。写入 Outbox 时 tenant_id 仅用于记录触发上下文；同一事务每个受影响用户只递增一次，并按唯一键 `(user_id, auth_version)` 写一条事件。
+
+## 5. 建议统一写入协议（待评审）
+
+建议候选锁序：
+1. 先读取候选角色集合，仅作为锁目标候选，不作为授权最终快照；
+2. 按 role_id 升序锁全部角色保护行；
+3. 锁后重读当前/目标角色集合；集合漂移则回滚并在新事务重试；
+4. 按 user_id 升序锁完整受影响用户行；
+5. 再按 (user_id, tenant_id) 锁租户成员行；
+6. 锁后重读完整旧授权关系/成员关系；
+7. 在同一事务中执行授权关系变更；
+8. 对每个受影响用户在同一事务原子递增 user-global auth_version，取得递增后的值；
+9. 对每个用户版本插入唯一 V290 Outbox 事件；
+10. 提交后由独立 Worker 投影 Redis；事务内禁止远程 Redis、Session revoke、手工 subscribe/block。
+
+需要评审：
+- 角色保护行是否足以阻止所有成员集合变化；所有写入口是否真正遵守；
+- 多角色变更时锁集合的获取与漂移重试边界；
+- PostgreSQL READ COMMITTED 下的幻行/谓词竞争；是否需要可序列化事务或显式代际行；
+- 一个操作影响同一用户多个角色/数据范围时，版本是否只递增一次；
+- 跨租户 user-global 撤权对产品的预期影响；
+- 删除用户的 tombstone、Redis key 生命周期和旧 Token 拒绝语义。
+
+本文不批准直接实施此锁序；应先通过架构/数据库评审及并发测试。
+
+## 6. 必需 PostgreSQL 并发回归矩阵
+
+| ID | 并发场景 | 预期不变量 |
+|---|---|---|
+| AUTHZ-RACE-001 | 角色权限变更与同角色新增成员并发 | 新成员不能漏掉撤权版本；两个事务按同一保护协议串行化或重试 |
+| AUTHZ-RACE-002 | 角色权限变更与移除成员并发 | 旧成员/新成员影响集合完整，无漏撤权 |
+| AUTHZ-RACE-003 | assignUsers 非空集合替换与另一个 assignUsers 并发 | 旧/新集合完整锁定，最终关系符合串行执行顺序 |
+| AUTHZ-RACE-004 | assignUsers 清空集合与新增成员并发 | 不产生“清空后并发插入但无版本事件”的窗口 |
+| AUTHZ-RACE-005 | assignRoles 与 assignUsers 同时变更交叉角色 | 两种写入路径共享锁序，不死锁、不丢授权关系、不漏版本 |
+| AUTHZ-RACE-006 | assignRoles 清空角色与角色权限变更并发 | 受影响用户集合可证明，事务顺序明确 |
+| AUTHZ-RACE-007 | assignDataDepts 与角色成员增删并发 | 新旧成员影响集合都被纳入或通过代际机制保证 |
+| AUTHZ-RACE-008 | saveUserDataPermissions 与另一个用户授权写入并发 | 同用户版本行锁串行化，最终 auth_version 单调 |
+| AUTHZ-RACE-009 | 同一用户同一事务涉及多个授权变更 | 一次业务操作按约定只递增一次或明确事件粒度，绝不重复/漏插 |
+| AUTHZ-RACE-010 | 两个不同租户同时变更同一用户 | user-global 版本严格递增，Outbox 唯一键不冲突，tenant_id 仅审计 |
+| AUTHZ-RACE-011 | 版本 UPDATE 后 Outbox INSERT 故障注入 | 整个授权关系变更和版本递增回滚 |
+| AUTHZ-RACE-012 | 授权关系写入后事务提交前故障 | 授权关系、auth_version、Outbox 原子提交/回滚 |
+| AUTHZ-RACE-013 | 多角色集合按不同输入顺序提交 | 统一排序锁，不出现反向锁序死锁 |
+| AUTHZ-RACE-014 | 旧集合在锁前后漂移 | 必须回滚并新事务重试，禁止沿用旧快照 |
+| AUTHZ-RACE-015 | 删除用户与密码/状态/角色写入并发 | 删除与撤权状态按统一用户锁和 tombstone 协议收敛 |
+
+每个测试必须使用真实 PostgreSQL、多连接、屏障控制交错、明确断言最终关联行、auth_version、Outbox 行数/版本和事务回滚；不能用 Mockito 单测代替数据库锁语义。
+
+## 7. 运行时验收门禁
+
+单个入口完成后必须同时满足：
+- [ ] 授权关系修改、auth_version 原子递增、Outbox INSERT 同事务。
+- [ ] Outbox auth_version 与用户表提交后的权威值一致。
+- [ ] 一个用户在一次业务操作中版本递增粒度明确。
+- [ ] 失败注入证明三类数据一起回滚。
+- [ ] 并发测试证明旧/新影响用户集合无遗漏。
+- [ ] 无事务内 Redis/远程 Session 调用、无手工订阅/阻塞。
+- [ ] Redis 投影失败时 Outbox 可重试，不丢事件。
+- [ ] Gateway 对旧 JWT 的最大可见撤权窗口符合已批准 SLA。
+- [ ] 删除用户保留正确的旧 Token 拒绝语义。
+- [ ] 中文测试名称、注释、验收报告和 GitHub 说明。
+
+## 8. 当前执行状态
+
+| 项目 | 状态 |
+|---|---|
+| Backend main 精确 SHA / 文件 blob 静态审计 | 已完成 |
+| 写入入口矩阵 | 已整理 |
+| 并发交错与不变量 | 已整理 |
+| 运行时授权写入代码修改 | 未执行（等待锁序/代际评审批准） |
+| 新增 PostgreSQL 并发测试 | NOT_RUN |
+| Maven / 本地 PostgreSQL | NOT_RUN |
+| 可信 Runner 验收 | NOT_VERIFIED |
+
+## 9. 与其他实施批次的关系
+
+- Outbox Worker / Redis CAS（Code History PR #25）可以独立评审与实施，不依赖本矩阵全部完成。
+- 当前 CI 覆盖清单修复已进入 Backend main commit `a434debf855c0fbf4e0924eb4d78a563adf7502f`；但其 Actions run 仍 pending，不能视为验收通过。
+- 授权写入口改造必须等待本文件第 5 节评审；不能因“加速”跳过并发证明。
+- 本文后续需由架构/数据库负责人确认锁序或替代授权代际方案，再拆分为每个入口的可审查小 PR。
