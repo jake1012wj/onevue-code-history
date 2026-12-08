@@ -4,6 +4,9 @@
 
 ## 目录
 
+- `knowledge/github-chinese-localization-batch2-20261208.md`：GitHub 中文化第二批盘点、活跃 Issue 标题翻译、分支中文备注格式、标签迁移安全策略与 NOT_VERIFIED 清单。
+
+
 - `knowledge/chinese-github-collaboration-standard.md`：**全仓中文协作与 GitHub 内容规范**；统一提交说明、分支备注、Issue/PR、代码注释、仓库文档及渐进式存量翻译规则。所有仓库的新建和修改内容必须遵循。
 
 
