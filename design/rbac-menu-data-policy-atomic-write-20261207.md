@@ -996,3 +996,15 @@ PR #1502 的 Head SHA `82822e89a71fdf3a0e5327f7eb8fca5166d2cc7b` 对应 Run #919
 - Run artifacts 当前为空；运行未结束前不据此断言最终归档失败。
 - 已在 Backend PR #1503 追加验收状态评论（评论 ID `7503002647`），明确上述精确 SHA、Job 状态、日志限制与未合并边界。
 - 生产代码未改动；PR #1503 继续 Draft / open / unmerged。
+
+
+### 37.6 PostgreSQL Job 完成后的验收进展（2026-12-08）
+
+- PR #1503 的精确 Head SHA `f3833c5ff99b8dfa343aac6e137f81c1b8436093` 未变化，Base SHA 为 `469a507ede4e7915c5ee39e6d42263841aca61ec`。
+- PostgreSQL integration Job `147147266234` 已完成，结论 `success`；步骤 1-43 全部完成，包含 suite coverage、空数据库检查、Flyway、RBAC 用户授权、RBAC 机构授权，以及已登记的其他 PostgreSQL 集成套件步骤。
+- Alert adapter security smoke Job `147147265693`：`completed / success`。
+- Unit tests Job `147147266096`：本次复核时仍为 `in_progress`；Maven unit tests 正在执行，OneVue model Agent tests、WAL retention regression、summary 和 diagnostics 步骤尚 pending。
+- Run #9197 / ID `47968208252` 仍为 `in_progress`、`conclusion=null`，因此整体验收仍 NOT_VERIFIED。
+- PostgreSQL Job 日志读取返回 BlobNotFound；不能从原始日志提取 TOTAL 测试数量。步骤快照可证明 Job 成功，但不能据此补造测试数。Run artifacts API 当前返回空列表；在 Unit Job 和 Run 完成前，不判断最终归档状态。
+- 已在 PR #1503 追加进展评论（评论 ID `7503093434`），记录 PostgreSQL Job 成功、Unit Job 执行中及日志限制。
+- PR #1503 保持 Draft / open / unmerged；本轮未修改生产代码、数据库迁移、登录、Session、TenantContext 或 RBAC evaluator。
