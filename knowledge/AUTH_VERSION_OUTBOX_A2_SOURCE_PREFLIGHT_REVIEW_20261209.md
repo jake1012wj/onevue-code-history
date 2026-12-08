@@ -120,3 +120,47 @@ Outbox Worker 异步投影不等于事务提交时即时撤权。Redis miss fail
 - 第一切片是否允许进入 Backend 产品分支（即使默认关闭）。
 
 **当前状态：** 仅完成源码复核和实施准入 Draft；没有 Backend 产品代码变更，没有 Worker Bean，没有定时任务，没有 Redis 投影，没有生产启用。所有本地测试仍 NOT_RUN。
+
+## 9. A1 合并后 Backend 主线授权写入口复核（2026-12-09 增量）
+
+本节直接读取 A1 合并后的 Backend main 完整提交，而非沿用旧版历史结论：
+
+- Backend main checkout SHA：`5df7b836c9793bc510819073324b4388827a7a10`
+- `AdminServiceImpl.java` Blob SHA：`83ceb3835b87ab023fe4b0fc9cc1d5fea7fef0d1`
+- `RoleServiceImpl.java` Blob SHA：`c5834465b981d94148bfddeb8fe50ab00a3a6aa4`
+- `UserRepository.java` Blob SHA：`aa7247f48f9b9a04990569100fcbb8ebcd207c8e`
+- A1 merge 后 main 仍包含 `UserRepository.bumpAuthVersion(Long)`，但其契约只是 `Mono<Integer>` 影响行数；SQL 只递增 auth_version，不返回权威新版本、不写 Outbox。
+
+### 9.1 已确认的写入口现状
+
+| 写入口 | 当前实现观察 | 撤权闭环缺口 |
+|---|---|---|
+| `AdminServiceImpl.saveUserDataPermissions` | `@Transactional`；按 tenant/user 删除旧数据范围并重建 | 同事务 auth_version bump + Outbox 尚未接入 |
+| `AdminServiceImpl.assignRoles` | `@Transactional`；校验目标用户和角色后调用 `replaceRoles` | 替换前未锁定完整旧/新角色集合；无 auth_version + Outbox |
+| `AdminServiceImpl.assignRolePermissions` | 先读取 `roleService.findUserIds`，再调用 `assignPermissions`，之后逐用户远程 `sessionRevoker.revokeAll` | 用户成员快照与角色权限更新分离；远程撤销不等于同事务版本/Outbox；存在并发成员变化窗口 |
+| `RoleServiceImpl.assignPermissions` | 锁角色行、校验权限、删除并重建角色权限；空集合也删除 | 未在事务内锁完整受影响用户集合、未递增这些用户版本、未写 Outbox |
+| `RoleServiceImpl.assignUsers` | 锁角色行、校验新用户租户关系、删除并重建角色成员；空集合删除 | 未锁定完整旧成员+新成员用户集合；无受影响用户版本/Outbox |
+| `RoleServiceImpl.assignDataDepts` | 锁角色行、校验机构并替换自定义机构集合；空集合删除 | 未锁定该角色受影响用户集合；无版本/Outbox |
+| `AdminServiceImpl.updateUser` / `updateUserStatus` | 更新用户资料与状态；状态入口委托 `updateUser` | 停用状态变更尚未与 auth_version + Outbox 原子提交；需复核事务边界及实际受影响成员 |
+| `AdminServiceImpl.deleteUser` | 先远程撤销会话，再删除员工/租户成员；最后一个租户成员时清理密码历史并删除用户 | 当前实现未体现同事务 auth_version + Outbox；必须定义 user-global 版本与最后成员删除的先后/保留语义 |
+| `AdminServiceImpl.resetPassword` | 先校验密码、远程撤销会话，再保存新密码及历史 | 远程会话撤销不等于 DB 版本递增 + Outbox 原子提交 |
+| `AdminServiceImpl.changeOwnPassword` | 校验旧密码/策略、远程撤销会话，再保存密码及历史 | 同上；需覆盖并发密码变更及失败回滚 |
+
+### 9.2 重要并发问题仍然存在
+
+1. **角色权限与成员集合竞态**：`assignRolePermissions` 先读取成员，再修改权限。另一个事务可在读取之后加入/移除成员，导致本次撤权受影响用户集合不完整。
+2. **角色成员替换的旧集合遗漏风险**：`assignUsers` 只验证请求的新用户集合；旧成员删除所导致的撤权用户必须一并纳入锁序、版本递增和 Outbox。
+3. **空集合是有效撤权操作**：`assignPermissions`、`assignUsers`、`assignDataDepts` 的空集合分支同样删除现有授权，不能被当作无变更路径。
+4. **user-global 版本语义**：跨租户角色/成员变化可能影响同一个用户的全局授权版本。tenant_id 只作为事件触发上下文，不能按租户拆分 auth_version。
+5. **远程 Session revoke 的边界**：它是额外会话处置动作，不是数据库授权变更的原子组成部分；不能用它代替 auth_version + Outbox，也不能在数据库事务失败后声称撤权已完成。
+
+### 9.3 下一轮源代码实施前必须完成的准备
+
+- 将上述真实入口映射到 PR #26 的 15 项 PostgreSQL 并发矩阵，逐项标明当前代码命中点、待补锁、旧/新用户集合来源和空集合分支。
+- 为角色权限/成员/数据范围变更定义统一的受影响用户集合锁序，所有跨入口必须遵守同一顺序；锁序评审与证明通过前不改写运行时行为。
+- 将 user-global 版本 bump 与 Outbox insert 设计成同一 PostgreSQL 事务中的单一写入契约；不能调用 Redis INCR 代替数据库版本。
+- 对最后一个租户成员删除、用户物理删除、密码变更、停用等路径分别定义版本递增与 Outbox 事件语义。
+- 为每个入口补充并发交错测试，至少覆盖旧非空→空集合、空集合→新集合、成员快照漂移、多个角色重叠用户、密码/状态/删除与授权并发。
+- 在明确评审批准前，以上均为审计发现和实施前置条件，不授权修改 Backend 产品代码。
+
+**复核结论：** A1 Repository 合并没有自动闭合任何业务写入口。当前 main 上可确认仍缺少授权变更与 user-global auth_version + Outbox 的原子集成；本节不表示 A2/D/E 已实现或测试通过。
