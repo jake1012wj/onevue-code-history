@@ -1219,7 +1219,7 @@ Admin PR #390 与 Backend PR #1503 均为关闭且未合并；Backend Run #9198 
 ### 37.18 Entity 领域中文方法注释补齐与最新 Head 验收重置（2026-12-08）
 
 - EntityService 的 list/count/save/delete 四个公共方法补充中文 Javadoc；EntityController 的应用服务依赖字段补充中文注释。
-- 最新 Backend PR #1504 Head 更新为 `df0970924ed592c2291f06a723257415919b3605`，Base `37b4997ca8e06562f1a6ee6ecf7bcee51aca61ec`（以 PR 实际 base SHA 为准：`37b4997ca8e06562f1a6ee6ecf7bcee51fdc9cea`）。
+- 最新 Backend PR #1504 Head 更新为 `df0970924ed592c2291f06a723257415919b3605`，Base `37b4997ca8e06562f1a6ee6ecf7bcee51fdc9cea`。
 - 三个领域共 9 个 Java 类已实际迁移；PR Body 已更新为当前完整范围和精确验收状态。
 - 最新 CI Run `47973801588`（Head `df0970924ed592c2291f06a723257415919b3605`）当前 pending。此前 Head 的 Run `47973556734`（`0878c19...`）和 Run `47973350696`（`9c21f635...`）均因后续 push 被取消；更早 Run `47972939347` 对应首批 SHA，不能用于当前 Head 验收。
 - 当前 Head 的 Maven/CI 仍 NOT_VERIFIED；必须等待 Run #47973801588 的 Unit、PostgreSQL、Alert smoke 三类必需 Job 最终结果。
