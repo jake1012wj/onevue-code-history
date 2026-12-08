@@ -146,3 +146,69 @@
 - 当前 CI 覆盖清单修复已进入 Backend main commit `a434debf855c0fbf4e0924eb4d78a563adf7502f`；但其 Actions run 仍 pending，不能视为验收通过。
 - 授权写入口改造必须等待本文件第 5 节评审；不能因“加速”跳过并发证明。
 - 本文后续需由架构/数据库负责人确认锁序或替代授权代际方案，再拆分为每个入口的可审查小 PR。
+
+
+## 10. 已执行 CI 测试的证据边界与下一步可执行拆分（2026-12-09）
+
+### 10.1 当前 CI 已真实执行的测试
+
+Backend PR #1570 对应 Workflow run `48125626930` 的 PostgreSQL Job `147690272779` 已实际启动 PostgreSQL 容器、初始化空库并应用迁移。当前可见步骤状态：
+
+- `Verify PostgreSQL suite coverage`：SUCCESS。
+- Runner/Docker、依赖启动、动态端口导出、空库检查、schema 初始化和 Flyway migrations：SUCCESS。
+- `AuthVersionOutboxPostgresIT`：对应步骤“授权版本 Outbox PostgreSQL 状态机集成测试”SUCCESS。
+- `PermissionRepositoryLockingPostgresIT`：对应步骤“权限仓储行锁 PostgreSQL 并发集成测试”SUCCESS。
+- 后续 AI Studio 套件继续执行中；本节记录时 Job 仍 IN_PROGRESS，不能写成 PostgreSQL Job 全部通过。
+
+本次运行的 checkout 是 PR merge SHA `477f52e0c010cb7c73eec3d2620e15ed7972ee6f`，合并基线 `e009ba431a508b39a399234dbe6087285f2babc7`。这不是 Backend main 最新 SHA `a434debf855c0fbf4e0924eb4d78a563adf7502f` 的同 SHA 全量验收；验收记录必须保留该区别。
+
+### 10.2 两个现有 IT 的真实覆盖边界
+
+**AuthVersionOutboxPostgresIT**
+
+当前测试直接使用 JDBC 手写 UPDATE 来验证 V290 schema 状态约束和状态迁移，包括初始状态、claim、retry、reclaim、delivered 和终态不可变性。它没有调用 Worker 生产 Repository 的领取 SQL，也没有证明：
+
+- CTE + `FOR UPDATE SKIP LOCKED` + `UPDATE RETURNING` 在生产实现中可运行；
+- 两个独立 Worker 对同一批事件并发领取时不会重复有效 claim；
+- 租约过期后先转 RETRY、再以新 token 领取的真实生产流程；
+- 旧 Worker 使用过期 token 更新 DELIVERED/RETRY 时影响行数为 0；
+- RETRY -> CLAIMED 路径与 V290 failure CHECK 约束的生产 SQL组合通过。
+
+**PermissionRepositoryLockingPostgresIT**
+
+当前测试使用独立 PostgreSQL 连接验证同一 `onevue_permission` 权限行的 `FOR UPDATE` 等待行为。它没有验证角色成员集合保护，也没有覆盖：
+
+- 角色保护行锁与角色成员新增/删除入口共享；
+- 旧成员集合 + 新成员集合完整锁定；
+- 空集合清空成员与并发新增成员；
+- assignRoles 与 assignUsers 交叉角色变更；
+- 锁后重读和集合漂移回滚/新事务重试；
+- 角色权限变更期间成员集合变化不漏掉受影响用户；
+- 授权关系、user-global auth_version、Outbox 三者故障原子回滚。
+
+因此，两个步骤 SUCCESS 只能证明当前测试源码成功执行，不能将其扩大为授权撤权并发闭环 PASS。
+
+### 10.3 下一步应落地的真实 PostgreSQL 测试批次
+
+按先基础设施、后状态机、再业务入口拆分，避免在尚无生产实现时复制 SQL 伪装测试：
+
+1. **Outbox Repository 同源测试**：先实现/提取生产 claim SQL 与条件状态更新 Repository；IT 注入相同 Repository，禁止在测试中另写一份近似 SQL。
+2. **双 Worker 领取测试**：两个独立 R2DBC 连接、屏障控制、同一批候选事件；断言无重复有效 claim，且 SKIP LOCKED 能领取其他行。
+3. **租约 fencing 测试**：Worker A 领取后过期，按状态机释放/重试并由 Worker B 获得新 token；A 的旧 token 对 RETRY/DELIVERED 更新均影响 0 行。
+4. **角色成员集合测试夹具**：真实 `onevue_role`、`onevue_user_role`、`onevue_user_tenant` 与用户行，至少两个连接和可观测屏障；不得用 permission 表行锁测试替代。
+5. **角色并发最小集**：先实现 AUTHZ-RACE-001、002、003、004、005、006、014，验证旧/新成员集合、空集合、跨入口统一锁序和集合漂移回滚。
+6. **事务原子性**：在授权关系更新后、版本递增后、Outbox INSERT 前分别注入失败，断言授权关系/用户版本/Outbox 全部回滚。
+7. **user-global 跨租户语义**：同一 user 在不同 tenant 并发授权变更，断言 auth_version 单调递增、每版本唯一 Outbox、tenant_id 仅记录触发上下文。
+
+每个测试需输出测试类名、测试方法、实际执行命令、Surefire XML、测试数/失败数/跳过数、PostgreSQL 版本和精确 checkout SHA。未实施/未执行必须标记 NOT_RUN。
+
+### 10.4 当前结论
+
+- 已真实执行的现有 Outbox schema/state-machine IT：步骤 SUCCESS，但不覆盖生产 Worker claim SQL。
+- 已真实执行的现有 permission row-lock IT：步骤 SUCCESS，但不覆盖角色成员集合并发。
+- 角色写入口并发 IT：NOT_RUN。
+- Worker 生产 SQL 同源 IT：NOT_RUN。
+- Redis CAS 集成 IT：NOT_RUN。
+- 授权关系 + DB auth_version + Outbox 同事务故障注入：NOT_RUN。
+
+本节是测试设计和证据边界更新，不是运行时授权锁序批准，也不授权修改产品运行行为。
