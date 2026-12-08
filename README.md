@@ -94,3 +94,5 @@
 
 - `knowledge/RBAC_LEGACY_SEMANTICS_TEST_MATRIX_V2.md`：历史 RBAC 多角色/空值/租户语义矩阵与参数化测试设计；源码定位和测试执行状态明确区分。
 - `knowledge/AUTHZ_GRANT_POLICY_REVOCATION_CROSSWALK.md`：Grant、Policy、ABAC 属性变化与 JWT/BFF Session/File delegated Token/异步任务撤权交叉矩阵。
+
+- [授权撤权写入入口与事务边界审计（2026-12-09）](knowledge/AUTHZ_REVOCATION_WRITE_ENTRYPOINT_AUDIT_20261209.md)：列出用户授权、角色成员、角色权限、角色机构范围、用户停用和密码变更的已确认写入链及撤权事务契约。
