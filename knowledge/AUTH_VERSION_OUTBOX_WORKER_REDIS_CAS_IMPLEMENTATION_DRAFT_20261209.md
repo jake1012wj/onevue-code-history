@@ -530,3 +530,26 @@ Repository 仅处理 PostgreSQL Outbox，不触碰 Redis：
 ### 19.7 本轮审查结论
 
 已完成模块落点、运行时双门禁、现有 R2DBC 事务资源复用、A1 API、A2 专用数据库隔离与 A3 单调投影契约审查。尚未创建 Backend 生产类、未修改 Backend POM/配置、未运行编译或测试。A1/A2/A3 均继续标记 NOT_RUN。
+
+
+## 20. A1 Repository 首个实现切片已提交（2026-12-09）
+
+Backend Draft PR #1571：
+https://github.com/jake1012wj/onevue-webflux/pull/1571
+
+- 分支：`feature/auth-version-outbox-a1-r2dbc-repository-20261209`
+- 基准：Backend main `a434debf855c0fbf4e0924eb4d78a563adf7502f`
+- 当前 HEAD：`892962e70dc8cbcb346a1c6a788b9d629bcadc0b`
+- 文件：`ClaimedAuthVersionEvent.java`、`AuthVersionOutboxRepository.java`、`AuthVersionOutboxRepositoryPostgresIT.java`。
+
+实现范围：批量 SKIP LOCKED 认领、过期租约回收、续租、DELIVERED/RETRY/DEAD 状态更新；所有当前租约操作均匹配 event_id、worker_id、claim_token，并拒绝过期租约。认领先 collectList 并完成 TransactionalOperator 提交，再向调用方发出结果，避免在认领事务提交前触发投影。
+
+IT 覆盖双 Worker 不重叠认领、RETRY 清错码并换新 token、旧 token 不能确认、过期租约达到最大次数进入 DEAD。测试使用专用 `ONEVUE_IT_DB_URL` 和 app/admin 分离凭据，仅精确删除本测试 UUID，不清空共享 Outbox 表。
+
+安全边界：该切片不写 auth_version、不新增授权写入口、不操作 Redis、不创建调度 Worker、不启用任何服务开关、不改变 Gateway/V290 Schema。PR 保持 Draft。
+
+验收状态：
+- GitHub Actions run `48134761166` 对 SHA `892962e70dc8cbcb346a1c6a788b9d629bcadc0b` 已创建但查询时为 QUEUED，不能判 PASS。
+- Maven compile / Unit / PostgreSQL IT：NOT_RUN（尚未执行本地隔离 Runner）。
+- Redis / Gateway / 授权写入口集成：NOT_RUN / NOT_VERIFIED。
+- 需要评审和 CI 重点核对：R2DBC PostgreSQL interval 参数绑定、SKIP LOCKED 并发、事务提交时序、V290 Trigger/CHECK 状态约束、专用数据库权限与精确清理。
