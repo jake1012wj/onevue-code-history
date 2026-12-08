@@ -11,6 +11,7 @@
 - `knowledge/unified-acceptance-rules.md`：**全仓统一验收规则与公共 suite 目录**；定义 feature_key/suite_key、REUSE/TARGETED/FULL、公共验收去重、证据格式、Agent 执行规则。所有仓库/分支/会话必须先读取。
 - `knowledge/core-business-boundary.md`：**核心业务边界治理与模块扩展规范**；定义固定核心业务、允许的模块扩展点、core_impact 分类和核心 E2E 复验触发条件。新模块开发前必须读取。
 - `knowledge/authorization-rbac-to-abac-migration-plan.md`：**RBAC → ABAC 渐进式迁移专项计划**；定义目标架构、分阶段路线图、安全不变式、验收证据和回滚门禁。所有授权改造任务必须遵循。
+- `knowledge/authorization-current-state-20261208.md`：**授权现状初步盘点**；记录精确 main SHA、RBAC 表/字段、租户上下文、菜单数据策略的真实执行边界及 Phase 0 未核实项。
 - `knowledge/engineering-rules.md`：**统一工程代码规则**；定义分层、命名、注释、测试数据和验收证据要求。所有新代码必须遵守。
 - `features/<module>/<feature-key>.md`：逐项功能契约；新增/修改功能前必须先查阅并同步更新。当前已建立 80 项功能契约，覆盖 74 个 canonical 页面能力；AI 助手、AI Studio/AI Dev 的 17 个页面菜单已逐项映射。
 
