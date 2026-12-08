@@ -1020,3 +1020,25 @@ PR #1502 的 Head SHA `82822e89a71fdf3a0e5327f7eb8fca5166d2cc7b` 对应 Run #919
 3. 变更后形成新 Head SHA，重新运行完整 CI；旧 SHA 的 Run #9197 结果不能替代新 SHA。
 4. 当前差距属于测试覆盖不完整，不是已发现生产权限缺陷；不应据此扩大到 Security 或 RBAC evaluator 改造。
 5. 已在 Backend Issue #1464 追加评论（评论 ID `7503102649`），明确当前测试覆盖差距和待补强顺序。
+
+
+### 37.8 Run #9197 最终完整验收与新 SHA 补强（2026-12-08）
+
+#### 旧 SHA 最终验收事实
+
+- 验收对象：`f3833c5ff99b8dfa343aac6e137f81c1b8436093`，Base `469a507ede4e7915c5ee39e6d42263841aca61ec`。
+- Run #9197 / ID `47968208252`：`completed / success`。
+- Unit Job `147147266096`：`TOTAL: tests=2353 failures=0 errors=0 skipped=5`；Maven 命令 `./mvnw -B -ntp test`，日志包含 `BUILD SUCCESS`。其中 `DataPolicyControllerTest` 为 3 tests / 0 failures / 0 errors / 0 skipped。
+- PostgreSQL Job `147147266234`：`TOTAL: tests=539 failures=0 errors=0 skipped=1`；日志包含 `BUILD SUCCESS`。AI Dev PostgreSQL 子集 `123 / 0 / 0 / 1` 是 539 的子集，不重复累计。RBAC OfficeScope IT 为 1/0/0/0，UserScope IT 为 4/0/0/0。
+- Alert adapter security smoke Job `147147265693`：`completed / success`。
+- Unit 与 PostgreSQL 两个 Job 的 artifact 上传都因 `Artifact storage quota has been hit` 失败，Artifacts API 返回空列表。测试执行成功与报告归档失败分开记录；不能把归档失败说成测试失败，也不能说日志 artifact 已保存。
+- 原始 Job 日志由 GitHub Job Logs API 读取；Unit 日志长度约 1,054,172 字符，PostgreSQL 日志约 1,388,731 字符。具体测试汇总来自日志中的 TOTAL 行，而不是推测。
+
+#### 新 SHA 测试补强
+
+- 在同一 PR #1503 分支新增提交 `30459335ba0beb4e93d51c070c8030f4e57495ef`，仅修改 `DataPolicyControllerTest.java`。
+- GET/PUT 权限声明现在都精确断言 `hasAnyRole('ADMIN', 'TENANT_OWNER', 'TENANT_ADMIN')`。
+- GET/PUT 分别断言 operationId、中文 summary/description、响应码集合及每项响应描述非空；保留可信 TenantContext 边界与 PUT 请求体注解检查。
+- 新 SHA 的 Run #9198 / ID `47969426433` 于 2026-12-08 02:16:14 UTC 创建，当前记录状态为 `queued`、`conclusion=null`。旧 SHA Run #9197 的 PASS 不可替代新 SHA 验收；新 SHA 当前 NOT_VERIFIED。
+- 已在 PR #1503 增加完整旧 SHA 验收事实和新 SHA 等待验收说明（评论 ID `7503134018`）。
+- PR #1503 保持 Draft / open / unmerged；不修改生产 Controller、Flyway、登录、Session、TenantContext 或 RBAC evaluator。
