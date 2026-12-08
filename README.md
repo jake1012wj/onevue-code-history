@@ -1,8 +1,11 @@
-# OneVue code history knowledge base
+# OneVue 代码历史知识库
 
-记录 OneVue 后端、前端、Ops 的**代码修改历史**，重点沉淀重复出现的问题、根因、修复方式和验证证据。
+记录 OneVue 后端、前端、运维仓库的**代码修改历史**，重点沉淀重复问题、根因、修复方式和可复核的验收证据。
 
 ## 目录
+
+- `knowledge/chinese-github-collaboration-standard.md`：**全仓中文协作与 GitHub 内容规范**；统一提交说明、分支备注、Issue/PR、代码注释、仓库文档及渐进式存量翻译规则。所有仓库的新建和修改内容必须遵循。
+
 
 - `knowledge/function-catalog.md`：**全系统功能目录与功能契约权威文档**；所有菜单必须登记稳定 feature_key，并链接详细功能契约。当前先建立基线，逐项核对前后端路由、运行时菜单、权限/API/数据；未核实不得宣称完整。
 - `knowledge/menu-inventory.md`：正式 React 路由和 AI Studio/AI Dev 数据库导航盘点；当前已核实 83 个 route keys（78 canonical + 5 legacy aliases），运行时数据库菜单/角色授权仍待核对。
