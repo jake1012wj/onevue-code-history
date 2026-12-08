@@ -298,3 +298,50 @@ PR #1563 已将 `AdminServiceImpl.saveUserDataPermissions` 标注为 `@Transacti
 2. 建立独立 B 批 PR：只实现 `assignRoles` 的锁定协议、角色关系替换、数据库 auth_version 原子递增 RETURNING、V290 Outbox INSERT 同事务；严格核对用户/租户成员表字段与锁序后再编码。
 3. 为授权关系写入失败、auth_version 更新失败、Outbox 插入失败分别增加 PostgreSQL 回滚测试，并增加同用户跨租户并发测试；所有测试未实际执行前保持 `NOT_RUN`。
 4. 随后再扩展数据范围、角色权限/成员变更和身份生命周期入口；不能把 Session revoke 当作 JWT 撤权替代。
+
+
+## 13. 2026-12-09 PR #1564/#1565 主线同步与 Mono<Void> 重复执行缺陷修复
+
+### 13.1 两个 Draft PR 已同步到 Backend 最新 main
+
+Backend main 仍为 `be5bc6a3871a3629e3e66956bc00e12dd73d8808`。
+
+- PR #1564 分支 `fix/gateway-auth-version-fail-closed-20261209`：通过以旧分支 HEAD 和 main 为双父提交创建同步提交，保留原有提交历史；随后修复 Gateway 响应式链路并补测试。当前 HEAD：`c9189298d164093dfdea221c27640f3c4f861988`，base SHA 已更新为 main，compare 为 ahead 9 / behind 0，改动文件仍只有 AuthVersionFilter.java 与 AuthVersionFilterTest.java。
+- PR #1565 分支 `test/auth-version-outbox-v290-alignment-20261209`：同样保留原有提交历史同步 main。当前 HEAD：`7929d3a0a74b6b4d5807666e2fb99071688a1afd`，base SHA 已更新为 main，compare 为 ahead 3 / behind 0，改动文件仍只有 V290 migration 单测与 PostgreSQL IT 注释。
+- 两个 PR 仍 Open/Draft，均未合并；最新 mergeable 元数据为 true，但仍需以实际 workflow/测试/审查为准。
+
+### 13.2 PR #1564 新发现并修复 Mono<Void> 重复调用问题
+
+此前在 `AuthVersionFilter` 末尾使用：
+
+```java
+.switchIfEmpty(Mono.defer(() -> chain.filter(exchange)))
+```
+
+这是错误的。因为 `WebFilterChain.filter` 返回 `Mono<Void>`，正常完成就是 empty；当认证成功并执行下游链后，外层 `switchIfEmpty` 可能把该正常完成误判为“没有认证上下文”，再次执行下游链。
+
+已改为先构造 `Mono<Boolean> authValid`，仅在认证上下文没有匹配的 OnevueAuthenticationToken 时 `defaultIfEmpty(true)`，再统一调用一次下游链；认证声明缺失或 Redis 当前版本缺失仍拒绝 401，Redis 访问异常仍映射 503。
+
+新增/强化回归断言：
+- 无匹配认证上下文时，下游链在组装阶段调用次数为 0，订阅后恰好 1 次；
+- Redis 版本匹配时，下游链恰好执行 1 次；
+- 缺少 userId/authVersion、Redis miss、Redis 异常时下游链不执行。
+
+相关提交：
+- Gateway 修复：`004827a93d1252659f31bfd54eeb49d341d0b5dd`
+- Gateway 回归测试：`c9189298d164093dfdea221c27640f3c4f861988`
+
+### 13.3 最新验收状态
+
+- PR #1564 最新 HEAD workflow：`pending`。
+- PR #1565 最新 HEAD workflow：`pending`。
+- Backend main push workflow：`pending`。
+- 本轮没有可用的本地工作树/本地可信 Runner 执行结果；Gateway Maven、V290 Maven、PostgreSQL IT 均 `NOT_RUN`。
+- 不得因 mergeable=true 或 workflow pending 将 PR 标记为可合并/验收通过。
+
+### 13.4 下一步
+
+1. 等待或主动刷新两个 PR 的 Hosted workflow 结果；失败则读取具体 job/log，不重复盲目重跑。
+2. 对 #1564 追加检查普通 API JWT 与 File delegated Token 的认证类型边界，避免把非普通 API Token 误纳入该 user-global auth_version 路径。
+3. 保持 #1565 为独立迁移测试校正 PR，不与运行时撤权混合。
+4. 下一项运行时 P0 仍是统一授权写入口锁序与 auth_version + V290 Outbox 同事务；本轮没有声称该闭环已实现。
