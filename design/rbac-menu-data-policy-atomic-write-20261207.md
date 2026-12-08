@@ -1223,3 +1223,35 @@ Admin PR #390 与 Backend PR #1503 均为关闭且未合并；Backend Run #9198 
 - 三个领域共 9 个 Java 类已实际迁移；PR Body 已更新为当前完整范围和精确验收状态。
 - 最新 CI Run `47973801588`（Head `df0970924ed592c2291f06a723257415919b3605`）当前 pending。此前 Head 的 Run `47973556734`（`0878c19...`）和 Run `47973350696`（`9c21f635...`）均因后续 push 被取消；更早 Run `47972939347` 对应首批 SHA，不能用于当前 Head 验收。
 - 当前 Head 的 Maven/CI 仍 NOT_VERIFIED；必须等待 Run #47973801588 的 Unit、PostgreSQL、Alert smoke 三类必需 Job 最终结果。
+
+
+### 37.19 继续分层迁移：审计模块真实搬迁（2026-12-08）
+
+- 上一轮 Backend PR #1504 当前为 closed / merged=false；不擅自重开。最新 main 基线为 `b14dddaa0995c286e7fac736775abb70853cc241`。
+- 当前 main 的 Git tree 已能看到 Entity 三个类位于 controller/service/dto.entity 新包；BizCategory 与 ChangeLog 仍在旧 feature-first 包，审计模块仍在 `com.onevue.system.audit`。
+- 新建 Backend Draft PR #1505：`https://github.com/jake1012wj/onevue-webflux/pull/1505`。
+- Head：`198e66df40c51093c274b784b3e88e9e67652fa5`；Base：`b14dddaa0995c286e7fac736775abb70853cc241`；1 commit ahead / 0 behind。
+- 8 个生产 Java 类真实移动，GitHub compare 识别为 8 个 rename：
+  - AccessLogController、MenuAuditController → `controller.audit`
+  - AccessLogService、MenuAuditService、AccessLogRecorder → `service.audit`
+  - AccessLogDtos、MenuAuditDtos → `dto.audit`
+  - AccessLogWebFilter → `filter.audit`
+- 旧 `com.onevue.system.audit` 的 8 个生产文件路径删除；同步 Controller/Service/DTO/Filter import；更新 AccessLogControllerAuthzTest 的新包 import；为 MenuAuditService.countUsers 增加中文 Javadoc，作者占位改为中文团队名称。
+- 不改变路由、权限、SQL、租户条件、异步队列容量、批量写入行为或数据库结构；Filter 仍在 Spring Boot 根包下，组件扫描根路径不变。
+- Run `47974960609` 三个必需 Job（Unit、PostgreSQL、Alert smoke）当前均 queued；尚未验收。本地 Maven NOT_RUN。
+
+### 37.20 继续分层迁移：业务分类与变更记录（2026-12-08）
+
+- 新建独立 Backend Draft PR #1506：`https://github.com/jake1012wj/onevue-webflux/pull/1506`，基于同一最新 main `b14dddaa0995c286e7fac736775abb70853cc241`。
+- Head：`4b94dfcd3c3ec7673c0fea114780f7a4b7271901`；Base：`b14dddaa0995c286e7fac736775abb70853cc241`；1 commit ahead / 0 behind。
+- 业务分类三个类真实移动：BizCategoryController → `controller.bizcategory`；BizCategoryService → `service.bizcategory`；BizCategoryDtos → `dto.bizcategory`。
+- 系统变更记录三个类真实移动：ChangeLogController → `controller.changelog`；ChangeLogService → `service.changelog`；ChangeLogDtos → `dto.changelog`。
+- 共 6 个生产 Java 文件；旧 feature-first 文件路径删除，package 声明和跨层 import 同步修改。Service 查询/统计/保存/删除方法补充中文 Javadoc，保留现有 OpenAPI 与 DTO Schema。
+- 不改变接口路径、权限、SQL、租户条件、业务行为或数据库结构。
+- Run `47975221467` 三个必需 Job（Unit、PostgreSQL、Alert smoke）当前均 queued；尚未验收。本地 Maven NOT_RUN。
+
+### 37.21 当前分层迁移工作准则补充
+
+- PR #1505 和 #1506 均从同一精确 main 基线独立创建，避免相互覆盖；两个分支 compare 均 1 ahead / 0 behind。
+- 纯包迁移不应顺带改变 SQL 和数据访问语义。现有 Service 直接使用 DatabaseClient 的场景先保留行为，Repository 抽取单独评审和测试，避免“目录整理”变成未验证的架构重写。
+- 每个领域迁移必须有 Git diff 中的 rename/new/delete 证据、引用更新、测试引用更新、CI 精确 SHA 结果。只有 package-info 或新增空目录不算完成。
