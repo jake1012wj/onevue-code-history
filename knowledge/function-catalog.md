@@ -212,7 +212,7 @@ AI page coverage: 17/17 user-facing AI page routes now have individual contracts
 
 ## 14. Current coverage snapshot (verified from repository tree)
 
-At code-history main `78960a341185d5811ecbc69486a944eaff1b3453`, the repository contains **79 feature contract files**:
+At coverage snapshot commit `c0ad825216c8f3f13053b04d01efb1ac78812c52`, the repository contains **79 feature contract files**:
 
 | Module | Contracts |
 |---|---:|
@@ -238,15 +238,113 @@ Navigation cross-reference:
 
 
 ## 15. AI Dev shared UI contract
-All eight AI Dev pages must follow `knowledge/ai-dev-ui-acceptance.md` and the detailed contract `features/ai-dev/workbench-table-pagination-scroll.md`: every Table (including nested TEST_DESIGN cases and configuration tables) has the correct client/server pagination contract; the shared `.admin-content` viewport owns vertical page scrolling; long detail blocks use bounded internal scroll. This is a cross-page requirement, not optional per page.
+All eight AI Dev pages must follow `knowledge/ai-dev-ui-acceptance.md`: every Table (including nested TEST_DESIGN cases) has pagination; every page content root is vertically scrollable with a constrained height/min-height; long detail blocks use bounded internal scroll. This is a cross-page requirement, not optional per page.
 
 
-## 16. Mandatory feature change gate (2026-12-02)
+## 16. AI Dev model-provider configuration capability
 
-All new features and modifications must follow `knowledge/functional-change-gate.md`. This gate applies to every product menu, not only AI modules. A menu is not considered functionally documented merely because a route exists: its menu identity, page behavior, API, data, permissions, dependencies, status and acceptance evidence must be linked through a stable `feature_key`. Runtime DB reconciliation remains a separate completion gate.
+This is a cross-page configuration capability, not an additional menu route:
+- `feature_key=ai-dev.model-provider-configuration` → `features/ai-dev/model-provider-configuration.md`.
+- Backend API: `/ai-dev/v1/model-providers`; stage route API: `/ai-dev/v1/stage-model-routes`.
+- The capability contract records tenant-scoped Provider CRUD, OpenAI-compatible/Ollama/Gemini/Anthropic runtime adapters, stage route snapshots, and the remaining Vault production lifecycle gates.
+- Do not increment the 17/17 AI page route coverage count: this is a supporting capability contract, not a new page.
+- Feature contract inventory count increases from 79 to 80; AI Dev contracts increase from 11 to 12.
 
-Current work that must remain accurately represented (refreshed 2026-12-02):
-- Frontend #310 AI Studio navigation consolidation: current head `678e8a4f02a2e8c9cdd666c301c87286f2963556`, 13 ahead / 0 behind main, Draft/open. E2E now explicitly asserts hidden legacy Ollama navigation, retained permission contract, and Chinese/English AI Asset Library labels. Backend V249 migration is present on backend main at `onevue-system/src/main/resources/db/migration/V249__ai_studio_navigation_consolidation.sql`; backend #1117 is closed without merge but its branch tip is an ancestor of main. Flyway/PostgreSQL and frontend local acceptance remain NOT_RUN.
-- Frontend #311 AI Dev pagination/scroll: current head `a4bd1434d2643ccfedb7dca071a04958c05fe17a`, 5 ahead / 0 behind main, Draft/open. E2E now checks the shared `.admin-content` scroll owner rather than generic `.p-6` wrappers. Source audit found 14 tables in AiDevWorkbenchPage.tsx, 4 in AiDevConfigurationPage.tsx, and the delivery table; all inspected tables have pagination. Exact-head local typecheck/build/ESLint/Playwright remain NOT_RUN.
-- Backend #1116 reviewer-controlled execution selector API is merged at `2459b703bf0eeff6c4a3a3b8ad9a1d38e331dec4`; it is INTEGRATED, not locally accepted. Local JUnit/Maven/PostgreSQL evidence remains NOT_RUN.
-- Frontend #309 AI Dev menu label rename was merged; record it as an implemented navigation label change, not as a new feature.
+
+## 2026-12-02 — Agent Profile task snapshot slice
+
+- New task runtime snapshots now include versioned effective Agent Profile metadata under `agentProfiles` (PR #1124, exact HEAD `bcdd8805f2e53195417054cb2c0ecab4fd1c30b3`).
+- This is configuration capture, not yet runtime role-specific routing. Catalog claims for role-specific model selection remain NOT_VERIFIED until execution stages consume the snapshot and regression tests pass.
+
+
+## 2026-12-02 — Agent Profile execution contract status correction
+
+- PR #1124 now has a production PLANNER execution path consuming frozen task-time prompt and modelRoute (exact backend HEAD `c1b77529a84b11fac7a01a55b502ff45f094b1f5`). This advances beyond metadata-only capture, but does not establish full role orchestration.
+- Effective coverage: PLANNER = IN_PROGRESS / source wired, CI NOT_VERIFIED, local acceptance NOT_RUN.
+- DEVELOPER, REVIEWER and TESTER remain NOT_IMPLEMENTED at execution boundary; their services still consume stage routes directly despite profile snapshots being present.
+- Do not describe the capability as complete or mark the model-provider/Agent Profile selection contract PASS until each role consumes its frozen profile and role-specific regression + task-creation config-drift integration tests pass.
+
+
+## 2026-12-02 — Agent Profile role execution implementation status refresh
+
+- PR #1125 now wires DEVELOPER, REVIEWER and TESTER execution paths to frozen task-time Agent Profile snapshots (current exact head `f153ddb055e110fb990205a754f0e679673f18ce`, stacked on #1124). This is IN_PROGRESS pending exact-head CI and local acceptance, not PASS.
+- Combined source coverage with PR #1124: PLANNER + DEVELOPER + REVIEWER + TESTER have implementation wiring. Do not mark the overall contract complete: config-drift PostgreSQL integration coverage and canonical REQUIREMENT_ANALYSIS / TEST_EXECUTION mapping remain outstanding.
+
+
+## 2026-12-02 — Current role execution and config-drift coverage status
+
+- #1123 merged to main at `de3b417f3c0dcc1f92b2ee755cb98b4a94264ad3`.
+- #1124 current HEAD `8ff3d5869ddd7ebff8f2906a0d29bca5af533db3`: PLANNER frozen profile execution wired; exact-head CI pending.
+- #1125 current HEAD `8262eec676c7e559786cad067c3983e321b2295c`: DEVELOPER, REVIEWER, TESTER frozen profile execution wired; task-time profile drift PostgreSQL integration test added; exact-head CI pending.
+- Overall Agent Profile orchestration remains IN_PROGRESS, not PASS. Local acceptance NOT_RUN. REQUIREMENT_ANALYSIS and TEST_EXECUTION role ownership still require a canonical contract.
+
+
+## 2026-12-02 — Requirements Analyst role capability
+
+- Dedicated role `REQUIREMENTS_ANALYST` added in backend PR #1126 and frontend PR #313. It maps to REQUIREMENT_ANALYSIS; PLANNER remains plan design, DEVELOPER code implementation, REVIEWER code review, TESTER test design.
+- TEST_EXECUTION is performed by the external Runner/worker dispatch subsystem and is not an LLM Agent role.
+- Backend #1126 exact HEAD `8f854987e88e137841d39f2a708c6d0a65638917`, CI PENDING. Frontend #313 exact HEAD `fdc1e0ebe4f6c04aaf751cef0782eed766921955`, Typecheck/build and AI Dev isolation E2E PASS; AI Studio/video E2E still IN_PROGRESS.
+- Overall Agent role configuration remains IN_PROGRESS, not PASS. Local acceptance NOT_RUN.
+undefined
+
+## 2026-12-02 — Current mainline status
+
+- REQUIREMENTS_ANALYST is now present in backend main enum, snapshot validation and REQUIREMENT_ANALYSIS service binding; V250 is present.
+- Main backend exact HEAD `0beaadb2e69e02d1be277a216aa12cfe23293157`, workflow run `46827243855` PENDING/no jobs exposed; local Maven/PostgreSQL NOT_RUN.
+- Flyway role-constraint regression assertion is in follow-up PR #1127, exact HEAD `1928d682dfe766bf568d8cb0543b5f15090b7416`, run `46827376026` QUEUED.
+- Frontend #313 exact HEAD `fdc1e0ebe4f6c04aaf751cef0782eed766921955`, all three CI jobs PASS; local acceptance NOT_RUN.
+- Overall role orchestration remains IN_PROGRESS, not PASS.
+
+
+## 2026-12-02 — Explicit acceptance-model and reflection gaps
+
+- Current RoleCode includes REFLECTION but there is no production ReflectionEngine implementation; this role is not executable.
+- AcceptanceAnalysisReceiptService uses the deterministic, model-free AcceptanceEvidenceEvaluator and does not consume an Agent Profile. A configurable ACCEPTANCE_ANALYST is still NOT_IMPLEMENTED.
+- Preserve deterministic evidence verdicts as authoritative. Any future Acceptance Analyst output is advisory only and must not change PASS/FAIL/NOT_RUN or bypass verified Runner evidence.
+
+
+## 2026-12-04 AI 模块功能契约补齐
+
+本节为 AI 功能菜单建立独立 feature_key，不把同一套共享配置能力重复登记到 AI Studio、AI Dev 和 AI Chat。
+
+| feature_key | 功能契约 | 所属模块 | 当前状态边界 |
+|---|---|---|---|
+| `ai-core.runtime-foundation` | `features/ai-core/overview.md` | AI Core | 共享协议/适配器/运行时；不拥有产品菜单和业务数据 |
+| `ai-chat.conversation` | `features/ai-chat/overview.md` | AI Chat | 对话与会话模型偏好；不拥有媒体工作流 |
+| `ai-configuration.overview` | `features/ai-configuration/overview.md` | AI Configuration | 配置目录已拆分；物理数据库与服务代码迁移仍部分完成 |
+| `ai-configuration.providers` | `features/ai-configuration/providers.md` | AI Configuration | Provider CRUD/模型目录与独立 DB adapter；迁移执行器尚未分页恢复 |
+| `ai-configuration.mcp-servers` | `features/ai-configuration/mcp-servers.md` | AI Configuration | MCP Server 配置与连接检查；Worker 执行仍受限 |
+| `ai-configuration.plugins` | `features/ai-configuration/plugins.md` | AI Configuration | Plugin Manifest/版本配置；执行能力未开放 |
+| `ai-configuration.vector-stores` | `features/ai-configuration/vector-stores.md` | AI Configuration | 向量库连接/索引参数；实时索引执行未验收 |
+| `ai-configuration.tool-catalog` | `features/ai-configuration/tool-catalog.md` | AI Configuration | MCP Tool Manifest/JSON Schema/授权；不能等同工具可执行 |
+| `ai-configuration.comfyui` | `features/ai-configuration/comfyui-configuration.md` | AI Configuration（入口）/ AI Studio（运行时） | 独立只读配置页；运行时服务与生成仍属于 Studio |
+| `ai-studio.media-workbench` | `features/ai-studio/overview.md` | AI Studio | 图片/视频/工作流/资产/版本；真实 ComfyUI 生成需独立验收 |
+| `ai-dev.software-workbench` | `features/ai-dev/overview.md` | AI Dev | 项目/会话/Agent/任务/Worker/验收/交付；全链路多 Agent 完成度需逐项核验 |
+
+### AI 模块边界权威说明
+
+- 模块依赖方向、配置数据归属、跨域访问禁止项见 `code/architecture/ai-module-boundaries.md`。
+- Provider V1–V5 schema、独立连接配置、迁移账本与未完成恢复逻辑见 `code/backend/ai-config-provider-migration.md`。
+- 六个菜单 route key、页面组件和权限映射见 `code/frontend/ai-configuration-navigation.md`。
+- 本节记录的是功能目录；菜单实时授权、数据库部署状态和运行时可用性仍需按实际环境验收，不得仅凭页面存在标记完整。
+
+
+## 2026-12-04 AI 模块功能契约补齐
+
+本节为 AI 功能菜单建立独立 feature_key，不把同一套共享配置能力重复登记到 AI Studio、AI Dev 和 AI Chat。
+
+| feature_key | 功能契约 | 所属模块 | 当前状态边界 |
+|---|---|---|---|
+| ai-core.runtime-foundation | features/ai-core/overview.md | AI Core | 共享协议/适配器/运行时；不拥有产品菜单和业务数据 |
+| ai-chat.conversation | features/ai-chat/overview.md | AI Chat | 对话与会话模型偏好；不拥有媒体工作流 |
+| ai-configuration.overview | features/ai-configuration/overview.md | AI Configuration | 配置目录已拆分；物理数据库与服务代码迁移仍部分完成 |
+| ai-configuration.providers | features/ai-configuration/providers.md | AI Configuration | Provider CRUD/模型目录与独立 DB adapter；迁移执行器尚未分页恢复 |
+| ai-configuration.mcp-servers | features/ai-configuration/mcp-servers.md | AI Configuration | MCP Server 配置与连接检查；Worker 执行仍受限 |
+| ai-configuration.plugins | features/ai-configuration/plugins.md | AI Configuration | Plugin Manifest/版本配置；执行能力未开放 |
+| ai-configuration.vector-stores | features/ai-configuration/vector-stores.md | AI Configuration | 向量库连接/索引参数；实时索引执行未验收 |
+| ai-configuration.tool-catalog | features/ai-configuration/tool-catalog.md | AI Configuration | MCP Tool Manifest/JSON Schema/授权；不能等同工具可执行 |
+| ai-configuration.comfyui | features/ai-configuration/comfyui-configuration.md | AI Configuration 入口 / AI Studio 运行时 | 独立只读配置页；运行时服务与生成仍属于 Studio |
+| ai-studio.media-workbench | features/ai-studio/overview.md | AI Studio | 图片/视频/工作流/资产/版本；真实 ComfyUI 生成需独立验收 |
+| ai-dev.software-workbench | features/ai-dev/overview.md | AI Dev | 项目/会话/Agent/任务/Worker/验收/交付；全链路多 Agent 完成度需逐项核验 |
+
+模块依赖方向、配置数据归属和禁止耦合见 code/architecture/ai-module-boundaries.md；Provider V1–V5 schema 和迁移执行器限制见 code/backend/ai-config-provider-migration.md；六个菜单 route key、页面组件和权限映射见 code/frontend/ai-configuration-navigation.md。

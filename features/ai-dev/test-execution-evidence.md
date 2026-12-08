@@ -26,7 +26,9 @@
 协议解析、HMAC canonical JSON、错误签名、篡改字段、重复 testId、空结果、SKIPPED、混合 FAIL、截断输出、目标 SHA 不匹配、grant 绑定、租户隔离、持久化不可变和真实 Runner sandbox。
 
 
-## 2026-12-02 signed result verifier repair
-- Backend PR #1114 merged at merge commit `d41e9b9f6969b7b848151b3d5d6d7b8c396df554`; PR source HEAD `ae98d6f82a25f7a6004336a4bc8ec3de87e986a3`.
-- Repair aligns canonical JSON ordering with the signing contract and rejects overall PASS when `outputTruncated=true`, even if individual statuses claim success.
-- The PR body records exact-head CI pending and local focused JUnit/full Maven NOT_RUN at merge time. Merge status is not acceptance evidence; preserve this as an outstanding verification item until local Runner evidence is attached.
+## 2026-12-02 status clarification — verifier and signed receipt coverage
+
+- Current main source includes `AiDevTestExecutionResultVerifier`, the signed TEST_EXECUTION V2 verification path, and service-level PostgreSQL fixtures that feed valid signed PASS and FAIL reports through the real verifier and receipt service (Backend PR #1120, merged commit `184082a12ed48e1d3e64693a320b101ace0b4494`).
+- Backend CI run `46814564857` completed all three jobs successfully on tested SHA `f3b1255d8d2d14cb84ddda084b7824eff5df8a21`; that SHA contains the signed PASS/FAIL fixture tests. Final PR head `4c3b2c008af42b051ef58284187a4ce58f5de417` and merge/main SHA still need their own successful mainline run.
+- Older PR #1114 failure/queued status above is historical and must not be treated as the current main status. Current verifier source exists; the remaining gate is exact final-head/main acceptance plus live Runner registration, isolated workspace dispatch, signed report ingestion, and replay rejection.
+- Local focused JUnit/Maven/PostgreSQL: NOT_RUN. Real Linux bubblewrap Runner dispatch: NOT_RUN.

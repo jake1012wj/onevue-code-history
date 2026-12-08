@@ -44,13 +44,17 @@ Ollama Provider、模型库存储、平台模型供应商/凭证解析；本地 
 - This parity check is a required gate before retiring the standalone page. Latest exact frontend SHA is recorded in the daily history; workflow/local E2E evidence remains pending.
 
 
-## 2026-12-02 latest paired navigation change
-- Frontend PR #310 latest observed exact HEAD: `0b42d89f39239577e524e78acff5d783384c65ef` (Draft).
-- Backend PR #1117 latest observed exact HEAD: `15729aa19101e4eb9a99e3e9d3833f4775e24b42` (Draft), migration V249.
-- Intended menu behavior: one Model Center entry owns model inventory and Ollama operations; the old Ollama menu row is hidden but retained for audit/rollback, and legacy hash bookmarks normalize to the Model Center.
-- Exact-head local frontend build/ESLint/Playwright and backend Flyway/PostgreSQL acceptance are NOT_RUN. These PRs must be accepted and merged as one coordinated cross-repository change. Until then the source mainline still has two menu entries and this contract remains PARTIAL.
+## 2026-12-04 当前主线菜单与能力核对
+
+- 当前 React 正式路由仅保留 `aiStudioModels` 作为统一模型中心；历史 `aiStudioOllama` hash 被规范化到 `aiStudioModels`，不再作为独立 canonical route。
+- 统一模型中心承载 LLM/模型库存与 Ollama 本地模型操作的入口；Ollama 模型详情、Modelfile、License 等字段保留在模型详情能力中。
+- AI 配置目录中的“AI供应商”负责共享 LLM Provider 凭证/端点/模型目录管理；AI Studio 模型中心负责面向创作的模型库存与资源状态，两者不是同一个页面，也不应复制凭证 CRUD。
+- 当前前端 main：`35ac8ff8c4dcee98c6dd2ebe46859e58fbf14312`；Backend main：`964229da7c01119952fe0f4b7b44790997cbb01d`。精确页面行为仍需对应 E2E/真实 Ollama 验收证据。
 
 
-### Latest exact PR status refresh — 2026-12-02
-- Frontend #310 current HEAD `ba8bd8826457d8403b330bdffbb64539c2394977`; Backend #1117 current HEAD `15729aa19101e4eb9a99e3e9d3833f4775e24b42`. Both are Draft, mergeable, and must be accepted/merged as a coordinated pair.
-- Frontend #310 local build/ESLint/Playwright and Backend #1117 local Flyway/PostgreSQL acceptance remain NOT_RUN. Do not use mergeability as acceptance evidence.
+## 2026-12-04 当前主线菜单与能力核对
+
+- 当前 React 正式路由仅保留 aiStudioModels 作为统一模型中心；历史 aiStudioOllama hash 被规范化到 aiStudioModels，不再作为独立 canonical route。
+- 统一模型中心承载模型库存与 Ollama 本地模型操作的入口；Ollama 模型详情、Modelfile、License 等字段保留在模型详情能力中。
+- AI 配置目录中的“AI供应商”负责共享 LLM Provider 凭证/端点/模型目录管理；AI Studio 模型中心负责面向创作的模型库存与资源状态，两者不是同一个页面，也不应复制凭证 CRUD。
+- 当前前端 main：35ac8ff8c4dcee98c6dd2ebe46859e58fbf14312；Backend main：964229da7c01119952fe0f4b7b44790997cbb01d。精确页面行为仍需对应 E2E/真实 Ollama 验收证据。

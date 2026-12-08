@@ -34,11 +34,16 @@
 - PRs remain Draft; current main still seeds the old label until the paired migration is merged and applied.
 
 
-## 2026-12-02 latest menu label change
-- Backend PR #1117 latest observed exact HEAD: `15729aa19101e4eb9a99e3e9d3833f4775e24b42` (Draft), V249 renames `/ai/studio/assets` from `图片资产库` to `AI资产库` while preserving path, component identity, permissions and existing asset data.
-- Frontend companion PR #310 exact HEAD: `0b42d89f39239577e524e78acff5d783384c65ef`; it updates the menu assertions and retains the route/component.
-- Local Flyway/PostgreSQL and frontend E2E acceptance are NOT_RUN. Do not mark the rename accepted until both exact-head checks pass.
+## 2026-12-02 — Current main source reconciliation
+
+- Backend main SHA `03d2e5376d7ef7549ea4993255a1ffc4e274858d` contains `V249__ai_studio_navigation_consolidation.sql`: the legacy Ollama menu is hidden (row/grants retained), and the existing `/ai/studio/assets` menu label is updated to `AI资产库` without changing path/component/permission or asset data.
+- Frontend main SHA `25f149102f499036f5c44096c3239f5298bfa1b3` contains the asset route and both Chinese aliases in `navI18n.ts`; Frontend PR #310 is merged. Backend PR #1117 itself is CLOSED / merged=false, so do not cite that PR as the merge vehicle; rely on current main source and its migration.
+- Source implementation status: IMPLEMENTED. Local Flyway/PostgreSQL acceptance is NOT_RUN in this environment; do not promote to accepted until current-main local migration evidence exists.
 
 
-### Latest exact PR status refresh — 2026-12-02
-- Frontend #310 current HEAD `ba8bd8826457d8403b330bdffbb64539c2394977`; Backend #1117 current HEAD `15729aa19101e4eb9a99e3e9d3833f4775e24b42`. Both remain Draft and require paired exact-head local acceptance.
+## 2026-12-02 — Current backend mainline status
+
+- Backend main SHA `0beaadb2e69e02d1be277a216aa12cfe23293157` includes V249 AI Studio navigation consolidation and V250 REQUIREMENTS_ANALYST role migration.
+- V249 renames the existing /ai/studio/assets menu to AI资产库 and hides the legacy Ollama menu row while retaining grants; current React main keeps the same assets route and both old/new Chinese i18n aliases.
+- Frontend PR #310 is MERGED; backend PR #1117 itself is CLOSED / merged=false, so source status is derived from current main, not the old PR metadata.
+- Implementation present in source. Local Flyway/PostgreSQL acceptance remains NOT_RUN; do not call it accepted until verified.

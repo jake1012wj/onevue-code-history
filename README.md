@@ -4,25 +4,13 @@
 
 ## 目录
 
-## 分类知识体系
-
-- `agents/`：所有开发/验收/审查 Agent 的统一规则，包含 operating rules、workflow、roles、security、verification、handoff。
-- `features/`：产品功能规格，定义系统应该实现什么。
-- `code/`：架构、后端、前端、数据库、集成和实现模式，解释代码为什么这样设计。
-- `changes/<repo>/`：每个 PR/代码变更的精确 SHA 记录。
-- `history/YYYY-MM/`：按日期记录项目演进。
-- `knowledge/`：跨模块功能目录、重复问题和统一门禁。
-- `onevue-ops/docs/acceptance/`：本地验收原始证据的唯一权威存放处；code-history 只引用并归档结论。
-
-Agent 开始任何开发任务前必须读取 `agents/README.md` 及对应规则；功能修改必须同时查阅 `features/`、`code/`、`changes/` 和 `history/` 中的相关依据。
-
-- `knowledge/function-catalog.md`：**全系统功能目录与功能契约权威文档**；所有菜单必须登记稳定 feature_key，并链接详细功能契约。
-- `knowledge/functional-change-gate.md`：**所有新功能/功能修改的强制门禁**；开发前先查规格，开发中同步更新，验收后绑定精确 SHA 和证据。
+- `knowledge/function-catalog.md`：**全系统功能目录与功能契约权威文档**；所有菜单必须登记稳定 feature_key，并链接详细功能契约。当前先建立基线，逐项核对前后端路由、运行时菜单、权限/API/数据；未核实不得宣称完整。
 - `knowledge/menu-inventory.md`：正式 React 路由和 AI Studio/AI Dev 数据库导航盘点；当前已核实 83 个 route keys（78 canonical + 5 legacy aliases），运行时数据库菜单/角色授权仍待核对。
 - `knowledge/system-menu-seed-inventory.md`：系统管理、内容消息、文件、BPM、移动端菜单种子路径/组件/分组/隐藏项盘点；仍需运行时 DB 交叉核验。
 - `knowledge/ai-dev-ui-acceptance.md`：AI Dev 八个页面统一的表格分页和内容滚动规范，新增页面/表格必须遵守。
-- `knowledge/active-pr-status-2026-12-02.md`：活动 PR 的精确 HEAD、集成状态、验收状态和阻塞项快照；每次行动前必须刷新。
-- `features/<module>/<feature-key>.md`：逐项功能契约；新增/修改功能前必须先查阅并同步更新。当前已建立 79 项功能契约，覆盖 74 个 canonical 页面能力；AI 助手、AI Studio/AI Dev 的 17 个页面菜单已逐项映射。
+- `knowledge/unified-acceptance-rules.md`：**全仓统一验收规则与公共 suite 目录**；定义 feature_key/suite_key、REUSE/TARGETED/FULL、公共验收去重、证据格式、Agent 执行规则。所有仓库/分支/会话必须先读取。
+- `knowledge/core-business-boundary.md`：**核心业务边界治理与模块扩展规范**；定义固定核心业务、允许的模块扩展点、core_impact 分类和核心 E2E 复验触发条件。新模块开发前必须读取。
+- `features/<module>/<feature-key>.md`：逐项功能契约；新增/修改功能前必须先查阅并同步更新。当前已建立 80 项功能契约，覆盖 74 个 canonical 页面能力；AI 助手、AI Studio/AI Dev 的 17 个页面菜单已逐项映射。
 
 - `history/YYYY-MM/YYYY-MM-DD.md`：按日期追加的修改流水
 - `changes/<repo>/<pr>-<sha8>.md`：单个变更的详细记录（diff 摘要、文件、验证）
@@ -30,8 +18,6 @@ Agent 开始任何开发任务前必须读取 `agents/README.md` 及对应规则
 - `knowledge/ai-dev-acceptance-lifecycle.md`：AI Dev 验收需求目录、TEST_DESIGN 人工审核、ACCEPTANCE_ANALYSIS 的统一功能历史与复验边界
 - `knowledge/ai-studio-creative-version-workspace.md`：创作版本管理页面、历史验收与当前竞态复验边界
 - `templates/change-record.md`：新变更模板
-- `templates/feature-contract.md`、`templates/code-note.md`、`templates/agent-rule.md`：功能、代码知识和 Agent 规则模板
-- `changes/code-history/`：code-history 自身文档变更记录
 - `scripts/append-change.sh`：快速创建当日记录
 
 ## 强制规则
@@ -42,3 +28,40 @@ Agent 开始任何开发任务前必须读取 `agents/README.md` 及对应规则
 4. 只记录事实，不写“应该/可能”；未验证标 `NOT VERIFIED`。
 5. 重复验收按 feature_key + suite_key 汇总到 knowledge/repeated-issues.md 和功能历史页；不按 PR/会话重复建知识条目。
 6. 历史 PASS 可复用为历史证据，但不同 SHA 不得标记为当前 HEAD PASS；按 REUSE/TARGETED/FULL 选择复验范围。
+7. 公共验收必须按 `knowledge/unified-acceptance-rules.md` 的 `suite_key` 去重执行；相同 suite 在多个 PR 中只运行一次，结果关联所有受影响 feature/PR。Agent 不得自行新增重复验收套件。
+
+
+## 模块功能与代码历史索引（2026-12-04）
+
+### AI 产品模块
+
+- features/ai-core/overview.md：共享 LLM 协议、Provider 适配和运行时基础设施。
+- features/ai-chat/overview.md、features/ai-assistant/chat.md：对话 API、SSE、会话模型偏好与租户隔离。
+- features/ai-configuration/：AI 配置总览及六个子菜单的独立功能契约。
+- features/ai-studio/overview.md：图片/视频创作、ComfyUI、工作流、执行、版本与媒体资产。
+- features/ai-dev/overview.md：软件开发工作台、Agent、任务、受控 Worker、验收和代码交付。
+- code/architecture/ai-module-boundaries.md：AI 模块依赖方向和禁止耦合。
+- code/backend/ai-config-provider-migration.md：Provider 独立配置数据库、迁移账本和当前恢复能力边界。
+- code/frontend/ai-configuration-navigation.md：AI 配置六个 route、菜单、组件和权限映射。
+
+### Backend 基础与业务模块
+
+- code/architecture/backend-module-map.md、knowledge/module-inventory.md：后端模块分层和全仓模块清单。
+- code/backend/common-module.md、common-core.md、common-database.md、common-file.md：公共基础模块。
+- code/backend/auth.md、gateway.md、framework.md、fencing.md、ai-test-support.md：认证、网关、框架、并发保护和 AI 测试支撑。
+- code/backend/system.md、file.md、bpm.md：平台系统、文件和 BPM。
+
+### Frontend、Ops 与变更流水
+
+- code/ops/agentctl.md：本地验收、受控交付、DSH 派发和证据中心。
+- knowledge/menu-inventory.md、knowledge/function-catalog.md：菜单与功能目录。
+- changes/<repo>/：精确 SHA/PR 的变更记录；history/YYYY-MM/YYYY-MM-DD.md：每日跨仓库推进记录。
+- knowledge/repeated-issues.md：重复问题根因与固定修复方法。
+
+维护要求：功能契约记录功能定义、模块归属、实现状态和未完成项；变更流水记录某次 SHA/PR 改了什么；每日 history 汇总跨仓库推进。三者不可互相替代。
+
+- changes/ops/main-036a99e2.md：onevue-ops 当前主线模块基线与验收证据语义。
+
+- `code/frontend/admin-module-map.md`：React 管理端路由、页面功能域、权限与 API 组织方式。
+
+- changes/backend/pr1326-dcd77c1a.md、pr1328-c2bee8b7.md、pr1330-fa242f0a.md、pr1331-57d1bc93.md：Provider 迁移账本与增量指纹 PR 生命周期记录。

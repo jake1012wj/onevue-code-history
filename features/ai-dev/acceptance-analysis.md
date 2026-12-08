@@ -2,83 +2,52 @@
 
 - feature_key: `ai-dev.acceptance.analysis-orchestration`
 - module: `ai-dev`
-- status: IMPLEMENTED_PENDING_LOCAL_ACCEPTANCE
-- menu_key / route / component: task workflow API; gated endpoint `POST /ai-dev/v1/tasks/{taskId}/acceptance/analysis`
+- status: PARTIAL (V248 evaluator/immutable receipt implemented; signed service-level PASS/FAIL and live trusted Runner dispatch remain)
+- menu_key / route / component: UNKNOWN; verify actual menu vs task workflow step
 - canonical history: `knowledge/ai-dev-acceptance-lifecycle.md`
 
 ## 目标
-
-根据不可变需求计划、人工接受的 TEST_DESIGN 和可信 Runner 逐用例结果，生成可追溯的逐验收标准 PASS/FAIL/NOT_RUN 结果，并持久化不可变 receipt。
+根据不可变需求计划、人工接受的 TEST_DESIGN 和可信 Runner 逐用例结果，生成可追溯的逐验收标准 PASS/FAIL/NOT_RUN 结果。
 
 ## 输入与约束
-
-- 读取 tenant-scoped task、READY plan、requirement catalog digest。
+- 读取 READY task plan 和 requirement catalog digest。
 - 必须存在 ACCEPTED TEST_DESIGN，且其 plan digest 与当前计划完全一致。
-- 每个 TEST_DESIGN testCase 的 reviewer-provided executionSelectors 必须映射到 Runner 的可信 test IDs。
+- 每个 TEST_DESIGN testCase 的 executionSelectors 必须映射到 Runner 的可信 test IDs。
 - 只读取与 tenant/task/runtime snapshot/grant/target SHA 完全绑定且 HMAC 校验通过的持久化 Runner evidence。
 - CODE_REVIEW 仅为 advisory evidence，不能替代 Runner 测试证据。
 - 缺失、过期或不匹配的证据为 NOT_RUN；确认失败为 FAIL；不能推断 PASS。
 
 ## 输出与持久化
-
 - 每个 requirement 独立输出 PASS/FAIL/NOT_RUN，并生成 overall verdict。
-- V248 `ai_dev_task_acceptance_receipt` 按 tenant/task/design/evidence/evaluator-version 唯一键持久化。
-- receipt 绑定 target commit SHA、plan/design/report SHA-256、verdict、criterion items、actor 和记录时间；数据库触发器拒绝 UPDATE/DELETE/TRUNCATE。
-- 相同输入重试返回原 receipt；同一幂等键产生不同 receipt digest 时返回 CONFLICT。
-- Endpoint 和 service 受 `onevue.ai-dev.acceptance-analysis.enabled=true` 配置门控；默认关闭，不推进 task 状态。
-- 不在 receipt schema 中虚构 patch_attempt_id；当前实现的持久化绑定以 V248 实际列和复合外键为准。
+- 生成不可变、幂等 receipt，绑定 tenant/task/plan digest/design ID/patch attempt/target SHA/evidence IDs/evaluator version。
+- 复用现有 V248 receipt service，不重复创建 evidence ledger、HMAC verifier 或 grant lifecycle。
 
-## 当前实现
+## 当前实现与验收
+- Backend PR #1111 已合并并有本地证据记录：unit 1735/0，full IT exit 0。
+- Backend PR #1113 已合并 V248 evaluator/immutable receipt；主线验收摘要记录 exact HEAD `93fd6202` full unit 1736/0、full IT exit 0 PASS。
+- Backend PR #1116 持久化人工 `executionSelectors`；PR #1118 补充跨用例重复 selector、重复 case ID、超长 selector 边界测试，exact HEAD `1c4c0374` unit 1741/0、IT PASS，merge `172c8be2`。
+- Backend PR #1119 增加 receipt PostgreSQL 约束与 service lifecycle IT，当前 refreshed HEAD `19aadff3a6fb864dfbc4fdbfb4de1cd4a44488be`；backend-ci #7065 QUEUED，本地 Maven/JUnit/PostgreSQL NOT_RUN。其服务级 fixture 当前只覆盖无效签名的 fail-closed NOT_RUN，不覆盖 HMAC-valid PASS/FAIL。
+- Frontend PR #311 的 TEST_DESIGN 用例详情分页和 8 个 canonical AI Dev route scroll 断言已合并；exact HEAD `fea338fc` build/tsc + workbench E2E PASS，`e2e-react` PASS。ESLint 单独证据未在主线摘要列出，保持 NOT_VERIFIED。
+- 真实 Linux bubblewrap Runner 注册、workspace dispatch 和完整 signed evidence ingestion 仍是独立未完成门禁。
 
-- Backend PR #1113 的实现已进入 backend main：`AcceptanceAnalysisReceiptService`、controller、V248 migration、resolver completeness hardening。
-- Service 在事务中 tenant-scoped 加载 task/design/evidence，重新计算 plan digest，校验 accepted design 与完整 selector mapping，并通过 `AiDevTestExecutionResultVerifier` 对已持久化的签名 Runner report 再验证 server-derived binding。
-- `AcceptanceEvidenceEvaluator.evaluateRunnerTestCases` 按 accepted selectors 逐 criterion 评估；missing/skipped/stale evidence 不会变成 PASS。
-- TEST_DESIGN reviewer selector API 已合并（PR #1116，merge commit `2459b703bf0eeff6c4a3a3b8ad9a1d38e331dec4`）；PR #1118 仅补充 selector validation 边界测试，仍 Draft 且基线落后 1 commit。
-
-## 验收缺口
-
-当前 main 的 `onevue-ai-dev/src/test` 中没有 `AcceptanceAnalysisReceiptService` 专用服务层测试，也没有 receipt lifecycle PostgreSQL IT。现有 resolver/evaluator/verifier 单元测试不能覆盖服务与数据库事务组合。
-
-必须补充的 PostgreSQL receipt lifecycle 场景：
-1. 首次分析创建一条 receipt，字段、payload digest 与逐 criterion verdict 一致。
-2. 完全相同的请求重试返回同一 receipt ID/digest，不新增记录。
-3. 同一 tenant/task/design/evidence/evaluator 幂等键下输入内容发生变化时返回 CONFLICT，原 receipt 不变。
-4. 其他 tenant 无法读取或创建该 task 的 receipt（NOT_FOUND / tenant isolation）。
-5. receipt UPDATE、DELETE、TRUNCATE 均由数据库 append-only trigger 拒绝。
-6. 多个并发相同请求最终只有一条 receipt；冲突输入不得覆盖首条记录。
-
-另外需要覆盖：非 READY task、design 未 ACCEPTED、plan digest mismatch、selector mapping incomplete、report signature/binding mismatch、verified mapped FAIL、SKIPPED、missing evidence 的 NOT_RUN/FAIL 优先级。
-
-## 验收状态
-
-| Suite | 当前状态 |
-|---|---|
-| Requirement catalog / design resolver unit | SOURCE_PRESENT；需按 exact SHA 验证 |
-| Evidence evaluator unit | SOURCE_PRESENT；需按 exact SHA 验证 |
-| Runner result verifier unit | SOURCE_PRESENT；需按 exact SHA 验证 |
-| Receipt service unit | PARTIAL; service-level PostgreSQL lifecycle suite added, exact-head execution NOT_RUN |
-| Receipt lifecycle PostgreSQL IT | SOURCE_PRESENT; database invariants + service retry/conflict/tenant/concurrency cases; exact-head execution NOT_RUN |
-| V248 Flyway fresh/upgrade + trigger behavior | NOT_RUN |
-| Feature-gated API/authz integration | NOT_RUN |
-| Local exact-head Maven/JUnit/PostgreSQL | NOT_RUN |
-
-不得因 PR 合并或远端 CI 成功将本功能标记为 LOCAL_ACCEPTED。
-
-## 2026-12-02 — PostgreSQL invariant test slice opened
-
-- Backend PR #1119: https://github.com/jake1012wj/onevue-webflux/pull/1119
-- Branch: `test/ai-dev-acceptance-receipt-postgres-20261202`
-- Exact head: `5ce89cbe15d0e2bff3508fe2b72315518dd12c03`; base main `127081064b505cfb0ca0e8c8b794d17c42ca80ba`; created directly from current main (0 base drift at creation).
-- Added `AcceptanceAnalysisReceiptPostgresIT` covering V248 unique idempotency key, composite tenant/task FK rejection, and database append-only UPDATE/DELETE/TRUNCATE triggers using isolated fixtures and the existing `ONEVUE_IT_DB_URL` convention.
-- This is deliberately the first DB-contract slice only. It does NOT call `AcceptanceAnalysisReceiptService`; it does not yet prove same-input service retry, changed-input conflict, service-level tenant authorization, or concurrent request behavior. Those remain outstanding.
-- Source was cross-checked against V223/V225/V227/V248 and existing PostgreSQL IT fixture patterns. CI run not yet returned; local focused JUnit/Maven/PostgreSQL remains NOT_RUN. PR remains Draft.
+## 验收
+plan/design digest mismatch、未审核设计、selector 缺失/重复/跨 case、签名失效、grant/runtime/target SHA 不匹配、部分/全部 SKIPPED、测试失败、幂等重复、并发 receipt、租户隔离、不可变性和 PostgreSQL 迁移。
 
 
-## 2026-12-02 — receipt service lifecycle test expansion
+## TEST_EXECUTION Runner integration status (2026-12-02)
 
-- Backend PR #1119 advanced to exact HEAD `79cb1821e5efc9b9bea003583a7a1fd1c1043e76` (2 ahead / 0 behind backend main `127081064b505cfb0ca0e8c8b794d17c42ca80ba`).
-- Added `AcceptanceAnalysisReceiptServicePostgresIT`, invoking the real `AcceptanceAnalysisReceiptService` with the real tenant-scoped `TaskService`, R2DBC transaction manager, PostgreSQL database and migrated V248 schema.
-- Added service scenarios: identical retry returns the existing receipt; changed persisted task plan conflicts under the same idempotency key and leaves the original receipt intact; wrong tenant receives NOT_FOUND; concurrent identical requests converge on one receipt.
-- The service suite deliberately supplies an invalid unsigned report, proving the fail-closed NOT_RUN persistence path and receipt idempotency. It does not claim verified PASS/FAIL end-to-end coverage.
-- Existing `AcceptanceAnalysisReceiptPostgresIT` continues to cover unique key, composite tenant foreign keys and append-only UPDATE/DELETE/TRUNCATE triggers.
-- CI exact-head result pending/not observed; local Maven/JUnit/PostgreSQL NOT_RUN. Keep PR Draft.
+- Backend source already includes the privileged dispatch controller/service, grant issuer/lifecycle, Linux process transport and HMAC result verifier. Endpoint: `POST /ai-dev/v1/test-execution/grants/{grantId}/dispatch`; it is fail-closed behind dispatch + grants + trust deployment flags and a dedicated permission.
+- Ops source already includes the isolated bubblewrap Runner with a fixed Python unittest profile and signed result protocol. The Ops runner acceptance index still says live bubblewrap execution is NOT_RUN.
+- Status is therefore **IMPLEMENTED IN SOURCE / DEPLOYMENT DISABLED / LIVE CROSS-REPO ACCEPTANCE NOT_VERIFIED**, not "dispatch not implemented". Existing transport unit tests are not a substitute for live registered disposable workspace execution.
+- Remaining acceptance: provision three independent key domains and runner registration; register a disposable workspace at exact approved HEAD; enable the three deployment gates in an isolated test environment; execute exit-0 and exit-nonzero workloads; verify signed evidence is consumed/persisted and grant replay is rejected; record exact local Ops + Backend evidence.
+
+
+## 2026-12-02 verification correction — signed PASS/FAIL PostgreSQL service coverage
+
+This section supersedes the older paragraph above that described PR #1119 as the current receipt lifecycle gate.
+
+- Backend PR #1120 added two service-level cases in `AcceptanceAnalysisReceiptServicePostgresIT`: cryptographically valid TEST_EXECUTION V2 PASS and FAIL reports pass through the real `AiDevTestExecutionResultVerifier` and `AcceptanceAnalysisReceiptService`, with tenant/task/project/workspace/target SHA/profile/runner/grant/request binding and canonical report digest.
+- PR #1120 merged as `184082a12ed48e1d3e64693a320b101ace0b4494`; final PR head `4c3b2c008af42b051ef58284187a4ce58f5de417`.
+- Backend CI run `46814564857` completed SUCCESS across unit tests, alert security smoke, and PostgreSQL integration tests. Its tested SHA was `f3b1255d8d2d14cb84ddda084b7824eff5df8a21`, and source inspection confirms that SHA includes both signed PASS/FAIL tests. The tested SHA is not the final PR head; keep this distinction explicit.
+- Merge push workflow `46816321792` was CANCELLED; main workflow `46817263044` for subsequent main SHA `108db8e67b4ea2f56de7d39668f0dc7ba0e6c43b` was PENDING with no jobs at last check. Final merge/main exact-head CI remains PENDING.
+- Local Maven/JUnit/PostgreSQL and live trusted Linux Runner dispatch from Ops remain NOT_RUN. This is deterministic signed-fixture service acceptance, not live cross-repository Runner acceptance.

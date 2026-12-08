@@ -48,3 +48,16 @@ Use `feature_key + suite_key`. The old canonical checksum and 222-row paging tes
 - Local Ops acceptance evidence `docs/acceptance/evidence/20261202-ops-pr75-43243473/`: `bash scripts/local-acceptance.sh` exit 0, 213/213 PASS at source/test SHA `43243473991dba9e8638d1edf9cf610ff3160f10`.
 - Exact merged-head CI run `46790754939` SUCCESS at `768338eb9003d01ac2e7fd4b3fe4b22ad3c4fac3`; only evidence files differ from locally accepted source/test SHA.
 - Live ComfyUI provider smoke: NOT_RUN; I2I/Inpaint/IP-Adapter workflow consumption: NOT_RUN. This is a repeatable local provider acceptance tool, not a live provider PASS. Backend issue #982 remains OPEN.
+
+
+## 2026-12-02 — Mainline source reconciliation
+
+- AI Studio asset menu migration V249 is present in backend main `03d2e5376d7ef7549ea4993255a1ffc4e274858d`; frontend PR #310 is merged. Asset-library source implementation is present; local Flyway acceptance remains NOT_RUN.
+- Creative version page on frontend main `25f149102f499036f5c44096c3239f5298bfa1b3` includes server-side pagination, table scroll and list/restore race guards. Targeted race spec exists; local targeted acceptance remains NOT_RUN. Broad main workflow run `46816504830` succeeded but is not a substitute for the local targeted race suite.
+
+
+## 2026-12-02 — Current mainline reconciliation
+
+- AI Studio V249 menu migration is present in backend main SHA `0beaadb2e69e02d1be277a216aa12cfe23293157`; it renames /ai/studio/assets to AI资产库 and hides legacy /ai/studio/ollama without deleting the row/grants.
+- Frontend main `25f149102f499036f5c44096c3239f5298bfa1b3` includes the AI Studio routes and i18n aliases. Frontend #310 is merged.
+- Creative version list pagination and race guards are present in current frontend main; broad workflow `46816504830` succeeded. Targeted local race acceptance and local Flyway acceptance remain NOT_RUN.

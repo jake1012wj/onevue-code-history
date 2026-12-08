@@ -57,16 +57,7 @@ Next design/code slice must:
 
 Before coding, inspect existing receipt/attempt/event entities and database constraints to avoid duplicating the existing ledger. Implement mapping contract and receipt storage as one cohesive vertical slice with focused unit, PostgreSQL migration, tenant isolation, idempotency, stale SHA and concurrency tests.
 
-## 4. TEST_DESIGN reviewer selector validation boundary follow-up
-
-- Backend PR #1118: [test(ai-dev): cover reviewer selector validation boundaries](https://github.com/jake1012wj/onevue-webflux/pull/1118).
-- Branch: `test/ai-dev-review-selector-boundaries-20261202`.
-- Exact HEAD: `0db3562c00426f9cceef1ebc928631c314999646`.
-- Adds unit coverage for globally duplicated selectors across different test cases, duplicate test-case IDs in stored design JSON, and selector values exceeding the maximum length.
-- Production behavior is unchanged; this is a focused test-hardening slice after #1116 integration.
-- Focused JUnit, full Maven, PostgreSQL integration and full AI Dev module: NOT_RUN. Keep Draft until exact-head local acceptance is recorded.
-
-## 5. Repeated acceptance policy
+## 4. Repeated acceptance policy
 
 Use `feature_key + suite_key`, not PR number or conversation, as the history identity. Each exact run still records full SHA/base, command, runner, timestamps, exit code, case counts, raw logs and evidence path.
 
@@ -408,18 +399,126 @@ Do not rerun unrelated grant lifecycle or TEST_DESIGN coverage tests unless thei
 - Unit suite: 1,737 tests, 0 failures/errors, 5 skipped. PostgreSQL integration: 384 tests, 0 failures/errors/skipped; BUILD SUCCESS. Alert adapter security smoke SUCCESS.
 - This validates the Java source compile repair and workflow suites for the exact SHA. Local acceptance-runner report remains NOT_RUN; keep Draft pending local exact-SHA acceptance.
 
-## 2026-12-02 — receipt implementation and service-level acceptance gap
 
-This section supersedes earlier statements that receipt persistence was still outstanding: Backend PR #1113 has integrated the V248 receipt service/controller/migration and criterion evaluator orchestration into main. The feature is implemented in source, but is not locally accepted.
+## 2026-12-02 — V248 acceptance receipt implementation and follow-up status
 
-- Current backend main at this review: `127081064b505cfb0ca0e8c8b794d17c42ca80ba`.
-- `AcceptanceAnalysisReceiptService` runs transactionally, requires tenant + authenticated actor, verifies task ownership through `TaskService.findTask`, loads task/design/evidence through tenant/task joins, recomputes the persisted plan digest, validates accepted TEST_DESIGN coverage, re-verifies the signed Runner report against server-derived task/project/workspace/target SHA/profile, evaluates mapped test IDs and writes deterministic receipt payload + digest.
-- V248 receipt table enforces composite tenant/task/design/evidence foreign keys, unique idempotency key `(tenant_id, task_id, design_id, test_execution_evidence_id, evaluator_version)`, digest/length/verdict checks, and append-only UPDATE/DELETE/TRUNCATE triggers.
-- Source-tree audit found no `AcceptanceAnalysisReceiptServiceTest` and no receipt-specific PostgreSQL IT. Existing resolver/evaluator/verifier tests do not exercise the transaction + SQL idempotency/trigger contract. This is a concrete coverage gap, not a confirmed production defect.
-- Next implementation slice: add `AcceptanceAnalysisReceiptPostgresIT` using the established dedicated `ONEVUE_IT_DB_URL` fixture pattern. Cover first insert, same-input retry, changed-payload conflict, cross-tenant NOT_FOUND, immutable UPDATE/DELETE/TRUNCATE, and concurrent same-input requests. Add service boundary tests for invalid IDs, missing tenant/actor, non-READY task, incomplete design mapping and invalid report binding where practical.
-- Before writing the fixture, reuse the existing TEST_EXECUTION evidence/grant integration fixture and trusted runner registration/signature helpers; do not create a second HMAC implementation or fake a VerifiedEnvelope.
-- Local focused JUnit, full Maven, PostgreSQL IT, Flyway fresh/upgrade and API feature-gate acceptance are NOT_RUN. Keep the feature gate disabled until local evidence exists.
+The earlier section 3 described the next implementation slice. That slice is now implemented on backend main; this update supersedes its "next implementation" wording as a current-status statement.
 
-### Current branch base drift
-- Backend PR #1118 exact head `0db3562c00426f9cceef1ebc928631c314999646` is DIVERGED from backend main `127081064b505cfb0ca0e8c8b794d17c42ca80ba` (1 ahead / 1 behind); CI #7056 SUCCESS is stale-base exact-head evidence only. Rebase/update before merge consideration.
-- Frontend PR #311 exact head `a4bd1434d2643ccfedb7dca071a04958c05fe17a` is DIVERGED from frontend main `6af49a4ee449c7ec9f8480e9f5204689755bb666` (5 ahead / 14 behind); CI #2216 SUCCESS is stale-base exact-head evidence only. Rebase/update before merge consideration.
+- Backend PR #1113 merged the V248 `AcceptanceAnalysisReceiptService`, deterministic `AcceptanceEvidenceEvaluator` mapping, and immutable idempotent receipt persistence. The backend acceptance summary records exact PR HEAD `93fd6202`: full unit 1,736 / 0 failures and full IT exit 0 PASS; merge baseline `06706664731adecccb81d0057f59419c2fd81fb0`.
+- Backend PR #1116 added reviewer-supplied execution selector persistence through the review request/controller/service transaction. The follow-up #1118 added selector boundary tests (cross-case duplicate selector, duplicate case IDs, oversized selector). Exact #1118 HEAD `1c4c0374511ff1e31f71b7c5cc1c07d7ee4ca15a`: unit 1,741 / 0 and IT PASS in the main acceptance summary; merge commit `172c8be249ae4a6a53d9e31c98a95f1c596930d3`.
+- Frontend PR #311 merged workbench table pagination and scroll coverage. Exact PR HEAD `fea338fc2a11a53d8f9e58965a8dcee8c02294a7`: build/tsc + workbench E2E PASS and `e2e-react` PASS in the main acceptance summary; merge commit `d689ffa9e9715030f80ac878710caa039997a121`.
+- Backend PR #1119 adds two PostgreSQL IT classes for receipt storage invariants and service lifecycle (idempotent replay, changed-plan conflict, wrong-tenant NOT_FOUND, concurrent convergence). Current refreshed HEAD `19aadff3a6fb864dfbc4fdbfb4de1cd4a44488be`, base `dfd7080842b6926f0599fe4404913d88863ce77d`, 5 ahead / 0 behind. Exact-head backend-ci #7065 / run `46812124331` is QUEUED; local focused Maven/JUnit/PostgreSQL remains NOT_RUN.
+- #1119 intentionally uses an invalid unsigned report to verify fail-closed NOT_RUN persistence. It does not prove service-level HMAC-valid PASS/FAIL. Verifier HMAC unit tests exist separately; add service-level signed PASS and signed FAIL cases only after fixture binding to tenant/task/project/workspace/target SHA/grant/request and the accepted TEST_DESIGN selectors is exact.
+- Remaining independent gate: real Linux bubblewrap Runner registration/workspace dispatch and end-to-end signed evidence ingestion. Do not mark overall AI Dev acceptance complete while this remains unverified.
+
+### Reuse decision for the next receipt batch
+
+- `ai-dev.acceptance.analysis-orchestration` / `backend.compile-unit`: REUSE the merged #1113/#1118 historical evidence when production evaluator/verifier/selector code is unchanged; run focused tests if the exact receipt service changes.
+- `backend.postgres-transaction`: TARGETED on the #1119 exact HEAD for receipt constraints, append-only, replay/conflict/tenant/concurrency tests. Do not rerun unrelated TEST_DESIGN lifecycle suites.
+- `cross.runner-signature`: TARGETED only after adding the signed service-level receipt path or changing HMAC/report contract.
+- `ops.runner-sandbox`: REUSE historical Ops suite unless sandbox/manifest/runner protocol changes; live bubblewrap workspace dispatch remains NOT_VERIFIED.
+
+
+## 2026-12-02 — service-level signed receipt coverage added
+
+- Backend PR #1119 was extended on exact HEAD `0473d83bd29da6c3f9697e9121e0b117481b727a` with HMAC-valid service-level PASS and FAIL cases. The fixture now uses deterministic grant/request IDs, the registered tenant/project/workspace/runner/profile binding, an accepted TEST_DESIGN selector, canonical signed report payload and matching persisted report digest.
+- The prior unsigned-report cases remain in place for fail-closed NOT_RUN persistence, replay, changed-plan conflict, cross-tenant NOT_FOUND and concurrent convergence.
+- Branch base remains current backend main `dfd7080842b6926f0599fe4404913d88863ce77d`; comparison 7 ahead / 0 behind. The earlier CI run `46812124331` is stale because it belongs to HEAD `19aadff3...`; no exact-head run for `0473d83...` has appeared. Local Maven/JUnit/PostgreSQL remains NOT_RUN.
+- Next acceptance: exact-head backend CI, then local `mvn -pl onevue-ai-dev -Dtest=AcceptanceAnalysisReceiptPostgresIT,AcceptanceAnalysisReceiptServicePostgresIT test` against disposable migrated `onevue_it`; do not rerun unrelated backend suites unless CI exposes a shared regression.
+
+
+## 2026-12-02 — signed receipt fixture canonicalization repair
+
+- Review of PR #1119 exact source found two fixture defects before accepting CI: missing `java.util.Map` import and HMAC domain separator containing literal backslash+n instead of the verifier's LF byte. Both were corrected in commit `d87c7e3f4ea3776c3466715d8415e569674bbb2f`.
+- Current base remains `dfd7080842b6926f0599fe4404913d88863ce77d`, 8 ahead / 0 behind. Backend CI #7068 / run `46813065376` is pending; no jobs listed yet. Earlier CI #7067 on `0473d83...` is stale. Local focused Maven/JUnit/PostgreSQL remains NOT_RUN.
+- Required next checks: compile the two IT classes; verify HMAC PASS and FAIL through service; execute PostgreSQL receipt constraints, replay, conflict, tenant isolation and concurrency tests on disposable migrated `onevue_it`. Keep PR Draft until exact-head CI and local acceptance both meet required gates.
+
+
+## 2026-12-02 — Backend TEST_EXECUTION dispatch source audit
+
+A fresh source audit against backend main `dfd7080842b6926f0599fe4404913d88863ce77d` refines the Runner status:
+
+- Backend already contains `AiDevTestExecutionDispatchController`, `AiDevTestExecutionDispatchService`, `AiDevTestExecutionProcessTransport`, grant issuer/lifecycle and signed result verifier. The dispatch endpoint is `POST /ai-dev/v1/test-execution/grants/{grantId}/dispatch`, protected by `ai:dev:test-execution:grant:dispatch`.
+- Controller/service/configuration are gated by all three deployment properties: `onevue.ai-dev.test-execution.dispatch.enabled`, `onevue.ai-dev.test-execution.grants.enabled`, and `onevue.ai-dev.test-execution.trust.enabled`. The transport is Linux-only, accepts a deployment-owned absolute executable command (rejects shell wrappers), bounded stdin/stdout/stderr, and passes only the explicit TEST_EXECUTION environment variables.
+- Ops main contains `ai_dev_test_runner.py`, fixed `python-unittest` profile, one-use SQLite grant replay protection, clean exact-HEAD disposable workspace binding, bubblewrap isolation and signed result HMAC. Its V1 acceptance document still marks real Linux bubblewrap exit-0/exit-nonzero and process-tree/resource-limit behavior NOT_RUN.
+- Therefore the backend/ops protocol is source-integrated, but deployment enablement and real cross-repository dispatch remain NOT_VERIFIED. Existing `AiDevTestExecutionProcessTransportTest` covers Linux transport argument/env/timeout/response handling; it is not an actual bubblewrap end-to-end acceptance.
+- Next targeted suite: `backend.compile-unit` + `backend.postgres-transaction` for dispatch/grant/evidence state changes if source changes; `cross.runner-signature` for request/grant/result canonical bytes and bindings; `ops.runner-sandbox` for real bubblewrap. Reuse unrelated acceptance receipt storage tests unless receipt schema/service changes.
+
+
+## 2026-12-02 — Runner signed Grant boundary batch
+
+- Ops PR #77: https://github.com/jake1012wj/onevue-ops/pull/77
+- Exact HEAD `e8f6640fbebabf8a78a326b3db149b00a56e7916`; current Ops main base `7132b2cdd77e0baae39e1928a652a14efe04f4d1`, 4 ahead / 0 behind.
+- Four new tests cover validly signed workspace mismatch, profile mismatch, expired grant, and request issued outside allowed future clock skew. All assert no grant consumption and no sandbox invocation.
+- CI run `46813583556`: Python unit tests PASS, Python compile PASS, JSON Schema PASS. Local Python/Linux acceptance and real bubblewrap remain NOT_RUN; keep Draft.
+
+
+### 精确 HEAD 再刷新（2026-12-02 13:00 +0800）
+
+- Ops PR #77 最新 HEAD `d83295376a140bb45a03c48e694cc1472c41b787`。先前代码 HEAD `e8f6640...` CI `46813583556` 全部 PASS；随后仅更新验收文档，触发最新 HEAD run `46813830991`，当前 pending。不得把前一个 SHA 的 CI 写成最新 HEAD PASS。
+- Ops PR #78 最新 HEAD `29449706aa2c353ac4a2418821fd55300b4437f9`。先前代码 HEAD `859b853...` CI `46813672511` 三项 PASS；随后仅更新验收文档，最新 HEAD run `46813838060` 三项检查 in_progress。
+- Backend #1119 仍为 HEAD `d87c7e3...`，run `46813065376` pending，无 jobs。
+- 本地 Ops/Linux bubblewrap、Backend/PostgreSQL 均 NOT_RUN。文档更新导致新 SHA 时，必须重新登记新 SHA CI；后续尽量先完成代码/文档改动，再统一检查，减少无意义 CI 重跑。
+
+
+### 2026-12-02 latest status refresh
+
+- Ops PR #77 latest HEAD `d83295376a140bb45a03c48e694cc1472c41b787`, exact-head run `46813830991`: Python unit tests / compile / JSON Schema PASS. Local Linux and live Backend dispatch NOT_RUN.
+- Ops PR #78 latest HEAD `29449706aa2c353ac4a2418821fd55300b4437f9`, exact-head run `46813838060`: Python unit tests / compile / JSON Schema PASS. Local and live ComfyUI NOT_RUN.
+- Frontend main `d689ffa9e9715030f80ac878710caa039997a121`: the AI Studio E2E failed once at shared login-response wait in `beforeEach`; failed job was rerun as workflow attempt 2 and is IN_PROGRESS. AI Dev E2E and typecheck/build remain PASS.
+- Backend #1119 exact HEAD `d87c7e3...`, backend-ci #7068 still pending without jobs. Do not mark it PASS.
+
+
+## 2026-12-02 — Signed Runner report service-level PostgreSQL coverage reopened
+
+- Previous Backend PR #1119 was closed without merge. Source audit of current main confirms V248 storage IT and lifecycle IT are present, but lifecycle IT uses an unauthenticated report fixture and has no service-level valid HMAC PASS/FAIL cases. Do not claim those cases were delivered by #1119.
+- New PR #1120: https://github.com/jake1012wj/onevue-webflux/pull/1120
+- Exact HEAD `f3b1255d8d2d14cb84ddda084b7824eff5df8a21`; current base `c7abd68cdcabe495dd83fca99e21b4ff2fd298b2`, 3 ahead / 1 behind, mergeable=true.
+- Adds two PostgreSQL service tests: valid signed PASS and valid signed FAIL; fixtures bind task/project/workspace/target SHA/profile/runner/grant/request and compute canonical HMAC/report digest. Existing unsigned fixture remains for NOT_RUN/replay/conflict lifecycle.
+- CI run `46814564857` queued. Local Maven/JUnit/PostgreSQL and live Linux Runner E2E NOT_RUN.
+
+
+### 2026-12-02 — Signed Runner receipt PostgreSQL coverage merged, acceptance pending
+
+- Backend PR #1120 merged to main as `184082a12ed48e1d3e64693a320b101ace0b4494`; merged head `4c3b2c008af42b051ef58284187a4ce58f5de417`.
+- Exact pre-merge CI run `46814564857`: unit tests PASS; alert adapter security smoke and PostgreSQL integration jobs were still QUEUED at last observation.
+- Local PostgreSQL IT and live Linux Runner dispatch remain NOT_RUN. Merge status does not imply these acceptance gates passed.
+- Required follow-up: run backend CI against main merge SHA, execute PostgreSQL service IT locally, and complete signed Runner-to-Backend E2E; retain NOT_VERIFIED until evidence exists.
+
+
+### 2026-12-02 — Signed Runner receipt coverage merge state
+
+- Backend PR #1120 已 MERGED，merge commit `184082a12ed48e1d3e64693a320b101ace0b4494`，含服务级 PostgreSQL 签名 PASS/FAIL 报告测试。
+- 旧 PR run `46814564857` 尚未全部结束；merge push run `46816321792` 为 CANCELLED。文档提交触发的 Backend main run `46816529810`（HEAD `9354594452a573792f81aa8e0fe6f2225ac30143`）处于 PENDING 且无 jobs。
+- 当前不能把 PR merge 解释为 PostgreSQL IT 通过。Local Maven/PostgreSQL 和真实 Linux Runner dispatch 仍 NOT_RUN；等待 main workflow 与本地证据。
+
+
+### 2026-12-02 — PostgreSQL CI integration suite completed
+
+- Backend workflow run `46814564857` completed SUCCESS across all 3 jobs: Unit tests, Alert adapter security smoke, PostgreSQL integration tests.
+- PostgreSQL suite's AI Dev snapshot lease and parent admission IT passed, as did the broader PostgreSQL suite including AI Studio and file object lifecycle.
+- This workflow checked HEAD `f3b1255d8d2d14cb84ddda084b7824eff5df8a21`, not the final PR head `4c3b2c008af42b051ef58284187a4ce58f5de417`; final merge/main SHA checks remain pending.
+- Local Maven/PostgreSQL and real Linux Runner dispatch remain NOT_RUN.
+
+
+## 2026-12-02 — Receipt PostgreSQL test suite wired into backend CI
+
+- Verified that `.github/workflows/backend-ci.yml` omitted both `AcceptanceAnalysisReceiptPostgresIT` and `AcceptanceAnalysisReceiptServicePostgresIT`; the existing PostgreSQL job could pass without exercising signed receipt service-level PASS/FAIL.
+- Draft PR #1121 adds a dedicated step to execute both classes in the disposable PostgreSQL CI environment: https://github.com/jake1012wj/onevue-webflux/pull/1121
+- Exact branch HEAD: `7ad0bb2066a09d9c369ae648aecabbade9af86cd`; base: `cdd70b76b479f7baaa9253fc6cd134cf62542264`.
+- The new test step is not yet accepted: local Maven/PostgreSQL NOT_RUN, exact-head CI pending. Keep signed receipt PostgreSQL service acceptance NOT_VERIFIED until this step passes.
+
+
+## 2026-12-02 — Signed Runner receipt CI wiring
+
+- Backend main run `46817591431` completed SUCCESS for its existing unit, security smoke and PostgreSQL suites. It still did not execute the receipt service tests because the CI step was missing.
+- PR #1121 adds the missing CI step for both receipt PostgreSQL classes. Exact-head run `46818618370`: Unit tests PASS; PostgreSQL integration job IN_PROGRESS; Alert adapter security smoke QUEUED. Receipt-specific test step has not yet been observed.
+- Local PostgreSQL remains NOT_RUN. Keep service-level signed PASS/FAIL acceptance NOT_VERIFIED until the new step completes.
+
+
+## 2026-12-02 — Signed receipt PostgreSQL service acceptance exact-head PASS
+
+- PR #1121 run `46818618370`, exact HEAD `7ad0bb2066a09d9c369ae648aecabbade9af86cd`: all three jobs SUCCESS.
+- Receipt PostgreSQL classes executed and passed: 3 tests in `AcceptanceAnalysisReceiptPostgresIT`, 6 tests in `AcceptanceAnalysisReceiptServicePostgresIT`; zero failures/errors/skips.
+- PR #1121 remains Draft pending local Maven/PostgreSQL evidence. Real Runner dispatch E2E is still NOT_RUN.
+- Follow-ups: PR #1122 (AI Studio ready-provider missing asset) and PR #1123 (AI Dev Secret reference boundary validation) have queued exact-head workflows; no outcomes claimed yet.

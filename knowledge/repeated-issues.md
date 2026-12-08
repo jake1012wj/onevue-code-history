@@ -123,3 +123,136 @@
 - 固定修复：全仓扫描所有 AI Dev `<Table>`；统一使用 `AI_DEV_TABLE_PAGINATION`（10/20/50/100 + 总数），保留必要的 `scroll.x/y`；不要因“通常只有少量记录”关闭分页。
 - 验收：源码无未解释的 `pagination={false}`；TEST_DESIGN 用例详情 E2E 验证分页控件；八个 canonical route E2E 验证内容区垂直滚动。
 - 出现：Frontend PR #311，`AiDevWorkbenchPage.tsx` TEST_DESIGN selected test-case table。
+
+
+## 16. Scroll E2E 选中隐藏的 Ant Design tab pane
+
+- 现象：页面上存在 `.p-6` 容器，但 Playwright `locator('.p-6').first()` 命中隐藏的 TabPane，`toBeVisible()` 超时。
+- 固定修复：多 Tab 页面使用可见性限定选择器（如 `.p-6:visible`），并在断言消息中附 route key；不要假设 DOM 第一个匹配项就是当前可见页。
+- 验收：逐个 canonical route 导航后，验证当前可见滚动容器高度大于 0 且 `overflow-y` 为 auto/scroll。
+- 出现：Frontend PR #311 scroll E2E，修复 commit `f7a5c055c9aa64fed2c2e0693792306f9d36e77a`。
+
+
+## 17. HMAC test fixture must match verifier domain separator bytes exactly
+
+- 现象：服务级签名报告看似字段和密钥均匹配，但 verifier 返回 empty，或测试源码无法编译。
+- 根因：测试 helper 自行复制 HMAC 规范时可能遗漏 `java.util.Map` import，或把 domain separator 的换行误写成两个字面字符 `\\n`。Verifier V2 使用 UTF-8 字节 `ONEVUE_AI_DEV_TEST_EXECUTION_RESULT_V2` 后接单个 LF (`0x0A`)，不是反斜杠和字母 n。
+- 固定修复：优先复用 verifier 暴露的 canonicalization/signing test helper；若 helper 不可见，逐字节对照 `DOMAIN`、排序后的 unsigned JSON、HmacSHA256 输入；测试 fixture 要编译并检查最终源码字节，避免二次转义。
+- 验收：focused compile + verifier unit + 服务级签名 PASS/FAIL PostgreSQL IT；仅 CI PASS 不替代本地 PostgreSQL 验收。
+- 出现：Backend PR #1119，错误 fixture HEAD `0473d83bd29da6c3f9697e9121e0b117481b727a`，修复提交 `d87c7e3f4ea3776c3466715d8415e569674bbb2f`，等待验收。
+
+
+## 18. ComfyUI workflow must bind exactly one uploaded input placeholder
+
+- 现象：API workflow graph 中有多个 `__ONEVUE_INPUT_FILENAME__`，或除了 `LoadImage.inputs.image` 外其他节点字段也引用该 placeholder。
+- 风险：上传输入文件可能被注入到多个节点/字段，workflow 意图不明确，mock 结果也无法证明目标输入节点唯一。
+- 固定修复：在提交 `POST /prompt` 前，要求 placeholder 总出现次数恰好为 1，且恰好对应一个 `LoadImage.inputs.image`。否则 fail closed。
+- 验收：重复 LoadImage placeholder、合法 LoadImage + 非法 SaveImage 字段、无 placeholder、正确单节点绑定；再独立执行 live ComfyUI workflow。
+- 出现：Ops PR #78，head `859b853304415776b26c901dae1ace1d2c73567f`，CI `46813672511` 运行中；本地/Live NOT_RUN。
+
+
+## 19. AI Studio E2E shared login hook timed out before feature assertion
+
+- 现象：AI Studio Wan precision E2E 在 `beforeEach` 等待 `POST /auth/session/login` 响应 120 秒超时；测试体没有执行到精度行为断言。
+- 已知事实：同一 job 的其他 AI Studio suites（quick T2I/I2I、image editor round-trip、Wan scheduler 其余用例、video retry）有 16 项通过、5 项 skip；AI Dev isolation E2E 通过。失败点是登录响应等待，不是明确的精度断言失败。
+- 暂定分类：集成环境认证请求/后端可用性超时；尚未证明为产品缺陷。先重跑失败 job；若可复现，再抓取 Playwright trace / proxy/backend 日志并定位登录 API 请求。禁止直接延长超时或在测试中吞掉登录失败。
+- 验收：相同 exact SHA 重跑结果；若复现，检查 request 是否发出、HTTP 状态/响应、代理链路及认证服务日志；修复后只重跑受影响 AI Studio E2E suite。
+- 出现：Frontend main `d689ffa9e9715030f80ac878710caa039997a121`, Actions run `46811756506`, failed job `143224079770`; 单 job rerun 已请求，待结果。
+
+
+## 20. AI Studio missing input asset E2E expects an obsolete generic error code
+
+- 现象：Frontend main `d689ffa9e9715030f80ac878710caa039997a121` 的 AI Studio image editor E2E 收到 HTTP 400，`msgCode=AI_STUDIO_INPUT_ASSET_UNAVAILABLE`，但断言仍要求 `AI_STUDIO_MODEL_DEPENDENCY_NOT_READY`。
+- 测试目标是验证缺失输入资产被拒绝、提示用户且不创建 execution。当前响应码更具体地描述输入资产不可用；历史本地验收中的泛化 model dependency code 属于旧接口行为。
+- 修复：将断言更新为专用 `AI_STUDIO_INPUT_ASSET_UNAVAILABLE`，不删除 HTTP 400、toast 和 no-execution 断言。不要通过放宽为任意错误码掩盖行为变化。
+- 出现：Frontend workflow `46811756506` attempt 2，AI Studio batch 9 passed / 1 skipped / 1 failed；Frontend PR #312 exact HEAD `00937e7164b7fba4351555230e833460f3b95ab8`，CI `46814690570` pending/in progress。
+
+
+## 21. ComfyUI single-input placeholder guard must validate original graph location
+
+- The previous post-substitution check could accept an invalid graph if LoadImage.inputs.image already equalled the generated filename and the only placeholder occurred in SaveImage.filename_prefix or LoadImage.mask.
+- Fix by counting placeholder occurrences in the original graph and requiring exactly one occurrence at exactly one LoadImage.inputs.image before replacement.
+- Regression cases: literal LoadImage filename + placeholder in SaveImage; literal LoadImage filename + placeholder in LoadImage.mask.
+- Ops PR #79 exact HEAD `6458331b6db86c46f837821be4b887416bed622a`; CI `46814973342` Python tests/compile/JSON Schema PASS; local/live ComfyUI NOT_RUN.
+
+
+## 22. Missing-asset E2E is masked by model dependency preflight in shared environment
+
+- Attempting to expect `AI_STUDIO_INPUT_ASSET_UNAVAILABLE` failed on exact PR CI: HTTP 400 returned `AI_STUDIO_MODEL_DEPENDENCY_NOT_READY`.
+- The existing main assertion and exact-head observed response agree. The shared E2E model/provider is not ready, so preflight returns before dedicated asset validation.
+- Corrected PR #312 to assert the exact preflight code, preserving no-execution and user-visible error assertions.
+- Dedicated missing-asset validation remains NOT_VERIFIED until tested with a ready provider/model fixture.
+
+
+## 2026-12-02 — AI Studio missing-asset issue #20 correction
+
+- 更早条目 #20 中“将断言更新为 `AI_STUDIO_INPUT_ASSET_UNAVAILABLE`”的结论已被精确 CI 结果推翻，不再作为当前修复指引。
+- Frontend PR #312 exact HEAD `81f0899ffdf853729a3ab89fff76cac6bf7c2c50` 的共享 fixture 实际先触发 `AI_STUDIO_MODEL_DEPENDENCY_NOT_READY`；因此该 fixture 只能验收依赖 preflight 的错误提示和 no-execution，不证明缺失资产专用分支。
+- 固定策略：分开维护两类测试：provider/model 未就绪时断言依赖 preflight；provider/model ready 时再独立构造缺失输入资产，断言 `AI_STUDIO_INPUT_ASSET_UNAVAILABLE`。禁止混用两种前置条件或放宽成任意错误码。
+
+
+## 23. PR merge does not imply mainline acceptance completed
+
+- 现象：PR 已合并，但 PR workflow 尚未结束或 merge push workflow 被取消，文档/汇报容易将“merged”误写成“验收 PASS”。
+- 固定规则：分别记录 PR state、merge commit、PR exact-head workflow、main push workflow、本地验收和真实端到端验收；任一项缺失独立标记 NOT_RUN / PENDING / CANCELLED。PR exact-head PASS 不自动覆盖 merge commit SHA。
+- 本轮实例：Frontend #312 PR exact-head workflow 全 PASS；main push run `46816504830` QUEUED。Backend #1120 已合并，但 run `46816321792` CANCELLED，main run `46816529810` PENDING。
+
+
+## 24. Playwright auth response timeout inside long authenticated E2E suites
+
+- Observation (Frontend main push run `46816504830`, job `143239959774`, HEAD `25f149102f499036f5c44096c3239f5298bfa1b3`): AI Dev navigation suite completed 21 passed / 2 skipped. Proposal/request race suite reported 14 passed / 1 skipped / 1 failed; the failed case `closing the proposal dialog invalidates a pending revocation transition` timed out waiting for `POST /auth/session/login` at test setup before reaching its business assertions. The immediately following test cases proceeded, so this is currently an intermittent login/preflight failure, not yet a reproduced proposal-state regression.
+- Rule: inspect response/request/console/network evidence before changing product code; rerun only the failed job after the containing workflow completes. Do not classify the suite as PASS based on the other 14 tests. If the retry reproduces, isolate shared auth setup, session/rate limiting and fixture teardown; prefer one shared authenticated context or explicit per-test diagnostics only if compatible with test isolation.
+
+## 23. AntD 下拉项在视口外导致 click 超时
+
+- 现象：locator 已解析到选项，仍报 `element is outside of the viewport`。
+- 根因：720p 验收视口中 AntD Select 下拉超出可点击区域。
+- 固定修复：选项用 `evaluate((el) => (el as HTMLElement).click())`；必要时提前滚动/键盘选择。详见 `knowledge/e2e-acceptance-failure-catalog.md#a3`。
+- 出现：Frontend #330/#331/#333/#335。
+
+## 24. describe 提前闭合导致 beforeEach 未执行
+
+- 现象：页面 `about:blank#/...`、body 为空、登录未发生。
+- 根因：新增 test 落在 describe 外（文件中间多一个 `})`）。
+- 固定修复：`npx playwright test --list <spec>` 校验数量/层级；确保文件末尾只关闭一次 describe。详见 catalog B1。
+- 出现：Frontend #328。
+
+## 25. page.route 嵌套括号不平衡导致 No tests found
+
+- 现象：`SyntaxError: Unexpected token` / `'}' expected` / `No tests found`。
+- 根因：`route.fulfill({...})`、三元表达式、箭头函数闭合数量错误。
+- 固定修复：先用 TypeScript parser 检查 `parseDiagnostics`，再 `--list`；不要直接跑 E2E。详见 catalog B2。
+- 出现：Frontend #335。
+
+## 26. 表格 ID 截断与隐藏 modal 的 strict violation
+
+- 现象：`getByText(fullId)` 不可见；`ant-modal-close` 命中 2–3 个。
+- 根因：列省略号、AntD 关闭后 DOM 保留、固定列克隆。
+- 固定修复：用 row/workflowId 定位；关闭按钮用 `.ant-modal-close:visible`；状态标签用 `.first()`。详见 catalog A5/A6。
+- 出现：Frontend #332/#335/#337。
+
+## 27. AI Dev 要求分析 provider 不可达
+
+- 现象：analyze 返回 409→503；日志为 `No enabled model provider` 或 `provider endpoint is unavailable`。
+- 根因：租户未配置 provider；Ollama 仅监听 IPv6，容器 HTTP 路径不可达。
+- 固定修复：配置 OLLAMA provider 并重启；验收前做容器内 HTTP 探测，不能只看宿主 curl。详见 catalog C1/C2。
+- 出现：Frontend #331。
+
+
+## 28. AI Dev model request inherits 15-second generic Axios timeout
+
+- 现象：需求分析/计划生成等本地模型请求在 Playwright 等待 180 秒前，浏览器端请求可能已被 Axios 主动终止，用户界面表现为模型请求卡住或提前失败。
+- 根因：`src/api/http.ts` 全局 Axios timeout 为 15,000ms；模型推理 API 未设置单独 timeout。Playwright 的 `waitForResponse` 时限不会覆盖 Axios 客户端超时。
+- 固定修复：只给模型推理端点设置独立 timeout（当前 180,000ms），普通 CRUD 保留 15,000ms；E2E 等待略长于客户端 timeout（当前 185,000ms），并记录 request 发出与 requestfailed。
+- 验收：typecheck、lint、build、Playwright --list；AI Dev 容器内部 Provider HTTP 探测；完整真实模型推理 E2E。仅代码修复不能标记 PASS。
+- 首次发现：Frontend #354 遗留缺陷，2026-12-04 在继任 PR #357 修复。
+
+
+## 29. AI 配置菜单/API 已统一但服务代码与数据所有权仍跨模块
+
+- 现象：前端已出现 AI 配置独立目录和六个子菜单，共享 API 也使用 /ai/v1/config/*；但 MCP Server、Plugin、Vector 等 Controller/Service/表仍位于 onevue-ai-dev，ComfyUI 运行时仍属于 onevue-ai-studio。文档若只看菜单或 API 容易误报“AI Configuration 已完全解耦”。
+- 根因：导航拆分、API alias、应用服务迁移、数据库所有权迁移是不同阶段；前两项完成不能证明后两项完成。
+- 固定修复：每个 feature contract 必须分别记录 menu/route、controller/service 所在 Maven module、数据表/schema 所属域、稳定 Port/API、物理数据库部署状态和真实验收证据。只有源码与部署证据均满足时才更新为 COMPLETE。
+- 禁止项：不得以共享路径、页面菜单或接口权限迁移代替服务/数据库迁移；不得让 Core/Chat/Studio/Dev 直接依赖 Config 实现包；不得跨域 FK/JOIN/Repository/Entity。
+- 验收：逐个迁移 Provider/MCP/Plugin/Vector 服务与存储，验证独立 schema/Flyway/DB roles、跨域访问边界、租户隔离和回滚；ComfyUI 继续归 Studio 运行时，仅配置入口归 AI Configuration。
+- 出现：Backend main 964229da7c01119952fe0f4b7b44790997cbb01d、Frontend main 35ac8ff8c4dcee98c6dd2ebe46859e58fbf14312；V269 菜单拆分和 onevue-ai-config Provider adapter 已存在，MCP/Plugin/Vector 服务仍位于 onevue-ai-dev。
