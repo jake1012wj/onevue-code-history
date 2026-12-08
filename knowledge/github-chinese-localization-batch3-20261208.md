@@ -171,3 +171,49 @@ Backend 分支数量异常庞大，含大量 acceptance、carry、backup、pr、
 - [ ] 扫描 workflow、Runner、脚本和报表对现有标签的引用后，再决定中文标签迁移。
 - [ ] 取得可写平台元数据的授权接口后，再处理仓库简介、标签、里程碑、Wiki 和项目看板说明。
 - [ ] YAML 解析、Git 提交模板本地启用、构建、单元、集成、E2E 仍保持 NOT_RUN，除非本地可信 Runner 提供精确 SHA 的执行证据。
+
+
+## 十一、第五批：实时基线、标签工作流初筛与验收任务复核（2026-12-08）
+
+### 11.1 四仓库实时 main 基线
+
+本轮通过 GitHub Git Ref API 重新读取：
+
+| 仓库 | main SHA |
+| --- | --- |
+| Backend（onevue-webflux） | `3af2824802e463019daa0d32779a6b497f6859a9` |
+| Admin（onevue-admin） | `9023311d29b63bc4846b6f4b04c96008478aa954` |
+| Ops（onevue-ops） | `2dd7aa6538c5e50c9f6686eb648d595aa04c8c72` |
+| Code History（onevue-code-history） | `80307e85249d9ca24cd55ef1287acbffcd5a3ba9` |
+
+这些 SHA 是本轮读取时的远程 main 基线；任何后续代码验收必须重新读取目标分支 HEAD，不能沿用本表作为未来验收 SHA。
+
+### 11.2 GitHub Actions 工作流标签初筛
+
+读取并检查以下 6 个工作流文件：
+
+- Backend：`.github/workflows/backend-ci.yml`（Blob SHA `33611c479103052296fb2a436427a8cc1fa92e2e`）
+- Admin：`.github/workflows/frontend-ci.yml`（Blob SHA `2d6f0d4c36f0d797095b2687c2247054d027cc42`）、`.github/workflows/ollama-probe.yml`（Blob SHA `d00bc2d2ad6c70e477346cf44c0f0c33c5518cec`）
+- Ops：`.github/workflows/ci.yml`（Blob SHA `5e4e023fa9be61fad2fbdd55b550e5a7d924fa4d`）、`.github/workflows/deploy-all.yml`（Blob SHA `4ff210eddaf6998c892fed734254e827cf130d8f`）、`.github/workflows/mfa-ci.yml`（Blob SHA `ed7a25755a1c0d86709c9a909aaf3752c4e709d3`）
+
+上述 6 个文件中未发现对默认英文 Issue 标签名的直接引用。这只是工作流文件的静态初筛，不覆盖 Runner、脚本、复合 Action、查询、报表、外部集成及所有维护自动化；因此标签迁移安全性仍为 `NOT_VERIFIED`，本轮没有执行标签重命名。
+
+Code History 仓库当前未发现 `.github/workflows` 目录。
+
+### 11.3 验收任务实时复核
+
+- Backend #1559 仍为 OPEN。本轮追加评论 ID：`7521752597`，要求先建立 DB/Redis/JWT/Gateway authVersion 全链路调用图，再以持久化版本和可靠补偿机制修复角色/数据权限变更撤权，随后运行真实受保护 API 回归；生产 ABAC PEP 仍受 Phase 0 与独立安全审查门禁约束。
+- Admin #409 仍为 OPEN。本轮追加评论 ID：`7521753789`，要求先落地独立 auth-setup、隔离 storageState、普通业务用例认证复用和破坏性认证用例隔离；本地 E2E 未执行前保持 `NOT_RUN`。
+- Ops #129 本轮追加第五批记录评论 ID：`7521754889`。
+
+以上为 GitHub 任务记录与静态检查更新，不代表产品代码已经修复，也不代表本地构建、单元、集成、API 或 E2E 已通过。
+
+### 11.4 当前门禁
+
+- 四仓库 main SHA：本轮已读取；后续执行前仍须刷新。
+- 6 个 Actions 工作流文件标签引用初筛：已完成；全仓 Runner/脚本/复合 Action/查询引用：`NOT_VERIFIED`。
+- 默认英文标签迁移：未执行，等待完整依赖扫描和兼容方案。
+- 2,318 条分支的活跃性、部署引用、保护规则与归档分类：`NOT_VERIFIED`。
+- Issue/PR 全量正文、评论和评审意见中文化：仍未完成。
+- 本地 YAML 解析、Git 提交模板启用、构建、单元、集成、API、E2E：`NOT_RUN`。
+
