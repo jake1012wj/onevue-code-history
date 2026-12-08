@@ -83,3 +83,9 @@
 - changes/backend/pr1326-dcd77c1a.md、pr1328-c2bee8b7.md、pr1330-fa242f0a.md、pr1331-57d1bc93.md：Provider 迁移账本与增量指纹 PR 生命周期记录。
 
 - `knowledge/authorization-revocation-propagation-audit-20261208.md`：**撤权传播第四轮核查**；对照 JWT authVersion、Redis 版本存储、BFF 会话撤销、角色分配/权限码和用户级数据范围变更，记录未覆盖路径与跨模块租户过滤差异。
+
+### 统一授权模型评审（2026-12-09）
+
+- `knowledge/AUTHORIZATION_MODEL_COMPARISON.md`：RBAC、Permission-Based PBAC、ABAC、Policy-Based PBAC 的概念边界与评审问题（DRAFT / REVIEW_REQUIRED）。
+- `knowledge/ONEVUE_UNIFIED_AUTHORIZATION_ARCHITECTURE.md`：统一授权架构、Grant/Policy、PDP/PEP/PIP/PAP、数据范围、撤权与审计（DRAFT / REVIEW_REQUIRED）。
+- `knowledge/AUTHORIZATION_MIGRATION_PHASES_V2.md`：统一授权迁移路线 V2 候选；未批准前不覆盖旧计划（DRAFT / REVIEW_REQUIRED）。
