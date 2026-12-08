@@ -1202,3 +1202,15 @@ Admin PR #390 与 Backend PR #1503 均为关闭且未合并；Backend Run #9198 
 - 第二批提交：`9c21f63597c48a575c3e9f84533836a10e66223f`。PR #1504 当前 Head 为该 SHA，Base `37b4997ca8e06562f1a6ee6ecf7bcee51fdc9cea`，compare main...branch：2 commits ahead / 0 behind。
 - 当前 PR 迁移实体和业务分类两个完整垂直切片，共 6 个 Java 类：2 个 Controller、2 个 Service、2 个 DTO；文件均已进入职责包，旧 feature 混合包路径移除。
 - 第二个提交触发的 CI Run `47973350696` 当前状态 pending；尚无 Job 结果，不得标记验收通过。首个提交的旧 Run 不再作为最新 Head 的验收证据。
+
+
+### 37.17 分层迁移第三个领域切片：系统变更记录（2026-12-08）
+
+- 在 Backend Draft PR #1504 同一分支继续迁移只读变更记录领域：
+  - `com.onevue.system.changelog.ChangeLogController` → `com.onevue.system.controller.changelog.ChangeLogController`
+  - `com.onevue.system.changelog.ChangeLogService` → `com.onevue.system.service.changelog.ChangeLogService`
+  - `com.onevue.system.changelog.ChangeLogDtos` → `com.onevue.system.dto.changelog.ChangeLogDtos`
+- 同步修改 package 声明和 Controller/Service/DTO import；为 Service 的 list/count 补充中文 Javadoc。原有 Controller 中文 OpenAPI 描述和 DTO Schema 保留。
+- 本次提交：`0878c19ded41d2e6f73a6919da07294072d7a54d`。PR #1504 分支累计 3 commits ahead / 0 behind，当前累计迁移 9 个 Java 类（3 Controller、3 Service、3 DTO），覆盖 Entity、BizCategory、ChangeLog 三个领域。
+- PR 文件列表中旧 feature-first 源文件路径被删除，新 controller/service/dto 子包路径被创建；Service 文件可能由 GitHub rename detection 合并显示。
+- 最新 SHA 的 CI 尚未出现可读取的 workflow run；旧 Head 的 Run `47973350696` 不可用于新 Head 验收。最新 SHA 状态暂为 NOT_VERIFIED，不能标记通过。
