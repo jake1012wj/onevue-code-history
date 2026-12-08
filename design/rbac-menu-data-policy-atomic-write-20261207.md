@@ -1273,3 +1273,23 @@ Admin PR #390 与 Backend PR #1503 均为关闭且未合并；Backend Run #9198 
 - PR #1506（BizCategory + ChangeLog）：6 个生产类，Head `4b94dfcd3c3ec7673c0fea114780f7a4b7271901`，Run `47975221467`，三个必需 Job queued。
 - PR #1507（DataSource + DBMeta + IO）：9 个生产类，Head `40b882093b2fdbf0e5389513e9932cb315cfe6f4`，尚未取得 workflow run。
 - 三批共迁移 23 个生产 Java 类，更新 1 个测试文件；每个 PR 均从同一最新 main 基线独立创建，避免分支互相取消验收或覆盖代码。所有 PR 均 Draft/open/unmerged。
+
+
+### 37.24 继续分层迁移：模块管理与监控（2026-12-08）
+
+- 新建 Backend Draft PR #1508：`https://github.com/jake1012wj/onevue-webflux/pull/1508`，基于 main `b14dddaa0995c286e7fac736775abb70853cc241`。
+- Head：`dfebbc38c0242cb81e3abc4f8e1dc07869b94ac0`；1 commit ahead / 0 behind。
+- 模块管理 3 类：ModuleController → `controller.modules`；ModuleService → `service.modules`；ModuleDtos → `dto.modules`。
+- 监控 9 类：CacheMonitor、DataMonitor、ServerMonitor 各自 Controller/Service/DTO 分别迁入 `controller.monitor`、`service.monitor`、`dto.monitor`。
+- 共 12 个生产 Java 类真实迁移，12 个旧路径删除；同步 package/import，更新 CacheMonitorControllerAuthzTest 和 DataMonitorControllerAuthzTest 两个权限测试。
+- 不改变接口、权限、SQL、监控查询或缓存操作。
+- Run `47976177849` 当前 queued；本地 Maven NOT_RUN，尚未验收。
+
+### 37.25 四批并行重构当前统计（2026-12-08）
+
+- PR #1505 Audit：8 个生产类，1 个测试更新，Head `198e66df40c51093c274b784b3e88e9e67652fa5`，Run `47974960609`。
+- PR #1506 BizCategory + ChangeLog：6 个生产类，Head `4b94dfcd3c3ec7673c0fea114780f7a4b7271901`，Run `47975221467`。
+- PR #1507 DataSource + DBMeta + IO：9 个生产类，Head `40b882093b2fdbf0e5389513e9932cb315cfe6f4`，Run `47975732261`。
+- PR #1508 Modules + Monitor：12 个生产类，2 个测试更新，Head `dfebbc38c0242cb81e3abc4f8e1dc07869b94ac0`，Run `47976177849`。
+- 当前四批共 35 个生产 Java 类真实迁移，更新 3 个测试文件；所有 PR 均 Draft/open/unmerged，从相同最新 main 基线分别建立，避免互相取消 CI。
+- 各 CI 目前处于 queued/in_progress，未取得完整必需 Job 的最终结果；当前均不能标记验收 PASS。
