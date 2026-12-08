@@ -400,3 +400,79 @@ assignRoles(user, requestedRoles) 同时改变用户角色集合，而锁序要�
 | 新增并发测试 | NOT_RUN |
 
 **本轮结论：** 原有 15 项矩阵覆盖了核心角色成员、权限、数据范围和用户生命周期交错，但不能宣称已覆盖所有授权写入口。本轮确认至少还要审查角色菜单、角色删除、角色授权字段更新、权限目录删除、租户成员角色更新，以及 deleteUser 多语句原子性。必须先完成委托 Service/Repository、迁移 SQL、级联和批处理扫描，再评审是否锁序协议覆盖全仓库。没有修改 Backend 产品代码，也没有批准运行时授权行为变更。
+
+ 
+## 13. RoleService / PermissionService / Repository 实现级复核（2026-12-09）
+
+### 13.1 精确源码基线
+
+Backend main checkout SHA：`5df7b836c9793bc510819073324b4388827a7a10`。
+- `RoleServiceImpl.java`：`onevue-common/onevue-common-database/src/main/java/com/onevue/database/service/impl/RoleServiceImpl.java`，Blob `c5834465b981d94148bfddeb8fe50ab00a3a6aa4`。
+- `PermissionServiceImpl.java`：`onevue-common/onevue-common-database/src/main/java/com/onevue/database/service/impl/PermissionServiceImpl.java`，Blob `e15a159a6090e242b16574bfb3beeae02223a7ba`。
+- `RoleRepositoty.java`：`onevue-common/onevue-common-database/src/main/java/com/onevue/database/repository/RoleRepositoty.java`。
+- `PermissionRepositoty.java`：`onevue-common/onevue-common-database/src/main/java/com/onevue/database/repository/PermissionRepositoty.java`。
+- V290：`onevue-system/src/main/resources/db/migration/V290__auth_version_transactional_outbox.sql`，Blob `3722b4514304f70b00c0789058163e8193268d5f`。
+
+### 13.2 已证实的父角色锁协议覆盖面
+
+RoleServiceImpl 的 `save`、`assignMenus`、`assignPermissions`、`assignDataDepts`、`assignUsers`、`delete` 均声明 `@Transactional(transactionManager = "transactionManager")`。菜单/权限/数据范围/成员替换均调用 `requireManagedRoleForUpdate`，它使用 RoleRepository 的 `SELECT * FROM onevue_role WHERE id = :roleId FOR UPDATE` 锁定角色行。
+
+子表写入涉及：
+- `onevue_role_menu`：按 role_id 删除后插入 menu_id；
+- `onevue_role_permission`：按 role_id 删除后插入 permission_code；
+- `onevue_role_dept`：按 role_id + tenant_id 删除后插入 office_code；
+- `onevue_user_role`：按 role_id + tenant_id 删除后插入 user_id。
+
+因此，同一角色的这些 RoleService 写路径有共同父角色行锁，可作为服务内同角色集合变更的候选串行化点。但它不证明直接 SQL、后台任务或其他写入方遵守协议，也不证明受影响用户的 auth_version 已更新。
+
+### 13.3 角色锁没有延伸为用户版本事件
+
+本轮已读取的上述方法体中，没有看到对受影响用户集合的完整锁定，也没有看到调用 `UserRepository.bumpAuthVersion` 或写入 `onevue_auth_version_outbox`。
+
+1. `assignPermissions`：先锁角色，再通过 PermissionRepository 按 permission id 排序并 `FOR UPDATE` 锁定请求权限，随后读取旧 permission codes 并替换关联行；未为该角色现有用户生成 user-global auth_version/Outbox 事件。
+2. `assignMenus`：角色锁后校验菜单并替换菜单关联；未见关联用户版本事件。
+3. `assignDataDepts`：角色锁后替换数据范围；未见关联用户版本事件。
+4. `assignUsers`：角色锁后验证请求用户属于租户，再替换角色成员；未见完整旧+新用户集合先锁定、锁后重读、auth_version/Outbox。
+5. `save`：更新角色主体字段时锁角色行；若修改 status/scope 等影响授权的字段，未见枚举关联用户并写版本事件。
+6. `delete`：锁角色并拒绝仍被 `onevue_user_role` 引用的角色（count > 0 返回 ROLE-IN-USE）；无成员角色删除时，菜单/权限/数据范围关联由外键、级联还是显式清理仍待确认。
+
+### 13.4 PermissionService 的引用保护与锁序观察
+
+PermissionServiceImpl 的 `save`、`delete`、`deleteBatch` 均声明事务：
+- 更新权限先锁 permission 行；若变更 code，统计 `onevue_role_permission` 引用，存在引用则拒绝（PERMISSION-IN-USE）。
+- 删除单项先锁 permission 行，再统计角色引用；存在引用则拒绝删除。
+- 批量删除先按 permission id 升序逐个锁权限并验证引用，再统一 deleteAll。
+- RoleService.assignPermissions 则先锁 role 行，再通过 `findVisibleForUpdateByCodes` 按 permission id 升序锁权限行。
+
+因此存在 Role → Permission 锁路径，以及 Permission → 引用计数查询路径。PermissionService 通过“引用存在则拒绝改码/删除”保护已分配权限，而非自动传播到所有角色用户。
+
+本轮没有证据证明 PermissionService 会锁定引用角色行，因此不能将其宣称为全局 Role → Permission 协议的一部分。需要 PostgreSQL 双连接测试验证 `countRoleReferencesByCode` 与并发角色授权在 READ COMMITTED 下的等待后可见性、外键/唯一约束和最终状态。锁串行化是代码意图推断，尚非已验收事实。
+
+### 13.5 锁序覆盖表
+
+| 并发路径 | 已确认保护 | 尚缺证据 |
+|---|---|---|
+| 同角色 assignMenus vs assignPermissions | 共同先锁 role 行 | 用户集合锁、auth_version/Outbox |
+| 同角色 assignUsers vs assignDataDepts | 共同先锁 role 行 | 旧+新成员锁及 user-global 版本事件 |
+| assignPermissions vs PermissionService.delete | Role→Permission 与 Permission→引用计数 | 双连接等待、删除拒绝/分配失败最终状态 |
+| PermissionService.deleteBatch | permission id 升序逐个锁 | 与多角色授权交错是否形成死锁环 |
+| RoleService.delete vs assignUsers | 共同先锁 role 行 | 级联清理和删除成功后的关联残留 |
+| RoleService.save vs 同角色变更 | save 锁 role 行 | 授权字段识别及成员版本事件 |
+
+### 13.6 V290 对物理用户删除的影响
+
+V290 中 `onevue_auth_version_outbox.user_id` 为 NOT NULL，但未声明指向 `onevue_user(id)` 的外键。这避免了 Outbox 必须随用户物理删除被外键级联删除的强制要求；但不自动解决事件主体身份、用户删除后的 Redis 投影和历史保留策略。实施契约仍需明确事件保留期、用户墓碑/删除事件、投影清理顺序及消费者对不存在用户的处理。
+
+V290 只创建表、索引和状态约束触发器；迁移注释明确不创建消费者，也不改变授权写入行为。Schema 存在不等于生产撤权闭环。
+
+### 13.7 下一批 PostgreSQL 验收
+
+- PG-016：同角色 assignMenus 与 assignPermissions 双连接竞争，验证父行锁串行化和最终集合。
+- PG-017：assignUsers 与 assignDataDepts 并发，验证同角色锁顺序及成员最终态。
+- PG-018：assignPermissions 与 PermissionService.delete 并发，验证 permission 行锁、引用检查和唯一合法最终状态。
+- PG-019：deleteBatch 多权限锁与多角色 assignPermissions 并发，验证无死锁环。
+- PG-020：RoleService.delete 与 assignUsers 并发，验证 ROLE-IN-USE 与关联表残留。
+- PG-021：角色 status/scope 更新后的用户版本传播；当前源码审查预计暴露版本/Outbox 缺口。
+- PG-022：角色菜单/权限/数据范围/成员替换故障注入，验证关联表回滚；不得把当前缺失的 auth_version/Outbox 误报为通过。
+
+以上测试均为 `NOT_RUN`。本节只记录静态源码证据和待验证假设；没有修改 Backend 产品代码，也没有批准运行时授权行为变更。
