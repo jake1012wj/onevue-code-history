@@ -1255,3 +1255,21 @@ Admin PR #390 与 Backend PR #1503 均为关闭且未合并；Backend Run #9198 
 - PR #1505 和 #1506 均从同一精确 main 基线独立创建，避免相互覆盖；两个分支 compare 均 1 ahead / 0 behind。
 - 纯包迁移不应顺带改变 SQL 和数据访问语义。现有 Service 直接使用 DatabaseClient 的场景先保留行为，Repository 抽取单独评审和测试，避免“目录整理”变成未验证的架构重写。
 - 每个领域迁移必须有 Git diff 中的 rename/new/delete 证据、引用更新、测试引用更新、CI 精确 SHA 结果。只有 package-info 或新增空目录不算完成。
+
+
+### 37.22 继续分层迁移：数据源、表元数据、导入导出（2026-12-08）
+
+- 新建 Backend Draft PR #1507：`https://github.com/jake1012wj/onevue-webflux/pull/1507`，从 main SHA `b14dddaa0995c286e7fac736775abb70853cc241` 创建。
+- Head：`40b882093b2fdbf0e5389513e9932cb315cfe6f4`；1 commit ahead / 0 behind。
+- 数据源领域：DataSourceController → `controller.datasource`；DataSourceService → `service.datasource`；DataSourceDtos → `dto.datasource`。
+- 表元数据领域：TableMetaController → `controller.dbmeta`；TableMetaService → `service.dbmeta`；TableMetaDtos → `dto.dbmeta`。
+- 导入导出领域：IoSheetController → `controller.io`；IoSheetService → `service.io`；IoSheetDtos → `dto.io`。
+- 共 9 个生产 Java 类真实迁移，旧路径删除，跨层 import/package 同步；作者占位注释改为中文团队名称。未改变 API、权限、SQL、租户过滤、文件读写、数据源连接或数据库结构。
+- 当前精确 SHA 暂未出现可读取 workflow run；状态 NOT_VERIFIED，本地 Maven NOT_RUN。不得用其他 SHA 的结果替代。
+
+### 37.23 本轮累计分层迁移进度
+
+- PR #1505（Audit）：8 个生产类 + 1 个测试文件，Head `198e66df40c51093c274b784b3e88e9e67652fa5`，Run `47974960609`，三个必需 Job queued。
+- PR #1506（BizCategory + ChangeLog）：6 个生产类，Head `4b94dfcd3c3ec7673c0fea114780f7a4b7271901`，Run `47975221467`，三个必需 Job queued。
+- PR #1507（DataSource + DBMeta + IO）：9 个生产类，Head `40b882093b2fdbf0e5389513e9932cb315cfe6f4`，尚未取得 workflow run。
+- 三批共迁移 23 个生产 Java 类，更新 1 个测试文件；每个 PR 均从同一最新 main 基线独立创建，避免分支互相取消验收或覆盖代码。所有 PR 均 Draft/open/unmerged。
