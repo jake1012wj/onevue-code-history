@@ -309,3 +309,11 @@ Backend #1559 本轮仍未修改产品代码，DB auth_version/Redis/Gateway 撤
 Backend 源码核对确认：`AuthServiceImpl.authenticate` 与 `authenticateExternal` 从 DB 用户记录读取 authVersion（null 默认 1）；常规 `TokenServiceImpl.generateToken(AuthContext, Duration)` 签发 `userId` 和 `authVersion`；`AuthVersionStore` 将 Redis 当前值保存在 `onevue:auth:user:auth-version:<userId>`；`UserRepository.bumpAuthVersion` 有 DB 递增查询，但未找到授权变更入口调用证据。Gateway `AuthVersionFilter` 对缺失 claim 放行，对有 claim 但 Redis key 缺失的 Token 拒绝。TokenServiceImpl 另有 AI Studio 文件用途受限的 delegated token 签发路径，claim 集合不同于常规 JWT；缺失 claim 的处理必须区分 audience/purpose/scope，建立明确 token 类型和最小权限白名单，不能粗暴统一放行或拒绝。
 
 本批仅完成静态源码复核、PR/Issue/报告更新，未修改 Backend 产品代码、未运行 Backend 测试；#1559 仍是 P0 未完成。Admin PR #410 测试仍 `NOT_RUN`。
+
+## 十六、第十批：授权版本事务 Outbox 设计（2026-12-08）
+
+Backend 创建 Draft PR #1560：https://github.com/jake1012wj/onevue-webflux/pull/1560，分支 `docs/auth-version-outbox-design-20261208`，基准 main `3af2824802e463019daa0d32779a6b497f6859a9`，提交 `1741e2953db412d378b53604726a5798ffbedbf4`。新增 `doc/architecture/AUTH_VERSION_TRANSACTIONAL_OUTBOX_DESIGN_20261208.md`，明确 DB `onevue_user.auth_version` 为唯一权威版本、第一阶段保留 user-global；授权关系变更、版本递增和 Outbox 事件必须同事务提交；Redis 作为可重建投影，使用单调 CAS；BFF Session 撤销与 Bearer JWT 撤权分离；常规用户 JWT 与文件 delegated Token 必须显式区分。
+
+本轮复核仓库已有 Outbox 模式：AI Dev Worker Outbox 提供 `FOR UPDATE SKIP LOCKED`、租约、重试和状态联动；Fencing Outbox 提供 Redis 版本 CAS。V287 `onevue_data_bus_event` 由普通事件监听器异步订阅持久化，失败只记录告警，不具备授权写入与事件原子提交保证，因此不能代替事务 Outbox。
+
+重要安全结论：异步 Outbox + Redis 投影只能提供最终一致性，不自动等于即时撤权。严格即时撤权需要 Gateway 校验 DB 权威版本或等价强一致路径；有界延迟则必须明示 SLA、队列积压告警和 fail-closed 策略。PR #1560 仅是设计文档，不修改运行时代码；Backend #1559 仍为 P0 OPEN。构建、单元、集成、API、E2E 均 NOT_RUN。已向 #1559 追加评论 ID `7522221421`，向 Ops #129 追加第十批评论 ID `7522239253`。
