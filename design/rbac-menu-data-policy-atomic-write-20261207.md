@@ -1302,3 +1302,11 @@ Admin PR #390 与 Backend PR #1503 均为关闭且未合并；Backend Run #9198 
 - PR #1508 已重新对齐 main，Head `517cf094d1579bd4fe581eb96361f943e45f5455`，1 ahead / 0 behind；tree 核实 audit 新路径保留，12 个 Modules/Monitor 类迁移并更新 2 个测试。
 - 三个 PR 的新 Head 对应 Run：#1506 `47977082807` pending；#1507 `47976567649` pending；#1508 `47976637220` pending。旧 Head 的 CI 不可复用。
 - 本次复盘新增规则：分支重建后必须直接检查 commit tree 的关键已合并路径，不能只依据 compare summary 或 create_tree 成功返回；若发现回退必须先修复，再更新 PR 和 Code History。
+
+
+### 37.27 Audit PR 合并后的 CI 状态（2026-12-08）
+
+- PR #1505 已合并进入 main（merge commit `6a7cdbe717c1f330d10e0e2a977f15a167186aa9`），但其 CI Run `47974960609` 最新读取时仅 Unit tests 与 Alert adapter security smoke completed/success；PostgreSQL integration tests 仍 queued。
+- 因此代码合并状态为 merged，但该 SHA 的完整三项验收尚未全部完成；不得把 queued PostgreSQL Job 写成 PASS。
+- PR #1506 新 Head Run `47977082807` pending，Jobs 尚不可读取；PR #1507 Run `47976567649` pending，PR #1508 Run `47976637220` pending。三批本地 Maven 均 NOT_RUN。
+- 当前进展必须分别报告“是否合并”与“是否完成验收”，不可互相替代。
