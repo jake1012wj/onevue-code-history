@@ -1353,3 +1353,19 @@ Admin PR #390 与 Backend PR #1503 均为关闭且未合并；Backend Run #9198 
 - 待验收 Draft：CMS #1509 6 类（Head `c2f0713b70fc082e1408e8ba912788669ae8b76f`，Run `47979599762` pending）；SSO #1510 5 类（Head `eee957b16fbaad8a33e8ed2688ca9860903e574c`，Run `47979615945` pending）；Codegen #1511 5 类（Head `7be9091f7b2400b494f4bf0d5f1bfd0263aef506`，Run `47979632589` pending）；Files #1512 4 类（Head `df08939dc20380d6edc66d2404de40cf86026c19`，Run `47980130514` queued）。
 - 四个待验收 PR 均 1 ahead / 0 behind，Draft/open/unmerged；CI Jobs 暂不可读取，本地 Maven NOT_RUN。
 - 目前主线完成 35 类；待验收提案 20 类；合计规划范围 55 类。不能将待验收提案计入主线完成数。
+
+
+### 37.32 CMS 主线合并后继续迁移 Jobs（2026-12-08）
+
+- 最新 main：`a2d18b49915176afaa82544e8fde1ffe0fced2d2`，提交标题 `refactor(system): move CMS into layered packages (#1509)`。CMS 的 6 个生产类已进入主线；main 当前累计职责分层生产类 41 个（Audit 8、BizCategory/ChangeLog 6、DataSource/DBMeta/IO 9、Modules/Monitor 12、CMS 6）。
+- 新建 Draft PR #1513 Jobs：`https://github.com/jake1012wj/onevue-webflux/pull/1513`，Head `df5bb5f88f34b66bc23335996d4085ef47f07ceb`，Base `a2d18b49915176afaa82544e8fde1ffe0fced2d2`，compare 1 ahead / 0 behind。
+- Jobs 共 13 个生产 Java 类真实迁移，旧路径删除：
+  - JobController、JobExecutionController → `controller.jobs`；
+  - JobDtos、JobExecutionDtos → `dto.jobs`；
+  - JobService、JobExecutionService、JobExecutionRecorder、JobTaskRegistry、ManagedJobSupport、ManagedQuartzConcurrentJob、ManagedQuartzJob、ReactiveTaskAdapter → `service.jobs`；
+  - JobMaintenanceScheduler → `config.jobs`。
+- 更新 4 个测试文件的 package/import，JobCronParseTest 和 ReactiveTaskAdapterTest 保留在 service.jobs 测试包以覆盖服务包级行为；权限测试显式导入 Controller/DTO。
+- 不改变 Cron 解析、Quartz 调度、任务注册、执行记录、响应式任务超时/限流、权限或审计行为；作者占位注释改为中文团队名称。
+- #1510 SSO、#1511 Codegen、#1512 Files 已重新基于最新 main，分别 Head `644170d65b4cdefe23cf46bd7c4ae1f6a75ffdf9`、`65bcd3dd51cf97734b13a2a7b350d7533135919e`、`ef5f53c9359f8701d6402d979ecfcb6384f028dd`，均 1 ahead / 0 behind。
+- #1513 当前 Head 尚未出现可读取 workflow run；#1510/#1511/#1512 的新 Head Runs 分别 `47980912017`、`47980923745`、`47980939547`，均 pending，Jobs 尚不可读取；本地 Maven NOT_RUN。四个 PR 均 Draft/open/unmerged。
+- 主线已完成 41 类；待验收提案 SSO 5 + Codegen 5 + Files 4 + Jobs 13 = 27 类；合计计划范围 68 类，未验收的 27 类不得计入主线完成数。
