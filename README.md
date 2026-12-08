@@ -28,3 +28,39 @@
 5. 重复验收按 feature_key + suite_key 汇总到 knowledge/repeated-issues.md 和功能历史页；不按 PR/会话重复建知识条目。
 6. 历史 PASS 可复用为历史证据，但不同 SHA 不得标记为当前 HEAD PASS；按 REUSE/TARGETED/FULL 选择复验范围。
 7. 公共验收必须按 `knowledge/unified-acceptance-rules.md` 的 `suite_key` 去重执行；相同 suite 在多个 PR 中只运行一次，结果关联所有受影响 feature/PR。Agent 不得自行新增重复验收套件。
+
+
+## 模块功能与代码历史索引（2026-12-04）
+
+### AI 产品模块
+
+- features/ai-core/overview.md：共享 LLM 协议、Provider 适配和运行时基础设施。
+- features/ai-chat/overview.md、features/ai-assistant/chat.md：对话 API、SSE、会话模型偏好与租户隔离。
+- features/ai-configuration/：AI 配置总览及六个子菜单的独立功能契约。
+- features/ai-studio/overview.md：图片/视频创作、ComfyUI、工作流、执行、版本与媒体资产。
+- features/ai-dev/overview.md：软件开发工作台、Agent、任务、受控 Worker、验收和代码交付。
+- code/architecture/ai-module-boundaries.md：AI 模块依赖方向和禁止耦合。
+- code/backend/ai-config-provider-migration.md：Provider 独立配置数据库、迁移账本和当前恢复能力边界。
+- code/frontend/ai-configuration-navigation.md：AI 配置六个 route、菜单、组件和权限映射。
+
+### Backend 基础与业务模块
+
+- code/architecture/backend-module-map.md、knowledge/module-inventory.md：后端模块分层和全仓模块清单。
+- code/backend/common-module.md、common-core.md、common-database.md、common-file.md：公共基础模块。
+- code/backend/auth.md、gateway.md、framework.md、fencing.md、ai-test-support.md：认证、网关、框架、并发保护和 AI 测试支撑。
+- code/backend/system.md、file.md、bpm.md：平台系统、文件和 BPM。
+
+### Frontend、Ops 与变更流水
+
+- code/ops/agentctl.md：本地验收、受控交付、DSH 派发和证据中心。
+- knowledge/menu-inventory.md、knowledge/function-catalog.md：菜单与功能目录。
+- changes/<repo>/：精确 SHA/PR 的变更记录；history/YYYY-MM/YYYY-MM-DD.md：每日跨仓库推进记录。
+- knowledge/repeated-issues.md：重复问题根因与固定修复方法。
+
+维护要求：功能契约记录功能定义、模块归属、实现状态和未完成项；变更流水记录某次 SHA/PR 改了什么；每日 history 汇总跨仓库推进。三者不可互相替代。
+
+- changes/ops/main-036a99e2.md：onevue-ops 当前主线模块基线与验收证据语义。
+
+- `code/frontend/admin-module-map.md`：React 管理端路由、页面功能域、权限与 API 组织方式。
+
+- changes/backend/pr1326-dcd77c1a.md、pr1328-c2bee8b7.md、pr1330-fa242f0a.md、pr1331-57d1bc93.md：Provider 迁移账本与增量指纹 PR 生命周期记录。

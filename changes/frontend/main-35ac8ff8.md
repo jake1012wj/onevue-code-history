@@ -1,0 +1,21 @@
+# onevue-admin / main / 35ac8ff8
+
+- 时间：2026-12-04（本轮读取时）
+- 仓库：jake1012wj/onevue-admin
+- 分支：main
+- 精确 HEAD：35ac8ff8c4dcee98c6dd2ebe46859e58fbf14312
+- PR：本条为主线功能基线盘点，不对应单一 PR。
+- 修改文件：无（仅代码历史文档化）；盘点源文件见下方。
+- 问题现象：AI 配置已从聚合页面拆成六个独立导航入口，旧功能目录仍未完整映射这些页面。
+- 根因：菜单迁移、路由注册、页面包装和共享 API 先后演进，旧 menu inventory 未同步。
+- 当前实现：
+  - 六个 route key：aiConfigProviders、aiConfigMcpServers、aiConfigPlugins、aiConfigVectorStores、aiConfigTools、aiComfyUi。
+  - 五个 section 页面复用 AiConfigurationPage；ComfyUI 页面独立复用 Studio 引擎页只读模式。
+  - aiConfiguration 旧聚合路由兼容跳转到 AI Providers；aiStudioOllama 旧 hash 跳转统一模型中心。
+  - Provider/MCP/Plugin/Vector/Tool 页面共享 src/api/aiConfiguration.ts，每个独立页面按 section 限制请求范围。
+  - 配置表分页默认 10 条，支持 10/20/50/100。
+- 关键源文件：src/pages/admin/routes.ts blob 1f5912a01ed19f5fbf4814e58837f7022a1b33df；AdminLayout.tsx blob 9878506695e635c01bcac3595a959a12e039d1ea；aiConfiguration.ts blob 78e6a0594ced4c1e0fe468700b98f06620c6fb91。
+- 验证命令：本地 TypeScript、ESLint、Vite、Playwright 未执行。
+- 验证结果：NOT_RUN；CI 若无步骤日志/诊断产物不能当作源码测试失败或通过。
+- 证据：Frontend main 35ac8ff8c4dcee98c6dd2ebe46859e58fbf14312；Backend V269 blob 188b3c2ca767a24f2d4875d84d716a4becc00ed3。
+- 是否重复问题：是（菜单/路由/功能契约脱节，继续通过统一目录和 exact SHA 规则治理）。
