@@ -96,3 +96,4 @@
 - `knowledge/AUTHZ_GRANT_POLICY_REVOCATION_CROSSWALK.md`：Grant、Policy、ABAC 属性变化与 JWT/BFF Session/File delegated Token/异步任务撤权交叉矩阵。
 
 - [授权撤权写入入口与事务边界审计（2026-12-09）](knowledge/AUTHZ_REVOCATION_WRITE_ENTRYPOINT_AUDIT_20261209.md)：列出用户授权、角色成员、角色权限、角色机构范围、用户停用和密码变更的已确认写入链及撤权事务契约。
+- [授权撤权运行时实施契约与分批落地清单（2026-12-09）](knowledge/AUTHZ_REVOCATION_RUNTIME_IMPLEMENTATION_CONTRACT_20261209.md)：细化 Outbox 幂等键、事务/并发协议、Worker 租约、Redis CAS、Gateway Token 分类和分批验收矩阵。
