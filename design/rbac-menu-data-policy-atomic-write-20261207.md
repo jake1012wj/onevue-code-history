@@ -1147,3 +1147,46 @@ Admin PR #390 与 Backend PR #1503 均为关闭且未合并；Backend Run #9198 
 - Jobs Steps API 返回空列表，Job logs API 返回 BlobNotFound；无法确认失败发生在依赖安装、Runner 初始化、TypeScript 还是 Vite 构建阶段。
 - 因此隔离 Node 测试通过，但完整 Admin typecheck/build 为 NOT_VERIFIED；不能将 CI failure 归因为本次改动，也不能宣称完整前端验收通过。
 - PR #391 保持 Draft / open / unmerged；不触碰 Backend、登录、Session、TenantContext 或 RBAC evaluator。
+
+
+### 37.15 纠正“只加 package-info、未移动业务代码”的执行偏差；Backend 开始真实分层迁移（2026-12-08）
+
+#### 原因复盘
+
+- 用户要求的是将 Java 业务类真实移动到职责包（controller/service/repository/config/dto 等），并同步 package 声明、import、测试和构建。
+- 之前的执行偏差是把包结构治理缩小为添加 `package-info.java` 和包说明，未对 feature-first 混合目录中的业务类执行物理移动；这不符合要求。
+- 不能将包说明文件数量当作分层重构完成度。本轮将代码文件路径、package 声明、依赖引用及验收作为完成标准。
+
+#### 当前源码结构盘点
+
+- `onevue-system/src/main/java/com/onevue/system` 下存在 `controller`、`service`、`repository`、`dto`、`config` 等职责包，但同时存在 feature-first 混合目录：`audit`、`bizcategory`、`changelog`、`cms`、`codegen`、`datasource`、`dbmeta`、`entity`、`files`、`io`、`jobs`、`modules`、`monitor`、`sso` 等。
+- 这些目录中存在 Controller、Service、DTO、配置/工具类混放的现象；例如 `audit` 同时有 AccessLogController、AccessLogService、AccessLogDtos、WebFilter；`bizcategory`、`changelog`、`datasource`、`dbmeta`、`io`、`modules`、`monitor`、`sso` 均有 Controller/Service/DTO 同目录。
+- 后续统一采用按职责分层、按领域建子包：`com.onevue.system.controller.<领域>`、`service.<领域>`、`repository.<领域>`、`dto.<领域>`、`config.<领域>`；Filter、Scheduler、Mapper、Domain、Utility 按实际职责归入相应顶层包，不为追求目录形式而改变运行行为。
+- `SystemApplication` 保持根包以维持 Spring Boot 组件扫描根路径。不得把所有业务类塞进单一 controller/service 包而丢失领域边界。
+
+#### 已执行真实移动：数据实体垂直切片
+
+- 新建 Backend Draft PR #1504：`https://github.com/jake1012wj/onevue-webflux/pull/1504`。
+- 分支：`refactor/system-entity-layer-packages-20261208`。
+- Head SHA：`0ad0ff2e03473a7ff82ec86617603102de52cadc`；Base SHA：`37b4997ca8e06562f1a6ee6ecf7bcee51fdc9cea`。
+- 真实迁移三个 Java 文件（不是只新增 package-info）：
+  - `com.onevue.system.entity.EntityController` → `com.onevue.system.controller.entity.EntityController`
+  - `com.onevue.system.entity.EntityService` → `com.onevue.system.service.entity.EntityService`
+  - `com.onevue.system.entity.EntityDtos` → `com.onevue.system.dto.entity.EntityDtos`
+- 旧路径删除，package 声明和跨层 import 已同步；Controller 四个 HTTP 操作补充中文 Swagger/OpenAPI 摘要、描述、参数及响应说明；DTO 字段补充中文 Schema。
+- 未改变路由、权限表达式、租户隔离、SQL、业务行为、数据库迁移和表结构。
+- GitHub PR 文件差异核实：两个旧文件删除、三个新文件创建，Service 文件由 GitHub 识别为路径迁移；新路径可读取、旧 Service 路径返回 404。
+- PR #1504 Run `47972939347` 当前中途状态：Unit Job `147163274780` in_progress；PostgreSQL Job `147163274474` queued；Alert smoke Job `147163274895` queued。当前 SHA 尚未验收，不能标记通过。
+- 本地 Maven/编译测试未执行，记为 NOT_RUN；以该 SHA 的完整 CI 为准。
+
+#### 后续迁移顺序
+
+1. `audit`（Controller/Service/DTO/Filter/Recorder 分职责迁移）
+2. `bizcategory`、`changelog`（Controller/Service/DTO）
+3. `datasource`、`dbmeta`、`files`、`io`
+4. `modules`、`monitor`、`sso`
+5. `cms`、`codegen`、`jobs`（额外区分 sanitizer/renderer/manifest/scheduler/registry 等职责）
+6. `admin` 内 DTO/Service/Client/Security 与 controller/admin 统一职责边界
+7. 全模块检查 package 声明、import、Spring 扫描、OpenAPI、测试与文档。
+
+每个领域迁移独立 Draft PR；先盘点依赖与测试，再搬移文件和修复引用，最后执行编译、单测、PostgreSQL 集成测试及必要 E2E。核心登录、Session、TenantContext、RBAC evaluator 不作为目录重构的顺手修改对象。
