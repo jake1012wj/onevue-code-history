@@ -237,3 +237,22 @@
 - 根因：租户未配置 provider；Ollama 仅监听 IPv6，容器 HTTP 路径不可达。
 - 固定修复：配置 OLLAMA provider 并重启；验收前做容器内 HTTP 探测，不能只看宿主 curl。详见 catalog C1/C2。
 - 出现：Frontend #331。
+
+
+## 28. AI Dev model request inherits 15-second generic Axios timeout
+
+- 现象：需求分析/计划生成等本地模型请求在 Playwright 等待 180 秒前，浏览器端请求可能已被 Axios 主动终止，用户界面表现为模型请求卡住或提前失败。
+- 根因：`src/api/http.ts` 全局 Axios timeout 为 15,000ms；模型推理 API 未设置单独 timeout。Playwright 的 `waitForResponse` 时限不会覆盖 Axios 客户端超时。
+- 固定修复：只给模型推理端点设置独立 timeout（当前 180,000ms），普通 CRUD 保留 15,000ms；E2E 等待略长于客户端 timeout（当前 185,000ms），并记录 request 发出与 requestfailed。
+- 验收：typecheck、lint、build、Playwright --list；AI Dev 容器内部 Provider HTTP 探测；完整真实模型推理 E2E。仅代码修复不能标记 PASS。
+- 首次发现：Frontend #354 遗留缺陷，2026-12-04 在继任 PR #357 修复。
+
+
+## 29. AI 配置菜单/API 已统一但服务代码与数据所有权仍跨模块
+
+- 现象：前端已出现 AI 配置独立目录和六个子菜单，共享 API 也使用 /ai/v1/config/*；但 MCP Server、Plugin、Vector 等 Controller/Service/表仍位于 onevue-ai-dev，ComfyUI 运行时仍属于 onevue-ai-studio。文档若只看菜单或 API 容易误报“AI Configuration 已完全解耦”。
+- 根因：导航拆分、API alias、应用服务迁移、数据库所有权迁移是不同阶段；前两项完成不能证明后两项完成。
+- 固定修复：每个 feature contract 必须分别记录 menu/route、controller/service 所在 Maven module、数据表/schema 所属域、稳定 Port/API、物理数据库部署状态和真实验收证据。只有源码与部署证据均满足时才更新为 COMPLETE。
+- 禁止项：不得以共享路径、页面菜单或接口权限迁移代替服务/数据库迁移；不得让 Core/Chat/Studio/Dev 直接依赖 Config 实现包；不得跨域 FK/JOIN/Repository/Entity。
+- 验收：逐个迁移 Provider/MCP/Plugin/Vector 服务与存储，验证独立 schema/Flyway/DB roles、跨域访问边界、租户隔离和回滚；ComfyUI 继续归 Studio 运行时，仅配置入口归 AI Configuration。
+- 出现：Backend main 964229da7c01119952fe0f4b7b44790997cbb01d、Frontend main 35ac8ff8c4dcee98c6dd2ebe46859e58fbf14312；V269 菜单拆分和 onevue-ai-config Provider adapter 已存在，MCP/Plugin/Vector 服务仍位于 onevue-ai-dev。
