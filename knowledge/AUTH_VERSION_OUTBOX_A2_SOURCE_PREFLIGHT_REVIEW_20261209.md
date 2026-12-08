@@ -326,3 +326,77 @@ assignRoles(user, requestedRoles) 同时改变用户角色集合，而锁序要�
 - 全仓库直接 SQL、触发器、批处理、删除/停用路径的覆盖证据。
 
 **结论：** 在所有写者遵守父角色保护锁、用户锁和租户成员锁统一协议的前提下，该候选锁序可在 PostgreSQL READ COMMITTED 下提供集合写入串行化思路；它不是当前源码已正确的证明。主要未闭合点是全仓库写入口覆盖、assignRoles 旧/新角色候选稳定性、租户成员锁序、事务外重试实现和真实 PostgreSQL 并发验收。产品实现与测试仍待批准/执行。
+
+ 
+## 12. 授权写入口覆盖范围扩展：管理门面与直接 SQL（2026-12-09 增量）
+
+### 12.1 本轮复核基线与证据
+
+本轮重新从 Backend `main` 读取 `AdminServiceImpl.java`，确认：
+- Backend checkout SHA：`5df7b836c9793bc510819073324b4388827a7a10`（本轮 main 最新提交查询仍为该 SHA）。
+- 文件路径：`onevue-system/src/main/java/com/onevue/system/admin/service/impl/AdminServiceImpl.java`。
+- 文件 Blob SHA：`83ceb3835b87ab023fe4b0fc9cc1d5fea7fef0d1`。
+- 文件共 4283 行；以下行号以该 Blob 为准。
+- 本节是静态入口盘点；委托到 RoleService/PermissionService 的底层 SQL、Repository、触发器和级联尚未全部展开，相关结论必须保留 NOT_VERIFIED。
+
+### 12.2 新发现的授权相关入口
+
+| 入口 | 源码位置 | 本轮可直接确认的行为 | 当前覆盖结论 |
+|---|---|---|---|
+| `assignRoleMenus` | AdminServiceImpl.java:2015-2020 | 将角色菜单替换委托给 `roleService.assignMenus` | 菜单变化会改变角色可访问资源；底层成员集合、锁、版本/Outbox 未从本轮已读取文件证明，NOT_VERIFIED |
+| `deleteRole` | AdminServiceImpl.java:1994-2000 | 删除角色委托给 `roleService.delete` | 必须盘点角色成员、菜单、权限、数据范围的清理/级联及受影响用户；NOT_VERIFIED |
+| `saveRole` | AdminServiceImpl.java:1984-1991 | 角色保存委托给 `roleService.save` | 需区分名称/排序等非授权字段与 role/status/scope/dataScope/bizScope/fieldPermissions 等授权字段；当前无字段级撤权证明，NOT_VERIFIED |
+| `savePermission` | AdminServiceImpl.java:3708-3714 | 权限目录保存委托给 `permissionService.save` | 若更新权限编码、状态或语义，关联角色用户可能受影响；底层传播未证明，NOT_VERIFIED |
+| `deletePermission` | AdminServiceImpl.java:3716-3722 | 删除权限委托给 `permissionService.delete` | 需核实角色权限关联删除、用户影响集合和版本/Outbox；NOT_VERIFIED |
+| `deletePermissions` | AdminServiceImpl.java:3724-3731 | 批量删除权限委托给 `permissionService.deleteBatch` | 批量删除需对所有关联角色及用户集合去重并统一排序；NOT_VERIFIED |
+| `updateUser` 的成员角色分支 | AdminServiceImpl.java:1340-1375 | 同一方法更新 `onevue_user` 状态，并可更新 `onevue_user_tenant.member_role` | 停用/启用与成员角色变更必须区分租户上下文和 user-global 版本；当前未见版本/Outbox 原子写入 |
+| `deleteUser` / `deleteUsers` | AdminServiceImpl.java:1390-1458 | 删除租户员工、成员关系；若最后一个租户成员则删除密码历史和用户；批量入口逐个调用 `deleteUser` | 方法体未见 `@Transactional`；多条 SQL 的整体原子性不能从当前代码证明。最后成员删除、物理删除、关联清理和 tombstone 语义均待确认 |
+| `saveUserDataPermissions` / `insertDataScope` | AdminServiceImpl.java:1478-1548 | 显式事务内删除旧范围并逐项插入新范围；空列表使插入流为空，删除仍执行 | 已覆盖第9/10节；仍缺同事务 auth_version + Outbox |
+
+### 12.3 直接 SQL 写入点的额外结论
+
+在 AdminServiceImpl 的可见源码中，本轮直接确认以下表写入：
+- `onevue_user_data_scope`：先 DELETE，再按 OFFICE/COMPANY/USER/ROLE 逐项 INSERT。
+- `onevue_user_role`：`replaceRoles` 先按 user_id + tenant_id DELETE，再按请求列表 INSERT；空角色列表仍会执行 DELETE。
+- `onevue_user_tenant`：`addMembership` INSERT；`updateUser` 可 UPDATE member_role；`deleteUser` DELETE 当前租户成员。
+- `onevue_employee`：创建/更新或删除员工档案，需与成员生命周期审查关联，但不能单独等同授权变化。
+
+重要边界：
+1. `assignRoles` 在当前方法内读取并验证请求中的新角色集合，但未先锁定、读取完整旧角色集合；`replaceRoles` 的直接 DELETE/INSERT 也未展示父角色保护锁或受影响用户版本事件。
+2. `saveUserDataPermissions` 的空范围请求仍删除所有旧范围；这属于有效授权变更，不能按“没有 INSERT”当成无变更。
+3. `deleteUser` 先远程撤销会话，再连续执行多条数据库语句；本轮未在该方法上看到事务注解。必须进一步确认类/调用链是否存在外层事务，不得仅凭 Mono 链式调用推断多条 SQL 原子提交。
+4. `updateUser` 在 status=0 时先调用远程 Session revoke，再执行用户状态与成员角色更新；远程调用发生在数据库写入之前，数据库后续失败时会出现会话已撤销但业务状态未提交的补偿问题。它仍不能代替数据库版本/Outbox。
+5. 角色菜单、角色删除、角色字段保存、权限目录删除是此前 15 项成员/权限/数据范围矩阵之外的入口面，需扩展矩阵，而不是默认由 assignRolePermissions 覆盖。
+
+### 12.4 覆盖矩阵扩展与阻断项
+
+新增入口组建议编号为：
+- AUTHZ-WRITE-016：角色菜单替换与角色成员/权限并发。
+- AUTHZ-WRITE-017：角色删除与成员/权限/数据范围清理并发。
+- AUTHZ-WRITE-018：角色授权字段更新（status/scope/dataScope/bizScope/fieldPermissions）与既有会话并发。
+- AUTHZ-WRITE-019：权限目录单项/批量删除与关联角色授权并发。
+- AUTHZ-WRITE-020：租户成员 member_role 更新、停用与角色分配并发。
+- AUTHZ-WRITE-021：deleteUser 多语句删除、最后租户成员物理删除与其他租户授权并发。
+
+每个新增入口至少需要证明：
+1. 是否改变 JWT 中的 roles/permissions、PEP 判定、数据范围或字段可见性；
+2. 关联角色与完整受影响 user_id 集合如何确定；
+3. 删除/级联/空集合是否仍产生授权代际变化；
+4. 采用何种全局锁序，是否与 P0-P6 协议一致；
+5. 同一事务是否写入 user-global auth_version + Outbox；
+6. 物理删除时如何保留 Outbox 外键可用性及事件投递所需主体身份（例如先写事件再删用户、或采用无外键事件主体快照/墓碑；必须由 schema 与约束决定，不能臆定）；
+7. PostgreSQL 并发与故障回滚测试是否从独立连接验证。
+
+### 12.5 当前覆盖状态（本轮后）
+
+| 覆盖面 | 状态 |
+|---|---|
+| AdminServiceImpl 中已明确的直接 SQL 写入点 | 已盘点主要路径；不是全仓库完整扫描 |
+| 角色菜单/角色删除/角色保存/权限目录删除委托入口 | 已发现，底层实现 NOT_VERIFIED |
+| 角色/用户/成员 Repository 及其他 Service 直接写入 | NOT_VERIFIED |
+| Flyway 触发器、外键级联、数据库函数、批量导入/后台任务 | NOT_VERIFIED |
+| 新增 AUTHZ-WRITE-016..021 的影响集合和锁序 | 待映射 |
+| 统一 auth_version + Outbox 原子写入 | 未实现闭环 |
+| 新增并发测试 | NOT_RUN |
+
+**本轮结论：** 原有 15 项矩阵覆盖了核心角色成员、权限、数据范围和用户生命周期交错，但不能宣称已覆盖所有授权写入口。本轮确认至少还要审查角色菜单、角色删除、角色授权字段更新、权限目录删除、租户成员角色更新，以及 deleteUser 多语句原子性。必须先完成委托 Service/Repository、迁移 SQL、级联和批处理扫描，再评审是否锁序协议覆盖全仓库。没有修改 Backend 产品代码，也没有批准运行时授权行为变更。
