@@ -903,3 +903,79 @@ V290 允许的 event_type 是固定 CHECK 集合，且 `UNIQUE(user_id, auth_ver
 本轮已将 PG-034..039 从抽象测试标题细化为 fixture、事务时序、故障注入点和数据库断言。仍需先确定 PG-036 的统一锁序和 PG-038 的事件聚合策略，才能将其转为正向通过测试；在此之前允许形成证明当前缺陷的红测，不得降低断言以获得绿色结果。
 
 本轮仅更新 Code History Draft；未修改 Backend 测试源码或产品源码，未连接 PostgreSQL，PG-034..039 全部 `NOT_RUN`，本地 Maven/Redis `NOT_RUN`。
+
+
+## 18. PG-036 实现级锁环复核：AdminService.assignRoles × RoleService.assignUsers（2026-12-09）
+
+### 18.1 本轮源码证据
+
+审计基线 Backend main：`5df7b836c9793bc510819073324b4388827a7a10`。
+
+| 文件 | Blob SHA | 实际实现 |
+|---|---|---|
+| `RoleServiceImpl.java` | `c5834465b981d94148bfddeb8fe50ab00a3a6aa4` | `assignUsers` 调用 `requireManagedRoleForUpdate`，先 `findByIdForUpdate(roleId)`，再校验并锁定请求中的 user_tenant/user 行，最后删除并重建该角色的 user_role |
+| `RoleRepositoty.java` | `e6e8a2e77661fa4f487ab6984e40d969ad1971ee` | `findExistingUserIdsInTenant` 为 `FOR UPDATE OF ut, u`；`deleteRoleUsers` 按 role_id + tenant_id 删除 user_role |
+| `AdminServiceImpl.java` | `83ceb3835b87ab023fe4b0fc9cc1d5fea7fef0d1` | `assignRoles` 有事务，但先校验 membership/target，再读取角色元数据（无 FOR UPDATE），随后 `replaceRoles` 先 DELETE 当前用户角色关系，再按输入顺序 INSERT 新关系；没有先锁 role 父行 |
+| `V1__baseline_schema.sql` | `d23482e56f53baab91e8c609e517ad7124746d2e` | `onevue_user_role.role_id` 外键指向 onevue_role(id) ON DELETE CASCADE；user_id、(user_id, tenant_id) 也有级联外键 |
+
+### 18.2 可形成的具体死锁环
+
+本轮将之前“锁序未证明”升级为一个可直接用 PostgreSQL 双连接证伪/复现的具体锁环。前提：用户 U 当前拥有角色 R1，AdminService.assignRoles 请求的新角色集合仍包含 R1；RoleService.assignUsers 正在替换 R1 的成员集合。
+
+- T1：RoleService.assignUsers(R1, ...) 首先对 `onevue_role(R1)` 执行 `SELECT ... FOR UPDATE`，持有 R1 父行排他锁。
+- T2：AdminService.assignRoles(U, [..., R1, ...]) 执行 `replaceRoles`，先 DELETE U 当前的 `onevue_user_role(U,R1)`，持有该关联行的删除锁。
+- T1：继续执行 `DELETE FROM onevue_user_role WHERE role_id=R1 AND tenant_id=...`，需要等待 T2 持有的同一关联行。
+- T2：继续 INSERT `onevue_user_role(U,R1)`。PostgreSQL 外键检查需要确认引用的 `onevue_role(R1)` 存在，通常需要对被引用键取得 KEY SHARE 锁；该锁与 T1 持有的 FOR UPDATE 冲突，因此 T2 等待 T1。
+- 结果：T1 等待 T2 的关联行锁，T2 等待 T1 的角色父行锁，形成环。PostgreSQL 可检测并中止其中一个事务，SQLSTATE 为 `40P01`。
+
+锁图：
+
+`T1: role(R1) FOR UPDATE → waits user_role(U,R1)`
+
+`T2: user_role(U,R1) DELETE → waits role(R1) FK KEY SHARE`
+
+该锁环不是所有请求都会触发；它依赖于 T2 新集合再次插入被 T1 锁定的 R1。测试必须准确构造此条件，不可将一般竞争超时误报为死锁。
+
+### 18.3 PG-040：确定性复现与事务原子性
+
+新增 PG-040，使用真实 PostgreSQL、两个独立连接和实际 Service 事务代理。建议测试步骤：
+
+1. 创建角色 R1/R2、用户 U/V、有效租户成员关系；预置 `user_role(U,R1)`。
+2. T1 进入 RoleService.assignUsers(R1, [U,V])，在拿到 R1 FOR UPDATE 后使用测试屏障暂停。若不希望修改生产代码，可在测试专用 Repository/SQL 执行器装饰器上对锁查询完成信号设置屏障；不能把测试钩子加入生产运行路径。
+3. T2 进入 AdminService.assignRoles(U, [R1,R2])，等待确认 `DELETE user_role(U,R1)` 已在当前事务内执行但尚未提交。用 PostgreSQL 锁观察/测试专用 SQL 屏障证明，不靠固定 sleep。
+4. 释放 T1 继续执行 `deleteRoleUsers(R1)`，同时让 T2 执行 INSERT R1，观测 PostgreSQL deadlock detector。
+5. 必须断言至少一个事务以 SQLSTATE `40P01` 失败（若调度导致未形成环，该轮测试判为未复现，不得误报 PASS）；被中止事务的所有关系变更回滚。
+6. 若实现后采用全局锁序协调，保留同一 fixture 验证两种调度顺序均不产生死锁，最终关系符合串行化结果，且版本与 Outbox 一致。
+
+本测试要区分：
+- 真实 deadlock：SQLSTATE 40P01；
+- lock timeout：SQLSTATE 55P03 / 57014（按 PostgreSQL 实际返回分类）；
+- 线程未调度：没有对应 pg_stat_activity 等待证据；
+- 普通等待：等待对象和 blocker 不构成循环。
+
+所有分类必须记录 PostgreSQL 版本、T1/T2 application_name、pg_stat_activity/pg_locks 证据和原始 SQLSTATE。
+
+### 18.4 新增 AUTHZ-WRITE-031 的影响与修复准入
+
+AUTHZ-WRITE-031：`AdminService.assignRoles` 通过 `replaceRoles` 直接删除再插入 user_role，但不锁定旧/新 role 父行；其外键检查可能与 RoleService 的 role 父行 FOR UPDATE 形成上述锁环。当前未证明统一锁序。
+
+本轮不指定一个未经证明的“简单修复”：
+- 仅把 roleIds 排序不足以覆盖 T1 role→association、T2 association→role 的反向锁依赖；
+- 仅在 AdminService 里增加 role FOR UPDATE 也不够，必须证明旧角色集合在锁定前后稳定，且所有路径按同一全局顺序获取 role/user/tenant/association 锁；
+- 统一协调器、advisory lock 或更粗粒度租户授权互斥均是候选方向，须先比较吞吐、跨租户 GLOBAL role 和死锁恢复语义，再通过 PG-040 验证。
+
+### 18.5 AUTHZ-WRITE-032：deleteUser 非单事务风险
+
+同一 Backend main 中，`AdminServiceImpl.deleteUser` 方法没有 `@Transactional`，但依次执行会话撤销、employee 删除、user_tenant 删除、成员数查询、可能的 password_history 删除和 user 删除。不能把这些数据库操作描述为一个原子事务。中途失败可能留下部分数据库变更；sessionRevoker 还属于数据库事务外部副作用。
+
+新增 PG-041：分别在 employee 删除、user_tenant 删除、password_history 删除、user 删除步骤注入故障，验证实际提交边界；核验失败后成员、员工档案、用户记录和级联关系的状态。单独记录 sessionRevoker 已发生但数据库失败的补偿/重试风险。该发现只标记风险，不在本轮加事务注解或改调用顺序，因为外部会话撤销与数据库事务的正确协调需要单独设计。
+
+### 18.6 更新后的测试范围与状态
+
+新增：
+- AUTHZ-WRITE-031：AdminService.assignRoles 与 RoleService.assignUsers 潜在 FK/父行锁环。
+- AUTHZ-WRITE-032：deleteUser 多语句缺少单事务边界。
+- PG-040：精确复现/修复后回归上述死锁环。
+- PG-041：deleteUser 每个数据库步骤故障注入和外部会话撤销补偿边界。
+
+PG-040、PG-041 均 `NOT_RUN`。这是基于真实源码与外键定义形成的可验证风险，不是已观测到的生产死锁或已发生的数据损坏。本轮未修改 Backend 产品代码、测试代码或运行时授权行为；未连接 PostgreSQL；锁环尚未通过实际数据库复现确认。
