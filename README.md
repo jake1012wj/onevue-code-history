@@ -4,6 +4,7 @@
 
 ## 目录
 
+- `knowledge/github-chinese-localization-batch3-20261208.md`：第五批实时 main 基线、6 个 GitHub Actions 工作流标签引用初筛、RBAC 撤权与 E2E 隔离任务复核（持续追加）。
 - `knowledge/github-chinese-localization-batch3-20261208.md`：第三批活跃 Issue 标题中文化、四仓库分支分页盘点、优先分支中文备注登记及标签迁移安全策略。
 
 
