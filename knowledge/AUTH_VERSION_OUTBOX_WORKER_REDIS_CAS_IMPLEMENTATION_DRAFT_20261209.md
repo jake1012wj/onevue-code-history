@@ -10,7 +10,7 @@
 - 不复用 `onevue-fencing` 的阻塞式 `JdbcTemplate` 消费者作为实现模板。
 
 基线：
-- Backend main：`e009ba431a508b39a399234dbe6087285f2babc7`
+- Backend main：`a434debf855c0fbf4e0924eb4d78a563adf7502f`
 - V290 migration：`onevue-system/src/main/resources/db/migration/V290__auth_version_transactional_outbox.sql`，blob `3722b4514304f70b00c0789058163e8193268d5f`
 - `AuthVersionStore`：blob `fadc9e8f83d36b7b870e56533dc07dc4b4d3103e`
 - Gateway `AuthVersionFilter`：blob `f32f0fd3218a630613f47ad3a7faaf0a33034b7b`
@@ -76,6 +76,7 @@ SET status = 'CLAIMED',
     claimed_by = :worker_id,
     claim_token = gen_random_uuid(),
     claimed_until = CURRENT_TIMESTAMP + :lease_interval,
+    last_error_code = NULL,
     updated_at = CURRENT_TIMESTAMP
 FROM candidates c
 WHERE o.event_id = c.event_id
