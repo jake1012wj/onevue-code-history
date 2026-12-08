@@ -913,3 +913,44 @@ PR #1501 的 PostgreSQL Job 却在测试启动前因严格 coverage gate 缺少 
 - 当前执行 Tenant role isolation IT，尚未完成全套 PostgreSQL 测试。
 - 这证明旧 Head 的 workflow 变更消除了 coverage gap 并实际启动 PostgreSQL suites；但不是当前 PR Head 82822e89a71fdf3a0e5327f7eb8fca5166d2cc7b 的验收结果。
 - 当前 Head 的 Run #9195 / 47883752894 仍 pending；继续等待并只以该 SHA 的最终结果作当前 PR 验收。
+
+
+## 36. CI/Lombok/RBAC 交叉验收收敛与重复 PR 清理（2026-12-08）
+
+### 36.1 主干合并事实
+
+- Backend PR #1500 已合并：机构授权 `RoleRepositoryOfficeScopePostgresIT` 显式加入 PostgreSQL CI suite。
+- Backend PR #1501 已合并：提交信息 `build: align Lombok annotation processor with JDK 25 (#1501)`；merge commit `23087b65b271ba2ce86264ff959379a08eb5ce47`，随后 main HEAD 推进至 `469a507ede4e7915c5ee39e6d42263841aca61ec`。
+- main 根 POM 已核实普通 Lombok dependency 与 `maven-compiler-plugin.annotationProcessorPaths` 均为 `1.18.48`。
+- main workflow 已核实包含 `RoleRepositoryOfficeScopePostgresIT` 独立测试步骤。
+
+### 36.2 当前 PR #1502 精确 SHA 验收结果
+
+PR #1502 的 Head SHA `82822e89a71fdf3a0e5327f7eb8fca5166d2cc7b` 对应 Run #9195 / Run ID `47883752894`，最终结论 success；三个 Job 均 success：
+
+- PostgreSQL integration Job ID `146861149664`：`TOTAL: tests=539 failures=0 errors=0 skipped=1`。
+- Unit tests Job ID `146861150040`：`TOTAL: tests=2350 failures=0 errors=0 skipped=5`。
+- Alert adapter security smoke Job ID `146861150121`：success。
+- PostgreSQL 同一日志另有 `AI_DEV_TOTAL: tests=123 failures=0 errors=0 skipped=1`，为 539 项中的专项子集，不可重复累计。
+- `RoleRepositoryOfficeScopePostgresIT`：1 test / 0 failures / 0 errors / 0 skipped。
+- `RoleRepositoryUserScopePostgresIT`：4 tests / 0 failures / 0 errors / 0 skipped。
+- PostgreSQL suite coverage gate success；机构授权测试实际执行，不再是 NOT_RUN。
+
+### 36.3 Artifact 归档风险
+
+三个 Job 日志均报告 `Failed to CreateArtifact: Artifact storage quota has been hit`。该错误没有改变三个 Job 的 success 结论，但 Run artifacts 未成功上传。测试执行成功与证据归档失败必须分别记录；不能把它归为测试失败，也不能隐去。
+
+### 36.4 PR #1502 重复候选关闭
+
+- PR #1502 原唯一代码差异是 Lombok annotationProcessorPaths 1.18.38 → 1.18.48。
+- PR #1501 合并后，该差异已经进入 main；PR #1500 也已把机构授权测试步骤带入 main。
+- 因此 PR #1502 变为重复变更，已通过评论说明原因后关闭，state=closed、merged=false。没有执行合并。
+- PR #1501 的旧 Run #9190 因旧分支漏带 PR #1500 workflow registration 而整体 failure；其 Unit Job 仍成功。不能把旧 Run failure 解释为 Lombok 编译失败。PR #1502 的 Run #9195 在自身精确 SHA 上全量成功，为合并后主干的组合状态提供独立验收证据。
+
+### 36.5 最新主干漂移与 RBAC 下一阶段边界
+
+- 核查时 main HEAD 为 `469a507ede4e7915c5ee39e6d42263841aca61ec`。
+- PR #1502 的 base 仍是 `79dc5d435a9f7903fcdeea8b8d0b1b7d22ad40a9`，此后 main 已前进 3 commits；由于该 PR 已关闭且差异进入 main，不再需要重放。
+- 重新核查当前 RBAC 源码：统一资源目录 GET 与角色授权快照 GET 已存在；菜单树中已有旧 type=3 按钮节点；角色级 dataScope/bizScope/fieldPermissions 仍是 ROLE 语义；`/system/data-policy` 仍是租户级无归属数据策略。
+- 菜单级策略注册表、策略 schema/绑定持久化、真实领域执行器、角色菜单策略 revision 和聚合原子 PUT 仍未实现。不得把现有 ROLE/TENANT/USER 数据策略字段重解释为菜单级授权。
+- 本轮未修改 Backend 生产业务代码、Flyway migration、登录、Session、TenantContext 或 RBAC evaluator。
