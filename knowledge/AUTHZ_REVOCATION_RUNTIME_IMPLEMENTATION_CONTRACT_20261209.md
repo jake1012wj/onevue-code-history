@@ -345,3 +345,57 @@ Backend main 仍为 `be5bc6a3871a3629e3e66956bc00e12dd73d8808`。
 2. 对 #1564 追加检查普通 API JWT 与 File delegated Token 的认证类型边界，避免把非普通 API Token 误纳入该 user-global auth_version 路径。
 3. 保持 #1565 为独立迁移测试校正 PR，不与运行时撤权混合。
 4. 下一项运行时 P0 仍是统一授权写入口锁序与 auth_version + V290 Outbox 同事务；本轮没有声称该闭环已实现。
+
+
+## 14. 2026-12-09 R2DBC 事务绑定确认与授权写入口增量审查
+
+### 14.1 已从源码确认 AdminService 的 DatabaseClient 与事务管理器绑定同一连接工厂
+
+Backend main：`be5bc6a3871a3629e3e66956bc00e12dd73d8808`。
+
+源码证据：
+
+- `onevue-common/onevue-common-database/src/main/java/com/onevue/database/config/R2dbcMultiDataSourceConfig.java`：
+  - `databaseClient(ConnectionFactory routingConnectionFactory)` 使用 `DatabaseClient.builder().connectionFactory(routingConnectionFactory).build()`。
+  - `transactionManager(ConnectionFactory routingConnectionFactory)` 使用 `new R2dbcTransactionManager(routingConnectionFactory)`。
+- `onevue-system/src/main/java/com/onevue/system/admin/service/impl/AdminServiceImpl.java`：通过构造器注入 `DatabaseClient`，其使用上述 Primary DatabaseClient。
+- `assignRoles` 当前使用响应式 `@Transactional`；`saveUserDataPermissions` 已显式指定 `transactionManager`。
+
+结论：当前 AdminService 注入的 DatabaseClient 与名为 `transactionManager` 的 R2DBC 事务管理器确实共享同一个 `RoutingConnectionFactory`。此前“是否同一连接工厂”的静态配置疑点已关闭。该结论只确认事务资源绑定，不等于并发锁、授权版本递增或 Outbox 已实现。
+
+### 14.2 assignRoles 当前真实实现边界
+
+- 入口 `AdminServiceImpl.assignRoles` 使用 `@Transactional`，先检查当前租户成员与目标用户，再查询目标角色作用域/保护标识，最后调用 `replaceRoles`。
+- `replaceRoles` 仅按 `user_id + tenant_id` 删除旧 `onevue_user_role` 关系，再逐条 INSERT 新关系。
+- 入口当前未锁定 `onevue_user`、`onevue_user_tenant` 或完整角色集合；角色查询没有 `FOR UPDATE`。
+- 没有在该事务中执行 `auth_version = auth_version + 1`，也没有插入 V290 `onevue_auth_version_outbox`。
+
+因此现状只能说明 DELETE/INSERT 处于响应式事务边界内，不能说明授权修改与撤权事件原子提交。
+
+### 14.3 角色权限与角色成员变更的成员集合竞态
+
+- `AdminServiceImpl.assignRolePermissions` 先调用 `roleService.findUserIds` 读取成员快照，再调用 `roleService.assignPermissions`，最后逐个调用远程 `sessionRevoker.revokeAll`。
+- `RoleServiceImpl.assignPermissions` 使用 `requireManagedRoleForUpdate` 并在事务内替换角色权限；它的角色行锁并不会自动保护前置的成员快照查询。
+- `RoleServiceImpl.assignUsers` 先锁定角色，再校验用户集合并替换角色成员关系；它当前也没有对受影响用户执行 auth_version + V290 Outbox。
+- 因此成员集合在快照查询与角色权限变更之间可能变化。单纯给角色权限方法增加用户锁仍不能自动捕获新增成员；需要评审统一角色授权代际/锁协议，或在同一事务中锁角色后重新读取完整成员集合，再按统一顺序锁用户并完成版本/Outbox 写入。
+
+### 14.4 文件委托 Token 边界复核
+
+- Auth 服务签发的 AI Studio 委托文件 Token 使用 audience `onevue-file`，并带有 purpose/scope/executionId/assetId/jti 等窄授权声明；未签发普通 API `authVersion`。
+- `onevue-file` 的 `FileSecurityConfig` 根据 `DelegatedAssetJwtValidator.isDelegatedToken` 分流：委托 Token 走严格 issuer/audience/purpose/scope/permission/主体/资源/有效期验证；普通用户 Token 走普通 API 校验器。
+- Gateway 的 `AuthVersionFilter` 对转换成 `OnevueAuthenticationToken` 的普通认证链要求 userId/authVersion。Gateway 动态路由配置来自环境/Nacos，当前仓库快照不足以证明所有文件请求是否经该 Gateway 路径。
+- 因此不得给文件委托 Token 人工补 authVersion，也不得在 Gateway 全局放行所有 `onevue-file` audience。需先明确文件服务实际路由拓扑，再定义仅限文件路由的委托凭证透传与下游严格校验策略。
+
+### 14.5 本轮变更与验收
+
+- 未修改 Backend main 运行时代码；本轮为基于源码的事务资源绑定确认、授权竞态复核与安全边界审查。
+- PR #1564 新增“Redis 当前版本与 JWT Claim 不相等时拒绝请求”的回归测试，确保下游链不执行。
+- Hosted workflow 仍 pending 且尚无 job 记录；Gateway Maven、PostgreSQL IT、本地可信 Runner 均 NOT_RUN。
+
+### 14.6 下一步实施顺序
+
+1. 先确定 Gateway 与 File 服务的实际路由拓扑及委托 Token 经过的认证链，不添加全局豁免。
+2. 统一角色变更入口的锁序与授权代际方案，覆盖 assignRoles、assignPermissions、assignUsers、assignDataDepts。
+3. 角色变更事务内稳定确定完整受影响用户集合，并对所有受影响用户按稳定顺序锁定；对 user-global 版本方案明确跨租户撤权影响。
+4. 在同一事务中完成授权关系变更、auth_version 原子递增和 V290 Outbox INSERT。
+5. 增加成员集合并发变化、旧成员/新成员撤权、事务回滚与跨租户场景的 PostgreSQL IT。
