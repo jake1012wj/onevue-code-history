@@ -408,3 +408,45 @@ RETURNING o.*;
 ### 17.4 本轮状态
 
 本轮只完成默认分支源码复核和 Draft 契约补充，没有修改 Backend 产品代码，没有执行 Maven、PostgreSQL 或 Redis 测试。A1/A2/A3 均为 NOT_RUN；生产写入入口与 Gateway 行为维持原样。
+
+
+## 18. Backend 主线真实授权写入口复核（2026-12-09，基线 SHA）
+
+本节基于 Backend main `a434debf855c0fbf4e0924eb4d78a563adf7502f` 的递归 Git Tree 与 Blob 内容复核；以下 SHA 均为该主线对应文件的 Blob SHA。
+
+| 文件 | Blob SHA | 复核范围 |
+|---|---|---|
+| `AdminServiceImpl.java` | `83ceb3835b87ab023fe4b0fc9cc1d5fea7fef0d1` | 用户状态、删除、数据权限、密码、角色分配入口 |
+| `RoleServiceImpl.java` | `c5834465b981d94148bfddeb8fe50ab00a3a6aa4` | 角色权限、角色成员、角色数据范围替换 |
+| `UserRepository.java` | `aa7247f48f9b9a04990569100fcbb8ebcd207c8e` | DB auth_version 更新 API |
+| `AuthVersionStore.java` | `fadc9e8f83d36b7b870e56533dc07dc4b4d3103e` | Redis 版本 SET/INCR |
+| `AuthVersionFilter.java` | `f32f0fd3218a630613f47ad3a7faaf0a33034b7b` | Gateway 版本校验 |
+
+### 18.1 已确认的真实缺口
+
+1. `AdminServiceImpl.assignRoles`：存在 `@Transactional`，但读取待分配角色后调用 `replaceRoles`；本方法没有显式锁完整旧/新角色集合及受影响用户集合，也没有在同一事务内调用 `bumpAuthVersion` 或插入 V290 Outbox。
+2. `assignRolePermissions`：先读取角色成员快照，再执行角色权限替换，最后逐用户调用远程 `sessionRevoker.revokeAll`。成员快照与实际变更之间存在竞态窗口；远程撤销不是 DB auth_version/Outbox 原子提交。
+3. `RoleServiceImpl.assignPermissions`：事务内锁定/校验角色并替换权限，但未看到对完整受影响用户集合的锁定、user-global 版本递增及 Outbox 插入。
+4. `RoleServiceImpl.assignUsers`：事务内调用角色更新校验、检查请求用户租户成员资格并替换成员；没有先锁定完整旧成员 + 新成员集合并递增这些用户的版本/写 Outbox。空集合分支同样需要覆盖旧成员。
+5. `RoleServiceImpl.assignDataDepts`：事务内替换角色数据范围，但未看到受影响用户集合的版本/Outbox闭环。
+6. `AdminServiceImpl.saveUserDataPermissions`：显式事务内删除并重建用户数据范围，但没有 auth_version/Outbox。
+7. `updateUserStatus`：委托 `updateUser`；停用分支先调用远程 Session revoke，再更新用户/成员资料。需把状态变更与版本事件纳入 DB 原子事务，不能把远程撤销当作版本投影。
+8. `deleteUser`：先远程撤销会话，再删除租户成员/用户关系；未见同事务 auth_version/Outbox。用户最后一个租户成员被删除时尤其需要明确 user-global 版本与用户行删除的事务语义。
+9. `resetPassword` / `changeOwnPassword`：先远程撤销，再保存密码和密码历史；未见同事务版本递增/Outbox。
+10. `UserRepository.bumpAuthVersion(Long)` 只返回 `Mono<Integer>` 影响行数；不能提供递增后的权威版本，也不插入 Outbox。
+11. `AuthVersionStore.bump(Long)` 是 Redis INCR；不能代替数据库权威版本。Gateway 当前从 Redis 读取，Redis miss fail-closed，但 Redis 仍保存旧版本时仍可能放行。
+
+### 18.2 必须进入回归矩阵的并发交错
+
+- 角色成员变更与角色权限变更并发：成员快照必须在保护锁下重读，不能先读快照再修改角色。
+- 角色成员变更与角色数据范围变更并发：必须覆盖旧成员、新成员、交集、空集合及成员迁移。
+- 两个角色同时变更且用户集合重叠：按 user_id 升序锁完整用户集合，防止反向锁序。
+- 用户直接数据范围变更与角色继承权限变更并发：同一用户版本不能丢失递增。
+- 密码/状态/删除与角色授权变更并发：共享 user 行锁及 user-global 版本必须有统一协议。
+- 锁后集合漂移：必须整事务回滚并在新事务重试，不能在原事务中追加锁形成锁序倒置。
+
+### 18.3 结论与实施边界
+
+这些发现证明当前撤权闭环仍未完成，但不构成批准运行时变更。A1/A2 Worker 可独立实现，不得伪造/补发授权事件；D 阶段必须先通过锁序与授权代际评审，再一次性改造所有生产写入口。E 阶段须独立决策撤权 SLA 和 Redis 旧值窗口。
+
+本轮没有修改 Backend 产品代码；未执行 Maven/PostgreSQL/Redis 测试，全部专项仍为 NOT_RUN。
