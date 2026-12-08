@@ -1,0 +1,46 @@
+name: 功能需求
+description: 使用简体中文提出新功能或改进建议
+title: "[需求] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        请使用简体中文填写。技术标识、API、类名、配置键和命令保留原文。
+  - type: textarea
+    id: problem
+    attributes:
+      label: 当前问题与业务背景
+      description: 描述当前流程的不足及其影响。
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: 期望目标
+      description: 描述可观察、可验收的目标。
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: 功能范围与不做事项
+      description: 明确涉及模块、接口、数据和边界。
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: 验收标准
+      description: 使用可执行、可验证的条目描述。
+    validations:
+      required: true
+  - type: textarea
+    id: risks
+    attributes:
+      label: 风险、兼容性与回滚
+      description: 说明 API、数据库、权限、租户、部署和回滚风险。
+  - type: textarea
+    id: related
+    attributes:
+      label: 关联任务与参考资料
+      description: 填写相关 Issue/PR、文档链接和完整 SHA。

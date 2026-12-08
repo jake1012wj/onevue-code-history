@@ -1,8 +1,18 @@
-# OneVue code history knowledge base
+# OneVue 代码历史知识库
 
-记录 OneVue 后端、前端、Ops 的**代码修改历史**，重点沉淀重复出现的问题、根因、修复方式和验证证据。
+记录 OneVue 后端、前端、运维仓库的**代码修改历史**，重点沉淀重复问题、根因、修复方式和可复核的验收证据。
 
 ## 目录
+
+- `knowledge/github-chinese-localization-batch3-20261208.md`：第五批实时 main 基线、6 个 GitHub Actions 工作流标签引用初筛、RBAC 撤权与 E2E 隔离任务复核（持续追加）。
+- `knowledge/github-chinese-localization-batch3-20261208.md`：第三批活跃 Issue 标题中文化、四仓库分支分页盘点、优先分支中文备注登记及标签迁移安全策略。
+
+
+- `knowledge/github-chinese-localization-batch2-20261208.md`：GitHub 中文化第二批盘点、活跃 Issue 标题翻译、分支中文备注格式、标签迁移安全策略与 NOT_VERIFIED 清单。
+
+
+- `knowledge/chinese-github-collaboration-standard.md`：**全仓中文协作与 GitHub 内容规范**；统一提交说明、分支备注、Issue/PR、代码注释、仓库文档及渐进式存量翻译规则。所有仓库的新建和修改内容必须遵循。
+
 
 - `knowledge/function-catalog.md`：**全系统功能目录与功能契约权威文档**；所有菜单必须登记稳定 feature_key，并链接详细功能契约。当前先建立基线，逐项核对前后端路由、运行时菜单、权限/API/数据；未核实不得宣称完整。
 - `knowledge/menu-inventory.md`：正式 React 路由和 AI Studio/AI Dev 数据库导航盘点；当前已核实 83 个 route keys（78 canonical + 5 legacy aliases），运行时数据库菜单/角色授权仍待核对。
@@ -10,6 +20,10 @@
 - `knowledge/ai-dev-ui-acceptance.md`：AI Dev 八个页面统一的表格分页和内容滚动规范，新增页面/表格必须遵守。
 - `knowledge/unified-acceptance-rules.md`：**全仓统一验收规则与公共 suite 目录**；定义 feature_key/suite_key、REUSE/TARGETED/FULL、公共验收去重、证据格式、Agent 执行规则。所有仓库/分支/会话必须先读取。
 - `knowledge/core-business-boundary.md`：**核心业务边界治理与模块扩展规范**；定义固定核心业务、允许的模块扩展点、core_impact 分类和核心 E2E 复验触发条件。新模块开发前必须读取。
+- `knowledge/authorization-rbac-to-abac-migration-plan.md`：**RBAC → ABAC 渐进式迁移专项计划**；定义目标架构、分阶段路线图、安全不变式、验收证据和回滚门禁。所有授权改造任务必须遵循。
+- `knowledge/authorization-current-state-20261208.md`：**授权现状初步盘点**；记录精确 main SHA、RBAC 表/字段、租户上下文、菜单数据策略的真实执行边界及 Phase 0 未核实项。
+- `knowledge/authorization-execution-chain-audit-20261208.md`：**授权执行链第二轮核查**；记录 Gateway/Auth/System 安全职责、Controller 权限点、用户目录真实数据过滤链和多角色/空值兼容语义。
+- `knowledge/authorization-tenant-role-revocation-audit-20261208.md`：**租户、角色分配与撤权第三轮核查**；记录用户租户关系、GLOBAL/TENANT 角色边界、事务化授权分配、authVersion 撤权线索和待核实风险。
 - `knowledge/engineering-rules.md`：**统一工程代码规则**；定义分层、命名、注释、测试数据和验收证据要求。所有新代码必须遵守。
 - `features/<module>/<feature-key>.md`：逐项功能契约；新增/修改功能前必须先查阅并同步更新。当前已建立 80 项功能契约，覆盖 74 个 canonical 页面能力；AI 助手、AI Studio/AI Dev 的 17 个页面菜单已逐项映射。
 
@@ -67,3 +81,18 @@
 - `code/frontend/admin-module-map.md`：React 管理端路由、页面功能域、权限与 API 组织方式。
 
 - changes/backend/pr1326-dcd77c1a.md、pr1328-c2bee8b7.md、pr1330-fa242f0a.md、pr1331-57d1bc93.md：Provider 迁移账本与增量指纹 PR 生命周期记录。
+
+- `knowledge/authorization-revocation-propagation-audit-20261208.md`：**撤权传播第四轮核查**；对照 JWT authVersion、Redis 版本存储、BFF 会话撤销、角色分配/权限码和用户级数据范围变更，记录未覆盖路径与跨模块租户过滤差异。
+
+### 统一授权模型评审（2026-12-09）
+
+- `knowledge/AUTHORIZATION_MODEL_COMPARISON.md`：RBAC、Permission-Based PBAC、ABAC、Policy-Based PBAC 的概念边界与评审问题（DRAFT / REVIEW_REQUIRED）。
+- `knowledge/ONEVUE_UNIFIED_AUTHORIZATION_ARCHITECTURE.md`：统一授权架构、Grant/Policy、PDP/PEP/PIP/PAP、数据范围、撤权与审计（DRAFT / REVIEW_REQUIRED）。
+- `knowledge/AUTHORIZATION_MIGRATION_PHASES_V2.md`：统一授权迁移路线 V2 候选；未批准前不覆盖旧计划（DRAFT / REVIEW_REQUIRED）。
+
+### 统一授权模型评审补充（2026-12-09）
+
+- `knowledge/RBAC_LEGACY_SEMANTICS_TEST_MATRIX_V2.md`：历史 RBAC 多角色/空值/租户语义矩阵与参数化测试设计；源码定位和测试执行状态明确区分。
+- `knowledge/AUTHZ_GRANT_POLICY_REVOCATION_CROSSWALK.md`：Grant、Policy、ABAC 属性变化与 JWT/BFF Session/File delegated Token/异步任务撤权交叉矩阵。
+
+- [授权撤权写入入口与事务边界审计（2026-12-09）](knowledge/AUTHZ_REVOCATION_WRITE_ENTRYPOINT_AUDIT_20261209.md)：列出用户授权、角色成员、角色权限、角色机构范围、用户停用和密码变更的已确认写入链及撤权事务契约。
