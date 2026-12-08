@@ -1321,3 +1321,16 @@ Admin PR #390 与 Backend PR #1503 均为关闭且未合并；Backend Run #9198 
 - #1508/#1509/#1510 均从 main `7aff40ac8bc328641a7f857c191ec977ea817965` 重建，均 Draft/open/unmerged；旧 SHA CI 不可复用。本地 Maven 均 NOT_RUN，不能标记验收 PASS。
 - 当前按已核实主线累计进入职责包的生产类：Audit 8 + BizCategory/ChangeLog 6 + DataSource/DBMeta/IO 9 = 23 个；另有 Modules/Monitor 12、CMS 6、SSO 5 三批待验收 Draft，累计提案迁移 46 个生产类。三批待验收不能计入主线已完成数量。
 - 主线对齐规则继续强化：每次 main 前进后，对所有开放 Draft 重新 compare；以最新 main tree 为 base 重建目标分支，逐个检查 rename 与旧路径删除；只用新 Head 的 CI 结果。
+
+
+### 37.29 Modules/Monitor 已进入主线，CMS/SSO/Codegen 三批再次对齐（2026-12-08）
+
+- 最新 main：`0918753274db1d895bca707a8222726bddfbd09f`，提交标题 `refactor(system): move module management/monitoring into layered packages (#1508)`。直接扫描该 SHA Git Tree，确认主线已包含 35 个职责分层生产类：Audit 8、BizCategory/ChangeLog 6、DataSource/DBMeta/IO 9、Modules/Monitor 12；对应旧 feature-first Java 路径均已删除。
+- #1508 已进入 main；其 PR/Run 状态与主线提交需分开核对，当前主线文件树为 35 类的事实已经确认。
+- main 从 `7aff40ac8bc328641a7f857c191ec977ea817965` 前进到 `0918753274db1d895bca707a8222726bddfbd09f` 后，重新将 CMS、SSO、Codegen 三个开放分支重建到最新 main，三个分支均 1 ahead / 0 behind：
+  - PR #1509 CMS：Head `c2f0713b70fc082e1408e8ba912788669ae8b76f`；6 个生产类真实迁移，2 个测试文件更新；Run `47979599762` pending。
+  - PR #1510 SSO/OAuth2：Head `eee957b16fbaad8a33e8ed2688ca9860903e574c`；5 个生产类真实迁移；Run `47979615945` pending。
+  - PR #1511 Codegen：Head `7be9091f7b2400b494f4bf0d5f1bfd0263aef506`；5 个生产类真实迁移，2 个测试文件更新；Run `47979632589` pending。
+- Codegen 分层：Controller → `controller.codegen`；Apply/Preview Service → `service.codegen`；CodegenManifest → `domain.codegen`；DTO → `dto.codegen`。已移除 Controller 残留旧 DTO import，最新 Head 的 import 核验通过。
+- 三个开放 PR 均 Draft/open/unmerged；CI 处于 pending 且 Jobs 暂不可读取；本地 Maven NOT_RUN。当前主线完成 35 类；待验收 16 类，合计提案范围 51 类，不能把待验收批次计入主线完成数。
+- 最新分支重建仍遵循：从当前 main tree 作为 base，按原分支 blob 精确移植目标路径，删除旧路径；逐个 compare 1 ahead / 0 behind；仅使用新 Head 的 CI 结果。
