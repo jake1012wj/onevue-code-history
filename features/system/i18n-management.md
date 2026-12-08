@@ -56,8 +56,8 @@
 
 ## 当前开发与验收状态
 
-- 后端文件化迁移 PR：`onevue-webflux#1549`，Draft；当前 CI 等待执行结果。
-- 前端 main 已包含运行时 URL 与请求序号缓存修复；旧 PR `onevue-admin#407` 已关闭且未合并。国际化管理页只维护 TENANT 覆盖的改造在 `onevue-admin#408`，Draft；当前 CI 有失败项，日志下载返回 BlobNotFound，失败根因未知。
+- main 已包含后端文件化语言包第一批 2,512 个键；后续补齐 5 个提示/确认键并收紧数据库 GLOBAL 写入边界的 PR：`onevue-webflux#1552`，Draft。旧 PR #1549 已关闭且未合并。
+- 前端 main 已包含运行时 URL 与请求序号缓存修复；旧 PR `onevue-admin#407` 已关闭且未合并。国际化管理页只维护 TENANT 覆盖的改造在 `onevue-admin#408`，Draft；CI 当前仍有失败项，日志下载返回 BlobNotFound，失败根因未知。
 - 本地 Maven/JUnit、PostgreSQL 集成验收：NOT_RUN；不得把源码回读或 CI queued/pending 记为 PASS。
 
 ## 相关文档
