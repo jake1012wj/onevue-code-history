@@ -1,0 +1,177 @@
+# V290 A2-G Spring Context 启动隔离与无副作用验收矩阵（2026-12-09）
+
+> 文档性质：实现前评审补充稿。只定义上下文测试边界、可观察断言和安全测试夹具；不修改 Backend 产品代码，不授权启动 Worker、认领 Outbox、写 Redis、修改授权写入口或 Gateway。
+
+## 1. 基线与范围
+
+- Backend 当前已知 main 基线：`5df7b836c9793bc510819073324b4388827a7a10`（A1 PR #1572 合并提交）。
+- A1 已提供 R2DBC Outbox Repository 和 PostgreSQL 租约/并发测试；A1 不含 Worker 调度、Redis 投影或生产授权写入口闭环。
+- PR #28（Code History）当前为 Draft；正式 Review COMMENT ID：`6248054567`。本文件补充 A2-G 测试设计，不构成批准。
+- 本地 Maven、Spring Context、PostgreSQL、Redis：NOT_RUN。
+
+本稿只覆盖 A2-G（启动隔离、生命周期与无副作用）。不把 A2-G 结果等同 A2-PG 或 A3。
+
+## 2. 先澄清的安全语义
+
+### 2.1 “启用 Worker Bean”不等于“允许认领事件”
+
+A2-G 可以验证条件装配和生命周期状态机，但测试上下文不得因启动 Scheduler 而自动调用生产 Repository。第一切片的调度入口必须经过明确的执行许可门禁；当前切片默认禁止 claim。若实现选择在 enabled=true 时启动轮询，则该实现超出本稿 A2-G 范围，必须另行评审。
+
+### 2.2 投影端口缺失必须失败关闭
+
+当应用身份为 `onevue-auth` 且显式开关为 true 时，必须要求真实的投影端口契约存在；缺失时 ApplicationContext 启动失败。禁止生产 Noop、恒成功 Stub 或“先 ack 后补投影”。
+
+A2-G 测试可以使用仅位于 test source set 的显式测试适配器验证装配，但适配器必须：
+- 具备明显的测试类型/包名，不进入生产组件扫描；
+- 对任何投影调用立即失败，而不是返回成功；
+- 配合 claim 执行许可默认关闭，确保测试上下文不会调用 Repository；
+- 在测试断言中验证投影调用数和 claim 调用数均为零。
+
+如果测试无法同时满足这些条件，应只测试“缺依赖启动失败”，不得为了让上下文启动而引入生产 Noop。
+
+### 2.3 Nacos refresh 的边界
+
+Worker 启用条件是启动期条件，不接受运行时 refresh 动态启停。测试应通过实际 Environment/Context refresh 事件证明：
+- refresh 修改开关属性不会创建或销毁条件 Bean；
+- 不会新建 Scheduler、不改变当前执行许可；
+- 生效配置变更必须滚动重启 auth 实例。
+不得仅以 `@RefreshScope` 或属性对象值未变化作为完整证据；需观察 Bean、Scheduler 和调用计数。
+
+## 3. 测试层次与工具选择
+
+| 层次 | 推荐机制 | 能证明什么 | 不能证明什么 |
+|---|---|---|---|
+| 条件单元测试 | `ApplicationContextRunner` | 属性组合与条件装配 | 完整 Boot 自动配置、Nacos refresh、真实关闭行为 |
+| Spring Boot Context | `SpringApplication` / `@SpringBootTest` 的隔离配置 | 组件扫描、配置绑定、Bean 图、启动失败 | PostgreSQL 多实例竞争 |
+| 生命周期并发测试 | 受控 Scheduler、可控 Publisher、Latch/StepVerifier | 重入、停止新任务、有界等待 | 真实数据库租约 fencing |
+| PostgreSQL IT | 两个独立 Repository/Worker 实例与真实 PG | SKIP LOCKED、lease、claim_token fencing | Redis CAS 与 Gateway SLA |
+| A3 Redis IT | 真实 Redis + 故障注入 | 单调 CAS、崩溃恢复 | DB 写入口原子提交 |
+
+禁止用单纯的条件表达式单测替代真实 Spring Context 启动矩阵。
+
+## 4. 启动矩阵（必须逐项执行）
+
+| ID | application.name | enabled | 投影端口 | 预期结果 | 强制断言 |
+|---|---|---:|---|---|---|
+| CTX-01 | onevue-system | false/缺省 | 无 | 正常启动，无 Worker | Worker Bean=0；Scheduler task=0；claim=0 |
+| CTX-02 | onevue-system | true | 有/无 | 正常启动但拒绝装配 | Worker Bean=0；Scheduler task=0；claim=0 |
+| CTX-03 | onevue-auth | 缺省 | 无 | 正常启动，保持关闭 | Worker Bean=0；Scheduler task=0；claim=0 |
+| CTX-04 | onevue-auth | false | 无 | 正常启动，保持关闭 | Worker Bean=0；Scheduler task=0；claim=0 |
+| CTX-05 | onevue-auth | true | 无 | 启动失败 | 根因明确为必需投影端口缺失；claim=0 |
+| CTX-06 | onevue-auth | true | 测试专用失败适配器 | 仅允许测试验证装配边界 | 无自动 claim；投影调用=0 |
+| CTX-07 | 缺失/空/其他值 | true | 任意 | 拒绝 Worker 装配 | Worker Bean=0；Scheduler task=0；claim=0 |
+| CTX-08 | onevue-auth | true | 多个候选端口 | 启动失败或按唯一 Bean 规则确定 | 不允许含糊选择/静默回退 |
+
+CTX-02 是关键负向用例：即使 system 的共享配置意外设置 enabled=true，也不能加载 Auth Worker。
+
+## 5. Nacos refresh 与属性变更矩阵
+
+每项均在同一个已启动 ApplicationContext 内执行，不得通过重建上下文伪造“动态不生效”：
+
+1. auth 启动时 enabled=false，发布 refresh 将值改为 true：Bean 仍不存在，Scheduler task=0，claim=0。
+2. auth 启动时 enabled=true（仅测试隔离上下文），refresh 改为 false：当前条件 Bean 不因 refresh 自动销毁；执行许可不得因此变为可变/不确定状态。
+3. system 启动时 enabled=false，refresh 改为 true：Worker Bean 仍不存在，Scheduler task=0，claim=0。
+4. refresh 连续重复触发：不得重复注册 Scheduler、不得重复启动生命周期。
+5. 验证开关配置来源不在共享 Nacos common namespace/group；测试配置必须显式区分 auth 专属配置和 common 配置。
+
+对第2项，若启动期启用的上下文因投影端口或执行许可限制无法安全启动，则应以隔离的测试端口启动，并断言刷新前后 Bean/调度状态不变；绝不允许调用真实 Repository 或 Redis。
+
+## 6. 生命周期与调度确定性测试
+
+### 6.1 状态机
+
+只允许单向状态转换：
+
+`STOPPED → RUNNING → STOPPING → TERMINATED`
+
+禁止 STOPPING 回到 RUNNING；重复 close 幂等；启动失败不能留下已注册的 Scheduler。
+
+### 6.2 调度重入
+
+- 使用可控 Publisher 阻塞第一轮完成信号；
+- 人工触发第二轮；
+- 断言第二轮不进入 claim/业务处理；
+- 第一轮结束后才能接受下一轮触发；
+- 并发触发不少于 20 次，断言同实例最大 in-flight=1。
+- 本地互斥仅保护单实例，不得声称替代 PostgreSQL 跨实例 SKIP LOCKED。
+
+### 6.3 关闭竞态
+
+- 关闭先取消未来调度，再禁止新 claim；
+- 关闭开始后注入新的调度 tick，claim 调用数不得增加；
+- in-flight 在 shutdownTimeout 内结束时正常收敛；
+- in-flight 超时则 close 有界返回，不得 markDelivered，不得释放其他 Worker 的租约；
+- 重复 close 不重复执行终止副作用；
+- 关闭过程不得在 Reactor event loop 上执行阻塞等待。
+
+### 6.4 取消与错误传播
+
+- claim Publisher 被取消时不得伪造成功结果；
+- Repository 错误只记录脱敏错误类别，不吞异常后继续 ack；
+- 投影错误不能走 DELIVERED 路径；
+- 未实现 A3 投影时，任何事件处理入口必须保持不可达。
+
+## 7. 参数关系校验（不预设 SLA）
+
+启动参数至少包含 pollInterval、leaseDuration、renewInterval、shutdownTimeout、batchSize、maxAttempts。校验规则：
+
+- 所有 Duration 必须为正值，拒绝零、负值、溢出及无法安全转换的精度；
+- batchSize 必须在 Repository 上限内（1..500）；
+- renewInterval 必须严格小于 leaseDuration；
+- pollInterval 不得为零；禁止高频忙轮询；
+- shutdownTimeout 必须有界；
+- 最大批次处理时长、续租频率、租约时长之间必须形成可解释预算；
+- 未经压测和故障注入，不给出吞吐承诺或撤权 SLA 数字。
+
+配置验证只证明输入约束，不证明运行时 SLA。
+
+## 8. 日志与指标断言
+
+允许字段：worker_instance_id（随机/非敏感）、状态、批次数量、耗时、错误类别、租约操作结果计数。
+
+禁止字段：claim_token、JWT、访问令牌、密码、数据库连接串、完整用户属性、原始 SQL bind 参数。
+
+测试要求：
+- 捕获启动、调度、失败、关闭全路径日志；
+- 使用敏感值哨兵字符串进行泄漏扫描；
+- 指标标签不得使用 user_id、event_id、claim_token 等高基数或敏感标识；
+- 错误日志不得序列化整个事件对象。
+
+## 9. 验收证据模板
+
+每个用例必须保存：
+- 完整 40 位 commit SHA、branch、PR、base SHA；
+- 测试类/方法、执行命令、exit code；
+- JUnit XML 的 tests/failures/errors/skipped；
+- Context 启动报告、Bean 列表摘要、Scheduler task 计数；
+- Repository claim、Redis、投影端口调用计数；
+- refresh 前后同一 Context 的状态快照；
+- 关闭并发测试的最大 in-flight、超时与 ack 计数；
+- 日志脱敏扫描结果；
+- Workflow run/job ID 与结论；
+- Artifact 上传状态单独记录；
+- 未执行项标记 NOT_RUN，不以 queued/in_progress 记 PASS。
+
+## 10. A2-G 出口条件
+
+只有以下全部满足才可将 A2-G 标记完成：
+1. CTX-01 至 CTX-08 全部执行且有 XML 证据；
+2. 同一 Context 的 Nacos refresh 矩阵通过；
+3. 生命周期状态机、重入、关闭竞态测试通过；
+4. claim/Redis/投影调用计数满足矩阵要求；
+5. 日志与指标脱敏测试通过；
+6. Backend Draft PR 的代码差异仅在批准范围内，未改授权写入口/Gateway/V290 Schema；
+7. CI 完整 Workflow 成功；本地未执行的 PG/Redis仍明确 NOT_RUN。
+
+A2-G 完成不代表 A2-PG、A3、D、E 完成。
+
+## 11. 当前状态
+
+- 本文为补充评审稿，尚未获得独立评审批准。
+- Backend Worker 生命周期骨架：未开始。
+- A2-G 实际测试：NOT_RUN。
+- A2-PG：未开始。
+- A3 Redis CAS：未开始。
+- 授权写入口同事务 auth_version + Outbox：未闭环。
+- Gateway Redis 旧版本命中窗口与撤权 SLA：未闭环。
+- 本地 Maven / Spring Context / PostgreSQL / Redis：NOT_RUN。
