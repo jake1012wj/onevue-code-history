@@ -10,6 +10,7 @@
 - `knowledge/ai-dev-ui-acceptance.md`：AI Dev 八个页面统一的表格分页和内容滚动规范，新增页面/表格必须遵守。
 - `knowledge/unified-acceptance-rules.md`：**全仓统一验收规则与公共 suite 目录**；定义 feature_key/suite_key、REUSE/TARGETED/FULL、公共验收去重、证据格式、Agent 执行规则。所有仓库/分支/会话必须先读取。
 - `knowledge/core-business-boundary.md`：**核心业务边界治理与模块扩展规范**；定义固定核心业务、允许的模块扩展点、core_impact 分类和核心 E2E 复验触发条件。新模块开发前必须读取。
+- `knowledge/engineering-rules.md`：**统一工程代码规则**；定义分层、命名、注释、测试数据和验收证据要求。所有新代码必须遵守。
 - `features/<module>/<feature-key>.md`：逐项功能契约；新增/修改功能前必须先查阅并同步更新。当前已建立 80 项功能契约，覆盖 74 个 canonical 页面能力；AI 助手、AI Studio/AI Dev 的 17 个页面菜单已逐项映射。
 
 - `history/YYYY-MM/YYYY-MM-DD.md`：按日期追加的修改流水
@@ -29,6 +30,7 @@
 5. 重复验收按 feature_key + suite_key 汇总到 knowledge/repeated-issues.md 和功能历史页；不按 PR/会话重复建知识条目。
 6. 历史 PASS 可复用为历史证据，但不同 SHA 不得标记为当前 HEAD PASS；按 REUSE/TARGETED/FULL 选择复验范围。
 7. 公共验收必须按 `knowledge/unified-acceptance-rules.md` 的 `suite_key` 去重执行；相同 suite 在多个 PR 中只运行一次，结果关联所有受影响 feature/PR。Agent 不得自行新增重复验收套件。
+8. 所有新代码遵守 `knowledge/engineering-rules.md` 和对应专项规则；新发现的代码/功能约束必须在同一变更中沉淀为规则并提供验证方法。
 
 
 ## 模块功能与代码历史索引（2026-12-04）
