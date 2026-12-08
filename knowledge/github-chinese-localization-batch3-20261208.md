@@ -317,3 +317,19 @@ Backend 创建 Draft PR #1560：https://github.com/jake1012wj/onevue-webflux/pul
 本轮复核仓库已有 Outbox 模式：AI Dev Worker Outbox 提供 `FOR UPDATE SKIP LOCKED`、租约、重试和状态联动；Fencing Outbox 提供 Redis 版本 CAS。V287 `onevue_data_bus_event` 由普通事件监听器异步订阅持久化，失败只记录告警，不具备授权写入与事件原子提交保证，因此不能代替事务 Outbox。
 
 重要安全结论：异步 Outbox + Redis 投影只能提供最终一致性，不自动等于即时撤权。严格即时撤权需要 Gateway 校验 DB 权威版本或等价强一致路径；有界延迟则必须明示 SLA、队列积压告警和 fail-closed 策略。PR #1560 仅是设计文档，不修改运行时代码；Backend #1559 仍为 P0 OPEN。构建、单元、集成、API、E2E 均 NOT_RUN。已向 #1559 追加评论 ID `7522221421`，向 Ops #129 追加第十批评论 ID `7522239253`。
+
+
+## 十七、第十一次：delegated Token 与 Redis 投影精确复核（2026-12-08）
+
+Backend Draft PR #1560 已更新设计文档，最新提交 `ad2b26002e73c75a07e083678c4e5f14a29ab8aa`，仍以 main `3af2824802e463019daa0d32779a6b497f6859a9` 为基准，未修改产品运行时代码。
+
+源码复核新增证据：
+
+- 常规用户 JWT 由 `TokenServiceImpl.generateToken(AuthContext, Duration)` 签发 userId/authVersion/tenantId/roles/permissions。
+- AI Studio 文件用途 delegated Token 不带 authVersion，但包含 userId/tenantId、精确 purpose/scope、executionId/assetId/jti，audience 为 `onevue-file`，有效期 60 秒。
+- File `DelegatedAssetGrantUseWebFilter` 按 purpose 区分上传、输入资产读取、生成资产探测；上传和探测验证资源绑定并原子消费 jti，输入读取限制 GET 资源路径，未知委托用途拒绝。
+- `AuthVersionStore.set` 当前直接覆盖 Redis，`bump` 当前独立 INCR；Gateway Redis miss 直接 401，无 DB 回源重建。需改为 DB 权威版本、Outbox 单调 CAS 投影和可审计恢复。
+
+安全设计要求普通 JWT 与 File delegated Token 分离校验。File 例外必须同时满足签名验证、onevue-file audience、精确 purpose allowlist、scope、资源绑定、短 TTL，并保留 File 本地方法/路径/JTI 校验，不能仅凭 audience 放行。
+
+已向 Backend #1559 追加复核评论 ID `7522321195`。PR #1560 仍 Draft，未修改运行时代码；本地测试 NOT_RUN。
