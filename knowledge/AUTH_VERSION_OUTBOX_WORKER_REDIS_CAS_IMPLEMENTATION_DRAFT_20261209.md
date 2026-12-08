@@ -553,3 +553,20 @@ IT 覆盖双 Worker 不重叠认领、RETRY 清错码并换新 token、旧 token
 - Maven compile / Unit / PostgreSQL IT：NOT_RUN（尚未执行本地隔离 Runner）。
 - Redis / Gateway / 授权写入口集成：NOT_RUN / NOT_VERIFIED。
 - 需要评审和 CI 重点核对：R2DBC PostgreSQL interval 参数绑定、SKIP LOCKED 并发、事务提交时序、V290 Trigger/CHECK 状态约束、专用数据库权限与精确清理。
+
+
+## 21. A1 首轮 CI 门禁缺项定位与修复（2026-12-09）
+
+首轮 Backend CI run `48134761166` 的 Unit Job SUCCESS；PostgreSQL Job 在第3步 `Verify PostgreSQL suite coverage` 失败。原始日志明确：
+- PostgreSQL 测试类：31
+- CI 显式声明：55
+- 唯一缺项：`AuthVersionOutboxRepositoryPostgresIT`
+- 因覆盖门禁失败，数据库依赖启动与全部 PG 测试步骤均 SKIPPED，实际 PG 测试数为0。此结果不是 Repository 测试失败，也不是通过。
+- Artifact 上传失败另因 GitHub 存储配额，不能与测试结果混淆。
+
+已修复 Backend workflow，在 V290 状态机测试后新增专用步骤，使用 `-pl onevue-auth -am` 执行 `AuthVersionOutboxRepositoryPostgresIT`，并保持统一的 `surefire.excludedGroups=` 与 `failIfNoSpecifiedTests=false` 参数。
+
+修复提交：`325f1c21079342e3ed1ad0f5ca07d793f2cd1474`。
+新 run：`48135323226`，当前 QUEUED；未完成前不得记为 PASS。
+
+PR #1571 保持 Draft。新 run 需要进一步确认：覆盖门禁通过、R2DBC interval 参数绑定、双连接 SKIP LOCKED、V290 Trigger/CHECK、三项 PostgreSQL IT真实执行结果。若 CI 仍失败，依据新的首个失败步骤和日志修复，不得跳过门禁。
