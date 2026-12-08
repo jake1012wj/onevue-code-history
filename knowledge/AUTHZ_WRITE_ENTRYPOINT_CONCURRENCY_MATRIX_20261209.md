@@ -243,3 +243,24 @@ Backend PR #1570 对应 Workflow run `48125626930` 的 PostgreSQL Job `147690272
 **授权撤权范围仍需严格区分：** 本 Job 通过的是当前 CI 声明的集成套件。V290 Outbox 现有 IT 仍为 schema/state-machine 覆盖；AI Dev Worker Stage Outbox 的 9 个测试属于 AI Dev 自身的 Stage Outbox Dispatcher，不是 `onevue_auth_version_outbox` 的撤权 Worker。V290 R2DBC Worker、Redis CAS、Gateway 撤权 SLA、角色成员集合并发、授权关系+auth_version+Outbox 同事务仍为 NOT_RUN / 未实现或待评审。
 
 本节只记录已完成 Job 的验收事实和证据边界，不改变运行时授权模型或批准锁序方案。
+
+
+### 10.6 第二组 PostgreSQL 验收持续进展（2026-12-09）
+
+再次刷新 Workflow `48124043421` / PostgreSQL Job `147682106284`：
+
+- Unit Job `147682105881`：SUCCESS；
+- Alert adapter security smoke Job `147682106377`：SUCCESS；
+- PostgreSQL Job：仍为 IN_PROGRESS；
+- 第31步 AI Studio convergence and probe fencing：SUCCESS；
+- 第32步 AI Dev snapshot lease and parent admission：SUCCESS；
+- 第33步 AI Dev acceptance receipt：SUCCESS；
+- 第34步 AI Dev MCP, Plugin and Vector registry：SUCCESS；
+- 第35步 AI Dev task and workspace lifecycle：IN_PROGRESS；
+- 第36–46步尚未执行。
+
+本轮新增确认第32–34步连续成功，AI Dev 已从快照租约/父级准入推进到验收回执、MCP/Plugin/Vector 注册中心；任务与工作区生命周期测试正在运行。当前 Job 仍未完成，未取得该 run 的最终测试总数、失败数、错误数、跳过数和XML门禁结论。日志接口在该Job运行期间未返回可用内容，故不补写未经日志证实的汇总数字。
+
+本组不能沿用前一组 Workflow `48125626930` 的545项汇总。必须分别按本组 checkout SHA、Job最终日志和XML报告形成独立验收结论。
+
+授权范围继续严格区分：本组第24步 Outbox 状态机、第25步 Permission 行锁，以及 AI Dev Stage Outbox 测试都不能替代 V290 `onevue_auth_version_outbox` 生产Worker、Redis CAS、角色成员完整集合并发及授权关系+auth_version+Outbox同事务测试。运行时授权改造仍待Draft评审，不因CI进度自动批准。
