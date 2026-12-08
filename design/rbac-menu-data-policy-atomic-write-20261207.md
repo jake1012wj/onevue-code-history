@@ -1118,3 +1118,32 @@ PR #1502 的 Head SHA `82822e89a71fdf3a0e5327f7eb8fca5166d2cc7b` 对应 Run #919
 #### 本轮结论
 
 Admin PR #390 与 Backend PR #1503 均为关闭且未合并；Backend Run #9198 的三项 CI Job 全部通过，只证明精确 SHA 的测试结果。当前跨仓库的统一资源树功能尚不能认定已进入两个 main。下一步必须分别从最新 Admin main 与 Backend main 建立新的、范围清晰的 Draft 变更，不复制已关闭分支的历史基线。
+
+
+### 37.14 Admin 主线 Long ID 精度缺陷修复 PR #391（2026-12-08）
+
+#### 主线复核与缺陷定位
+
+- 从 Admin 当前 main 直接读取 `src/pages/admin/MenuPage.tsx`（blob `68a33327b3a856512f2ab04516b9d7f18c81d393`）、`src/api/admin.ts`（blob `ab21a11f28302a38107db13a9a6bb1a794c3a09e`）。
+- Admin main 当前基线（PR #391 创建时 GitHub 返回）：`9a28e61ccb793103e1da944860134c3982a32b5a`。
+- 已确认 main 已有统一目录 GET `fetchAuthorizationResourceCatalog()`，且 `AuthorizationMenuResource`、`MenuSaveRequest`、`deleteMenu` 均允许 `string | number`。
+- 但菜单启停仍将 `row.id` 和 `row.parentId` 转成 Number，删除仍执行 `deleteMenu(Number(row.id))`。超过 JavaScript `Number.MAX_SAFE_INTEGER` 的后端 Long ID 会丢失精度，导致保存/删除主键错误。这是当前 main 的真实缺陷，不是旧 PR #390 推测性问题。
+- 当前 main 仍保留 MenuPage 中的 PermissionPage 独立 Tab；PermissionPage CRUD 未迁移，不能移除或宣称统一编辑器已完成。
+
+#### 修复提交
+
+- 新建 Admin Draft PR #391：`https://github.com/jake1012wj/onevue-admin/pull/391`。
+- 分支：`fix/rbac-menu-long-id-preservation-20261208`。
+- Head SHA：`c51a8df72282d627d71913b6491d43961bd1b13c`；Base SHA：`9a28e61ccb793103e1da944860134c3982a32b5a`。
+- 仅修改 3 个文件：`MenuPage.tsx`、`menuResourceCatalog.mjs`、`menu-resource-catalog.test.mjs`。
+- 新增 `getMenuIdentity`，启停保存和删除直接使用原始字符串 ID/父级 ID，不做 Number 转换。
+- 新增超过 JS 安全整数边界的字符串 ID 测试；本地 Node v22.16.0 执行 `node --test tools/menu-resource-catalog.test.mjs`：5 tests passed / 0 failed / 0 skipped。
+- Compare main...branch：3 commits ahead / 0 behind；3 个文件，26 additions / 5 deletions。
+
+#### CI 状态与限制
+
+- PR #391 Run `47971754839`，精确 Head SHA `c51a8df72282d627d71913b6491d43961bd1b13c`。
+- `Typecheck and build` Job `147159295033`：completed / failure；E2E 两个 Job skipped。
+- Jobs Steps API 返回空列表，Job logs API 返回 BlobNotFound；无法确认失败发生在依赖安装、Runner 初始化、TypeScript 还是 Vite 构建阶段。
+- 因此隔离 Node 测试通过，但完整 Admin typecheck/build 为 NOT_VERIFIED；不能将 CI failure 归因为本次改动，也不能宣称完整前端验收通过。
+- PR #391 保持 Draft / open / unmerged；不触碰 Backend、登录、Session、TenantContext 或 RBAC evaluator。
