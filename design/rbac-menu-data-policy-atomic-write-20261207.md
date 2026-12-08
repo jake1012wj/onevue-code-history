@@ -1086,3 +1086,35 @@ PR #1502 的 Head SHA `82822e89a71fdf3a0e5327f7eb8fca5166d2cc7b` 对应 Run #919
 - 因此 Run #9198 的三项必需 Job 均 completed / success；精确 Head SHA 的自动化测试验收通过。两个测试 Job 的 Artifact 上传因 GitHub 存储配额耗尽失败，Artifacts 不可用；这是报告归档问题，不是测试失败。
 - 另行发现 PR #1503 在本次复核时 state=closed、merged=false，Head SHA 未变。此前 PR 为 Draft/open；当前无法从 PR 评论确定关闭原因。尊重当前关闭状态，不擅自重开，也不创建重复 PR；该状态不改变 Run #9198 的测试结论，但代码尚未合入 main。
 - 本次仅确认既有测试提交的验收结果，不改生产代码、数据库迁移、登录、Session、TenantContext 或 RBAC evaluator。
+
+
+### 37.13 Admin 统一资源目录 PR 状态复核与前后端实施边界（2026-12-08）
+
+#### 复核事实
+
+- Backend Issue #1464 仍为 OPEN，目标仍是菜单、按钮和数据权限统一资源树。
+- Admin PR #390（`jake1012wj/onevue-admin`）当前为 `closed / merged=false / draft=true`，分支 `feat/rbac-unified-resource-catalog-20261207`，未进入 Admin main。
+- PR #390 原计划改动：MenuPage 使用一次 `GET /system/authorization/resource-tree`，保留 Long 字符串 ID、根节点分页和完整子树；PermissionPage CRUD 与独立 Tab 仍保留。
+- PR #390 只执行了隔离 helper 的 Node 测试 4/4；完整 Admin `npm ci`、TypeScript、ESLint、Vite build、E2E 均未取得 PASS 证据。PR 描述明确记录 frontend-ci 失败但 Job steps/logs 不可读取，不能推断源码根因。
+- 因 PR 已关闭且未合并，不能把上述实现视为当前 Admin main 已具备能力；也不能直接将其当作可继续叠加的开放 PR。
+
+#### 前端后续准入
+
+1. 先以当前 Admin main 为基线重新核对 MenuPage、RolePage、PermissionPage、API 类型和调用者，不从已关闭分支直接重放。
+2. 以单次管理目录 GET 为唯一菜单/按钮/未映射权限读取源；必须保留现有目录接口的 menu:list、permission:list、office:list 权限门槛。
+3. PermissionPage 的分页、筛选、新增、编辑、删除、批量删除在统一资源管理视图具备等价能力前不得删除；未映射权限不能丢弃，也不能按 permission code 猜父菜单。
+4. 对 Long ID 全链路保持字符串；覆盖新增、编辑、删除、父级关联、排序、筛选、分页和回显。
+5. RolePage 复用现有 `fetchRoleAuthorizationTree(roleId)` 快照与请求合并，不新造重复 GET；在服务端原子聚合写入 API 未实现前，界面不得标注“原子保存”。
+6. 先通过 API mock/组件测试验证请求次数和 CRUD 语义，再执行完整 typecheck、lint、build、Playwright；CI logs 不可读取时标记 NOT_VERIFIED，不能以 helper 测试代替完整验收。
+
+#### 后端后续准入
+
+- Backend PR #1503 的当前 SHA 测试验收通过，但 PR closed/unmerged；其测试成果不等于菜单级策略生产功能已实现，也不代表测试代码已进入 main。
+- 菜单级策略仍须独立于 V54 租户级 `onevue_data_policy`，并保持 ROLE.dataScope/bizScope/fieldPermissions/officeCodes 原语义。
+- 下一批生产改动必须从最新 Backend main 新分支开始，优先交付独立的只读策略注册表/目录 DTO 与服务端 schema 校验；没有领域执行器的策略不返回为可配置项。
+- 数据库迁移、角色菜单策略绑定写入、revision 和聚合原子 PUT 暂不与只读目录混在同一批；先以单领域 PostgreSQL 垂直切片证明收窄效果，再单独评审写路径。
+- 登录、Session、TenantContext、通用 RBAC evaluator 和旧菜单导航响应继续保持不变；任何确需修改核心授权链路的变更必须单独给出影响面、兼容方案和专项验收。
+
+#### 本轮结论
+
+Admin PR #390 与 Backend PR #1503 均为关闭且未合并；Backend Run #9198 的三项 CI Job 全部通过，只证明精确 SHA 的测试结果。当前跨仓库的统一资源树功能尚不能认定已进入两个 main。下一步必须分别从最新 Admin main 与 Backend main 建立新的、范围清晰的 Draft 变更，不复制已关闭分支的历史基线。
