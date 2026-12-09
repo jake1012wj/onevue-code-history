@@ -516,3 +516,20 @@ Backend main 源码确认：
 - #1593 Run `48327756609` 三 Job 仍 QUEUED。
 - Admin main Run `48327260301` Build Job `148385678306` 仍 QUEUED；guard 18/18 SUCCESS。
 - 本轮未修改产品代码，未重跑；先记录精确 fixture 根因，待测试源码可读后修复并重验。未合并、部署、取消工作流或触碰真实浏览器。BFF HTTP/Cookie BrowserContext E2E 仍 NOT_RUN。
+
+
+## 第十六轮推进（2026-12-09）：修复 #1592 测试 fixture 并推送至正确 PR 分支
+
+### 源码修复
+- 通过 #1592 的 PR metadata 确认其真实 head 分支为 `test/ai-lease-reactive-transaction-proxy-mainline`（此前同名无 `-mainline` 的分支不是该 PR head）。
+- 对照 #1592 精确 diff 和生产 `RoutingConnectionFactory.getMetadata()` 实现，确认路由工厂直接委托 primary factory 的 `getMetadata()`。
+- 在 `onevue-ai-dev/src/test/java/com/onevue/ai/dev/workspace/SnapshotCaptureLeaseRepositoryTransactionalProxyTest.java` 测试 fixture 中恢复显式 metadata stub：`ConnectionFactoryMetadata.getName() -> "PostgreSQL"`，并分别为 master/slave ConnectionFactory 的 `getMetadata()` 返回该 metadata。
+- 保留真实 `R2dbcMultiDataSourceConfig`、RoutingConnectionFactory、DatabaseClient、EntityTemplate、ReactiveTransactionManager 和 repository AOP proxy；只 mock 底层 builder/connection factory，未削弱被测生产 Bean wiring。
+- 正确 PR 分支更新提交：`b3884de59777e9931513ed6ea212e90e77cf6f77`。随后重新读取 PR metadata，确认 #1592 head 已更新为该 SHA；也重新读取分支文件，确认 metadata stub 已落入正确分支。
+- 之前误更新了相似但非 PR head 的 sibling 分支 `test/ai-lease-reactive-transaction-proxy`，提交 `4600ca06746911800e547c2ebb86c2fa2c94a157`；该提交不属于 #1592 head，不能作为 PR 验收证据。
+
+### 验证状态
+- 新 SHA `b3884de59777e9931513ed6ea212e90e77cf6f77` 的 workflow-run 查询尚未返回任何 Run（pull_request 与 push event 均为空）；因此修复已提交，但 CI 对新 SHA 仍为 NOT_RUN，不能宣称修复通过。
+- #1592 旧 Run `48327593958` Unit 仍是失败证据（旧 SHA）；PostgreSQL Job `148386861885` 仍 QUEUED。
+- #1593 Run `48327756609` 三 Job 仍 QUEUED；Admin Run `48327260301` Build 仍 QUEUED，page guard 18/18 PASS；Backend main Run `48327017763` 三 Job 仍 QUEUED。
+- 未重跑旧 SHA 的失败 Job，避免把旧 SHA 的重跑结果混淆成修复 SHA 验收；未合并、部署、取消工作流，未触碰真实浏览器。BFF HTTP/Cookie BrowserContext E2E 仍 NOT_RUN。
