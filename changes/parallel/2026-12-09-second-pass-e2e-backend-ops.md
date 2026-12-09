@@ -210,3 +210,13 @@ Admin AI Dev E2E 日志显示：
 
 - 本轮新增3个跨仓库 Issue，分别跟踪后端P0状态机、后端P1集成测试、Ops P0 Runner/Artifact。
 - 没有提交生产代码；这三项均为待执行工作，不计入产品功能完成率。
+
+
+## 重要状态更正：Admin PR #423 / #424 已由仓库所有者关闭（2026-12-09 13:06 UTC）
+
+最新 GitHub REST 复核：
+- PR #423：`state=closed`、`merged=false`、`closed_at=2026-12-09T13:06:29Z`；关闭事件 actor 为 `jake1012wj`。Head `4697f6476e6cb75ad48ba232aacc91e1acc196e4`，未合并。
+- PR #424：`state=closed`、`merged=false`、`closed_at=2026-12-09T13:06:31Z`；关闭事件 actor 为 `jake1012wj`。Head `e4065ea557f1aeb12686220a6af4b9f154ae4799`，未合并。
+- 两个 PR 的相关 Run Job 仍显示 QUEUED、steps=0；关闭时没有测试执行结果。
+- 不推断关闭原因，不自动 reopen，也不新建替代 PR；先保留分支与提交证据，等待明确后续处理指示。
+- 之前记载的“PR仍OPEN/Draft”仅适用于更早复核时间点，以上状态为当前更正。
