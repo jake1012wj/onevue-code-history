@@ -349,3 +349,6 @@
 - Mobile Refresh PR #1601 已切换 base 到最新 main；HEAD `094a56fea6480ab691a1cfe68c373b4e669fca3e`，base `089909201d761bbf919d099198adee1112a2114c`，compare 9 ahead / 15 behind，diff 仍 5 个文件且 GitHub mergeability clean。精确 HEAD Run #9696 / `48380036320` pending、无 jobs；本地/Redis 验收 NOT_RUN。
 
 - Refresh Rotation 第二轮：PR #1601 HEAD `669e5527e8b79f761c847b0e95e4df9dd1e82624`。Reserve 拒绝无 TTL/已过期 Refresh Token；reservation TTL=min(请求租约, token 剩余 TTL)；fencing counter TTL 绑定 token 剩余 TTL，避免永久键泄漏。新增真实 Redis IT 源码。最终 SHA 无匹配 CI；前一 SHA Run #9698 PENDING 不可沿用；本地 Maven/Redis NOT_RUN。Controller 尚未接入，旧 GET+DEL 仍生效。
+
+- Admin PR #434 最终状态刷新：已合并，merge SHA `c25184964625851e4fa1bc157b0e2149bee8a32f`；frontend-ci Run #2980 / `48373662737` 仍 QUEUED，无终态/日志/测试计数，不得记 CI PASS。跨角色后端原子事务和 Playwright 部分成功 E2E 仍未验证。
+- Backend Refresh Rotation PR #1601 最新 HEAD `669e5527e8b79f761c847b0e95e4df9dd1e82624` 已触发 Run #9699 / `48382066393`，当前 PENDING 且 jobs=[]；最终 SHA CI_SUPPLEMENTAL NOT_RUN。Controller 旧 GET+DEL 仍生效，PR 保持 Draft。
