@@ -363,3 +363,120 @@ Backend workflow `48234722516` 的 Unit tests Job 最终 FAILURE。已读取完�
 已在 Backend #1575 最新分支修复以上三个 fixture，最新 HEAD `af30fc79ce087d2fa55a69695f47e8c6e9ea57aa`，触发 workflow `48235422876`，当前状态 Pending，等待重跑。
 
 Admin #413 workflow `48235010780` 仍为 FAILURE：三个构建/规范 Job 失败、两个认证 E2E skipped；Job 日志接口返回 BlobNotFound，且无 artifacts，根因保持 UNKNOWN / NOT_VERIFIED。
+
+
+## 第八轮：数据范围撤权接入与主线重建（2026-12-09）
+
+### Backend PR #1576（替代 #1575）
+
+- #1575 已关闭、未合并；原因是开发分支期间主线出现两条仅涉及临时文件添加/撤销的提交，导致旧分支 ahead/behind 分歧。为避免带入分歧，从最新 main SHA `d0dfdf7b64ce6b9aa77c091518e1e163b736745b` 新建 `feat/auth-version-outbox-a3-mainline-r2-20261209`，将 6 个源码/测试文件移植。#1576 ahead 6 / behind 0，Open / Draft。
+- 新增 `AuthVersionOutboxProducer`：显式绑定 `@Qualifier("transactionManager")`，按用户去重，在主 PostgreSQL 事务内递增 auth_version 并写入 V290 Outbox。
+- `AdminServiceImpl.assignRoles`：用户行 `FOR UPDATE`，比较原角色与目标角色集合；仅真实变化才写 `USER_ROLE_ASSIGNMENT`。
+- `AdminServiceImpl.saveUserDataPermissions`：用户行 `FOR UPDATE`；OFFICE / COMPANY / USER / ROLE 四类范围编码去空、去重、排序；比较原始数据库集合与规范化目标集合。无变化时不 DELETE/重建、不递增 auth_version；真实变化后写 `USER_DATA_SCOPE`。
+- 新增 Producer 参数边界测试 4 项，数据范围规范化测试 3 项；同步更新两个测试文件中三个 AdminServiceImpl 构造 fixture。
+- 最新 HEAD `620bde858b6218106bd0e7ed389bcfe1e361f47c`；workflow `48236293098` 的 PostgreSQL integration tests、Unit tests、Alert adapter security smoke 均 Queued，未有结果。
+
+### 分支临时误写主线的纠正记录
+
+一次创建数据范围规范化测试时，工具调用漏传 branch 参数，测试文件短暂写入默认分支。发现后立即从 main 删除该文件，并明确指定 feature branch 重新创建。main 上文件已确认不存在；主线留下添加与删除两条历史提交，但无该测试文件内容。为避免把这两条历史提交带入 PR，#1575 关闭，#1576 从最新 main 重建。后续所有 Contents API 写操作必须显式传入目标 branch，并在写后核对 main 与 feature branch 两侧文件状态。
+
+### Admin #413 状态
+
+- PR 仍 Open / Draft，ahead 2 / behind 0。
+- workflow `48235010780` 的 Typecheck/build、Admin standard unit tests、Changed admin standard 均 FAILURE；两个认证 E2E SKIPPED。
+- 三个失败 Job 日志下载返回 BlobNotFound，且无 artifacts，根因仍 `UNKNOWN / NOT_VERIFIED`。不能将失败归因于 PermissionPage 迁移，也不能标记通过。
+
+### Code History PR #32
+
+PR #32 已由 GitHub 状态刷新确认为 Closed / Merged，merge commit `902bc68be2719d38a657f4be3210ea5efc3b3cc7`。第八轮记录由新 PR 承载。
+
+### 验收边界
+
+- Backend 当前分支 Hosted workflow 仍 Queued；Maven/真实 PostgreSQL 原子性 IT/Redis 故障注入/本地 Self-hosted Runner 均未执行或未验证。
+- Admin build/lint/AST/Playwright/本地 Self-hosted Runner 均未执行。
+- 不合并、不部署、不强推。
+
+
+## 第九轮：角色成员撤权 fan-out 首个入口（2026-12-09）
+
+### Backend #1576 增量
+
+- `RoleServiceImpl.assignUsers` 现在先读取原角色成员集合，再校验目标用户集合，计算旧/新集合对称差。
+- 只有新增或移除的用户才进入 `AuthVersionOutboxProducer.recordUserChanges`，事件类型 `ROLE_MEMBERSHIP`，聚合键 `role:{roleId}`。
+- 清空成员集合时也会对原成员逐个递增 auth_version 并写 Outbox；重复提交相同成员集合时跳过 DELETE/INSERT 和事件写入。
+- 新增 3 项 RoleServiceImpl 测试：增删差异、集合无变化、清空成员；更新构造 fixture 注入 Producer。
+- 最新 HEAD `506fee397ab8884dd6ad7caea2044f462df9380f`，workflow `48237031639` Pending，尚无测试结论。
+- 当前分支 ahead 10 / behind 0，8 个文件变更；PR 保持 Draft。
+
+### 风险与后续
+
+- 角色菜单/权限/自定义机构变更也会影响当前角色成员，需要分别确定受影响用户集合并写事件；不能只记录角色自身而漏掉已分配用户。
+- `assignUsers` 的集合读取、关联替换、版本递增和 Outbox 插入需由同一 PostgreSQL 事务覆盖，必须用真实 PostgreSQL 集成测试证明。
+- 本地 Maven、Self-hosted Runner、真实 PostgreSQL 回滚测试仍 NOT_RUN。
+
+
+## 第十轮：角色授权 fan-out 扩展（2026-12-09）
+
+### Backend #1576 增量
+
+- `RoleServiceImpl.assignMenus`：比较旧/新菜单 ID 集合，真实变化后对角色当前成员写 `ROLE_PERMISSION`。
+- `assignPermissions`：比较旧/新权限编码集合；包含清空权限路径，清空后也对成员写 `ROLE_PERMISSION`。
+- `assignDataDepts`：比较旧/新机构编码集合，真实变化后对角色当前成员写 `ROLE_DATA_SCOPE`。
+- 三类入口共用 `recordRoleMemberChanges`，通过 `findUserIdsByRoleId(roleId, tenantId)` 找出角色当前成员，再调用 Producer 递增用户认证版本并写 Outbox。
+- `assignUsers` 已计算成员集合对称差；无变化跳过关系重建，清空成员时覆盖所有旧成员。
+- 新增菜单、权限、数据范围 fan-out 单测 3 项；加上前轮角色成员 3 项、Producer 4 项、数据范围规范化 3 项，累计新增测试代码 13 项。
+- 最新 HEAD `42e0b12306c45c5dc711ec54fd34b8597a37377b`；workflow `48237650622` Pending；分支 ahead 16 / behind 0。
+
+### 验收边界与风险
+
+- 以上测试代码尚未执行；Maven、本地 Self-hosted Runner、真实 PostgreSQL IT 均 NOT_RUN。
+- 需确认授权关联写、auth_version 更新、Outbox 插入共享同一响应式 PostgreSQL 事务上下文，并以真实数据库验证单条和批量失败回滚。
+- 用户状态、删除、密码变更、租户成员变更仍待接入。
+- Admin #413 的三个 CI Job 失败，日志下载 BlobNotFound，根因 UNKNOWN / NOT_VERIFIED；未扩大前端页面迁移。
+
+
+## 第十一轮：授权 fan-out 事务边界复核（2026-12-09）
+
+### 源码复核结论
+
+- 复核 `RoleServiceImpl` 当前分支：`assignMenus`、`assignPermissions`、`assignDataDepts`、`assignUsers` 均显式声明 `@Transactional(transactionManager = "transactionManager")`。
+- `AuthVersionOutboxProducer` 使用同名 `transactionManager` 创建 `TransactionalOperator`，设计上应加入调用上下文事务；仍需集成测试确认实际 R2DBC Connection/事务上下文确实共享。
+- `recordRoleMemberChanges` 当前使用 `collectList()` 拉取角色全部成员，再由 Producer 的 `concatMap` 逐用户更新 auth_version 并插入 Outbox。功能路径已接入，但大角色的内存占用、事务时长和吞吐尚未验证。
+- 当前测试仅有 Mockito/StepVerifier 单测代码，不能替代真实 PostgreSQL 事务测试。
+- 最新后端 workflow `48237650622` 仍 Pending；API 当前没有返回可读取的 job 结果。前端 workflow `48235010780` 三个非 E2E job Failure、两个 E2E job Skipped，日志 BlobNotFound，根因仍 UNKNOWN / NOT_VERIFIED。
+
+### 下一批质量门槛
+
+1. 为 Producer 增加 PostgreSQL 集成测试：正常提交、单条 Outbox 插入失败回滚、批量中途失败回滚。
+2. 为角色成员 fan-out 增加分页/批量策略评估；在确定仓储查询与事务约束前，不贸然更改为跨事务分页。
+3. 测量 100、500、2000 成员规模的事件生产耗时、事务持续时间和内存。
+4. 验证授权表变更、auth_version 更新、Outbox 插入在同一数据库连接事务中原子提交。
+5. 前端优先恢复可读 CI 证据或本地执行，不根据 BlobNotFound 推断产品代码根因。
+
+
+## 第十二轮：主线漂移与 PR 状态复核（2026-12-09）
+
+- Backend PR #1576 仍 Open / Draft，HEAD `42e0b12306c45c5dc711ec54fd34b8597a37377b`，当前相对 main 为 ahead 16 / behind 11，GitHub 标记 mergeable=false。此前基于 `d0dfdf7b64ce6b9aa77c091518e1e163b736745b` 的“behind 0”已过期；下一步必须先同步/重建到最新主线并解决冲突，再重新验收，不能继续沿用旧基线结论。
+- Backend workflow `48237650622` 当前 queued，结论为空；测试仍未证明通过。
+- Admin PR #413 已于 `2026-12-09T05:42:35Z` 被 GitHub 标记 merged，merge commit SHA `6f5bd6a1f2e62bfcc341f8f718e44a6165933ad2`。该合并由 GitHub 记录，非本轮助手执行。原 workflow `48235010780` 的三个非 E2E Job Failure、两个 E2E Job Skipped，日志 BlobNotFound；合并状态不等于验收通过。
+- Code History PR #33 继续 Open / Draft，HEAD `2d4db11b223574db92e4cf45a599cb3969ca19fa`。
+- 本轮没有执行产品仓库合并、部署或强推。
+
+
+## 第十三轮：后端撤权变更按最新主线重建（2026-12-09）
+
+### 本轮实际代码交付
+
+- 发现当前 main 已经包含 `AuthVersionOutboxProducer`（与旧分支文件 SHA 完全相同）及 AdminService 用户级数据范围撤权逻辑；不再重复搬运这些内容。
+- 从最新 main 创建新分支 `feat/auth-version-outbox-a3-mainline-r3-20261209`，只迁移角色授权尚未进入主线的差异传播。
+- 更新 `RoleServiceImpl`：角色成员、菜单、权限、数据范围集合变化时传播认证版本 Outbox；相同集合不重建、不发事件；清空成员时覆盖原成员。
+- 更新 `RoleServiceImplTest`：补齐 Producer mock/默认行为及成员增删、成员清空、菜单、权限、数据范围 fan-out 测试。
+- 新 PR #1577：`https://github.com/jake1012wj/onevue-webflux/pull/1577`，Draft / Open，HEAD `aafc69ce63343473ffcb70dd240e6c261cc5c582`，基于 main ahead 2 / behind 0，GitHub mergeable=true。
+- 新 workflow `48238822458` 当前 queued；本地 Maven/单测和 PostgreSQL IT 仍 NOT_RUN。
+- 旧 PR #1576 保留审计，当前分支 behind 11、mergeable=false，不再作为新主线工作分支。
+
+### 前端验收状态
+
+- Admin PR #413 已合并；其 workflow `48235010780` 最终状态为三个非 E2E Job Failure、两个 E2E Job Skipped。
+- 失败日志仍无法取得（BlobNotFound），所以失败根因 UNKNOWN / NOT_VERIFIED。
+- 未基于不可读日志推断源码错误，也未盲目批量迁移其他管理页。
