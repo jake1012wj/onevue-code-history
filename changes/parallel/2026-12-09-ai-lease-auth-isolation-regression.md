@@ -720,3 +720,25 @@ Backend main 源码确认：
 3. 补充真实 BFF HTTP/Cookie 同 Cookie 连续性端到端测试；Redis backing-state 断言不能替代该测试。
 
 本轮为真实测试代码/依赖补齐及生命周期配置纠偏；没有本地或 CI 执行 PASS 证据。未合并、部署或访问真实浏览器。
+
+
+## 第二十五轮推进（2026-12-09）：修复 Redis fixture 字段遗漏
+
+### 静态编译缺陷
+- 复核 #1594 移植后的 `SnapshotCaptureLeaseRepositoryPostgresIT` 时发现，新测试引用 `redis` 与 `redisFactory`，但移植过程中漏掉两个静态字段声明；这会在 Java 编译阶段导致 cannot find symbol。
+- 已在该测试类声明 `private static LettuceConnectionFactory redisFactory` 与 `private static ReactiveStringRedisTemplate redis`，沿用已有 Redis 初始化和 `@AfterAll` 关闭生命周期。
+- backend-ci 的 PostgreSQL integration job 静态配置包含 `ONEVUE_REDIS_TEST=true`、Redis host/动态 port，并在 AI Dev lease 专项测试前完成端口导出；Redis endpoint 有 workflow 配置依据。
+
+### 当前精确状态
+- #1594 HEAD：`8d8202ebe324c960d4ec673cfa73f3210a55cec1`，Draft/OPEN、未合并。
+- 精确 SHA workflow runs 查询为空；combined status 无新证据。
+- Backend main combined status 为空。
+- 本轮为源码静态修复，未执行本地 Maven 编译，未取得 CI PASS。
+- BFF HTTP/Cookie、`/auth/me`、受保护 API 同 Cookie E2E 仍 NOT_RUN。
+
+### 下一步
+1. 取得精确 SHA CI，先确认 testCompile 通过。
+2. 核对 Surefire 是否发现并执行新增 Redis + PostgreSQL 用例，审阅实际报告与日志。
+3. 单独补齐 BFF HTTP/Cookie 连续性 E2E，不能用 Redis 状态快照替代。
+
+本轮未合并、部署或访问真实浏览器。
