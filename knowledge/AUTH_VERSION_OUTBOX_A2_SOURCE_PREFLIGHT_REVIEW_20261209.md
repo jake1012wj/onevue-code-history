@@ -1548,3 +1548,87 @@ BFF 测试已存在 `refreshRotatesInternalJwtWithoutExtendingSession`，也覆�
 4. Mobile 版本初始化与 Refresh Token 原子消费恢复。
 
 本轮只增加源码审计和测试覆盖矩阵；未修改 Backend/Gateway 产品代码、测试代码、V290、OAuth2 schema、Redis 配置；未运行本地测试、PostgreSQL、Redis 或 OAuth2 资源服务器；未部署或合并。
+
+
+## 27. OAuth2 Scope 授权边界、Consent 重放与 Token 单次消费竞态（2026-12-09 增量）
+
+Backend main：`5df7b836c9793bc510819073324b4388827a7a10`。
+
+真实源码：
+- `OAuth2Controller.java` Blob `054aefcbd2fa90f4f74dc0cdc9bfd3480580b335`
+- `OAuth2Repository.java` Blob `8edefba080909e351d0c82e1eea5089c3d2bc8ae`
+- `V62__oauth2_full.sql` Blob `d9389877bdaa551c764c38333e92f66ee364768d`
+
+### 27.1 请求 Scope 没有在授权服务器端与 Client 许可范围求交集
+
+`authorize(client_id, redirect_uri, scope)` 当前逻辑：
+- redirect_uri 与 client.redirectUris() 做精确包含检查；
+- scope 非空时直接使用请求值，否则使用 client.scopes()；
+- 之后将 scopes 传给 consentPage 或 issueCode；
+- `issueCode` 将 scopes 原样写入 `oauth_authorization` 与 CODE token。
+
+`consentSubmit` 从 POST 表单读取隐藏字段 client_id、redirect_uri、scope、state：
+- 重新查询 client，但没有再次检查 redirect_uri 是否属于 client.redirectUris()；
+- scope 直接采用表单值，没有与 client.scopes() 求交集或拒绝超范围请求；
+- 然后调用 issueCode。
+因此 Consent POST 没有建立可信的服务端授权请求状态绑定。用户可篡改隐藏字段，尤其是 scope；redirect_uri 可利用性依赖完整浏览器流程，必须用真实 HTTP 集成测试确定，当前只标源码缺口。
+
+还需检查 scope 语法、未知scope拒绝策略、scope与资源/权限映射、已存在 ACTIVE authorization 时是否限制新请求scope、全局CSRF配置、SameSite cookie与state校验。不能仅凭当前Controller断言完整CSRF漏洞。
+
+### 27.2 授权码和 Refresh Token 消费不是原子单次消费
+
+`OAuth2Repository.consumeCode(clientId, hash)`：
+1. SELECT 未撤销、未过期且匹配 clientId 的 CODE；
+2. 得到 TokenRow 后，另一个 SQL 按 id UPDATE revoked=TRUE；
+3. 返回先前读取的 row。
+
+`OAuth2Controller.refresh(client, refreshToken)`：
+1. `findActive("REFRESH", hash)`；
+2. 得到 TokenRow 后执行 `revoke(hash)`；
+3. 再 `issuePair(client,row)`。
+
+两条路径都没有在当前可见 SQL 中使用 `UPDATE ... WHERE revoked=FALSE RETURNING ...` 或行锁/事务条件消费。两个并发请求可在对方撤销前都读到有效行；随后各自尝试撤销并签发 Token Pair。Repository 方法没有显式事务契约；本次静态读取未证明 Controller 调用链被外层事务包裹。需双连接 PostgreSQL 竞争测试确认实际结果，不能直接宣称已复现。
+
+`issuePair` 先插 ACCESS 再插 REFRESH，缺少当前方法级原子配对证据；第二次插入失败时可能留下仅 ACCESS 的部分签发，需验证事务回滚。
+
+### 27.3 创建授权记录后按“最新 ID”回查存在并发错配
+
+`createAuthorization` 先 INSERT `oauth_authorization`，再执行按 tenant_id/client_id/user_id 查询、`ORDER BY id DESC LIMIT 1` 的 SQL，取 id 后插入 CODE token。
+
+同一用户对同一客户端并发创建授权时，后执行的 SELECT 可能读到另一个请求刚插入的更大 id，从而把 CODE token 关联到错误 authorization_id。当前查询缺少本次 INSERT 的唯一关联键，也没有使用 INSERT ... RETURNING id。需要确定性并发测试；不能以自增 id 的常见顺序保证归属正确。
+
+### 27.4 授权撤销与资源服务器验证边界
+
+本轮读取 Gateway、System、File、BPM SecurityConfig：
+- Gateway、System、File 配置的是 JWT Resource Server decoder；未见 OAuth2 opaque token introspection client/filter 配置。
+- BPM 是独立 Servlet JWT Resource Server，同样只见 JWT decoder。
+- OAuth2 Controller 签发 opaque access/refresh token；/userinfo 直接按 token hash 查 active access token。
+
+因此已读取的主要资源服务器安全配置没有显示会自动对 opaque token 调用 /introspect。实际下游是否通过其他业务调用接收 opaque token 尚未全仓追完，标记 `NOT_VERIFIED`。不能假设 opaque token 的授权撤销天然传播到普通 JWT Gateway 链。
+
+源码：
+- Gateway `SecurityConfig.java` Blob `a1b4955e339f6b66c04e7c1944621eca1e35207c`
+- System `SecurityConfig.java` Blob `78020cb6a0efe7e5043655f2482757b6b2f93d9b`
+- File `FileSecurityConfig.java` Blob `febd0f63fedb9864e0304506a6d3208e830ae9bb`
+- BPM `BpmSecurityConfig.java` Blob `92da2204c9d457becaf354716a375a6281f21176`
+
+### 27.5 新增验收项
+
+- **OAUTH2-056 / AUTHZ-WRITE-045**：请求 scope 超出 client.scopes 时拒绝或按批准规则求交集；Consent POST 篡改 scope 不得扩大授权。
+- **OAUTH2-057**：Consent POST 篡改 redirect_uri/client_id 必须拒绝；授权请求上下文绑定原始登录会话、客户端、redirect_uri、scope、state，且只能消费一次。
+- **OAUTH2-058 / PG-056**：两个独立 PostgreSQL 连接并发兑换同一 authorization code，只允许一个成功、只签一组 Token。
+- **OAUTH2-059 / PG-057**：两个独立 PostgreSQL 连接并发刷新同一 Refresh Token，只允许一次消费和一组新 Token Pair。
+- **OAUTH2-060 / PG-058**：并发创建同一 user/client 的两条授权记录，分别生成 CODE，断言每个 token.authorization_id 精确指向本次创建的授权行。
+- **OAUTH2-061 / PG-059**：ACCESS/REFRESH 成对签发的第二条 INSERT 故障时，第一条按原子契约回滚。
+- **OAUTH2-062**：ACTIVE authorization 改为 REVOKED 后，Refresh、Introspect、UserInfo 和所有实际资源服务器对其 ACCESS/REFRESH token 一致拒绝。
+- **OAUTH2-056..062 全部 NOT_RUN**；当前未运行真实 PostgreSQL 双连接竞争、HTTP Consent 篡改或资源服务器测试。
+
+### 27.6 处理顺序与边界
+
+1. Scope 超范围拒绝、Consent 服务端请求绑定和 redirect_uri 再校验；
+2. 授权码/Refresh 原子单次消费；
+3. createAuthorization INSERT RETURNING 与授权行、CODE token 同事务；
+4. ACCESS/REFRESH 成对签发事务；
+5. authorization.status 撤销传播与 opaque-token 资源服务器接入契约。
+
+本轮仅静态源码审计并更新 Code History Draft；未修改 Backend/Gateway 产品代码、测试代码、数据库迁移或 OAuth2 schema；未运行本地 Runner、PostgreSQL、Redis、HTTP 集成或资源服务器测试；未部署、未启用 Worker、未合并。
