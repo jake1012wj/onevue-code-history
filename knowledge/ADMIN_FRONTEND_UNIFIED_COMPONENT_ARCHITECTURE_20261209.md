@@ -362,3 +362,26 @@ src/pages/admin/components/
 ## 11. 本提案当前状态
 
 本文件是架构与开发约束提案，不代表统一组件代码已经实现，也不代表现有页面已经迁移。当前尚未运行 npm build、lint、unit、Playwright/E2E。下一步应先对组件 API 进行评审，随后实现 Facade 与第一批样板迁移；每批独立构建和验收，避免一次性全仓风险。
+
+
+## 12. 源码基线与可执行脚本盘点
+
+本轮通过 GitHub branch ref 精确读取到 `onevue-admin/main`：
+- branch：`main`
+- SHA：`4052b32e6340adeeb0d0d176a78e3e758a13a340`
+
+精确读取的组件：
+- `src/pages/admin/components/AdminTable.tsx`：305 行；内部包含工具栏、列显隐持久化、操作列、分页和表格高度测量。
+- `src/pages/admin/components/AdminTablePanel.tsx`：177 行；包含排序注入、滚动面板、ResizeObserver/MutationObserver 高度测量。
+- `src/pages/admin/components/AdminPagedTable.tsx`：客户端切片分页。
+- `src/pages/admin/components/TreePanel.tsx`：左侧树导航，不承担树形表格职责。
+
+前端 package scripts 已确认：
+- `build`: `tsc -b && vite build`
+- `lint`: `eslint .`
+- `test:e2e`: `playwright test`
+- `check:admin-page-standard`: `node tools/check-admin-page-standard.mjs`
+- `test:unit:admin-page-standard`: `node --test tools/check-admin-page-standard.test.mjs`
+- 另有 tabs 与 RBAC catalog 的 Node 单元测试。
+
+这说明项目已经存在 Admin Page Standard 静态检查入口，可将本规范的强制约束逐步纳入该检查器：新增页面绕过统一 DataView、直接 Table/Tree、未分页、硬编码文案、缺少权限门禁等应由静态门禁识别；复杂树表行为仍需组件测试和 Playwright E2E。上述脚本本轮仅确认存在，**未执行**，状态均为 `NOT_RUN`。
