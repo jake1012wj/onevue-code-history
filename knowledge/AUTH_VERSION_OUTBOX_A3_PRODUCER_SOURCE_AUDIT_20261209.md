@@ -395,3 +395,21 @@ PR #32 已由 GitHub 状态刷新确认为 Closed / Merged，merge commit `902bc
 - Backend 当前分支 Hosted workflow 仍 Queued；Maven/真实 PostgreSQL 原子性 IT/Redis 故障注入/本地 Self-hosted Runner 均未执行或未验证。
 - Admin build/lint/AST/Playwright/本地 Self-hosted Runner 均未执行。
 - 不合并、不部署、不强推。
+
+
+## 第九轮：角色成员撤权 fan-out 首个入口（2026-12-09）
+
+### Backend #1576 增量
+
+- `RoleServiceImpl.assignUsers` 现在先读取原角色成员集合，再校验目标用户集合，计算旧/新集合对称差。
+- 只有新增或移除的用户才进入 `AuthVersionOutboxProducer.recordUserChanges`，事件类型 `ROLE_MEMBERSHIP`，聚合键 `role:{roleId}`。
+- 清空成员集合时也会对原成员逐个递增 auth_version 并写 Outbox；重复提交相同成员集合时跳过 DELETE/INSERT 和事件写入。
+- 新增 3 项 RoleServiceImpl 测试：增删差异、集合无变化、清空成员；更新构造 fixture 注入 Producer。
+- 最新 HEAD `506fee397ab8884dd6ad7caea2044f462df9380f`，workflow `48237031639` Pending，尚无测试结论。
+- 当前分支 ahead 10 / behind 0，8 个文件变更；PR 保持 Draft。
+
+### 风险与后续
+
+- 角色菜单/权限/自定义机构变更也会影响当前角色成员，需要分别确定受影响用户集合并写事件；不能只记录角色自身而漏掉已分配用户。
+- `assignUsers` 的集合读取、关联替换、版本递增和 Outbox 插入需由同一 PostgreSQL 事务覆盖，必须用真实 PostgreSQL 集成测试证明。
+- 本地 Maven、Self-hosted Runner、真实 PostgreSQL 回滚测试仍 NOT_RUN。
