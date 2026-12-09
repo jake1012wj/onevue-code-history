@@ -3332,7 +3332,7 @@ Backend PR #1573 在 A1 Repository 基础上新增 Redis 单调投影和受控 W
 - Redis Lua 仍使用十进制字符串比较，不经 double 转换。
 
 最新 Backend PR #1573 HEAD：`c0ebafcfd835810c4b9c4ae34115b8d74f0a98fa`。
-旧 HEAD `4cc9e5b414835f980e42bb232c3d43a2dda78dc9` 的 Hosted workflow `48228806155` 仍 Pending 且 jobs 列表为空；最新 HEAD 尚无可确认 workflow run。Maven、真实 PostgreSQL/Redis、多实例、故障注入和本地 Self-hosted Runner 均 NOT_RUN。
+最新 HEAD 对应 Hosted workflow `48229492205` 当前 Pending，尚未分配可读 Job/steps。Maven、真实 PostgreSQL/Redis、多实例、故障注入和本地 Self-hosted Runner 均 NOT_RUN。
 
 ### 本轮明确未解决
 
