@@ -2861,3 +2861,83 @@ OAuth2 资源消费不能只用 Token 表的 `revoked/expiry` 两列代表完整
 - OAuth2 Consent / Authorization / BFF PostgreSQL 专项 IT：`NOT_CREATED` / `NOT_RUN`。
 - Maven、PostgreSQL、Redis、Browser、Self-hosted Runner：`NOT_RUN`。
 - 未修改 Backend 产品代码、测试代码或迁移；PR #28 保持 Draft；本节仅作审计与准入规格，不代表批准实施。
+
+
+## 46. PBAC/RBAC 授权写入口与撤权证据链复核（2026-12-09）
+
+### 46.1 精确基线与源码 Blob
+
+Backend `refs/heads/main` 当前指向 `5df7b836c9793bc510819073324b4388827a7a10`。递归 Git Tree 未截断。逐文件读取：
+
+| 文件 | Blob SHA |
+|---|---|
+| `AdminServiceImpl.java` | `83ceb3835b87ab023fe4b0fc9cc1d5fea7fef0d1` |
+| `AdminServicePermissionRevocationTest.java` | `7259b406b04fe68a0d803ea66eee4bd4abc4f468` |
+| `RoleServiceImpl.java` | `c5834465b981d94148bfddeb8fe50ab00a3a6aa4` |
+| `AuthSessionRevoker.java` | `8d52255a0a2a8484533998639e0f67183b5f238c` |
+| `UserRepository.java` | `aa7247f48f9b9a04990569100fcbb8ebcd207c8e` |
+| `AuthVersionStore.java` | `fadc9e8f83d36b7b870e56533dc07dc4b4d3103e` |
+| `AuthVersionFilter.java` | `f32f0fd3218a630613f47ad3a7faaf0a33034b7b` |
+
+### 46.2 确认：用户数据范围变更没有同步认证版本/会话撤销
+
+`AdminServiceImpl.saveUserDataPermissions`（约1507-1521行）有 R2DBC `@Transactional`，在事务内删除并重建 `onevue_user_data_scope`，但方法链未调用 `UserRepository.bumpAuthVersion`、`AuthVersionStore.bump` 或 `SessionRevoker.revokeAll`。
+
+这比“数据权限更新缺少事务”更精确：数据范围关系替换本身处于事务中，但**权限变更与已签发 JWT/BFF Session 的失效没有共同的持久化提交协议**。若旧 JWT/Session 快照继续用于鉴权，数据范围变更之后的访问是否读取实时范围，必须按各业务 PEP/PDP 查询路径分别证明；不能假设仅有 DB 更新就能使缓存/Token 快照立即失效。
+
+### 46.3 确认：用户角色替换事务没有 auth_version bump / Session revoke
+
+`AdminServiceImpl.assignRoles`（约3853行起）有 `@Transactional`，验证租户成员、目标用户和角色，再调用 `replaceRoles` 更新 `onevue_user_role`。当前方法链没有 `bumpAuthVersion` 或 `sessionRevoker.revokeAll`。
+
+这意味着角色关联表的替换是事务性的，但与旧 JWT 的 roles/permissions 快照及 BFF Session 撤销没有同一事务性失效事件。需要在所有真实入口（Admin、用户自助、批量、导入、系统内部）完成写入口枚举，不能只修 Admin 单个方法。
+
+### 46.4 角色权限码更新：已有测试覆盖会话撤销成功路径，但没有失败补偿/普通 JWT 版本测试
+
+`AdminServiceImpl.assignRolePermissions`（约3815-3823行）：
+1. 先查询角色当前用户集合；
+2. 调用 `RoleServiceImpl.assignPermissions` 更新角色权限关系；
+3. 在后续 Reactor 链中逐个 `concatMap(sessionRevoker::revokeAll)`。
+
+`RoleServiceImpl.assignPermissions`（约355-399行）本身有事务，事务内删除旧权限关联并重建新关联；但 Admin 外层方法没有把授权关系变更与外部 auth 服务撤销调用放进同一个 PostgreSQL 事务（外部 HTTP 副作用也不应被误认为可纳入 PG 原子提交）。
+
+现有 `AdminServicePermissionRevocationTest` 有两项测试：
+- `assignRolePermissionsRevokesEveryAffectedSession`：模拟授权关系更新成功后，两个用户 revokeAll 均成功。
+- `failedPermissionAssignmentDoesNotRevokeSessions`：模拟授权关系更新失败，断言不调用 revokeAll。
+
+未覆盖：授权关系事务已提交后，第 N 个 revokeAll 超时/失败；此前部分用户已撤销、其余用户未撤销；重试幂等；普通 JWT auth_version 是否递增；撤权任务是否持久化/可恢复。因此不能把当前两项 Mock 测试解释为已解决“写权限成功但撤权失败”的窗口。
+
+### 46.5 AuthVersion DB/Redis 双层当前仍未形成统一写入调用链
+
+- `UserRepository.bumpAuthVersion(userId)` 是 DB 原子递增接口。
+- `AuthVersionStore.bump(userId)` 是 Redis INCR；`set(userId, version)` 是 Redis SET。
+- `AuthVersionFilter` 对带 `userId/authVersion` 的普通 JWT 查询 Redis key；key 缺失拒绝（401），Redis 故障映射 503。
+- 本轮这三个文件的读取证明两种存储接口存在，但尚未证明角色/数据范围写入口把 DB bump、Outbox 持久化、Redis 投影串成一个事务与可重试链路。不能将直接调用 Redis INCR 作为 DB 权限事务的可靠替代。
+
+### 46.6 本轮新增 PBAC / ABAC 测试准入矩阵
+
+| ID | 场景 | 必须断言 |
+|---|---|---|
+| AUTHZ-WRITE-001 | saveUserDataPermissions 更新范围 | DB scope 变更与 user-global auth_version/outbox 事件同事务；旧授权快照失效 |
+| AUTHZ-WRITE-002 | assignRoles 替换角色 | 角色关联与 auth_version/outbox 同事务；旧 JWT 不可继续使用旧权限 |
+| AUTHZ-WRITE-003 | assignRolePermissions 后第 N 个 revokeAll 失败 | 已提交权限变更必有持久化待重试事件；无遗漏用户 |
+| AUTHZ-WRITE-004 | GLOBAL 角色权限变化 | 变更前后成员并集去重，跨租户 user-global 版本策略明确 |
+| AUTHZ-WRITE-005 | 用户数据范围收紧 | 列表/详情/导出/批量 PEP 均不能沿用旧数据范围 |
+| AUTHZ-WRITE-006 | 同用户并发角色/数据范围更新 | 版本递增无丢失，锁序固定，Outbox唯一性符合聚合策略 |
+| AUTHZ-WRITE-007 | Redis key 缺失/重启/版本落后 | fail-closed 与从 DB/Outbox 重建策略可证明 |
+| AUTHZ-WRITE-008 | 撤权重试与重复投递 | 幂等、可观测、无跳版本及无旧值覆盖 |
+
+### 46.7 必须纠正的边界
+
+- `saveUserDataPermissions` 本身有事务；缺口是授权变更与撤权传播未在持久化事务中配对。
+- `assignRoles` 本身有事务；缺口是角色关联与 auth_version/outbox 失效事件未配对。
+- `assignRolePermissions` 已有成功路径和“授权写入失败时不撤销”的单测；缺口是授权写入成功后外部撤销失败、部分成功及恢复路径。
+- BFF Session revoke 不等于普通 Bearer JWT 失效；必须单独断言 Gateway AuthVersionFilter 对旧 JWT 的结果。
+- Redis AuthVersionStore INCR 不等于 DB auth_version/outbox 原子递增；不得用 Redis 先写/后写替代事务 Outbox。
+
+### 46.8 执行状态
+
+- 本节为 Backend main 精确 SHA/Blob 的静态源码复核。
+- 新增测试矩阵：`NOT_CREATED` / `NOT_RUN`。
+- Maven/PG/Redis/Browser/Self-hosted Runner：`NOT_RUN`。
+- 未修改 Backend 产品代码、测试代码、V290 Schema、Gateway 行为或锁序。
+- PR #28 保持 Draft；本节不构成实施批准。
