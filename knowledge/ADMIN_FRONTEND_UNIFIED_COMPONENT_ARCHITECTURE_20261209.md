@@ -558,16 +558,17 @@ Admin PR #412 本轮继续强化页面门禁：
 - 识别 Ant Design `Table` 的命名导入别名，例如 `Table as DataTable`。
 - 识别统一入口 `AdminListPage` 的命名导入别名，但要求导入来源路径包含 `framework`，避免从 legacy/fake 模块伪造标准入口。
 - 通过 AST 检查标准入口本身是否提供 `rowKey`，以及是否同时直接渲染底层表格。
+- 识别 `React.createElement(TableAlias, props)` 绕过 JSX 的底层表格渲染，并纳入门禁测试。
 - 保留 bigint 主键 Number 转换检查。
 - 增加 AST 别名、伪造入口、注释文本不应误判的测试用例。
 - CI 的门禁单测与变更检查 Job 显式安装 TypeScript parser 依赖（npm ci）。
 
 最新 Admin PR #412 HEAD：
-- `4998704f3ecbff619f38683dc9901466c68e6fea`
+- `c13239dc56b4cde11b56e4bfdcaac3b2b5b37749`
 - 20 commits / 9 files / +595 lines。
 - 本地 TypeScript parser、门禁单测、build、lint 尚未执行；标记 `NOT_RUN`。
 - 此 HEAD 对应 Hosted workflow `48228972630`：`completed / FAILURE`；Typecheck and build、Changed admin page standard、Admin page standard unit tests 三个 Job 均失败，两个认证 E2E 因依赖失败而 SKIPPED。
 - 三个失败 Job 的 steps API 均为空，日志下载均返回 `404 BlobNotFound`，失败根因仍 `UNKNOWN / NOT_VERIFIED`。
-- AST 当前识别命名导入与 AntD namespace Table；动态 createElement、复杂 wrapper 传递和默认导入仍需继续审查，不将静态门禁描述为形式化证明。
+- AST 当前识别命名导入、AntD namespace Table 和 React.createElement；复杂自定义 wrapper 传递、默认组件导入仍需继续审查，不将静态门禁描述为形式化证明。
 
 前端统一框架仍未迁移 Permission/Menu/Office/Role 存量页面；旧表格组件能力收敛仍待实施。
