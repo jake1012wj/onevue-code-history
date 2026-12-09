@@ -1,0 +1,133 @@
+# 移动端 Refresh Token 旧键迁移与灰度切换方案
+
+- 文档状态：设计基线，尚未实现、尚未验收
+- 更新日期：2026-12-10
+- 关联问题：`onevue-webflux#1600`
+- 关联旧实现 PR：`onevue-webflux#1601`（已关闭、未合并）
+- 目标：在 Redis Cluster、并发刷新、滚动部署和故障恢复条件下，安全迁移旧 Refresh Token key schema，并为后续 Controller 原子轮换接入提供无歧义的部署顺序。
+
+## 1. 当前事实与禁止推断
+
+- PR #1601 分支 `feat/mobile-refresh-atomic-rotation-phase1`，HEAD `669e5527e8b79f761c847b0e95e4df9dd1e82624`，base `089909201d761bbf919d099198adee1112a2114c`；GitHub 状态为 CLOSED、merged=false。
+- PR #1601 的旧评论记录过多个 HEAD；它们均不能替代最终 HEAD 的验证。
+- 对最终 HEAD 的 Run #9699 / ID `48382066393` 状态为 `pending`，Jobs API 当时为空；当前 SHA 的测试执行结果为 NOT_VERIFIED。
+- 本地 Maven/JUnit、真实 Redis IT、Redis Cluster、多实例 Gateway E2E 均 NOT_RUN。
+- 旧 Controller 仍使用 GET+DEL 流程；Lua Reserve/Commit/Release 与 AES-GCM 组件未接入线上 refresh 编排。
+- 旧 key 与新 key 的 Redis Cluster hash slot 不同；不能假设 Lua 能跨 slot 原子操作。
+
+## 2. 迁移不变量
+
+1. 任一有效旧 token 在切换期间只能有一个权威状态来源。
+2. 已消费、已撤销或已过期的 token 绝不能被迁移脚本复活。
+3. 迁移不得延长 token 的剩余有效期；新 key TTL 不得大于迁移时旧 key 的剩余 TTL。
+4. 同一 token 不得同时被旧写入者与新写入者独立更新。
+5. 任一阶段中断后，能够判定每个 token 是旧 schema、目标 schema、已消费还是已撤销；不能靠猜测恢复。
+6. 迁移工具不得记录明文 token、完整 Redis value、密钥或可重放的凭证。
+7. 旧版服务恢复流量前必须确认不会覆盖或重新创建已迁移/已消费 token。
+
+## 3. 为什么不采用在线双写或简单懒迁移
+
+旧 key 不含 user hash tag，新 key 使用 `{userId}` hash tag。Redis Cluster 对跨 slot Lua 操作有限制；将两个 key 放进同一个脚本并不能保证可执行。
+
+危险的懒迁移模式是：实例 A 读取旧 token value，实例 B 成功消费并删除旧 token，实例 A 随后把先前读到的 value 写入新 key。这样会把已消费凭证复活。无条件删除旧 key也可能误删并发写入的新状态。
+
+因此，在尚无经过证明的跨 slot 协议前，不允许：
+- 旧/新 schema 同时作为活跃写入权威；
+- 先读旧 value、后无条件写新 key；
+- 不比较 value/版本就删除旧 key；
+- 迁移期间让旧版本服务重新接收 refresh 流量。
+
+## 4. 推荐迁移路径：停写、排空、分批搬迁、验证、切换
+
+### 阶段 A：部署前准备
+
+- 明确所有 refresh 写入者：Auth 服务实例、定时任务、运维脚本、移动端兼容入口及旧版本部署。
+- 统计旧 key 格式、value 结构、TTL 语义、用户 ID 来源、设备索引结构、最大 key 数和 Redis Cluster 拓扑。
+- 先完成迁移工具 dry-run：只输出计数、脱敏 hash、TTL 分布、异常分类，不输出 token/value。
+- 准备备份/快照与恢复演练；确定维护窗口、最大暂停时间、回滚截止点。
+- 新旧服务版本必须具备明确的协议版本/部署标识，监控可识别旧写入者。
+
+退出条件：迁移工具在脱敏快照上能稳定识别所有 key 类别；异常 key 有人工处置路径；回滚演练通过。
+
+### 阶段 B：冻结旧写入并排空
+
+- 进入维护/降级窗口，暂时拒绝新的 refresh 请求（返回明确可重试错误，不消费旧 token）。
+- 从负载均衡摘除旧写入实例，停止所有旧版 refresh writer。
+- 等待在途 refresh 请求结束；通过请求计数、实例心跳和 Redis 写入监控证明已排空。
+- 确认不存在旧 writer 后，记录冻结时刻和 Redis 拓扑快照。
+
+退出条件：旧写入者数量为 0；在途 refresh 数量为 0；冻结后旧 key 集合不再增长/变更。
+
+### 阶段 C：分批迁移
+
+对每个旧 key：
+1. 在其所属 Redis primary 上读取 key 的剩余 TTL 和 value；仅在迁移进程内短暂处理明文，不写日志。
+2. 通过受控解析从旧 value 提取 userId、token hash、设备关联；解析失败进入隔离清单，不猜测归属。
+3. 计算目标新 key（含 `{userId}` hash tag）及设备索引目标 key。
+4. 使用目标 key 的 NX 写入语义；写入 TTL 严格使用旧 key 的剩余 TTL。若 TTL 已过期或不存在，标记为过期，不迁移。
+5. 读取目标 key 做 value/hash/TTL 核对；不一致立即停止该批次并进入异常处置。
+6. 仅在确认目标写入与核验成功后，使用原子 compare-and-delete（比较旧 value/hash 后删除）删除旧 key。若旧值已变化，停止并重新盘点，不得强制删除。
+7. 记录迁移审计元数据：批次 ID、脱敏旧/新 key 指纹、用户内部 ID（按审计规则脱敏）、TTL、结果、错误类别；不得记录 token 明文。
+
+注意：compare-and-delete 只能保证单个旧 key 的条件删除，不能把旧 slot 与新 slot 的写入组合成一个跨 slot 事务。因此它必须运行在旧 writer 已冻结且排空之后，并有维护窗口和可恢复批次账本。
+
+### 阶段 D：全量核验
+
+- 再次扫描所有 Redis Cluster primary，核对旧 key 残留数量为 0；若有残留，按异常分类，不得直接切流。
+- 核对新 token key 数、设备索引、用户归属、TTL 分布与迁移前快照的差异。
+- 核对已过期、已撤销、解析失败和冲突 key 数量；所有差异必须有处置记录。
+- 对抽样用户执行 refresh 预演/只读一致性检查；正式启用前仍不得发出可用 token。
+- 检查 Redis memory、keyspace、replication lag、cluster slot 健康和错误率。
+
+退出条件：残留为 0 或经审批的明确隔离项；无 token 复活迹象；数量/TTL/索引差异全部解释。
+
+### 阶段 E：启用新协议
+
+- 部署只读兼容的新服务版本，确认所有实例理解新 schema，但 refresh 写入开关仍关闭。
+- 逐实例验证配置、密钥、Redis slot 计算、脚本 SHA/版本和健康检查。
+- 启用新 refresh writer；观察单实例小流量，再逐步扩大。
+- 客户端必须为一次逻辑轮换生成 idempotencyKey，并在响应丢失重试时复用；服务端对同旧 token + 同 key 重放同一加密响应。
+- 确认登录写入、刷新提交、logout/kick 精确 token hash 删除均使用一致的数据模型。
+- 观察成功率、冲突率、replay 命中、reservation 超时、fencing 拒绝、TTL 异常、Redis 脚本错误和旧 key 残留。
+
+## 5. 回滚策略
+
+- 在新协议启用前，若迁移核验失败：保持 refresh 暂停，按批次账本恢复旧 key（仅在旧 key 不存在且新 key 尚未对外签发时），复核后恢复旧 writer。
+- 新协议已对外签发新 token 后，不允许简单回滚到旧版本。旧版本不认识新 schema，回滚必须先停新 writer、排空请求，再执行经设计和验证的反向迁移或强制重新登录策略。
+- 不得同时让旧、新 writer 活跃以追求“无停机”；安全性优先于 refresh 可用性。
+- 任何无法证明 token 状态的异常，采取 fail-closed，并提供明确重新登录恢复路径。
+
+## 6. 必需自动化测试
+
+- 旧 key TTL 为正、无 TTL、TTL 到期边界；迁移不延长 TTL。
+- 目标 key 已存在且值相同/不同；NX 冲突处理。
+- compare-and-delete 在旧 value 被并发修改时不删除。
+- 迁移进程在目标写入前、写入后、核验后、删除前、删除后崩溃的恢复。
+- 多批次重复执行幂等；账本与 Redis 实际状态可重建。
+- Cluster 多 primary/slot；脚本只操作同 slot key。
+- 旧 writer 未排空时迁移必须拒绝启动。
+- 新旧服务混合部署时 refresh 开关必须阻断不兼容 writer。
+- logout/kick 与 refresh 并发时不能复活或误删新 token。
+- 真实 Redis Cluster + 多 Auth 实例 + Gateway 的故障注入与响应丢失恢复。
+
+## 7. 后续实现顺序
+
+1. 在源码中确认旧 key 生成/读取/删除/设备索引全部调用点与格式。
+2. 建立迁移工具 dry-run、账本、compare-and-delete 和断点恢复。
+3. 建立冻结/排空控制与部署门禁。
+4. 在真实 Redis Cluster 验证迁移与中断恢复。
+5. 再将 Controller 接入 Reserve → AuthContext/AuthVersion → Sign → Commit/Release。
+6. 最后联调 Login/Logout/Kick、客户端幂等键和 Gateway 多实例。
+
+## 8. 验收证据模板
+
+每次执行必须记录：
+- 仓库、分支、完整 40 位 HEAD SHA；
+- Redis 版本/Cluster 拓扑、脱敏环境标识；
+- 命令、执行者/Runner、开始结束时间、退出码；
+- 扫描总数、迁移数、过期数、冲突数、隔离数、残留数；
+- TTL 差异统计、设备索引差异、失败样例指纹；
+- 日志/报告路径（不包含明文 token 或密钥）；
+- 状态：PASS / FAIL / NOT_RUN / NOT_VERIFIED。
+
+本设计当前状态：设计已记录；源码调用点审计、迁移工具、Redis Cluster 实测、Controller 接入与 E2E 均 NOT_RUN/NOT_VERIFIED。
