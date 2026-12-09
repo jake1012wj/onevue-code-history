@@ -3104,3 +3104,104 @@ Backend main：`5df7b836c9793bc510819073324b4388827a7a10`，Git Tree 未截断�
 - 未修改 Backend 产品代码、测试代码、V290、Gateway、策略启用开关或业务运行配置。
 - 本节修正第47节关于 USER_DIRECTORY 未接入业务查询的错误表述；第47节中“员工目录等其他资源未证明接入”的风险仍保留。
 - PR #28 继续 Draft；本节不授权策略启用、Worker 启动、合并或部署。
+
+
+## 49. 员工目录 PEP 与 Permission Catalog 状态撤权缺口（2026-12-09）
+
+### 49.1 本节范围与基线
+
+本节继续以 Backend main 精确 SHA `5df7b836c9793bc510819073324b4388827a7a10` 为唯一源码基线。只记录已读取源码可以支持的结论；不将未读取的运行时链路推断为已验证事实。
+
+### 49.2 员工目录列表与分页的真实 SQL 边界
+
+文件与 Blob：
+- `onevue-system/src/main/java/com/onevue/system/admin/service/impl/AdminServiceImpl.java`：`83ceb3835b87ab023fe4b0fc9cc1d5fea7fef0d1`
+- `onevue-system/src/main/java/com/onevue/system/controller/admin/AdminController.java`：`2f6e20ce914b4ad518ea640631f813c0d007e128`
+- `onevue-common/onevue-common-database/src/main/java/com/onevue/database/repository/OnevueEmployeeRepository.java`：`e51826fb01c60c6a69e104623aaffa58c810a9cc`
+- `onevue-common/onevue-common-database/src/main/java/com/onevue/database/service/impl/EmployeeServiceImpl.java`：`e21886d320c0c509fbe2dd2547208bb9ec01e4b1`
+
+已确认：
+- `AdminController.employees()` 调用 `AdminService.listEmployees()`；分页接口先调用 `countEmployees()`，再调用 `listEmployeesPage()`。
+- `listEmployees()` 通过可信 TenantContext 获取 tenantId，调用 `findAllByTenantIdOrderByEmpCodeAsc`。
+- `listEmployeesPage()` 的实际 SQL WHERE 只有 `tenant_id = :tenantId`；动态排序列来自数据库列白名单，分页限制最大100。
+- `countEmployees()` 调用 `countByTenantId`。
+- 这条链没有调用 USER_DIRECTORY Resolver、ExecutionPlanFactory、ExecutionSwitch 或 PredicateFactory；也未看到角色业务范围、用户级 OFFICE/COMPANY/USER/ROLE 范围条件。
+- `/employee/list` 和 `/employee/page` 的接口权限为 `system:employee:list`。接口级权限并不等于行级/组织级 PEP。
+- 当前员工目录是 tenant-isolated，但没有源码证据证明同一租户内的角色/用户组织范围已应用。是否要求员工目录使用 ABAC 是产品授权范围决策；若要求，应注册独立的 EMPLOYEE_DIRECTORY 资源和专属 schema/PEP，不得把 USER_DIRECTORY 的 menu permission 直接复用。
+
+### 49.3 员工目录写入口与数据边界
+
+- `saveEmployee` / `deleteEmployee` 通过 TenantContext 获取 tenantId，再进入 EmployeeService。
+- `EmployeeServiceImpl.save` 对员工编码、名称、office字段和状态做格式校验；按 empCode 查询现有记录，并校验现有记录 tenantId 后保存。
+- `delete` 使用 `findByTenantIdAndEmpCode(tenantId, empCode)` 后删除。
+- 本轮未证明员工档案的新增/更新/删除需要递增用户 auth_version；员工记录不是直接用户角色关系，不能不加区分地把员工资料变更当作用户授权变更。
+- 员工组织字段变化是否影响员工目录可见性，取决于将来是否定义组织范围 PEP；如果定义，组织字段更新应纳入并发与审计测试。
+
+### 49.4 Permission Catalog：status 更新与 code/delete 的路径不对称
+
+文件与 Blob：
+- `onevue-common/onevue-common-database/src/main/java/com/onevue/database/service/impl/PermissionServiceImpl.java`：`e15a159a6090e242b16574bfb3beeae02223a7ba`
+- `onevue-common/onevue-common-database/src/main/java/com/onevue/database/repository/PermissionRepositoty.java`：`c33e1cac6b3147f492ffc7ee527878b6a33f7d6f`
+- `onevue-common/onevue-common-database/src/test/java/com/onevue/database/service/impl/PermissionServiceImplTest.java`：`16202b7c76a1a27428f65ff08fa428ea109d7220`
+- `onevue-common/onevue-common-database/src/test/java/com/onevue/database/service/impl/PermissionServiceImplTransactionalProxyTest.java`：`e06d5ca9b9deec1bf99e5c1dc8e7d7904da62f2d`
+
+源码行为：
+- `PermissionServiceImpl.save` 对更新路径先 `findByIdForUpdate` 并验证 tenantId。
+- 修改 permission code 时会调用 `countRoleReferencesByCode(existing.code)`；存在角色引用时拒绝改码。
+- 修改 permission status 时只更新现有实体的 status 并保存；该分支没有先检查角色引用，没有调用 AuthSessionRevoker，也没有在该方法内调用 auth_version bump / Outbox 写入。
+- 单条/批量 delete 先锁权限行，再检查角色引用；存在引用时拒绝删除。
+- 批量删除按 id 排序锁行，并在校验所有目标后统一删除，避免部分删除。
+- `PermissionRepositoty.getPermissionsByUserId` 的权限计算 SQL 会过滤 `p.status = 1`、未删除权限、有效用户、有效租户成员和有效角色。因此后续重新从该 SQL 计算权限时，停用权限不会再返回。
+- 以上仍不能证明已签发 JWT、Gateway 缓存或 BFF Session 内已有权限快照会在 status 更新时即时失效；当前源码证据不足，标记 `NOT_VERIFIED`，不得声称即时撤权。
+
+### 49.5 当前测试覆盖与遗漏
+
+`PermissionServiceImplTest` 已覆盖：
+- 新建权限使用当前租户；
+- 跨租户权限删除拒绝；
+- 删除被角色引用的权限拒绝；
+- 批量删除遇到引用时拒绝；
+- 批量删除未引用权限；
+- 更新锁定既有权限；
+- 修改被角色引用的权限编码拒绝；
+- 批量删除重复 id 拒绝。
+
+本轮读取的测试没有覆盖：
+- 已被角色引用的权限从 status=1 改为停用；
+- 停用后再启用的授权版本/缓存语义；
+- 权限 status 变化与 RoleService.assignPermissions 并发；
+- status 变更是否使受影响用户的 auth_version / Outbox / BFF Session / Gateway 权限快照失效；
+- GLOBAL permission 与 tenant permission 同 code 的引用计数边界；
+- PostgreSQL 中 permission 行锁与 role_permission 插入/删除之间的并发证明。
+
+### 49.6 重要并发问题：引用检查不能单独保证写入串行化
+
+`PermissionServiceImpl.save` 锁定 permission 行后读取角色引用计数；`RoleServiceImpl.assignPermissions` 会锁定可见权限行，再更新角色权限关系。必须在 PostgreSQL 上证明两类事务的锁顺序、隔离级别和冲突结果，不能仅凭两个服务都使用 `FOR UPDATE` 就认为竞争安全。
+
+特别是权限 code/status 更新、角色权限分配和删除应形成如下测试：
+1. T1 锁定权限行并检查引用；T2 并发尝试分配该权限给角色；
+2. T1 尝试停用/改码/删除；T2 已持有角色锁并等待权限行；
+3. 同一 code 在 GLOBAL 与 TENANT 权限目录中的引用识别；
+4. 批量删除多个权限与多角色并发分配；
+5. 每个冲突场景检查最终 `onevue_role_permission`、`onevue_permission` 状态及事务回滚结果。
+
+这些场景当前均 `NOT_RUN`，需纳入后续 PostgreSQL IT；不在本轮直接更改锁序。
+
+### 49.7 下一阶段最小实施/验收切片（不代表已批准实施）
+
+| 切片 | 工作内容 | 验收条件 |
+|---|---|---|
+| EMP-PEP-001 | 明确员工目录是否纳入 ABAC | 产品权限矩阵明确 tenant-only 或 tenant+组织范围 |
+| EMP-PEP-002 | 若纳入，新增独立资源键与组织约束 | list/page/count/save/delete 的授权边界一致 |
+| EMP-PEP-003 | 员工目录列表/分页 PG IT | 同租户不同 office/company 角色只能看到交集范围 |
+| PERM-STATUS-001 | 权限 status 变更的撤权合同 | 明确即时生效 SLA、JWT/BFF/Gateway 各路径及失败补偿 |
+| PERM-STATUS-002 | 引用权限停用/启用测试 | 停用拒绝新授权与后续权限计算；重新启用不复用过期授权快照 |
+| PERM-STATUS-003 | status 与角色分配并发 PG IT | 证明不会出现停用权限仍被新分配或撤销被覆盖 |
+| PERM-STATUS-004 | GLOBAL/TENANT code 冲突与引用范围 | 引用计数按实际权限实体/作用域判定，不能跨租户误判或漏判 |
+
+### 49.8 执行状态与保护边界
+
+- 本节是精确 SHA/Blob 静态源码审计和现有测试源码审查。
+- 本轮未执行 Maven、PostgreSQL、Redis、Browser E2E 或 Self-hosted Runner，全部 `NOT_RUN`。
+- 未修改 Backend 产品代码、测试代码、V290、Gateway、Outbox、授权缓存或权限状态处理。
+- PR #28/#29 保持 Draft；未批准任何策略启用、Worker 启动、合并或部署。
