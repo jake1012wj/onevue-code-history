@@ -124,3 +124,34 @@
 - 角色变更影响多名用户时，对每名用户分别递增一次并插入一个事件；批次必须整体原子提交，或设计明确可恢复的事务分片协议，不能半批成功。
 - 角色权限码、菜单、数据范围等若在同一业务操作中同时变更，同一用户在该事务内只递增一次，并用一个明确事件类型/聚合来源记录该授权变更，避免违反唯一约束。
 - 迁移 V290 与设计文档已定义事件类型集合、user-global 语义和唯一约束；实现时必须以这份已合并 schema 为准，不得再新建第二套语义。
+
+
+## A3 第一批产品代码接入（2026-12-09 后续）
+
+已在 Backend PR #1573 分支新增/修改以下代码：
+
+1. 新增 `onevue-common/onevue-common-database/src/main/java/com/onevue/database/service/AuthVersionOutboxProducer.java`：
+   - 使用现有响应式 `transactionManager` 创建 `TransactionalOperator`。
+   - 逐用户执行 `UPDATE onevue_user SET auth_version = auth_version + 1 ... RETURNING auth_version`。
+   - 使用返回的 DB 权威版本插入一条 V290 Outbox 事件。
+   - 对输入 user_id 去重；事件类型按 V290 白名单校验；任一更新/插入失败使整个生产操作失败。
+   - 不使用 Redis INCR，不改变 worker 默认关闭策略。
+
+2. 接入 `RoleServiceImpl.assignUsers`：
+   - 角色行锁后先读取旧成员，再校验新成员并替换关联。
+   - 对旧成员集合与新成员集合的并集发出 `ROLE_MEMBERSHIP` 事件，覆盖被加入和被移除的用户。
+   - 成员集合相同（仅请求顺序变化）时不递增版本。
+   - 新增单测覆盖新增/移除两侧与集合无变化。
+
+3. 接入 `AdminServiceImpl.saveUserDataPermissions`：
+   - 数据范围删除与重建完成后写入 `USER_DATA_SCOPE` 事件。
+   - 方法已有 `@Transactional(transactionManager = "transactionManager")`，生产端使用相同响应式事务管理器参与事务。
+
+### 当前提交与验证边界
+
+- Backend PR #1573 最新已提交代码 SHA：`d76b6855ceb5d9cab4ac0dfb380e543d71ef469b`。
+- 本轮新增 producer、角色成员接入、用户数据范围接入及角色服务单测/事务代理测试更新。
+- 编译、单测、PostgreSQL rollback IT、真实事务提交/回滚验证均 **NOT_RUN**；当前代码仅完成提交，不能标记验收通过。
+- 尚未接入：`assignRoles`、角色菜单/权限码/自定义机构/角色字段范围变更、用户状态、租户成员删除、密码重置/修改。
+- 重要风险：`saveUserDataPermissions` 当前每次保存均会递增版本，即使提交内容与现有数据完全相同；后续应增加规范化前后值比较，避免无变化写入导致不必要的全局 token 失效。
+- 重要风险：Producer 的事务参与行为需要通过 Spring 响应式事务代理测试与 PostgreSQL 集成测试证明；不能仅凭使用相同 transaction manager 就视为已验收。
