@@ -235,3 +235,38 @@ Backend main 源码确认：
 - Backend PR #1588 最新 SHA `c480d3303eccf5b70a9361e46cbd01dcc22990aa` Run `48321160640` 状态 QUEUED，已出现 3 个 Job：Alert adapter security smoke `148364453030` IN_PROGRESS（查询时仅 Set up job）、PostgreSQL integration `148364453443` QUEUED、Unit tests `148364453568` QUEUED。修复后 Unit 编译验证尚未开始。
 - Admin PR #432 最新 SHA `24b6892d8be398a523e9569ab693f91d3d398511` Run `48321028626` 仍 QUEUED，3 个 Job 均 QUEUED。
 - Backend 最新过滤器测试方法清单确认覆盖缺失 userId、缺失 authVersion、Redis 无当前版本、匹配版本、Redis 无法验证时返回 503；stale version 走明确 AUTH_SESSION_REVOKED BizException。以上是测试源码覆盖，不代表 CI 执行通过。
+
+
+## 2026-12-09 第六轮：最新 Backend 安全冒烟通过，继续核对事务与认证隔离
+
+### 最新 SHA CI 状态刷新
+- Backend PR #1588 HEAD `c480d3303eccf5b70a9361e46cbd01dcc22990aa`，Run `48321160640`：
+  - Alert adapter security smoke Job `148364453030` SUCCESS。步骤包括 checkout、runner diagnostics、Alert adapter and render smoke、publish result、preserve diagnostics，均完成成功。
+  - PostgreSQL integration Job `148364453443` IN_PROGRESS；查询时仅 Set up job，测试步骤尚未开始/未显示。
+  - Unit tests Job `148364453568` QUEUED。
+  - Run 汇总仍 QUEUED，不能称 Backend CI 完成。
+- Admin PR #432 HEAD `24b6892d8be398a523e9569ab693f91d3d398511`，Run `48321028626`：三个 Job 仍 QUEUED（Admin page standard unit tests、Typecheck and build、Changed admin page standard）；会话过期 Node 单测尚无执行证据。
+
+### R2DBC / Redis 隔离源码核对
+- `AiDevApplication` 限定组件扫描 `com.onevue.ai.dev`，排除 Boot `DataR2dbcAutoConfiguration` 与 JDBC DataSource 自动配置，并说明共享 R2DBC/Redis 配置来自 onevue-framework。
+- onevue-framework 的 `META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports` 显式导入 `com.onevue.database.config.R2dbcMultiDataSourceConfig`。
+- 该共享配置创建 routing ConnectionFactory；Primary `DatabaseClient` 与 `ReactiveTransactionManager`（`R2dbcTransactionManager`）都绑定同一个 routing ConnectionFactory。源码层面没有发现 AI lease 单独创建另一套 R2DBC ConnectionFactory/TransactionManager 的证据。
+- `SnapshotCaptureLeaseRepository` 仅依赖 `org.springframework.r2dbc.core.DatabaseClient`；acquire/consume 标注 `@Transactional`，release 是单条条件 UPDATE。它没有引用 Redis template、AuthSessionStore、AuthVersionStore 或认证会话实体。
+- `RedisAuthSessionStore` 管理 `onevue:auth:session:`、`onevue:auth:session-pending:`、`onevue:auth:user:sessions:`，是认证模块的 Redis 会话实现；AI lease repository 源码不访问这些 key。
+- AuthApplication 扫描 `com.onevue` 并复用框架自动配置；AiDevApplication 是独立应用入口、受限扫描范围。两个应用在部署进程/应用上下文层面分离，不能把“共享配置类”误解成同一运行时事务上下文。
+- 现有 `SnapshotCaptureLeaseRepositoryPostgresIT` 通过独立 `TransactionalOperator` 包裹 repository 调用验证 PostgreSQL 行锁/lease 语义；它直接 new repository，不能单独证明 Spring 生产 ApplicationContext 中 `@Transactional` 代理实际绑定的 TransactionManager。另有 PatchApprovalLifecycle 的代理测试，但不是 SnapshotCaptureLeaseRepository 的代理测试。
+
+### 仍需补齐的关键证据
+- 尚未看到真实生产上下文中 SnapshotCaptureLeaseRepository 被 AOP 代理、且代理使用共享 routing ConnectionFactory 对应 ReactiveTransactionManager 的专属测试证据。
+- 尚未执行“真实/集成 Auth BFF 登录建立 Redis session → AI lease acquire/consume/release（包括错误/cancel）→ 前后比较 session、pending、user index、auth_version、revocation tombstone 和 Cookie/session id”的组合回归。
+- 尚未执行独立 BrowserContext/storageState E2E；严禁使用用户当前浏览器上下文。
+- 本轮源码复核属于静态依赖/配置分析，不等同运行时隔离验收。
+
+### 本轮判断
+- Backend Alert smoke：最新 SHA PASS。
+- Backend PostgreSQL：IN_PROGRESS（仅 setup），NOT_VERIFIED。
+- Backend Unit：QUEUED，NOT_RUN。
+- Admin 9 场景测试：已接入 workflow，但 QUEUED，NOT_RUN。
+- R2DBC 共用 routing factory/transaction manager：静态源码支持；Snapshot lease 专属 AOP 代理绑定验证仍缺失。
+- AI lease 直接操作 Auth Redis session 的源码证据：未发现；组合回归仍 NOT_RUN。
+- PR #1588/#432 均 Draft/OPEN，未合并、未部署。
