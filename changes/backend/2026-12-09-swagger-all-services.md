@@ -54,3 +54,10 @@
 5. 用真实 Cookie/JWT 测试 Try it out；确认业务 API 未授权仍拒绝，文档端点访问边界符合安全策略。
 6. 统计每个 Controller 的 `@Tag`、`@Operation`、参数/响应 `@Schema`、示例、错误码和鉴权说明覆盖率；运行 UI/JSON 能力不等于接口描述完整。
 7. 对公共库中的接口/Controller 归属进行扫描，确保宿主服务组件扫描确实收录，不遗漏。
+
+
+## 服务级 OpenAPI 元数据补充
+- 在 AI Chat、AI Dev、AI Studio、Auth、File、BPM、Gateway 增加各自中文服务标题/说明和认证方案组件。
+- AI Chat / AI Dev / AI Studio / File / BPM 使用 Bearer JWT；Auth 使用 BFF Session Cookie + CSRF Header；Gateway 同时提供 Bearer、Cookie、CSRF 方案；System 继续使用既有 OpenAPI 配置。
+- 这些配置只建立服务级描述与可选择的认证方案，不代表每个操作已经完整绑定 SecurityRequirement，也不代表所有 Controller 参数、响应和错误码注解齐全。
+- 最新 Backend PR #1596 HEAD 为 `f17c60cdc4e19cba60163d9387ffb74b4301de0e`。PR 仍 Draft；对应 CI 需按最新 SHA 重新刷新，当前没有测试通过证据。
