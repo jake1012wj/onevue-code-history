@@ -334,3 +334,29 @@ Admin AI Dev E2E 日志显示：
 - 新增一条 PR 正式审查记录，并将统一框架真实 Props 契约与审查结果归档。
 - 没有合并 PR、没有部署、没有本地仓库执行环境，因此没有提交产品代码或宣称产品功能完成。
 - 后端 #1585 MFA Reset 持久化状态机、#1586 PostgreSQL+Redis ACK 恢复集成测试仍是待实施项；本轮没有对其代码状态作新的 PASS 声明。
+## 第十轮推进：跨仓库状态刷新与迁移门禁追踪（2026-12-09）
+
+### 最新主干/PR 状态复核
+
+- Admin main 仍为 `acd38e9ee7ffc7919cca549dc2d265f8c39784c2`；Backend main 仍为 `06048f39069010dc6837cae4c49b82ba0662b4d4`。
+- Admin 当前唯一开放 PR 为 #426，OPEN / Draft / 未合并，HEAD `d2717fcca10f49f3679eac967dec9699afaedd1c`；Backend、Ops 当前没有开放 PR。
+- PR #426 对应 Run `48309779462` 仍 QUEUED；三个 Job `148323556563`、`148323557072`、`148323557272` 均 queued，steps=null。Typecheck、lint、标准门禁、build、ConfigPage E2E 均 NOT_RUN。
+- 已重新核对 PR patch 与 review 评论；正式静态 Review ID `6260863855` 存在。静态复核不构成验收 PASS。
+
+### Admin Issue #425 进展回写
+
+- 已向 Issue #425 添加第十轮执行复核评论，记录 PR #426 精确 HEAD、正式 Review、Run/Job QUEUED 证据和迁移率 NOT_VERIFIED。
+- 下一批次约束：先执行 `node tools/check-admin-page-standard.mjs --all` 并保留 SHA/命令/退出码/日志；以 ConfigPage 验收校准框架契约后，再迁移标准列表。AreaPage 树表和 Role/User/Menu 复杂权限交互不得机械套用普通 CRUD 模板。
+- E2E 继续使用独立测试账号、BrowserContext/storageState，禁止刷新/登出真实用户浏览器会话。
+
+### Backend / Ops 状态边界
+
+- Backend #1585（MFA Reset 持久化恢复状态机）和 #1586（PostgreSQL+Redis ACK 故障恢复集成测试）仍 OPEN，待实施；本轮没有产生 Backend 产品代码或测试结果。
+- Ops #132（onevue-mac Runner / Artifact 配额排障）仍 OPEN；Runner online/busy 仍 NOT_VERIFIED，不能从 QUEUED 推断 Runner 离线。
+- Admin #426、Backend #1585/#1586、Ops #132 均未因本轮状态刷新而完成；没有合并、部署、删除 artifacts 或修改 Runner 配置。
+
+### 本轮交付
+
+- 完成 Admin/Backend/Ops 开放 PR/Issue 状态刷新。
+- 将 PR #426 的真实工作流阻塞证据回写 Admin Issue #425。
+- 更新本项目中文历史记录；本轮未执行本地测试，也未提交产品代码。
