@@ -7,7 +7,7 @@
 - `knowledge/onevue-framework-development-lifecycle.md`：**OneVue 框架全流程开发手册**；覆盖架构边界、登录与请求链路、授权与租户、数据迁移、前后端开发、AI 子系统、Swagger、测试验收、发布运维和文档治理。
 
 - `knowledge/github-chinese-localization-batch3-20261208.md`：第五批实时 main 基线、6 个 GitHub Actions 工作流标签引用初筛、RBAC 撤权与 E2E 隔离任务复核（持续追加）。
-- `knowledge/github-chinese-localization-batch3-20261208.md`：第三批活跃 Issue 标题中文化、四仓库分支分页盘点、优先分支中文备注登记及标签迁移安全策略。
+- `knowledge/github-chinese-localization-batch3-20261208.md`：第三批活跃 Issue 标题中文化、四仓库分支分页盘点、优先分支中文备注登记及标签迁移安全策略（同一文件持续追加，后续应合并为单条索引）。
 
 
 - `knowledge/github-chinese-localization-batch2-20261208.md`：GitHub 中文化第二批盘点、活跃 Issue 标题翻译、分支中文备注格式、标签迁移安全策略与 NOT_VERIFIED 清单。
