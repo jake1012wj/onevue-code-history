@@ -308,3 +308,44 @@ AdminServiceImpl 当前确认的缺口：
 - Admin 本地 build/lint/Playwright/Self-hosted Runner：NOT_RUN。
 - Backend Maven、真实 PostgreSQL 原子性、Redis 多实例及故障注入：NOT_RUN。
 - 未执行合并、部署或强推；PR 的实际关闭/合并状态以 GitHub 当前元数据为准。
+
+
+## 第七轮：从最新主线恢复双线产品开发（2026-12-09）
+
+### Backend A3 新主线 PR #1575
+
+新建分支 `feat/auth-version-outbox-a3-mainline-20261209`，基于当前 main（base SHA `c9498745d9cbf30c6590eb60f19a78d92141c307`），没有复用已关闭未合并的 #1574。
+
+本批源码变更：
+
+1. 新增 `AuthVersionOutboxProducer`，显式注入 `@Qualifier("transactionManager") ReactiveTransactionManager`，使用 V290 白名单、按用户去重，递增 `onevue_user.auth_version` 并插入 Outbox。
+2. `AdminServiceImpl.assignRoles` 在事务内锁定用户行（`FOR UPDATE`），读取旧角色集合并与排序后的目标集合比较；相同集合不产生事件，真实变化时替换关系并写 `USER_ROLE_ASSIGNMENT`。
+3. 新增 Producer 参数边界单元测试（空用户集合、未知事件类型、无效用户 ID、空聚合键）。
+4. 代码差异已确认 3 个文件，ahead 3 / behind 0；PR #1575 Open / Draft，GitHub metadata mergeable=true。
+
+事务管理器源码证据：`R2dbcMultiDataSourceConfig#transactionManager` 定义主路由 ConnectionFactory 上的 `R2dbcTransactionManager`。调用方 `assignRoles` 使用默认 `@Transactional`；Producer 显式选择同名管理器并参与当前 Reactor transaction context。仍必须通过真实 PG IT 证明外层授权关联、auth_version UPDATE、Outbox INSERT 一起回滚。
+
+未完成：数据范围集合比较/Outbox 接入；角色菜单、权限、数据范围 fan-out；用户状态、删除、密码变更；真实 PG Producer IT。新分支编译和测试尚未执行。
+
+### Admin 统一框架：PR #413
+
+新建分支 `feat/admin-permission-page-framework-20261209`，从最新 main（base SHA `2d6a801823ec38dd69af6ab13e6286922a8e15a7`）出发。
+
+本批源码变更：
+
+1. 扩展 `AdminDataView`，统一承载 query、toolbar、serverSort、footer、加载/空态、selection 和滚动。
+2. 内部复用 `AdminTablePanel`，保留现有表头排序注入和固定分页区域行为。
+3. `PermissionPage` 改为 `AdminPage + AdminDataView`，移除页面直接使用 Ant Design `Table` 和直接依赖 `AdminTablePanel`。
+4. 保留权限筛选、模块筛选、状态筛选、服务端分页/排序、列显隐、批量删除、CRUD 对话框和权限控制。
+
+PR #413 Open / Draft，当前 ahead 2 / behind 0，mergeable=true。仅做源码结构核验；TypeScript build、lint、AST、Playwright、Self-hosted Runner 未执行。
+
+### 新 PR CI 观察
+
+- Backend #1575 workflow `48234722516`：Unit tests In Progress；PostgreSQL integration tests 与 Alert adapter security smoke Queued。当前无结论。
+- Admin #413 workflow `48235010780`：Typecheck and build、Admin page standard unit tests、Changed admin page standard 均 FAILURE；认证 E2E 两项 SKIPPED。三项失败 Job 日志接口返回 BlobNotFound，无法读取根因，故记为 `UNKNOWN / NOT_VERIFIED`，不得归因于本 PR 变更，也不得宣称通过。
+- Admin 本地 Node/TypeScript build、lint、AST 测试、Playwright 和 Self-hosted Runner 仍 NOT_RUN。
+
+### 第七轮动作边界
+
+本轮建立了新的 Backend 和 Admin 产品分支及 Draft PR；没有合并、部署、强推。Hosted workflow 只记录实际状态，不替代本地验收。
