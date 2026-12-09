@@ -220,3 +220,11 @@ Commit 不再只比较 reservation 字符串，还从 reservation 中解析 fenc
 - 前一版 HEAD `12c0c0b9329e89d1f2204f877c63fce7428452a4` 的 Run `48386039603` 不能作为最新 HEAD 验收。
 - 本地 Maven/JUnit、真实 Redis IT、Redis Cluster E2E：NOT_RUN。
 - PR 仍为 Draft、未合并；当前 PR base 与 main 精确 SHA 相同，mergeable=true。
+
+## 12. Reserve 错误类型预检回归用例
+
+- Backend PR #1602 最新精确 HEAD：`1f80d2656ea099688df6045ded89e24f4487fc49`
+- 新增真实 Redis IT：`reserveRejectsWrongReservationKeyTypeBeforeChangingTokenOrFence`
+- 将 reservation key 故意设为 Hash，验证 Reserve 返回 `KEY_TYPE_INVALID`，旧 Refresh Token 保留，错误类型 reservation 原值保留，且 fencing key 不创建。
+- 当前 PR workflow 对该精确 SHA 尚未返回 run；本地 Maven/JUnit 与真实 Redis IT 均 NOT_RUN。
+- PR 仍 OPEN + DRAFT，未合并。
