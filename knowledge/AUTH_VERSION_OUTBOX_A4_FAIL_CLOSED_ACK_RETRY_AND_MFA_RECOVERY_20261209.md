@@ -119,3 +119,37 @@ Backend PR #1582 已包含 `AuthVersionOutboxRepositoryPostgresIT`，不能笼�
 ### 最新 Admin E2E 状态复核
 
 Run #2947（ID `48280197524`）基础三个 Job 持续 PASS；AI Dev isolation E2E 的导航/配置/MCP grant 步骤仍 IN_PROGRESS，后续需求分析与竞态测试尚未开始；AI Studio/Video E2E 仍 QUEUED。Run 本身长期处于 queued/in_progress 混合状态，不能把局部预检通过记为 E2E 完成。
+
+
+## 2026-12-09 11:45 UTC 复核与修正
+
+### 旧 Backend PR #1582 的最终核实
+
+- PR #1582 当前为 CLOSED 且 `merged=false`，HEAD `1dac7dadea12e4cfa721107b2a76cd35f991d2ab`，不得描述为该 PR 已合并。
+- Backend main 当前为 `a638cfef15b1f7a4c15e3b0131ef6c2705c3d526`。该 SHA 的提交标题包含 `#1582`，但父提交是 `1fcbd1e...` 与 `41b86fb...`；第二父提交实际标题为 `fix(auth): remove duplicate auth version lookup`，并非 PR #1582 HEAD。仅凭提交标题不能证明 PR 合并。
+- Main 与旧 PR branch 的关键文件树 SHA 对比显示：
+  - `BffSessionService.java` 不同。main 仍先删除会话、重置 MFA，再 bump auth_version/Outbox 与 Redis 投影；旧 PR branch 已调整为先撤权持久化/投影，再清理会话与重置 MFA。
+  - `AuthVersionStore.java` 不同。main 仍将 null userId 转为 0、null version 转为 1；旧 PR branch 改为对 null/非正数 fail-closed。
+  - `BffSessionServiceTest`、`AuthVersionStoreTest`、`UserServiceImplAuthVersionTest` 也存在测试差异。
+- main 与旧 branch 的其余共享变更中，AuthServiceImpl、AuthVersionOutboxWorker、UserServiceImpl、V291 migration 等文件内容已相同。旧 branch 的两个额外提交只涉及 UserServiceImplAuthVersionTest 的上下文测试加固。
+
+### 新 Backend 修复 PR #1583
+
+- PR: https://github.com/jake1012wj/onevue-webflux/pull/1583
+- 新分支基于 main `a638cfef15b1f7a4c15e3b0131ef6c2705c3d526` 创建，不再从旧分叉分支 rebase。
+- HEAD `85639d7d6de9268929db2709a3c68a31e53bbca3`，单个原子提交，compare ahead 1 / behind 0；5 个文件。
+- 修复：BFF MFA reset 先提交 DB auth_version + Outbox 并完成即时单调投影，再删除目标会话和 reset MFA；AuthVersionStore 拒绝 null/非正数；BFF 增加 Outbox 失败保留会话/MFA 的测试及成功顺序断言；AuthVersionStore 参数校验测试；UserServiceImpl username/authVersion master 路由测试注入 `ds=slave` 并严格断言实际 `ds=master`。
+- 精确 HEAD 对应 backend-ci Run #9635，ID `48293884813`，当前 QUEUED，三个 Jobs（PostgreSQL integration、Unit tests、Alert adapter security smoke）均 QUEUED；Commit Status pending/0 checks。不能记录 PASS。
+- Maven/JUnit/PostgreSQL/Flyway/Auth-Gateway E2E 当前 NOT_RUN。PR 保持 Draft。
+- MFA reset 在 DB+Outbox/Redis 成功后若 session deletion 或 MFA reset 失败，仍缺独立持久化操作状态机/恢复 worker；跨 Redis + PostgreSQL ACK 失败重投的真实集成测试也仍缺。
+
+### Ops #131 与 Admin #420
+
+- Ops PR #131 已合并，merge commit `5d965a06942f48f61f618fde1c0ac455cbd380e5`；main 的 `deploy/docker-compose.yml` 与 `deploy/docker-compose.prod.yml` 均已包含 Auth 服务的 `ONEVUE_AUTH_VERSION_OUTBOX_WORKER_ENABLED: "true"`。合并提交无可查询 workflow run；Compose config 和多实例运行验收仍 NOT_RUN。
+- Admin PR #420 已合并。Run #2947（ID `48280197524`）对应 main SHA `acd38e9ee7ffc7919cca549dc2d265f8c39784c2`：基础三个 Job PASS；AI Dev 导航/配置/MCP grant 步骤 #9 已 FAILURE；需求分析评审步骤 #10 IN_PROGRESS；proposal/request race #11 PENDING；AI Studio/video Job QUEUED。日志获取返回 BlobNotFound，当前无 artifacts，失败根因 NOT_VERIFIED；不得猜测或将部分步骤计为通过。
+
+### 验收和提交规则
+
+- 任何 GitHub commit title/PR number 不能代替 parent SHA、tree diff、PR merged=true 的核验。
+- 对已经关闭且未合并的 PR，不能假定其 head 内容在 main；必须按文件树核验。
+- 新 PR 从最新 main 创建，尽量单个原子提交；精确 SHA workflow 及各 job 完成前一律不宣称通过。
