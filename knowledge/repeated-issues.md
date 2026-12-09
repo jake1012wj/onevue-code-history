@@ -322,3 +322,13 @@
 - BFF PR #1598 最新补充：fresh AuthContext 必须同时校验 authVersion 非空且 >=1；缺版本拒绝签发，不能让 TokenService 默认版本兜底。测试 fixture 默认 authVersion=1，并增加缺失版本 fail-closed 测试。最终 HEAD `797937125df9c143721cba811b32b7334fbb6dc0`；Run #9691 / `48376333444` pending、无 jobs；此前 SHA 的 testCompile 失败已补静态导入，仍需新 SHA 重验。
 
 - 2026-12-10 Mobile PR #1599 精确 HEAD `189c0022c9c7d687e273badc5b7d5b1c22281df1`：PR backend-ci Run #9687 / ID `48375815449`，Unit tests Job `148560095508` 在 `onevue-mac-webflux-2` 执行 `./mvnw -B -ntp test`，summary 2504 tests / 0 failures / 0 errors / 5 skipped，Job success；Alert adapter smoke Job success。PostgreSQL Job 仍 in_progress（Flyway empty/upgrade IT），Redis+Gateway E2E 未运行。Artifact quota hit 仅影响 artifact 上传，不改变 Maven test step 的成功结论。
+
+
+## 34. Mobile Refresh Token 必须采用两阶段原子轮换与响应幂等恢复
+
+- 当前旧流程先 DEL 旧 Refresh Token，再 authenticate/sign/写新 token 与设备 Hash；认证、authVersion 投影、签名或 Redis 写入失败会消耗旧凭证，设备索引也可能部分提交。
+- 规范：Lua Reserve(owner + fencing + TTL) 不删除旧 token；Reserve 后重新认证、authVersion 单调投影、签名；任一失败 owner-only Release，旧 token 保持 ACTIVE。Lua Commit 单次原子验证 owner/旧 token/幂等键，写新 token hash、device index、加密 replay response，再删除旧 token。
+- 响应丢失：RefreshRequest 必须有 idempotencyKey；相同旧 token+同 key 返回相同响应，不同 key 只能有一个成功。Replay response 必须使用独立配置 AES-GCM 密钥加密，严禁明文存 Refresh Token。
+- Login/Logout/Kick 的 token hash 与设备索引也必须保持原子一致，不能误删同设备新 token。
+- 追踪 Backend Issue #1600；协议详见 `changes/backend/2026-12-10-mobile-refresh-token-rotation-protocol.md`。目前是设计约束，未声称已实现。
+- Mobile AuthVersion PR #1599 CI：Run #9688 / `48375815449` 精确 HEAD `189c0022c9c7d687e273badc5b7d5b1c22281df1` SUCCESS；Unit 2504/0/0/5，PostgreSQL 553/0/0/1。该结果不覆盖 Refresh Token 新协议。
