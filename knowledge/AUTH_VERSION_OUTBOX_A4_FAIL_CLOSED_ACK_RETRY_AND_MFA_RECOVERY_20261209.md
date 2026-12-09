@@ -246,3 +246,11 @@ Run #2947 / ID `48280197524` 对应 Admin main SHA `acd38e9ee7ffc7919cca549dc2d2
 - 已创建 Admin PR #421：`https://github.com/jake1012wj/onevue-admin/pull/421`，HEAD `14f8ef05cdc21f1ee7cce81bb6ddb0f3d19007d7`，base `acd38e9ee7ffc7919cca549dc2d265f8c39784c2`，仅改 `e2e/ai-chat-per-conversation-model-picker.spec.ts`：等待模型目录 mock 响应并断言目标选项可见后再 click。
 - PR #421 对应 frontend-ci Run #2948（ID `48298210909`，pull_request，精确 SHA 匹配）当前 QUEUED；未执行 Playwright，不得标记 PASS。保持 Draft。
 - 此修复只针对模型目录加载时序，不证明后端 Provider endpoint 已真实联调，也不修复 AI Dev E2E 的其他失败。
+
+
+### Ops #131 合并后的静态 Compose 复核（2026-12-09 12:10 UTC）
+
+- main `b2d02b6b4fb8e863dc38bf25f30eb55c3b8ea3f6`；merge commit `5d965a06942f48f61f618fde1c0ac455cbd380e5`。
+- 已静态读取开发 `deploy/docker-compose.yml` 与生产 `deploy/docker-compose.prod.yml`：两个文件都只在 `auth` service 设置 `ONEVUE_AUTH_VERSION_OUTBOX_WORKER_ENABLED=true`；system/gateway 未发现重复设置。
+- 仅为静态文件核对，未执行 `docker compose config`、未验证多 Auth 实例运行、未部署；上述均 NOT_RUN/NOT_VERIFIED。
+- PR #131 对应 Run #1522 attempt 2 四个 Job 仍 FAILURE，steps/logs BlobNotFound；合并不等于 CI PASS。
