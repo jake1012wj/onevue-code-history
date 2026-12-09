@@ -3258,3 +3258,62 @@ Backend 审计基线仍为 `5df7b836c9793bc510819073324b4388827a7a10`。本节�
 5. 批量多权限与多角色交叉竞争：记录 pg_locks/pg_stat_activity、SQLSTATE、事务最终状态和完整测试 XML。
 
 以上场景均为 `NOT_RUN`。本轮仅精确读取 Backend 源码并补充评审文档；没有修改 Backend 产品代码、测试代码、数据库迁移、Gateway、V290 或运行开关；没有运行 Maven/PostgreSQL/Redis/Browser E2E/本地 Runner；PR #28/#29 继续 Draft，不授权合并、部署或启用 Worker。
+
+
+### 第51节：统一授权改造的管理端页面同步审计与实施切片（Frontend 基线）
+
+#### 51.1 前端仓库与基线
+
+管理端仓库：`jake1012wj/onevue-admin`，默认分支 `main`。本轮最近提交列表首位为 `4052b32e6340adeeb0d0d176a78e3e758a13a340`（E2E 认证复用证据指标修正，2026-12-08）；此值是已读取的最近提交，不冒充本轮重新读取的 branch ref SHA。
+
+当前管理端是 React + TypeScript + Ant Design。页面集中在 `src/pages/admin`，API 类型与调用集中在 `src/api/admin.ts`、`src/api/oauth2.ts`；页面路由由 `AdminLayout.tsx` 与 `routes.ts` 管理，权限按钮由 `permission.tsx` 的 `Can/usePermission` 控制。必须沿用现有组件、路由、i18n、表格分页和 E2E 模式，不另建平行管理端。
+
+#### 51.2 已存在页面与已确认能力
+
+| 页面 | 当前源码能力 | 对齐统一授权的差距 |
+|---|---|---|
+| `PermissionPage.tsx` | 权限码、名称、模块派生、状态、分页、编辑/删除 | 尚未展示 resource/action、permission scope、来源/引用关系、变更影响用户、授权版本和撤权状态 |
+| `RolePage.tsx` | GLOBAL/TENANT、dataScope、bizScope、fieldPermissions；角色权限树、用户分配、机构分配 | 旧字段仍耦合在角色表单；缺少独立 Grant 管理、策略解释、策略版本和撤权证据呈现 |
+| `UserPage.tsx` | 用户资料、角色关联等既有功能 | 缺少用户直接授权/临时授权/授权来源与有效期的统一视图 |
+| `EmployeePage.tsx` | 分页、导入导出、CRUD，按钮权限使用 `system:employee:*` | 尚无独立 EMPLOYEE_DIRECTORY 策略/数据范围管理视图；不能在前端假定后端已实施 ABAC |
+| `MenuPage.tsx` | 菜单与按钮权限管理 | 需区分菜单元数据、Permission Catalog 和数据策略配置，避免把菜单可见误当作 API 访问授权 |
+| `SecurityAuditPage.tsx` | 安全审计、按权限/用户等视图 | 需增加授权决策、Grant/Policy 变更、版本传播、撤权延迟与失败事件的关联检索（以后端契约为准） |
+| `OAuth2ClientsPage.tsx` | OAuth2 Client 与授权记录管理 | 需呈现 Client/Authorization/Token 生命周期、撤销状态、Client 绑定与操作审计；不能暴露 Token 明文 |
+
+#### 51.3 重要源码发现
+
+1. `RoleItem/RoleSaveRequest` 仍直接承载 `scopeType/dataScope/bizScope/fieldPermissions`；这属于旧 RBAC 兼容语义，迁移期间必须保留，不能前端先行删除。
+2. `RolePage` 已提供 GLOBAL/TENANT、ALL/DEPT/COMPANY/SELF/CUSTOM、bizScope 与 fieldPermissions 编辑，也已有菜单权限树和未映射权限区；新 UI 应以这些现有语义为兼容入口，再逐步增加 Grant/Policy 专业视图。
+3. `PermissionPage` 的 `PermissionItem` 目前只有 id/code/name/status；API 使用 `/system/permission/page` 与 `/system/permission/save`。前端不能自行猜测 resource/action/tenant scope/引用影响等字段或新增接口。
+4. `admin.ts` 已定义 `MenuDataPolicySummary` 和 `fetchMenuDataPolicySummaries`，目前可读到的契约仅为菜单 ID、schemaKey、revision 等摘要；本轮未发现对应的完整策略编辑/保存 API。角色授权资源树也携带菜单策略摘要，但页面是否完整展示/使用必须单独验收。
+5. `EmployeePage` 的前端导出使用当前页面已加载的 `items` 构造 CSV；后端审计显示员工列表/分页尚未证明组织级 PEP。后续必须先统一导出查询契约，避免把“当前页导出”误认为“服务端全量过滤导出”。
+6. `AdminApp` 在 BFF 模式通过 `bffMe`、普通模式通过 `fetchUserInfo` 获取权限集合，再交给 `PermissionProvider`。`Can` 仅控制界面可见性，注释已明确服务端仍是最终鉴权点。前端缓存刷新/重新拉取不能替代 Gateway/服务端即时撤权。
+7. `routes.ts` 已有 roles、permissions、employees、securityAudit、oauth2Clients 等路由，不应在未完成导航/i18n/权限门禁前新增隐藏路由。
+
+#### 51.4 前端同步目标页面结构
+
+保持现有系统管理入口和旧页面兼容，逐步演进为以下功能分区（菜单显示须由后端实际权限与菜单配置驱动，不得前端伪造权限）：
+
+- **授权总览**：当前租户、授权模型能力、版本/投影健康、待处理撤权与最近失败；只读状态，字段以后端可观测契约为准。
+- **权限目录（Permission Catalog）**：resource + action + code、GLOBAL/TENANT scope、状态、被角色/Grant 引用关系、影响范围预览、变更审计。
+- **授权关系（Grants）**：Role/User/Group/Tenant/Temporary/Service principal 授权；主体、资源、动作、来源、有效期、优先级/条件、撤销和版本；不把临时/直接授权塞入角色编辑器。
+- **策略管理（PAP）**：策略资源、动作、属性条件、版本、启停、模拟/Shadow Decision、审批与审计；区分策略配置与业务 PEP 实际接入状态。
+- **数据范围与字段义务**：保留 `dataScope/bizScope/fieldPermissions` 旧值映射，新增策略化表达；展示 Tenant、RBAC、用户/角色范围与 ABAC 的交集，禁止前端提供“放宽租户边界”的覆盖选项。
+- **决策与审计**：Allow/Deny、命中 Grant/Policy、原因、资源/动作、策略版本、auth_version、traceId；敏感主体/令牌信息脱敏。
+- **会话与撤权**：普通 JWT、BFF Session、File delegated Token、OAuth2 opaque Token 分开展示状态与撤权语义；清楚区分即时失效、异步投影中、失败/重试、未知，不能把 Outbox 已入队显示为“已即时撤销”。
+
+#### 51.5 前后端同步实施顺序与门禁
+
+1. **F0 契约盘点**：从 Backend Controller/DTO/Repository 核实现有接口和响应；建立前后端字段矩阵。缺少后端契约时前端只做不带假数据的只读占位，不发明 API。
+2. **F1 兼容增强**：增强 PermissionPage、RolePage、UserPage；保留旧 RBAC 字段和现有接口，补充授权来源/影响范围/操作确认（仅当后端提供真实数据）。
+3. **F2 Grant/PAP**：后端接口评审通过后新增独立页面/API/类型/菜单/i18n；临时授权到期、撤销、冲突与审批状态可追踪。
+4. **F3 ABAC**：新增 USER_DIRECTORY 与 EMPLOYEE_DIRECTORY 资源策略视图；策略启用状态、PEP 接入状态分开展示；列表/详情/导出/批量使用同一服务端授权结果。
+5. **F4 撤权与会话**：接入 auth_version/Outbox/Redis 投影状态、普通 JWT/BFF/File/OAuth2 Token 分型状态；页面不得自行推断撤权成功。
+6. **F5 E2E**：独立 BrowserContext；覆盖菜单隐藏仅为 UX、直接 URL/API 仍由服务端拒绝；角色/Grant/Policy/租户切换、失效刷新、分页/导出一致性、i18n、错误与无权限状态。
+7. 所有授权管理表格必须分页；表单、列标题、状态、空态、错误、确认提示全部 i18n；中文代码注释与提交说明；无权限入口隐藏但 API 仍服务端鉴权。
+
+#### 51.6 本轮执行边界与验收状态
+
+本轮读取了管理端以下真实文件：`PermissionPage.tsx`、`RolePage.tsx`、`UserPage.tsx`、`EmployeePage.tsx`、`MenuPage.tsx`、`SecurityAuditPage.tsx`、`OAuth2ClientsPage.tsx`、`AdminApp.tsx`、`AdminLayout.tsx`、`routes.ts`、`permission.tsx`、`src/api/admin.ts`、`src/api/oauth2.ts`。
+
+本节仅为前端现状审计与同步实施规格；未修改 `onevue-admin` 产品代码、测试代码、API、菜单或国际化文件；未新增前端接口；未运行 npm build/lint/unit/Playwright/E2E；未部署。前端这些测试状态均为 `NOT_RUN`。Backend Maven/PG/Redis/本地 Runner 仍为 `NOT_RUN`。PR #28/#29 继续 Draft，不合并、不部署、不启用 Worker。
