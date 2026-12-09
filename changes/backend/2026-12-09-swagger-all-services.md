@@ -82,3 +82,10 @@
 - 前端页面目录增加 Boot 4 AI 实验服务选择项，独立地址由 `VITE_BOOT4_AI_SWAGGER_UI_URL`、`VITE_BOOT4_AI_OPENAPI_JSON_URL` 配置；没有臆造实验服务端口。
 - Backend PR #1596 最新 HEAD：`60ea6a543a15feec36e2a494c8f36036bdc35c43`；Frontend PR #433 最新 HEAD：`94cd66a647849cc2cc0cbbb59cf1b34e11177333`。
 - 上述最新 SHA 均尚无 CI 完成证据；不声称 Maven、前端构建或真实网关联调通过。
+
+
+## 最新主线重整与 PR #1597
+- 旧 Backend PR #1596 分支基于 `82f21bb...`，期间 main 前进 18 个提交并发生分叉。未强推旧分支；新建 `feat/all-services-openapi-current`，以最新 main `c7c0be95ad941f68cf328be0febc3050fc1533b0` 为基线，逐文件保留尚需的 14 项改动并保留主线已合入的 Swagger 基础配置。
+- 新 Backend PR #1597：`https://github.com/jake1012wj/onevue-webflux/pull/1597`，HEAD `95bb3a9db8f27d802528edaa7585c0847c3a06ca`，Draft/OPEN，mergeable=true。旧 #1596 已关闭（未合并），后续验收只跟踪 #1597。
+- 新 PR 包含 14 个文件：2 份 Nacos BPM 路由、Boot 4 AI 实验依赖/元数据、7 个服务 OpenAPI 元数据配置、Gateway Swagger iframe 安全头修复和回归测试、System 认证方案扩展。
+- Backend CI Run `48350748649` QUEUED，尚未执行；没有 Maven 通过证据。
