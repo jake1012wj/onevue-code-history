@@ -2790,3 +2790,74 @@ OAuth2 资源消费不能只用 Token 表的 `revoked/expiry` 两列代表完整
 - OAuth2 PostgreSQL 专项测试：`NOT_CREATED` / `NOT_RUN`。
 - Maven/PG/Redis/Browser/本地Runner：`NOT_RUN`。
 - 本节不修改 Backend 产品代码、测试代码或迁移，不授予实现/部署/合并权限；PR #28 保持 Draft。
+
+
+## 45. OAuth2 Consent 回跳约束与 BFF Refresh 测试覆盖复核（2026-12-09）
+
+### 45.1 本节新增源码证据
+
+仍以 Backend main `5df7b836c9793bc510819073324b4388827a7a10` 为准，重新读取以下文件：
+
+| 文件 | Blob SHA |
+|---|---|
+| `OAuth2Controller.java` | `054aefcbd2fa90f4f74dc0cdc9bfd3480580b335` |
+| `OAuth2ClientService.java` | `067491452cc19cf27890a039e6c54e2e43266e4` |
+| `BffSessionService.java` | `a669afecee2fc980ea529a6ca14ab2b331c4cc79` |
+| `BffSessionServiceTest.java` | `dc15d03f08d908b418db3d780d9fe2e82adaa69d` |
+| `BffSessionTokenResolver.java` | `f83294996afdf7d61c8d0bd117ddaae896e6e0ec` |
+
+### 45.2 新增高优先级发现：Consent GET/POST 未在自身入口校验 redirect_uri
+
+源码路径：
+
+- `authorize`（约第68-99行）会检查 `client.redirectUris().contains(redirectUri)`。
+- `GET /consent`（约第107-121行）独立接收 `client_id`、`redirect_uri`，查询 Client 后直接生成 consent page，没有复用/执行 authorize 中的 redirect URI 白名单校验。
+- `POST /consent`（约第129-156行）从表单读取 `client_id`、`redirect_uri`、`scope`、`state`、`decision`；approve 分支查询 Client 后直接调用 `issueCode`，没有再次校验 redirect URI 与 Client 注册值一致。
+- 拒绝分支也直接将表单 `redirect_uri` 拼接 `error=access_denied` 和 state 后回跳。
+- `issueCode`（约第158-172行）按传入 redirectUri 写授权属性并生成 Location，没有在该安全边界重新验证白名单。
+
+风险：即使常规 `/authorize` 路径做了白名单检查，直接访问 Consent GET/POST 或篡改表单隐藏字段，仍可能绕过该入口校验，向未注册地址回跳并泄露授权码/错误响应。此为源码静态路径缺口，尚未动态复现。修复应将 client/redirect_uri/scope/state 绑定到服务端一次性 consent transaction（或签名/会话绑定上下文），GET 和 POST 均从服务端验证该上下文；所有批准/拒绝回跳均再次执行精确 URI allowlist 比较。不得只依赖浏览器隐藏字段。
+
+建议专项测试：
+- OAUTH2-CONSENT-001：GET consent 使用未登记 redirect_uri，不返回可提交授权表单。
+- OAUTH2-CONSENT-002：篡改 POST 隐藏 redirect_uri 后 approve，不签发 code、不回跳到外站。
+- OAUTH2-CONSENT-003：篡改 POST 隐藏 redirect_uri 后 deny，不回跳到外站。
+- OAUTH2-CONSENT-004：合法 authorize → consent → POST 的 client_id/redirect_uri/state/scope 绑定，重复提交与会话切换不能串用。
+- OAUTH2-CONSENT-005：redirect URI 精确匹配；禁止 contains/前缀/编码规范化差异造成绕过。
+
+### 45.3 授权管理端状态变更和删除的原子性仍未建立
+
+`OAuth2ClientService.updateAuthorization` 仅更新 `oauth_authorization.status/scopes/resources`，未同时撤销其 Access/Refresh Token，也未创建 auth_version/outbox 事件。`deleteAuthorization` 先删除对应 `oauth_token`，再删除 `oauth_authorization`；静态方法链未显示明确事务边界。需验证调用链是否有外层事务；在未证明前，不能假设两个 DELETE 原子提交。更重要的是，Token 访问查询当前未 JOIN authorization 状态，因此单独把 authorization 标为非 ACTIVE 不足以保证已有 token 失效。
+
+建议新增：
+- OAUTH2-AUTH-002：将授权状态改为 REVOKED 后，ACCESS/REFRESH/CODE 三类 Token 均按统一策略失效。
+- OAUTH2-AUTH-003：授权状态更新与 Token 使用并发，结果线性化。
+- OAUTH2-AUTH-004：删除授权与 Token 使用并发，不允许删除部分成功后仍签发。
+- OAUTH2-AUTH-005：删除授权事务中途失败，验证授权与令牌记录保持一致。
+
+### 45.4 BFF Refresh 已有单元测试，但测试未覆盖撤权版本变化
+
+源码证据：
+
+- `BffSessionService.refresh`（约第420-435行）从 Session Store 读取会话后直接以 `toAuthContext(session)` 生成新的内部 JWT，再保存 Session。
+- 登录路径（约第153-181行）可见调用 `AuthVersionStore.set(userId, authVersion)`；refresh 方法本身没有读取 DB 当前 auth_version，也没有调用 AuthVersionStore 对照 Session 中版本。
+- `BffSessionServiceTest.refreshRotatesInternalJwtWithoutExtendingSession`（约第277-315行）只断言 JWT 更新、Session ID 不变、绝对过期时间不延长；未模拟 auth_version 递增、用户禁用/删除、角色/数据范围变更。
+- `BffSessionTokenResolver.resolve`（约第89-120行）从 Redis 读取 Session JSON，检查内部 JWT/过期/MFA，然后直接返回内部 JWT；该解析路径也没有直接查询用户当前 auth_version。
+
+因此已存在 BFF refresh 单测，不应笼统标记为“没有 BFF 测试”；准确缺口是**没有覆盖撤权版本与用户状态变化的 BFF refresh / gateway resolve 集成场景**。
+
+建议新增：
+- OAUTH2-BFF-003：Session 快照 auth_version=V，DB 当前版本=V+1，refresh 必须拒绝并撤销/隔离旧 Session。
+- OAUTH2-BFF-004：Redis auth-version 投影落后于 DB 时，refresh 不得仅凭旧 Session 快照签发。
+- OAUTH2-BFF-005：用户 disabled/deleted 后 refresh 和 Gateway resolve 均拒绝。
+- OAUTH2-BFF-006：refresh 与 auth_version bump 并发，确保旧版本 JWT 不会在撤权完成后继续被重签。
+- OAUTH2-BFF-007：Redis Session 存在但 DB 用户不存在/状态禁用，Gateway resolve 的失效策略有明确证据。
+
+### 45.5 执行状态与决策
+
+- Consent redirect_uri 绕过：静态源码风险，动态验证 `NOT_VERIFIED`。
+- Authorization 状态与 Token 原子撤销：`NOT_VERIFIED`。
+- BFF refresh 撤权版本测试：既有基础单测存在；专项测试新增项 `NOT_CREATED` / `NOT_RUN`。
+- OAuth2 Consent / Authorization / BFF PostgreSQL 专项 IT：`NOT_CREATED` / `NOT_RUN`。
+- Maven、PostgreSQL、Redis、Browser、Self-hosted Runner：`NOT_RUN`。
+- 未修改 Backend 产品代码、测试代码或迁移；PR #28 保持 Draft；本节仅作审计与准入规格，不代表批准实施。
