@@ -370,3 +370,17 @@
 - 重要纠正：main 中已有 RotationStore、ReplayCipher 和 Redis IT 源码；但 `MobileLoginController` 仍旧 GET+DEL，且 login/logout/kick 设备索引非原子。不能把基础组件存在等同于功能接入完成。
 - 本轮未执行本地 Maven/JUnit、真实 Redis IT、Redis Cluster 故障注入；均 NOT_RUN。
 - 下一阶段：先迁移 dry-run/批次账本/断点恢复，再接入 Controller 与 Login/Logout/Kick；在真实 Redis Cluster 与 Gateway 多实例验证前不关闭 P0 Issue #1600。
+
+
+### 2026-12-10 PR #1602：Refresh RotationStore Redis key 类型前置校验
+
+- 仓库：`jake1012wj/onevue-webflux`
+- PR：[#1602](https://github.com/jake1012wj/onevue-webflux/pull/1602)，Draft，未合并
+- Branch：`fix/mobile-refresh-commit-preflight`
+- Base：`main@280221b5028750d5d10e6114b2bf4f68e3eb4130`
+- 精确 HEAD：`12c0c0b9329e89d1f2204f877c63fce7428452a4`
+- CI Run #9702 / ID `48386039603`：当前查询仍 queued；三个 jobs（PostgreSQL integration、Alert adapter security smoke、Unit tests）均无终态和测试计数。
+- 代码变化：Reserve/Commit Lua 在读写前校验相关 Redis key 类型，新增 `KEY_TYPE_INVALID`；真实 Redis IT 源码覆盖设备索引 key 错误为 String 时 Commit 不得产生任何 token/replay 部分写入。
+- 本地 Maven/JUnit、真实 Redis IT、Redis Cluster E2E：NOT_RUN。
+- 不得把 Draft PR、queued CI 或测试源码存在记为 PASS；Controller 仍未接入 RotationStore。
+- 历史重复问题提示：Redis Lua 脚本原子隔离不等于运行时错误回滚。修改 Lua 写入顺序时，必须审查所有后续命令可能出现的 WRONGTYPE 和参数错误，并优先在任何写操作前做 key 类型/状态预检。
