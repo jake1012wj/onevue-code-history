@@ -628,3 +628,36 @@ Backend main 源码确认：
 - 当前 GitHub 工具连接可读 workflow、jobs、steps、logs 和 rerun failed jobs，但没有可用的 workflow_dispatch/runner 管理写操作；所有 Job 仍 queued 时也没有可安全重跑的失败 Job。
 - 不触碰真实浏览器会话，不合并/部署/取消 workflow，不用旧 SHA 结果冒充新 SHA 通过。
 - 当前状态：#1592 已合并但 CI 未通过验收；Backend main 最新 SHA PENDING；#1593 与 Admin build QUEUED；BFF HTTP/Cookie E2E NOT_RUN。
+
+
+## 第二十二轮推进（2026-12-09）：修复 #1593 Auth JAR classpath 阻塞并校正 CI 接线
+
+### 新证据与阻塞根因
+- 刷新 #1593 PR 元数据：状态 CLOSED、merged=false；PR body 明确记录 local acceptance 因 onevue-auth Spring Boot executable JAR 导致 `com.onevue.auth.*` 类无法被 AI Dev 集成测试加载。该 PR 未合并，旧的三 Job QUEUED 结果不能作为当前验收分支。
+- 静态读取 main 的 `onevue-auth/pom.xml`：模块声明 `spring-boot-maven-plugin`，没有为测试消费者保留普通 JAR 的配置。
+- 静态读取 main 的 `.github/workflows/backend-ci.yml`：AI Dev lease PostgreSQL 专项实际执行 Surefire `-Dtest=SnapshotCaptureLeaseRepositoryPostgresIT,... test`，并未启用 `-Pintegration`。因此只在 Maven integration profile 中覆盖属性，无法修复现有 CI 命令；这一点已在本轮进一步更正。
+
+### 修复提交
+- 新 Draft PR #1594：https://github.com/jake1012wj/onevue-webflux/pull/1594
+- 最新 HEAD `58379c37b94afac4f492efebbf441bb18710c88f`，分支 `fix/ai-auth-test-reactor-plain-jar`。
+- `onevue-auth/pom.xml`：`spring-boot.repackage.skip` 默认 false；仅 `integration` profile 覆盖 true，保持默认生产打包行为。
+- `.github/workflows/backend-ci.yml`：AI Dev snapshot lease / parent admission 专项命令显式增加 `-Dspring-boot.repackage.skip=true`，因为该 CI 命令不启用 `-Pintegration`。属性只作用于该 Maven 调用，不改变默认生产构建。
+- AI Dev 对 `onevue-auth` 仍是 test scope；未引入生产模块依赖。
+- PR 描述已更新，明确精确 SHA 验收要求和 BFF HTTP/Cookie 缺口。
+
+### 最新 SHA 验收状态
+- #1594 最新 SHA workflow Run `48337479350` 已创建，状态 PENDING；Jobs 查询为空。之前 HEAD 的 Run `48337276829`（其三个 Job 曾 QUEUED）不能替代当前最新 SHA。
+- Backend main SHA `b5abd951eba95f471cbfc6d82c87aa35d4d3307a` Run `48335447456` 仍 PENDING，Jobs 为空，combined status 无条目。
+- #1592 原 Run `48333764430` 的三个 Job仍 QUEUED；#1593 已关闭未合并。
+- Admin main Run `48327260301` 的 page guard 与 18/18 guard 单测 SUCCESS；Typecheck/build 仍 QUEUED。
+- 本轮只完成 GitHub 源码提交与静态审计；没有本地 Maven、真实 Redis/PostgreSQL 或 BFF HTTP 执行证据。不得标记 PASS。
+
+### 后续验收
+1. #1594 精确 SHA Job 启动后，核对 AI Dev lease 专项步骤确实执行新增 Maven 属性。
+2. 确认 Auth 类可从 reactor test classpath 加载，真实 Redis Auth Store + PostgreSQL lease IT 实际执行并读取测试摘要。
+3. 验证默认构建仍执行 Boot repackage；不能以关闭 Auth repackage 作为生产默认行为。
+4. 另行增加真实 BFF 登录 Cookie、`/auth/me`、受保护 API 的同 Cookie 连续性测试；Redis 状态快照不替代 HTTP 验收。
+5. 继续追踪 Backend main、Admin Build 和 #1594 的真实 Job 结果；不把 PENDING/QUEUED 当 PASS。
+
+- Issue #1587 第二十二轮评论：`7556292544`。
+- 未合并、部署、取消工作流或触碰真实浏览器会话。
