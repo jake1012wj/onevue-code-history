@@ -156,3 +156,22 @@
 - 真实 Redis + Gateway JWT 仍 NOT_RUN；目标 PostgreSQL/Redis runtime 状态 NOT_VERIFIED。
 
 本轮为当前 main 源码静态审查与历史更新；没有修改 Backend 产品代码或测试源码，没有运行 Maven、PostgreSQL、Redis、Gateway 或 E2E。上述新 suite 均 NOT_RUN。
+
+
+---
+
+## 2026-12-10 Backend main Push CI 实际结果（精确 SHA）
+
+- Repository：`jake1012wj/onevue-webflux`
+- Branch：`main`
+- Commit SHA：`b67023b6f4038da808b0b6a917c2dd6d5f4262c1`
+- Workflow：`backend-ci`，Run #9683 / ID `48351557427`，event=`push`，结论 `success`。
+- Runner：`onevue-mac-webflux-2`，runner_id=`22`，labels=`self-hosted, macOS, ARM64, onevue-mac`。
+- Unit tests Job ID `148503099738`：completed/success。
+- Alert adapter security smoke Job ID `148503100282`：completed/success。
+- PostgreSQL integration tests Job ID `148503100331`：completed/success。
+- PostgreSQL job 中 RBAC 用户授权、RBAC 机构授权、RBAC 菜单数据策略、授权版本 Outbox PostgreSQL 状态机、授权版本 Outbox R2DBC 仓储并发、权限仓储行锁等步骤均为 completed/success。
+- Workflow API 当前没有发布 artifacts（total_count=0）；本轮读取到的 job/step 元数据未提供每个测试套件的命令行、测试总数/通过数及日志文件路径。因此记录为 **PUSH_CI_SUCCESS（工作流/Job/列出步骤成功）**，不把它伪装成带完整命令/计数/日志的本地验收证据。
+- 该 Run 的 Outbox 覆盖限于现有状态机和 R2DBC 仓储并发步骤；不能替代本文件中的 `authz.authorization.postgres-atomicity`、真实 Redis+Worker 恢复、Gateway 旧 JWT 撤权或 BFF/Mobile 新增 suite。
+
+Admin main commit `fcc557386d2684c035f3e0ce97d64e392881d99d` 的 Push Run #2977 / ID `48352181188` 在本轮读取时仍 queued；三个 Job 的 steps 为空，保持 QUEUED/NOT_RUN，不记 PASS。
