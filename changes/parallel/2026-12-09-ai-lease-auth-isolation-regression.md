@@ -199,3 +199,33 @@ Backend main 源码确认：
 - Backend 最新 SHA CI：PENDING / NO_JOBS_VISIBLE。
 - onevue-mac 本地 Runner、真实 BrowserContext 隔离 E2E、Auth BFF + AI lease 组合验收：NOT_RUN / NOT_VERIFIED。
 - 所有相关 PR 保持 Draft；未合并、未部署。
+
+
+## 2026-12-09 第五轮：修复最新 Backend 分支编译阻塞并让 Admin 单测进入 CI
+
+### Admin PR #432：把测试真正接入流水线
+- PR #432 最新 HEAD：`24b6892d8be398a523e9569ab693f91d3d398511`，Draft/OPEN。
+- 在 `.github/workflows/frontend-ci.yml` 的 build job 中新增明确步骤 `Test BFF session expiry response contract`，执行 `node --test tools/session-expiry.test.mjs`。之前只有测试文件，CI 并未明确执行；现已修正为流水线显式执行。
+- 精确 SHA Run `48321028626`（frontend-ci）QUEUED；三个 Job（Admin page standard unit tests、Typecheck and build、Changed admin page standard）均 QUEUED，尚未执行。
+- 之前 HEAD `41fb3fb...` 的 frontend-ci Run `48320419773` 已被新提交的 CI 自动 CANCELLED；不是测试失败。
+
+### Backend PR #1588：发现并修复编译失败
+- 旧 SHA `ff8c5aff3bc5238b41f06b0874d037a3f38baf21` 的 Unit Job `148353375553` 已完成 FAILURE。日志定位为 `AuthVersionFilter.java` 第 54/55 行找不到 `ResponseStatusException`、`HttpStatus` 符号；不是测试断言失败。
+- 根因：把 stale auth_version 401 改为 `BizException(AUTH_SESSION_REVOKED)` 时，误删了仍用于 Redis unavailable 503 分支的两个 import。
+- 已在 Backend PR #1588 当前分支恢复 `org.springframework.http.HttpStatus` 和 `org.springframework.web.server.ResponseStatusException` imports，同时保留 stale-session BizException 语义。
+- 修复提交：`c480d3303eccf5b70a9361e46cbd01dcc22990aa`；最新 PR HEAD 即该 SHA，Draft/OPEN。
+- 最新精确 SHA Run `48321160640` 已生成，当前 PENDING，Jobs 查询为空。前一 HEAD `91f8257...` 的 Run `48318447205` 已 CANCELLED（被新提交替代）。修复尚未经过新 SHA 编译验收。
+
+### 旧 Backend Run 复核（不可挪用）
+- Run `48318220119` 仍 IN_PROGRESS；PostgreSQL integration Job `148353374956` 已 SUCCESS，包含 AI Dev snapshot lease/parent admission、Auth persistence/MFA、Auth Redis multi-instance、Auth Redis limiter 等步骤全部成功。
+- 同一 Run 的 Unit Job `148353375553` FAILURE（Gateway compile missing imports）；Alert adapter security smoke Job `148353375722` 仍 IN_PROGRESS（查询时仅 Set up job）。
+- Unit 日志汇总在 Gateway 编译失败前已生成 393 tests / 0 failures / 0 errors，但 Maven reactor 整体 BUILD FAILURE；只能称已执行模块报告的部分测试通过，不能称 Unit Job 或 Run 通过。
+
+### 本轮验收结论
+- Admin 9 场景会话过期判断测试：代码已写且已接入 CI，NOT_RUN（最新 Run QUEUED）。
+- Backend Gateway 编译问题：根因确认，代码已修复；新 SHA CI PENDING，NOT_VERIFIED。
+- Backend 旧 SHA PostgreSQL integration：Job PASS；旧 SHA Unit：FAIL；旧 SHA Alert smoke：IN_PROGRESS。Run 整体仍 IN_PROGRESS。
+- 最新 Backend SHA `c480d330...`：Run `48321160640` PENDING / NO_JOBS_VISIBLE。
+- 最新 Admin SHA `24b6892...`：Run `48321028626` QUEUED / 三 Job QUEUED。
+- onevue-mac 人工本地 Node 测试、BrowserContext 隔离 E2E、Auth BFF + AI lease 组合快照仍 NOT_RUN/NOT_VERIFIED。
+- 未合并、未部署。
