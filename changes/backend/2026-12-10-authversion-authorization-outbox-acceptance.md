@@ -229,3 +229,11 @@ Admin main commit `fcc557386d2684c035f3e0ce97d64e392881d99d` 的 Push Run #2977 
 - 测试现在断言 TokenService 实际收到 authVersion=7，并增加认证上下文加载失败时 fail-closed、旧 JWT 不变的测试。
 - 当前最终 HEAD：`097cb00f640940cc37206d51dcbfc8cc520a535f`；base `b67023b6f4038da808b0b6a917c2dd6d5f4262c1`；ahead=8 / behind=0；2 files。
 - 最终 HEAD workflow run ID `48375384074` 当前 PENDING，尚无 jobs；本地 Maven/JUnit NOT_RUN。此前 run 对旧 SHA 的状态不得外推到当前 SHA。
+
+### 精确 SHA testCompile 失败及修复追踪
+
+- SHA `097cb00f640940cc37206d51dcbfc8cc520a535f` 的 Unit tests Job `148560072804` 在 Maven `testCompile` 阶段失败，编译器定位 `BffSessionServiceTest.java:332`：缺少 `argThat` 静态导入。此为测试源码编译错误，不是业务断言失败。
+- 同一 Job 在失败前已完成 209 个测试（0 failures/errors/skipped），但这些模块测试不包括编译失败的 onevue-auth 测试类，不能宣称整个 Unit suite PASS。
+- 已补入 `import static org.mockito.ArgumentMatchers.argThat;`。
+- 最新 HEAD：`8d063a43ef3b12b5730da1965c8316909b33c7b3`，ahead=9 / behind=0，2 files。
+- 对应 PR workflow Run #9689 / ID `48376062116` 当前 PENDING、尚无 jobs；修复后 testCompile 尚未复验。artifact storage quota 在旧 run 中耗尽，导致 artifact upload step 失败；应区分 Maven test step 与 artifact upload step。
