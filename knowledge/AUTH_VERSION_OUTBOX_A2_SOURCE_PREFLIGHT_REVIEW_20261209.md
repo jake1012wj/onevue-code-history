@@ -1355,3 +1355,59 @@ PG-047、GW-047 均为 `NOT_RUN`。在确定性并发测试与实际运行前，
 GW-047 继续只验证普通 API JWT 的 userId/authVersion 与 Redis 投影窗口；File delegated JWT 独立建立 FILE-047，覆盖 onevue-file audience、purpose/scope 与执行资源绑定。PG-047A/B/C/D、GW-047、FILE-047 全部 `NOT_RUN`。
 
 本轮仍仅更新审计文档，不修改 Backend/Gateway/Worker 产品代码、测试代码或 V290，不连接 PostgreSQL/Redis，不启用 Worker，不构成运行时实施批准。
+
+## 24. Legacy Bearer 登录会无条件覆盖 Redis 撤权版本（2026-12-09 增量）
+
+### 24.1 真实源码发现：登录初始化写入不是单调更新
+
+基于 Backend main `5df7b836c9793bc510819073324b4388827a7a10` 回读：
+- `AuthController.java` Blob `c3a42ba94fba0e1d8fc70f2ac9edb20092b38fc3`
+- `AuthVersionStore.java` Blob `fadc9e8f83d36b7b870e56533dc07dc4b4d3103e`
+- `AuthServiceImpl.java` Blob `ab8edf551a4c163e5bf9ea540dc7f1de2c51571f`
+- `TokenServiceImpl.java` Blob `889f9052cedd2bb9fde4a181d511935dfd200719`
+
+`AuthController.login` 的实际响应链：
+1. 调用 `authService.authenticate(...)` 生成 AuthContext；
+2. 若 `authVersionStore` 存在，立即执行 `authVersionStore.set(userId, ctx.user.authVersion)`；
+3. 然后执行 MFA 策略判断；
+4. MFA 不要求时调用 `tokenService.generateToken(ctx)` 签发普通 Bearer JWT。
+
+`AuthVersionStore.set` 实际实现为 Redis `opsForValue().set(key, version)`，是无条件覆盖；`bump` 实际实现为 Redis `increment(key)`。该 Store 本身没有读取 DB 权威版本、比较大小、CAS、防回退或 Outbox 消费 fencing。
+
+因此，不能把 `set` 当作安全的“初始化”：它同时可以覆盖已有更高版本。源码可推导以下竞态：
+- Redis 当前版本已是 V+1（例如撤权/Outbox 投影已推进）。
+- 一个较早开始的登录认证链持有 AuthContext，其中 authVersion=V。
+- 登录随后执行无条件 `set(userId,V)`，将 Redis 当前值从 V+1 回退到 V。
+- 任何仍携带旧版本 V 的普通 JWT 可能重新满足 Gateway 的版本相等判断，直到 Redis 再次推进。
+
+这与第22/23节的“混合快照签发”不同：即使 AuthContext 本身是完整旧快照，单纯的 Redis 版本回退也可能重新使旧 Token 通过。若并发授权事务已将 DB 版本推进为 V+1，登录链的旧实体快照也可能导致上述回退。当前源码足以证明 `set` 没有单调性保护；本轮未连接 Redis/Gateway，故该时序是否可在部署配置下触发仍需联合测试，不声称线上已发生。
+
+### 24.2 入口覆盖现状与边界
+
+- 本轮确认一个普通 API JWT 签发路径：`AuthController.login -> AuthService.authenticate -> AuthVersionStore.set -> TokenService.generateToken`。
+- `AuthServiceImpl.login` 是 Deprecated 兼容服务入口，直接 authenticate 后 generateToken；它自身没有在方法体中写 AuthVersionStore。
+- `TokenServiceImpl.generateToken(AuthContext, Duration)` 是当前已读到的普通 API JWT 签名方法，写入 `userId`、`tenantId`、`roles`、`permissions`、`authVersion` 和 `onevue-api` audience。
+- 三个 AI Studio File delegated 签发方法使用 `onevue-file` audience，继续独立处理。
+- 本轮尚未证明 BFF Session 登录、refresh/renew、所有外部身份回调、测试/内部服务签发入口是否调用同一签发方法或另有签名实现；这些入口清单保持 `NOT_VERIFIED`，不能宣称已完成全仓覆盖。
+
+### 24.3 新增验收项
+
+**AUTHZ-WRITE-039：Redis authVersion 写入单调性**
+
+**PG-048 / REDIS-048：旧登录上下文不得回退撤权版本**
+
+- 使用真实 PostgreSQL、Redis 与真实 AuthController/AuthService/TokenService 链路。
+- Redis 初始值设置为 V+1；暂停登录认证，使其持有旧 AuthContext V；恢复登录并观察 AuthVersionStore 写入。
+- 断言 Redis 不得从 V+1 回退至 V；旧 JWT 在 Gateway 上不得因登录初始化而重新匹配。
+- 反向覆盖：Redis key 缺失、DB auth_version 高于 Redis、Redis 高于 DB、并发两次登录、Outbox 投影与登录初始化交错、Redis 重启/清空。
+- 核验普通 JWT 的 authVersion claim、Redis 最终值、DB 最终值、Outbox 状态和 Gateway 放行/拒绝。
+- 并发失败、MFA 拒绝、Token 签发失败均不得产生版本回退或不一致的缓存初始化副作用。
+- 记录屏障时序、PG事务/版本、Redis GET/SET/INCR轨迹、Gateway结果、测试数、exit code、日志路径。
+
+PG-048、REDIS-048 均为 `NOT_RUN`。尚未确认 Outbox A3 消费者与该 Redis key 的最终写入协议；必须核对其是否单调、是否使用 claim token fencing、是否会被登录 set 覆盖。
+
+### 24.4 实施准入边界
+
+不直接把 `set` 改成 `max` 或 Redis Lua，也不假定 Redis 单调递增就足以修复 DB/Redis 不一致。先确定 DB `auth_version` 的唯一权威源、key 初始化/缺失恢复协议、Outbox 投影协议、并发写入排序与 Gateway fail-closed SLA，再评审安全的初始化/投影原语。
+
+本轮只新增源码审计与验收设计；未修改 Backend/Gateway/Worker 产品代码、测试代码、V290 或 Redis 配置；未连接 PostgreSQL、Redis 或 Gateway；不构成运行时实施批准。
