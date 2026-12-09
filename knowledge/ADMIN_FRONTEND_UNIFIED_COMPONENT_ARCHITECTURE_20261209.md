@@ -572,3 +572,17 @@ Admin PR #412 本轮继续强化页面门禁：
 - AST 当前识别命名导入、AntD namespace Table 和 React.createElement；复杂自定义 wrapper 传递、默认组件导入仍需继续审查，不将静态门禁描述为形式化证明。
 
 前端统一框架仍未迁移 Permission/Menu/Office/Role 存量页面；旧表格组件能力收敛仍待实施。
+
+
+## 18. 最新验收重跑状态（2026-12-09）
+
+Admin PR #412 当前 HEAD `c13239dc56b4cde11b56e4bfdcaac3b2b5b37749`，workflow run `48229365304`。
+
+- 对失败任务执行了仅重跑失败 Job 的操作，GitHub 返回请求成功。
+- 最新 attempt 仍为 FAILURE：Typecheck and build、Admin page standard unit tests、Changed admin page standard 三个 Job 失败；两个认证 E2E 仍因 build 依赖失败而 SKIPPED。
+- 最新 Job IDs：`148055943510`、`148055943886`、`148055943897`。
+- 三个最新 Job 的 steps 均不可读取，日志下载仍返回 `404 BlobNotFound`；因此失败根因继续标记 `UNKNOWN / NOT_VERIFIED`，不得归因于 TS AST、npm 安装或源码。
+- Workflow artifacts 列表为空，当前没有可下载的诊断 artifact。
+- 未对前端做猜测性改动；TypeScript 编译、门禁测试、build、lint、Playwright 和本地 Runner 均仍为 `NOT_RUN`。
+
+这轮重跑没有提供可诊断证据，后续应先修复 CI 诊断产物/日志可用性或由本地可信 Runner 复现，再决定是否改源码。不得把“重跑请求成功”误写为 CI 通过。
