@@ -272,3 +272,14 @@
   7. authz.session.core-isolation：与 AI lease/Auth BFF session 独立 suite；复用现有 Controller mock 测试历史，不重复跑未变化的 Controller 编排；只有 Auth session store、AI lease、Bean/TransactionManager/Reactor Context、Redis namespace 或 cleanup 变化时才做真实 Redis+PG+Gateway E2E。
 - 2026-12-10 当前判断：本轮只做源码静态复核，未运行以上任何测试。历史测试源码存在不等于历史 PASS；精确 SHA/命令/日志缺失的状态保持 NOT_RUN/NOT_VERIFIED。
 - 出现：2026-12-10 Backend #1559、#1586、#1587 和 Code History AuthVersion acceptance review。
+
+
+## 30. BFF 续期不能给旧权限快照盖上新 authVersion
+
+- 现象：BFF 登录成功，但用户授权版本升高后，me 自动续期、refresh 或 MFA step-up 重签的内部 JWT 被 Gateway 拒绝；仅补 authVersion 字段后又可能产生旧权限快照配新版本的风险。
+- 根因：AuthSession 只有 session.version，没有 DB authVersion；BffSessionService.toAuthContext 由会话缓存重建用户上下文，遗漏 authVersion；TokenServiceImpl 对 null 默认签发 1。会话 roles/permissions 也可能已过期。
+- 固定修复：每次 BFF 内部 JWT 重签都通过 AuthService.authenticateExternal(userId, tenantId) 重新加载当前用户状态、成员关系、roles、permissions、DB authVersion；以该新鲜上下文签发并同步更新会话授权快照，同时保留 MFA 状态/会话生命周期。不得把最新 authVersion 与旧 roles/permissions 拼接。
+- Mobile 签发还必须确保 Redis authVersion 投影已单调推进到认证上下文版本；缺 key 时不能靠默认值或 fail-open 绕过 Gateway。
+- Mobile Refresh Token 轮换需处理先删旧 token 后认证/签发失败的恢复与并发双重兑换，不能只调整删除顺序。
+- 验收按 suite 分层：authz.session.bff-authversion-refresh、authz.mobile.authversion-projection、authz.mobile.refresh-rotation-recovery；复用未变化的普通 BFF/Mobile 单元测试，不重复全套登录验收。真实 Redis+Gateway 测试未运行时保持 NOT_RUN。
+- 首次确认：Backend main `b67023b6f4038da808b0b6a917c2dd6d5f4262c1`，2026-12-10。
