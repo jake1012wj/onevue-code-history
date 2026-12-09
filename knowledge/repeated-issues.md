@@ -352,3 +352,11 @@
 
 - Admin PR #434 最终状态刷新：已合并，merge SHA `c25184964625851e4fa1bc157b0e2149bee8a32f`；frontend-ci Run #2980 / `48373662737` 仍 QUEUED，无终态/日志/测试计数，不得记 CI PASS。跨角色后端原子事务和 Playwright 部分成功 E2E 仍未验证。
 - Backend Refresh Rotation PR #1601 最新 HEAD `669e5527e8b79f761c847b0e95e4df9dd1e82624` 已触发 Run #9699 / `48382066393`，当前 PENDING 且 jobs=[]；最终 SHA CI_SUPPLEMENTAL NOT_RUN。Controller 旧 GET+DEL 仍生效，PR 保持 Draft。
+
+
+### 2026-12-10 精确 HEAD 状态刷新（继续推进）
+
+- Backend PR #1601：仓库 `jake1012wj/onevue-webflux`，分支 `feat/mobile-refresh-atomic-rotation-phase1`，精确 HEAD `669e5527e8b79f761c847b0e95e4df9dd1e82624`，base `089909201d761bbf919d099198adee1112a2114c`。Run #9699 / ID `48382066393` 为 `pending`，Jobs API 返回空数组；该精确 SHA 的 CI 测试尚无执行证据。Maven/JUnit、真实 Redis IT、Redis+Gateway E2E 均 `NOT_RUN`。
+- PR #1601 当前仍 Draft；Controller 仍走旧 GET+DEL。Phase 1 的 Lua 状态机和 AES-GCM 组件尚未接入生产 refresh 流程；不得将其描述为已修复移动端刷新故障。
+- Admin PR #434：已合并，merge SHA `c25184964625851e4fa1bc157b0e2149bee8a32f`。精确分支 HEAD `aad8a067fbecd35dd0437789e43a4eadca8456e6` 的 Run #2980 / ID `48373662737` 仍 `queued`；Jobs API 显示 Typecheck/build、Changed admin page standard、Admin page standard unit tests 三项均 `queued`，没有测试计数或终态。不得记为 CI PASS。Playwright 部分成功 E2E 与服务端跨角色原子事务仍 `NOT_RUN/NOT_VERIFIED`。
+- 文档治理：全流程开发手册补充了浏览器请求/授权、菜单到数据权限映射、AuthVersion 撤权、需求到发布状态机和 Refresh Token 目标协议图；这些图属于架构导航，不代替源码或运行验收。
