@@ -1781,3 +1781,66 @@ Consent POST 的 HTML form 是普通 form，没有设置 X-CSRF-Token header；C
 4. 将GET副作用和CSRF浏览器兼容性放在真实Gateway链路验证，不凭静态阅读宣布漏洞已利用或修复。
 
 本轮只做源码静态审计与 Code History Draft 文档更新；没有修改 Backend/Gateway 产品代码、测试代码或数据库迁移；没有运行本地 Runner、PostgreSQL、Redis 或浏览器E2E；没有部署、合并或启用 Worker。
+
+
+## 30. OAuth2 Token 端点客户端所有权校验缺失与跨客户端令牌操作（2026-12-09 增量）
+
+Backend main：`5df7b836c9793bc510819073324b4388827a7a10`。
+
+源码：
+- `OAuth2Controller.java` Blob `054aefcbd2fa90f4f74dc0cdc9bfd3480580b335`
+- `OAuth2Repository.java` Blob `8edefba080909e351d0c82e1eea5089c3d2bc8ae`
+- `V61__oauth2.sql` Blob `5514c0cbefd531414689be9a6704e94a0a6cc1fb`
+
+### 30.1 /revoke 认证调用客户端，但撤销SQL没有客户端所有权条件
+
+`OAuth2Controller.revoke`：
+1. 从Basic或form读取client_id/client_secret；
+2. `repository.findClient(clientId)`并比较secret；
+3. 对提交token计算SHA-256；
+4. 调用`repository.revoke(hash)`。
+
+`OAuth2Repository.revoke` SQL仅为：
+`UPDATE oauth_token SET revoked = TRUE WHERE token_hash = :hash`。
+
+没有`client_id`、`tenant_id`、token type或授权记录所有权条件，也没有先读取TokenRow并核对其clientId。V61的token_hash唯一性不能替代OAuth Client ownership。客户端A若持有/获知客户端B的Token值，可通过A自身有效凭据请求撤销B的Token；是否存在可利用的Token泄漏渠道另需评估。至少当前实现未执行规范所要求的客户端归属检查。
+
+### 30.2 Refresh Token 读取与重签没有核对原Token的client_id
+
+`refresh(client, refreshToken)`：
+- `findActive("REFRESH", hash)`只按type/hash/revoked/expiry查询；
+- 未要求`row.clientId() == client.clientId()`；
+- 随后按hash撤销；
+- `issuePair(client,row)`使用当前已认证客户端的clientId签发新ACCESS/REFRESH，但保留旧row的tenantId/userId/authorizationId/scopes。
+
+因此，只要客户端A拿到客户端B的有效Refresh Token，代码没有在使用前拒绝客户端不匹配；反而可能把B的用户/租户/授权上下文重新签发为A名下Token。结合第28节跨租户同名client_id歧义和第26节客户端绑定问题，这是独立的所有权检查缺失。实际利用仍需掌握对方Refresh Token，不能表述为无需凭据即可接管。
+
+### 30.3 Authorization Code 消费也只匹配 client_id 字符串，不匹配 tenant/client主键
+
+`consumeCode(clientId, hash)`按client_id、type、token_hash查询；没有tenant_id或client数据库主键。token交换使用findClient选出的客户端，再以字符串clientId消费CODE。由于V61允许跨tenant同名client_id，代码不能单靠此条件区分租户客户端。即使令牌hash随机且难以猜测，拿到CODE的另一个同名客户端仍可能进入错误客户端上下文。需要把授权记录绑定不可变client主键/tenant_id，并在交换时同时校验。
+
+### 30.4 /introspect 和 /userinfo 的调用客户端边界不同
+
+/introspect先验证调用客户端secret，再返回按hash找到的ACCESS Token资料，但不验证token所属client与调用客户端是否一致；是否允许资源服务器由任意注册客户端自省任意Access Token，应由协议策略明确，不能默认为客户端私有资源。
+
+/userinfo不验证调用客户端，而是Bearer Token持有者访问用户信息，这通常是预期的资源访问模式；但必须确保Token本身关联的authorization状态、client状态、用户状态和scope满足策略。当前findActive只查token表状态和有效期，不关联authorization/client/user状态。
+
+### 30.5 新增验收项
+
+- **OAUTH2-076 / REVOKE-076**：客户端A不能撤销客户端B的Token；Token不存在/归属不符时按RFC兼容策略响应，不能泄露Token存在性。
+- **OAUTH2-077 / REFRESH-077**：A凭据提交B的Refresh Token必须拒绝，且不得撤销B的原Token或签发A的新Token。
+- **OAUTH2-078 / CODE-078**：跨租户同名client_id、不同client主键的CODE不能被错误客户端消费；校验tenant/client主键绑定。
+- **OAUTH2-079 / INTROSPECT-079**：明确自省权限模型；未授权客户端不能通过猜测/跨租户调用读取其他客户端Token元数据。
+- **OAUTH2-080 / USERINFO-080**：authorization/client/user状态撤销后，userinfo与introspect按同一授权状态策略拒绝。
+- **OAUTH2-076..080 全部 NOT_RUN**。
+
+### 30.6 修复准入
+
+1. 所有Token操作都必须先解析TokenRow，再对照调用方client主键/tenant域/授权关系作策略判断。
+2. revoke SQL改为原子条件更新并返回受影响行，条件至少包含token_hash和经确认的owner策略。
+3. refresh/code使用原子单次消费：数据库条件UPDATE ... WHERE revoked=FALSE AND expires_at>CURRENT_TIMESTAMP RETURNING，且绑定client主键/tenant_id；不能先SELECT后无条件UPDATE。
+4. Token Pair签发与消费应在同一个明确的R2DBC事务中完成，失败时消费状态与ACCESS/REFRESH插入全部回滚。
+5. introspection是资源服务器能力还是客户端私有能力需形成架构决策；不能为了修复越权而误拒绝合法跨客户端资源服务器自省。
+6. 与第26-29节的client身份域、PKCE、Consent状态和授权撤销策略一起设计，不做局部补丁。
+
+本轮只进行静态源码审计与 Code History Draft 更新；没有修改 Backend/Gateway 产品代码、测试代码或数据库迁移；没有运行本地 Runner、PostgreSQL、Redis 或浏览器E2E；没有部署、合并或启用 Worker。
