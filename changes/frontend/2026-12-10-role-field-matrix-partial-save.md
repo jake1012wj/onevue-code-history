@@ -51,3 +51,13 @@
 1. 精确 HEAD 上等待/读取三个 CI check 终态；若失败，只针对对应 suite 修复。
 2. 增加一个定向 Playwright 场景：多个角色中一个保存失败、其他成功；断言成功项不重复提交、失败项仍可重试、缓存只对成功项失效。
 3. 对真实后端批量原子提交，另行设计 revision + idempotency + transaction；不得把前端 allSettled 当替代。
+
+
+## 2026-12-10 增量修正与精确 HEAD 刷新
+
+- 最终 PR HEAD：`aad8a067fbecd35dd0437789e43a4eadca8456e6`。
+- Compare：main `fcc557386d2684c035f3e0ce97d64e392881d99d` → branch，ahead=6 / behind=0。
+- PR #434 状态：OPEN / DRAFT / mergeable=true；未合并。
+- 增量修正：移除对 `loadRoles()` 的重复 catch。该函数自身已捕获并展示列表刷新失败，原新增 catch 不可达；删除无用的刷新失败 i18n key。
+- 精确 HEAD checks：Typecheck and build、Admin page standard unit tests、Changed admin page standard 均 QUEUED；runner_id=0、steps=[]，尚无实际执行证据。
+- 本地 typecheck/build、lint、Playwright：NOT_RUN。服务端批量原子性：NOT_VERIFIED。
