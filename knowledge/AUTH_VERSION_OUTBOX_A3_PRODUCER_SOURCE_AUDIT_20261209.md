@@ -283,3 +283,24 @@ AdminServiceImpl 当前确认的缺口：
 4. 当前测试新增覆盖集中于角色成员替换；Producer SQL 本身没有看到真实数据库集成测试证据。Maven / PG tests 仍 NOT_RUN（Hosted job 仍 Queued）。
 
 因此当前“外层事务失败会 rollback”的测试只属于代理/编排层单测，不得写成“PostgreSQL 真实原子性已证明”。下一批开发应先建立可执行的 Producer integration test 和事务管理器明确限定，再扩大授权写入口 fan-out。
+
+
+## 第六轮：PR 元数据纠偏与验收状态复核（2026-12-09）
+
+### Admin PR 状态纠偏
+
+重新读取 GitHub PR 元数据后，修正两项历史描述：
+
+- Admin #411 实际为 Closed / Merged，合并时间 2026-12-09 04:52:59 UTC，merge commit `f99137b5f87cea6ae6c93ad78b2d31f7dc2daaa5`。该 PR 只交付路由容器兜底滚动，不代表完整 E2E 已通过。已更新 PR 描述，明确 build/lint/Playwright/Self-hosted Runner 仍 NOT_RUN。
+- Admin #412 实际为 Closed / Not merged。已更新 PR 描述，避免继续显示 Open / Draft。后续页面迁移必须基于最新 main 新建分支；框架代码是否已进入 main，以 main 实际文件为准，不能将旧 PR 关闭状态等同于合并。
+
+### 当前分支与工作流复核
+
+- Backend #1574：Open / Draft，head `b026c8aa34c88b259aca0b707c14b0c20891aee1`，ahead 12 / behind 2，diverged，mergeable=false。
+- Backend workflow `48231207558` 三个 Job 仍 Queued，steps 不可读，尚无测试结论。
+- Code History #31：Open / Draft，head `2de8602d730bdb6d0ac4e5172b46b686e56464ad`，ahead 5 / behind 1，diverged，metadata mergeable=true。仍不合并，避免把“mergeable”误认为已通过验收。
+- Backend #1574 当前无 inline review threads、无正式 review submissions；Conversation 评论中已记录授权入口缺口和真实 PostgreSQL 原子性测试要求。
+
+### 本轮动作边界
+
+已纠正 Admin #411/#412 PR 描述与实际状态；未合并、未部署、未强推。所有未执行的本地和集成验证仍保持 NOT_RUN。
