@@ -461,3 +461,22 @@ PR #32 已由 GitHub 状态刷新确认为 Closed / Merged，merge commit `902bc
 - Admin PR #413 已于 `2026-12-09T05:42:35Z` 被 GitHub 标记 merged，merge commit SHA `6f5bd6a1f2e62bfcc341f8f718e44a6165933ad2`。该合并由 GitHub 记录，非本轮助手执行。原 workflow `48235010780` 的三个非 E2E Job Failure、两个 E2E Job Skipped，日志 BlobNotFound；合并状态不等于验收通过。
 - Code History PR #33 继续 Open / Draft，HEAD `2d4db11b223574db92e4cf45a599cb3969ca19fa`。
 - 本轮没有执行产品仓库合并、部署或强推。
+
+
+## 第十三轮：后端撤权变更按最新主线重建（2026-12-09）
+
+### 本轮实际代码交付
+
+- 发现当前 main 已经包含 `AuthVersionOutboxProducer`（与旧分支文件 SHA 完全相同）及 AdminService 用户级数据范围撤权逻辑；不再重复搬运这些内容。
+- 从最新 main 创建新分支 `feat/auth-version-outbox-a3-mainline-r3-20261209`，只迁移角色授权尚未进入主线的差异传播。
+- 更新 `RoleServiceImpl`：角色成员、菜单、权限、数据范围集合变化时传播认证版本 Outbox；相同集合不重建、不发事件；清空成员时覆盖原成员。
+- 更新 `RoleServiceImplTest`：补齐 Producer mock/默认行为及成员增删、成员清空、菜单、权限、数据范围 fan-out 测试。
+- 新 PR #1577：`https://github.com/jake1012wj/onevue-webflux/pull/1577`，Draft / Open，HEAD `aafc69ce63343473ffcb70dd240e6c261cc5c582`，基于 main ahead 2 / behind 0，GitHub mergeable=true。
+- 新 workflow `48238822458` 当前 queued；本地 Maven/单测和 PostgreSQL IT 仍 NOT_RUN。
+- 旧 PR #1576 保留审计，当前分支 behind 11、mergeable=false，不再作为新主线工作分支。
+
+### 前端验收状态
+
+- Admin PR #413 已合并；其 workflow `48235010780` 最终状态为三个非 E2E Job Failure、两个 E2E Job Skipped。
+- 失败日志仍无法取得（BlobNotFound），所以失败根因 UNKNOWN / NOT_VERIFIED。
+- 未基于不可读日志推断源码错误，也未盲目批量迁移其他管理页。
