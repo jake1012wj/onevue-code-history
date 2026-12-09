@@ -254,3 +254,27 @@ Run #2947 / ID `48280197524` 对应 Admin main SHA `acd38e9ee7ffc7919cca549dc2d2
 - 已静态读取开发 `deploy/docker-compose.yml` 与生产 `deploy/docker-compose.prod.yml`：两个文件都只在 `auth` service 设置 `ONEVUE_AUTH_VERSION_OUTBOX_WORKER_ENABLED=true`；system/gateway 未发现重复设置。
 - 仅为静态文件核对，未执行 `docker compose config`、未验证多 Auth 实例运行、未部署；上述均 NOT_RUN/NOT_VERIFIED。
 - PR #131 对应 Run #1522 attempt 2 四个 Job 仍 FAILURE，steps/logs BlobNotFound；合并不等于 CI PASS。
+
+
+## 2026-12-09 12:18 UTC — 新 Backend/Admin 修复批次
+
+### Backend PR #1583 状态纠正与新 PR #1584
+
+- PR #1583 已 CLOSED、merged=false；不能作为活动 PR 或验收通过项。
+- 当前 Backend main `a638cfef15b1f7a4c15e3b0131ef6c2705c3d526` 的 `BffSessionService.adminResetMfa` 仍先删除 session、执行 MFA reset，之后才 bump DB auth_version + 写 Outbox + Redis projection。UserServiceImpl.bumpAuthVersion 实际调用 AuthVersionOutboxProducer.recordUserChanges，说明版本事件有持久化，但原流程顺序仍让 destructive action 先于版本撤销。
+- 新 PR #1584：`https://github.com/jake1012wj/onevue-webflux/pull/1584`，HEAD `a78aa21b71217a7acbb3d11dd7ccae30b436cf65`，base `a638cfef15b1f7a4c15e3b0131ef6c2705c3d526`，mergeable=true，Draft。
+- 变更：先 DB auth_version + Outbox、再读主库版本并 Redis 单调投影，之后才删除会话和重置 MFA；新增投影失败时保留会话且不执行 MFA reset 的测试；Worker 对 projection empty Mono 增加 fail-closed 防护并新增 empty-result 不 ACK 的单元测试。
+- backend-ci Run #9637（ID `48299646661`，pull_request，HEAD 精确匹配）三个 Job 均 QUEUED；新 SHA 尚未取得测试结果。
+- 未解决：投影成功后进程崩溃、会话删除或 MFA reset 失败时，缺少持久化 MFA reset operation state machine 和自动恢复 Worker。PR body已明确不声称此项已完成。
+
+### Admin：PR #421 失败与新 PR #422
+
+- PR #421 已 CLOSED、merged=false。其 wait-only 改动被本地 E2E 证伪：从动态 Provider 模型切回 legacy model 后，聊天请求没有发送 `clearProviderSelection=true`。因此仅等待 Provider catalog 不足以修复功能。
+- 主线 Run #2947 已失败：基础门禁 TypeScript/build、Admin page standard、单元测试 PASS；AI Dev 和 AI Studio/Video E2E FAILURE。Run #2948 在 PR #421 被关闭后仍在执行，其 AI Dev isolation E2E 步骤持续 IN_PROGRESS，日志 BlobNotFound；不能视为通过。
+- 新 PR #422：`https://github.com/jake1012wj/onevue-admin/pull/422`，HEAD `35fbc4c0da694894dec9cd42d8c56d05f5129d08`，base `acd38e9ee7ffc7919cca549dc2d265f8c39784c2`，mergeable=true，Draft。
+- 变更：在 AiAssistantPage 用同步 ref 记录当前会话的 Provider 清理意图，避免 Select onChange 与紧接着的 Enter/send 之间 React state 尚未提交时，send() 读取旧 active session 并漏发 clearProviderSelection；切换会话恢复该标记，新建会话重置。
+- frontend-ci Run #2949（ID `48300239132`，pull_request，精确 SHA 匹配）当前 QUEUED；新 SHA 的 TypeScript/build/Playwright 尚未 PASS。
+
+### Ops 状态
+
+- Ops PR #131 已合并（merge commit `5d965a06942f48f61f618fde1c0ac455cbd380e5`）；正确 PR Run #1522 attempt 2 四个 Job FAILURE 且日志 BlobNotFound。Compose 解析、Worker 运行、多 Auth 实例、生产部署仍 NOT_RUN/NOT_VERIFIED。
