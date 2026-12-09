@@ -496,3 +496,23 @@ Backend main 源码确认：
 ### 处置与边界
 - 当前不自动重跑 #1592 failed unit job：缺少首个失败日志，盲目重跑会掩盖确定性失败与环境偶发失败的区别。待取得日志/诊断摘要后先定位，再决定最小范围修复或仅重跑失败 Job。
 - 没有合并、部署、取消工作流或修改产品代码；没有触碰真实浏览器会话。独立 Auth BFF HTTP/Cookie + BrowserContext E2E 仍 NOT_RUN。
+
+
+## 第十五轮推进（2026-12-09 15:16 UTC）：定位 #1592 Unit 唯一错误为测试连接工厂 metadata 缺失
+
+### 精确失败根因（来自原始 Job 日志）
+- Backend PR #1592 HEAD `a3b9d9951f0c4538c9582e995f6f0cf9300ef736`，Run `48327593958`，Unit Job `148386861744` 已 COMPLETED / FAILURE。
+- 原始日志可下载，Maven 汇总：`TOTAL: tests=2495 failures=0 errors=1 skipped=5`；失败模块 `onevue-ai-dev`。
+- 唯一错误：
+  `SnapshotCaptureLeaseRepositoryTransactionalProxyTest.repositoryProxyUsesProductionRoutingFactoryForAcquireAndConsume:45`
+  Spring 创建 `postgresqlEntityOperations` 时失败：
+  `Cannot invoke "io.r2dbc.spi.ConnectionFactoryMetadata.getName()" because "metadata" is null`。
+- 生产 `onevue-common/onevue-common-database/src/main/java/com/onevue/database/config/R2dbcMultiDataSourceConfig.java` 已核对：生产 Bean 用 routing ConnectionFactory 构建 DatabaseClient，再创建 R2dbcEntityTemplate。当前测试用 mock builder 替换底层 ConnectionFactory builder；日志显示测试上下文在解析 R2DBC dialect/metadata 时拿到 null metadata。
+- 因此当前证据指向测试替身 ConnectionFactory 未提供有效 `ConnectionFactoryMetadata`，而非业务断言失败；尚不能排除测试上下文其他 wiring 问题。应在测试 fixture 中为 mock ConnectionFactory 提供非空、PostgreSQL 兼容 metadata（getName 返回 PostgreSQL 驱动名），并确保生产 RoutingConnectionFactory/DatabaseClient/EntityTemplate/TransactionManager 的 Bean wiring 仍由真实配置创建；不要 mock 掉需要验证的生产代理/路由链。
+- 日志还确认：除这 1 个 Error 外，其余 2,494 个执行/跳过计数均无失败；Auth BFF、RedisAuthSessionStore、AuthVersionFilter、AI Dev Worker/Lease 相关单测均无失败。精确汇总保留原始 Maven TOTAL：2495 tests, 0 failures, 1 error, 5 skipped。
+
+### 其他状态
+- #1592 PostgreSQL Job `148386861885` 仍 QUEUED。
+- #1593 Run `48327756609` 三 Job 仍 QUEUED。
+- Admin main Run `48327260301` Build Job `148385678306` 仍 QUEUED；guard 18/18 SUCCESS。
+- 本轮未修改产品代码，未重跑；先记录精确 fixture 根因，待测试源码可读后修复并重验。未合并、部署、取消工作流或触碰真实浏览器。BFF HTTP/Cookie BrowserContext E2E 仍 NOT_RUN。
