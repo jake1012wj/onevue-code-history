@@ -270,3 +270,34 @@ Backend main 源码确认：
 - R2DBC 共用 routing factory/transaction manager：静态源码支持；Snapshot lease 专属 AOP 代理绑定验证仍缺失。
 - AI lease 直接操作 Auth Redis session 的源码证据：未发现；组合回归仍 NOT_RUN。
 - PR #1588/#432 均 Draft/OPEN，未合并、未部署。
+
+
+## 2026-12-09 第七轮：新增 Snapshot Lease 真实事务代理回归测试
+
+### 新增独立测试 PR #1589
+- PR：`https://github.com/jake1012wj/onevue-webflux/pull/1589`，Draft/OPEN，未合并。
+- 分支：`test/ai-lease-reactive-transaction-proxy`。
+- 最新 HEAD：`f2793f1fde64c4664fc77f372adf8485ad747740`。
+- 新增 `SnapshotCaptureLeaseRepositoryTransactionalProxyTest`：创建 Spring AnnotationConfigApplicationContext，启用 `@EnableTransactionManagement`，将 `SnapshotCaptureLeaseRepository` 注册为 Bean，使用真实 `R2dbcTransactionManager` + `RoutingConnectionFactory`（master/slave mock）作为事务管理器；断言 Repository 确实是 AOP proxy，ReactiveTransactionManager 是 R2dbcTransactionManager，并通过 master factory 的受控连接错误验证 `consume()` 的 @Transactional advice 在方法逻辑执行前触达 routing factory。
+- 测试使用 leaseVersion=0，业务方法本身不访问 DatabaseClient，因此不会依赖 PostgreSQL 或产生数据库写入；受控错误只用于验证事务启动路径。
+- 将错误断言改为 root-cause message，避免 Spring 事务层包装异常导致脆弱断言。
+- 最新 SHA Run `48322781166` 于 14:21:09Z 创建，状态 PENDING，Jobs 尚未分配/可见；前一 SHA Run `48322574471` 已 CANCELLED（新提交替代），初始提交 Run `48322533478` 被后续 Run 替代。该测试源码尚未获得 CI 执行结果，NOT_RUN/NOT_VERIFIED。
+
+### Backend #1588 PostgreSQL 最新进度
+- HEAD `c480d3303eccf5b70a9361e46cbd01dcc22990aa` / Run `48321160640`。
+- Alert adapter security smoke `148364453030` SUCCESS。
+- PostgreSQL integration `148364453443` 正在执行；已完成的步骤包括 Flyway empty/upgrade、Ollama model lifecycle、Auth persistence/MFA、tenant role isolation、PostgreSQL routing、RBAC、auth Redis multi-instance/limiter、AI Studio workflow persistence、ComfyUI runtime summary、AI Studio model resource estimate、AI Studio convergence/probe fencing。当前进入 `AI Dev snapshot lease and parent admission PostgreSQL IT`（步骤 33）IN_PROGRESS，后续 AI Dev acceptance receipt、MCP/plugin/vector、task/workspace、patch approval 等仍 pending。
+- Unit tests Job `148364453568` 仍 QUEUED；Gateway 编译修复尚未由 Unit Job 验证。
+- Alert Job 的 artifact 上传日志出现 GitHub Actions artifact storage quota exceeded；该步骤配置 `continue-on-error: true`，Job 最终仍 SUCCESS，属于诊断附件存储限制，不是 Alert smoke 测试失败。
+
+### Admin #432 最新状态
+- HEAD `24b6892d8be398a523e9569ab693f91d3d398511` / Run `48321028626`；三个 Job 仍 QUEUED。Node session-expiry contract test 尚未执行。
+
+### 本轮验收判断
+- 新增事务代理测试：已提交 PR #1589，待 CI，NOT_RUN。
+- Backend Alert smoke：最新 SHA PASS。
+- Backend PostgreSQL：多项测试成功，当前 AI Dev snapshot lease + parent admission IT 运行中；不能将单个 Job 视为完成。
+- Backend Unit：QUEUED，编译修复 NOT_VERIFIED。
+- Admin 9 场景测试：接入 CI，QUEUED，NOT_RUN。
+- Auth BFF + AI lease Redis 快照组合回归、独立 BrowserContext E2E：仍 NOT_RUN。
+- 所有 PR 保持 Draft，不合并、不部署。
