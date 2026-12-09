@@ -531,3 +531,26 @@ Admin AI Dev E2E 日志显示：
 1. 先让#429精确HEAD通过TypeScript，再推进lint、门禁单测和Build。
 2. 观察#428已启动的标准门禁单测，若失败读取job log定位真实问题。
 3. 调查Artifact quota，不能为了消除错误而删除验收历史证据；优先检查artifact保留策略和diagnostic上传条件。
+
+## 第十五轮迁移：租户管理页统一框架接入（2026-12-09）
+
+PR #430：https://github.com/jake1012wj/onevue-admin/pull/430
+- 分支：`refactor/admin-tenant-use-admin-list-page`
+- HEAD：`6a80648e4097861fa939cbf76deb7d8d4254e1bf`
+- 文件：`src/pages/admin/TenantPage.tsx`
+- 已迁移到 `AdminListPage`，移除直接 Table、AdminTablePanel、AdminTableFooter。
+- 保留租户CRUD、权限、列显隐、查询栏、服务端分页/排序、FormDialog。
+- 查询/重置/排序回第一页。
+- 明确保留原有查询语义：编码/名称/状态仍在当前分页数据本地过滤，fetchTenantsPage未接收这些过滤条件，跨页筛选尚未实现。
+- PR Draft / OPEN / 未合并；Run #48313831384 QUEUED，所有测试NOT_RUN。
+
+### 当前迁移PR统计
+- #426 ConfigPage已合并main，但Run #48309779462的TypeScript实际FAIL；#429正在修复。
+- #427 BizCategoryPage Draft / QUEUED。
+- #428 EmployeePage Draft：Admin页面标准门禁单测PASS；Typecheck and build仍IN_PROGRESS（仅Job setup阶段），Changed-page标准门禁QUEUED。
+- #430 TenantPage Draft / QUEUED。
+- 因此目前有3个页面迁移PR仍在分支，1个页面迁移已合并但存在编译回归待修；不能将PR数量等同于通过验收的迁移量。
+
+### 本轮验收边界
+- 未运行本地Node/TypeScript/ESLint/Build/E2E/Maven。
+- 未合并、未部署。
