@@ -661,3 +661,33 @@ Backend main 源码确认：
 
 - Issue #1587 第二十二轮评论：`7556292544`。
 - 未合并、部署、取消工作流或触碰真实浏览器会话。
+
+
+## 第二十三轮推进（2026-12-09）：审查并纠正 Auth JAR 修复假设
+
+### 新静态证据
+- #1594 patch 的 CI 专项 Maven 命令终止于 `test` 生命周期目标，而 Spring Boot Maven Plugin repackage 默认绑定 `package`。因此在该命令中增加 `-Dspring-boot.repackage.skip=true` 可能不产生任何作用；不能将其描述为已经修复 Auth 类加载根因。
+- 根 POM modules 明确包含 `onevue-auth`；#1593 为 `onevue-ai-dev` 增加的依赖是 test scope。仍需确认 reactor `-am` 的 test-scope 依赖是否按预期纳入，以及 Surefire runtime classpath 实际解析到哪里。
+- #1593 patch 将真实 Auth Store 引用加入 `SnapshotCaptureLeaseRepositoryPostgresIT`；但现有 CI Job 仍无真实执行结果，未获得原始完整失败日志/堆栈。
+- #1594 早期 SHA Run `48337276829` 的 Alert Job 一度 IN_PROGRESS，但只有 Set up job step；日志下载 BlobNotFound。最新 SHA Run `48337479350` 仍 PENDING、Jobs 空。
+
+### 纠偏动作
+- 已更新 PR #1594 描述：定位为待验证构建诊断修正，不宣称解决根因；明确要求取得原始 Maven 命令和完整异常，区分 compile/testCompile/runtime classpath，再决定是否调整 artifact packaging。
+- Issue #1587 第二十三轮评论：`7556384917`。
+- 不以无效 skip 参数、跳过测试或 mock Auth Store 代替根因修复。
+
+### 验收状态刷新
+- Backend main SHA `b5abd951eba95f471cbfc6d82c87aa35d4d3307a` Run `48335447456` 仍 PENDING、Jobs 空、combined statuses 空。
+- #1592 Run `48333764430` 三 Job 仍 QUEUED。
+- #1593 CLOSED、未合并。
+- #1594 Draft/OPEN，HEAD `58379c37b94afac4f492efebbf441bb18710c88f`；最新 SHA Run PENDING、Jobs 空。
+- Admin guard 两个 Job SUCCESS（18/18 单测）；Admin Typecheck/Build 仍 QUEUED。
+- BFF HTTP/Cookie、`/auth/me`、受保护 API 同 Cookie 连续性 E2E 仍 NOT_RUN。
+
+### 下一步
+1. 取得 #1593 原始失败完整日志/本地命令和异常栈。
+2. 在 CI 中输出 reactor project list、Auth test classes 产物存在性、Surefire 实际 classpath；明确是否从 reactor `target/classes` 或本地 Maven artifact 加载。
+3. 仅根据证据修复，并在精确 SHA 上执行真实 Redis + PostgreSQL 测试。
+4. 独立补齐 BFF HTTP/Cookie 同 Cookie 连续性测试。
+
+本轮完成静态生命周期审计和验收口径纠偏；没有本地 Maven/Redis/PostgreSQL 执行证据，不标 PASS。未合并、部署、取消工作流或触碰真实浏览器。
