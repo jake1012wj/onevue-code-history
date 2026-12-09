@@ -2680,3 +2680,113 @@ OAuth2 资源消费不能只用 Token 表的 `revoked/expiry` 两列代表完整
 - OAuth2/AuthVersion/V290逐文件重新读取：`NOT_RUN`；本轮仅纠正分支基线误判，没有声称完成源码复核。
 - Maven/PG/Redis/Browser/本地Runner：`NOT_RUN`。
 - 未修改Backend产品代码、测试代码、迁移或运行配置；PR #28继续Draft，不构成实施或合并授权。
+
+
+## 44. OAuth2 当前主线源码复核：Client 绑定、单次消费与撤权传播（2026-12-09）
+
+### 44.1 复核基线与证据
+
+本节直接以 Backend `main` ref 指向的完整提交 `5df7b836c9793bc510819073324b4388827a7a10` 为基线。已通过 Git ref API核对 `refs/heads/main` 的 object SHA，与 PR #1572 merge SHA 一致。以下 Blob SHA 均来自该提交的递归 Git tree：
+
+| 文件 | Blob SHA |
+|---|---|
+| `OAuth2Controller.java` | `054aefcbd2fa90f4f74dc0cdc9bfd3480580b335` |
+| `OAuth2Repository.java` | `8edefba080909e351d0c82e1eea5089c3d2bc8ae` |
+| `OAuth2ClientService.java` | `067491452cc19cf27890a039e6ec54e2e43266e4` |
+| `BffSessionService.java` | `a669afecee2fc980ea529a6ca14ab2b331c4cc79` |
+| `AuthVersionStore.java` | `fadc9e8f83d36b7b870e56533dc07dc4b4d3103e` |
+| `AuthVersionFilter.java` | `f32f0fd3218a630613f47ad3a7faaf0a33034b7b` |
+| `V61__oauth2.sql` | `5514c0cbefd531414689be9a6704e94a0a6cc1fb` |
+| `V62__oauth2_full.sql` | `d9389877bdaa551c764c38333e92f66ee364768d` |
+| `V290__auth_version_transactional_outbox.sql` | `3722b4514304f70b00c0789058163e8193268d5f` |
+
+本节为源码静态复核，不是动态漏洞验证；以下风险需专项测试确认影响，不得描述为已复现。
+
+### 44.2 高优先级发现：Refresh Token 未绑定认证客户端
+
+源码路径：
+
+- `OAuth2Controller.token` 先按请求认证得到 Client（约第212-239行）。
+- `refresh`（约第323-328行）调用 `repository.findActive("REFRESH", hash)`，未把当前 Client ID 传入查询。
+- `issuePair`（约第330-347行）使用当前认证 Client 的 clientId/TTL 签发新令牌，但 tenantId、userId、authorizationId、scopes取自原 TokenRow。
+- `OAuth2Repository.findActive`（约第163-171行）仅按 type/hash/revoked/expiry 查询，不校验 client_id、tenant_id 或授权状态。
+
+风险：Client A 的有效 Refresh Token 若被提交到 Client B 的 Token Endpoint，当前源码路径没有在消费前证明 token row 属于 Client B。签发结果会组合 Client B 的 clientId/TTL 与原 token row 的 tenant/user/authorization/scopes，可能形成跨 Client 令牌替换或授权上下文混淆。是否能在实际部署中利用，仍需双租户/双客户端 PostgreSQL IT 验证。
+
+### 44.3 高优先级发现：Refresh Token / Authorization Code 单次消费存在竞争窗口
+
+源码路径：
+
+- `consumeCode` 先 SELECT 未撤销且未过期的 code，再单独 UPDATE `revoked = TRUE WHERE id = :id`；更新条件没有 `AND revoked = FALSE`，也没有通过 RETURNING/rowsUpdated 证明只有一个消费者成功。
+- `refresh` 同样先 `findActive`，再单独 `revoke(hash)`，最后签发令牌。
+- 当前这几步未显示被同一事务或原子条件更新包裹。
+
+风险：两个并发请求可能都读到有效 code/refresh token，随后都执行撤销并签发令牌。需 PostgreSQL 双连接屏障测试；不能用单线程 Mock 测试代替。建议设计为单条条件 UPDATE ... WHERE revoked=false AND expires_at>now() RETURNING ...，并确保只返回一个消费结果；或采用等价的事务锁定方案。最终实现需保留统一锁序及事务边界评审。
+
+### 44.4 高优先级发现：Introspection / Revocation 缺少 Token-Client 绑定
+
+源码路径：
+
+- `introspect` 先验证调用 Client secret，再通过 `findActive("ACCESS", hash)` 查询 token；该查询没有附加 `client_id = authenticatedClient.clientId`。
+- `revoke` 先验证调用 Client secret，再调用 `revoke(hash)`；Repository 更新条件只有 token_hash。
+- 因此源码没有证明 introspection/revocation 调用者必须是该 token 的所属 Client，亦未见 token owner/authorization owner policy 参数。
+
+风险：任意已认证 Client 可能对另一 Client 的 Token 做 active 状态探测或撤销。需双 Client 隔离 IT 验证，并明确 OAuth2 RFC 对 confidential client 的 token introspection/revocation 授权策略；不能直接假定所有 token 都允许跨 client introspection。
+
+### 44.5 高优先级发现：Authorization 状态与 Token 有效性未形成统一判定
+
+源码路径：
+
+- `findActive` 只检查 token type/hash/revoked/expiry。
+- 未 JOIN `oauth_authorization` 检查 authorization.status / expires_at。
+- `userinfo` 直接调用 `findActive("ACCESS", hash)`，未检查 client 当前状态、授权状态、user status 或 user-global auth_version。
+- `OAuth2ClientService.updateAuthorization` 可修改授权状态；`deleteAuthorization` 删除授权及其 token（需继续核实完整方法及事务性）。
+
+风险：授权记录状态被设为 REVOKED/非 ACTIVE 后，现有 token 查询可能仍只依赖 token 自身 revoked/expiry；授权撤销与 Access/Refresh Token 立即失效之间缺少源码级统一约束。需要授权状态变更与 Token 查询并发测试、客户端禁用/删除与 introspection/userinfo/refresh 并发测试。
+
+### 44.6 高优先级发现：OAuth2 Client ID 在 DDL 中仅租户内唯一，但认证查找未带租户
+
+源码路径：
+
+- V61：`UNIQUE (tenant_id, client_id)`，不是全局 `UNIQUE(client_id)`。
+- `OAuth2Repository.findClient(clientId)` 仅 `WHERE client_id = :clientId AND status='ENABLED' LIMIT 1`，无 tenant_id 条件。
+- 这会导致同一 client_id 在多个租户下存在时，认证端查询可能命中不确定租户记录；LIMIT 1 不保证唯一且没有明确排序。
+
+风险：Client 认证与租户归属不确定，可能跨租户混淆。应明确 client_id 是否全局唯一：若全局唯一则补全局唯一约束并做迁移冲突预检；若租户内唯一，则 Token Endpoint 必须有可靠租户来源并在 Client/Token/Authorization 查询全链路绑定 tenant_id，不能从用户提交字段信任 tenant_id。
+
+### 44.7 BFF Session refresh 与 auth_version 撤权链路缺口待确认
+
+源码路径：
+
+- `BffSessionService.refresh` 仅 `sessionStore.find(sessionId, now)` 后重新签发内部 JWT 并保存 Session。
+- 本方法未直接读取 PostgreSQL user.auth_version，也未调用 `AuthVersionStore` 校验当前值。
+- `AuthVersionStore` 目前只有 Redis `set` / `bump` 两个方法；`AuthVersionFilter` 对普通 API JWT 读取 Redis 版本并拒绝不匹配，但 BFF refresh 是否先校验用户状态、auth_version及撤权 epoch，不能由该 Gateway Filter 自动保证。
+
+风险：如果 Session 在撤权后仍存活，refresh 可能给旧 Session 重新签发内部 JWT。需追踪 requireSession/sessionStore 数据结构和所有撤权入口，并做 user-global auth_version 变化与 BFF refresh 的并发 IT。不能简单把 Redis Outbox 最终投影成功视为 refresh 入口即时撤权。
+
+### 44.8 需新增的 PostgreSQL 专项测试矩阵
+
+建议新增以下测试标识，全部尚未创建/执行：
+
+| ID | 测试目标 | 关键断言 |
+|---|---|---|
+| OAUTH2-BIND-001 | Client A 的 Refresh Token 提交给 Client B | B 不得消费/签发；原 Token 状态不变 |
+| OAUTH2-BIND-002 | Client A introspect Client B Token | 按明确策略拒绝或 inactive，不泄露 token 信息 |
+| OAUTH2-BIND-003 | Client A revoke Client B Token | 不得跨 Client 撤销 |
+| OAUTH2-TENANT-001 | 两租户相同 client_id | 认证结果必须唯一且租户绑定确定 |
+| OAUTH2-ONCE-001 | 双连接同时兑换同一 Authorization Code | 恰好一个消费成功，最多一组令牌 |
+| OAUTH2-ONCE-002 | 双连接同时刷新同一 Refresh Token | 恰好一个刷新成功，最多一组后继令牌 |
+| OAUTH2-AUTH-001 | Authorization 改为 REVOKED 后调用 userinfo/introspect/refresh | 所有入口遵循同一撤权策略 |
+| OAUTH2-CLIENT-001 | Client disable/delete/secret rotate 与 refresh 并发 | 结果遵循线性化策略，无旧密钥继续签发 |
+| OAUTH2-BFF-001 | auth_version 递增后旧 BFF Session refresh | 不得重签旧授权快照 |
+| OAUTH2-BFF-002 | user disabled/deleted 与 BFF refresh 并发 | 禁止重新签发有效内部 JWT |
+
+### 44.9 当前结论与执行状态
+
+- Backend main 精确基线：`5df7b836c9793bc510819073324b4388827a7a10`。
+- 上述源码 Blob 与 main tree 一致，属于当前基线静态发现。
+- 高优先级静态风险：Client 绑定、单次消费原子性、授权状态传播、租户内 client_id 唯一性、BFF refresh 撤权检查。
+- 动态可利用性/并发复现：`NOT_VERIFIED`。
+- OAuth2 PostgreSQL 专项测试：`NOT_CREATED` / `NOT_RUN`。
+- Maven/PG/Redis/Browser/本地Runner：`NOT_RUN`。
+- 本节不修改 Backend 产品代码、测试代码或迁移，不授予实现/部署/合并权限；PR #28 保持 Draft。
