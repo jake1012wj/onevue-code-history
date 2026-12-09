@@ -1,0 +1,300 @@
+# OneVue 统一授权资源模型与 RBAC → ABAC 重构方案
+
+- 方案编号：AUTHZ-RESOURCE-MODEL-2026-02
+- 日期：2026-12-10
+- 状态：DESIGN_PROPOSAL / 待 Phase 0 数据库与调用链盘点、架构评审
+- 适用仓库：`onevue-webflux`、`onevue-admin`、`onevue-ops`、`onevue-code-history`
+- 上位计划：Backend #1555；Phase 0 #1556；兼容语义 #1557；租户与撤权 #1558；撤权修复 #1559
+
+> 本文是允许重构表结构后的目标模型提案，不代表已完成数据库盘点、已创建这些表、已切换生产授权或已删除旧表。所有表名为逻辑候选名；最终 DDL 必须以当前 main 的全部 Flyway、实体、Repository 和实际 PostgreSQL schema 核对后确定。
+
+## 1. 目标与核心决策
+
+把 OneVue 授权从“角色—菜单—按钮—数据范围”的隐式耦合，升级为统一的资源与策略模型：
+
+- **Subject（主体）**：用户、租户成员关系、角色、组织和可信主体属性。
+- **Resource（资源）**：导航目录、菜单、页面、按钮动作、API、业务数据对象、字段。
+- **Action（动作）**：READ、CREATE、UPDATE、DELETE、APPROVE、EXPORT、DOWNLOAD、ASSIGN、MANAGE 等服务端白名单动作。
+- **Policy（策略）**：针对主体、资源、动作和可信环境属性的可版本化规则。
+- **PDP（决策点）**：纯授权决策，输出 ALLOW / DENY / INDETERMINATE。
+- **PEP（执行点）**：API、应用服务、Repository/Query、字段序列化、导出/下载等实际强制执行。
+- **PIP（属性提供）**：从可信数据库、认证上下文、租户上下文和服务端环境解析属性。
+- **PAP（策略管理）**：资源目录、策略定义、绑定、测试、发布、回滚和审计。
+
+**关键原则：菜单是导航资源，不是安全边界；按钮是 UI 操作入口，不是 API 授权；数据策略必须绑定业务数据资源，并在服务端查询/写入边界执行。**
+
+前端统一资源树只是管理体验与授权配置视图，不等于授权执行器。
+
+## 2. 资源类型与关系
+
+### 2.1 资源类型
+
+| 类型 | 含义 | 典型标识 | 运行时职责 |
+|---|---|---|---|
+| NAV_GROUP | 导航目录/分组 | `system.admin` | 导航组织，不直接授权业务数据 |
+| MENU | 菜单项 | `system.user.menu` | 控制导航可见性 |
+| PAGE | 页面/路由视图 | `system.user.page` | 页面访问体验；直达路由仍需后端 API 授权 |
+| ACTION | 页面按钮/交互动作 | `system.user.export` | UI 显示/隐藏；必须映射服务端动作 |
+| API | 后端 API 资源 | `system.user.query-api` | API/方法级 PEP 强制鉴权 |
+| DATA_OBJECT | 业务数据对象/查询域 | `system.user-record` | 行级数据授权的绑定对象 |
+| FIELD | 数据对象字段 | `system.user-record.mobile` | 字段读取、写入、脱敏约束 |
+| JOB | 后台任务/异步消费者 | 稳定任务资源键 | 任务执行时重新建立可信 Subject/Resource Context |
+
+资源不能只依赖 URL 或数据库自增 ID。每个资源需要稳定且不可随意复用的 `resource_key`，并具有资源类型、所属域、作用范围、状态和版本。
+
+### 2.2 关系类型
+
+统一资源关系至少支持：
+
+- `CONTAINS`：目录包含菜单、页面包含按钮。
+- `NAVIGATES_TO`：菜单导航到页面/路由。
+- `IMPLEMENTS`：按钮动作由一个或多个 API/服务端动作实现。
+- `PROTECTS`：API/动作保护某个业务资源。
+- `DATA_POLICY_FOR`：行级数据策略作用于 DATA_OBJECT。
+- `FIELD_POLICY_FOR`：字段策略作用于 FIELD。
+- `USES_ATTRIBUTE`：策略依赖某个 Subject/Resource/Environment 属性。
+
+同一个 API 可以被多个页面/按钮调用；一个业务数据资源也可以被列表、详情、导出、后台任务等多个 API 使用。因此资源之间不能只依赖单一 parent_id 表达所有关系。
+
+### 2.3 页面和按钮的安全边界
+
+- 菜单隐藏只影响导航，不阻止直接调用 API。
+- 页面路由守卫只改善用户体验，不承担服务端鉴权。
+- 按钮 permission code 用于 UI 呈现，但其服务端动作必须有 API/Service PEP。
+- 页面资源与 API 资源通过关系映射，不要求一对一。
+- 数据权限绑定 DATA_OBJECT/查询域，而不是简单绑定菜单 ID。
+- 管理端可以在菜单/页面节点下展开关联的按钮、API、数据策略摘要，但这是投影视图，不改变策略的真实归属。
+
+## 3. 逻辑数据模型（候选）
+
+### 3.1 主体与角色层
+
+| 逻辑表 | 主要字段 | 用途 |
+|---|---|---|
+| `onevue_user`（现有） | user_id、状态、auth_version 等 | 用户身份事实来源 |
+| `onevue_user_tenant`（现有，待核实） | user_id、tenant_id、member_status | 用户租户成员关系 |
+| `onevue_role`（现有） | role_id、role_code、scope_type、status | 角色作为主体属性/策略分配组 |
+| `onevue_user_role`（现有） | user_id、role_id、tenant scope | 用户角色分配 |
+| `auth_subject_attribute`（候选） | subject_type、subject_id、attribute_key、typed_value、source、valid_from/to、revision | 仅当已有用户/组织模型无法表达受控扩展属性时使用；不得复制可直接从权威表计算的字段 |
+
+角色保留，不把每个权限都永久固化在角色字段。用户可以通过多个角色获得策略绑定；临时用户授权、组织授权和平台授权需明确主体类型、租户范围、有效期及审批来源。
+
+### 3.2 资源目录与动作层
+
+| 候选表 | 主要字段 | 约束/用途 |
+|---|---|---|
+| `auth_resource` | id、resource_key、resource_type、domain_key、name_key、scope_type、tenant_id、status、revision | 资源唯一标识；租户/全局边界；资源元数据 |
+| `auth_resource_relation` | source_resource_id、relation_type、target_resource_id、revision | 多对多关系；禁止环；关系类型白名单 |
+| `auth_action` | action_key、name_key、risk_level、status | 服务端动作字典 |
+| `auth_resource_action` | resource_id、action_key、required_mfa、status | 资源允许的动作目录；不是直接授予 |
+| `auth_api_endpoint` | resource_id、service_key、http_method、route_template、handler_key、version | API 资源与代码执行点映射；禁止仅凭模糊 URL 匹配放行 |
+
+唯一性建议：
+- `resource_key` 全局稳定；GLOBAL 与 TENANT 资源按明确 scope 规则建立唯一约束。
+- `auth_resource_relation` 对 (source, relation_type, target) 唯一。
+- API route template + method + service key 不得出现歧义映射。
+- 资源删除采用停用/迁移状态；有策略、审计或引用时禁止物理删除。
+
+### 3.3 策略定义与绑定层
+
+| 候选表 | 主要字段 | 用途 |
+|---|---|---|
+| `auth_attribute_definition` | attribute_key、value_type、source_type、trust_level、tenant_scoped、nullable、freshness_seconds | 属性字典和可信来源注册 |
+| `auth_policy` | policy_key、policy_type、effect、combining_algorithm、status、owner_domain | 策略定义主记录 |
+| `auth_policy_version` | policy_id、version、dsl_schema_version、policy_ast、checksum、created_by、created_at | 不可变策略版本 |
+| `auth_policy_binding` | policy_version_id、subject_type、subject_key、resource_key、action_key、tenant_scope、priority、valid_from/to | 策略与主体/资源/动作绑定 |
+| `auth_policy_publication` | policy_id、version、environment、publish_state、approved_by、published_at、rollback_from | 草稿、审批、发布和回滚 |
+| `auth_policy_test_case` | policy_version_id、case_key、request_fixture、expected_decision、expected_reason | 发布前策略测试 |
+| `auth_decision_audit` | request_id、subject_ref、tenant_id、resource_key、action_key、decision、reason_code、policy_revision、trace_id、created_at | 决策审计；敏感属性需脱敏/摘要化 |
+
+策略 DSL 必须是受限、类型检查的 AST；禁止任意 Java、SpEL、脚本和 SQL。策略输入不得包含客户端可伪造的 tenantId、roles、officeIds、MFA/设备可信标志。策略版本发布不可原地覆盖，需保留可审计版本与回滚点。
+
+### 3.4 数据范围与字段策略
+
+| 候选表/对象 | 主要字段 | 用途 |
+|---|---|---|
+| `auth_data_policy_binding`（可并入通用 binding，待评估） | policy_version_id、data_resource_key、query_profile、scope_mode | 将策略绑定到业务数据对象/查询域 |
+| `auth_field_policy_binding`（可并入通用 binding，待评估） | policy_version_id、field_resource_key、read_mode、write_mode、mask_profile | 字段读写和脱敏策略 |
+| `auth_query_profile`（可选） | profile_key、domain_key、schema_version、allowed_predicates | 领域注册的查询谓词 schema，不保存任意 SQL |
+
+数据权限必须在领域服务/Repository/Query 层执行，覆盖列表、详情、创建、更新、删除、统计、导出、下载、批量、消息消费者和后台任务。分页总数必须与同一授权快照的过滤条件一致。字段权限需覆盖响应 DTO、导出列、批量写入和审计日志。
+
+策略配置可以在 Admin 资源树中显示在相关页面下，但真实绑定键应是 DATA_OBJECT/FIELD 资源，不是菜单 ID。
+
+## 4. 旧 RBAC 到新模型的兼容映射
+
+旧表和字段的实际存在、DDL、外键和唯一约束以 Phase 0 盘点为准。当前已知需要核对的旧事实来源包括：
+
+- `onevue_user`、`onevue_user_tenant`、`onevue_role`、`onevue_user_role`。
+- `onevue_menu`、`onevue_role_menu`。
+- `onevue_permission`、`onevue_role_permission`。
+- 角色机构关联表（实际表名/约束待核实）。
+- `onevue_user_data_scope`。
+- 角色字段 `data_scope`、`biz_scope`、`field_permissions`（实际列与序列化契约待核实）。
+- 已存在的菜单数据策略表、资源注册表、策略执行开关和相关 Flyway（完整清单待核实）。
+
+兼容映射：
+- 旧菜单目录/菜单 → NAV_GROUP/MENU。
+- 旧页面 path/component → PAGE（映射而非把 React/Vue 组件名当授权凭证）。
+- 旧菜单 type=3 / permission code → ACTION，保留旧 permission code 为 alias。
+- 旧 API 注解/权限码 → API + Action 映射；逐个核实实际 Controller/Service PEP。
+- 旧 role_menu、role_permission → RBAC Compatibility Adapter 产生的策略绑定视图。
+- 旧 data_scope、biz_scope、field_permissions、role_dept、user_data_scope → 数据/字段策略兼容输入；先完整保留 as-is 语义，不得自行收紧或放宽。
+
+**现有语义兼容约束（待 Phase 0 对照当前 main 再确认）：**
+- 多角色 dataScope 目前按 ALL > COMPANY > DEPT > CUSTOM > SELF 的最宽范围组合。
+- bizScope 与 fieldPermissions 当前存在并集/空值宽松语义。
+- user_data_scope 的 OFFICE、COMPANY、USER、ROLE 维度为 AND。
+- 已启用且可解析的 MenuDataPolicy 作为附加 AND 谓词。
+- Tenant 必须是最外层硬过滤，任何角色或普通策略都不能扩大跨租户访问。
+
+上述 as-is 行为和目标安全语义分开记录；空值宽松规则不得在迁移中静默变成拒绝，也不得未经业务确认保留为永久 unrestricted。
+
+## 5. API 与前端交互重构
+
+### 5.1 三类接口视图，不混为一个 API
+
+1. **管理端资源目录**：全量、按当前管理者可管理 scope 过滤，返回资源关系树、动作目录、数据/字段策略 schema 和 revision。
+2. **角色授权编辑快照**：基于一个 roleId 返回资源树 + 已分配 grants + 兼容数据范围配置 + revision。复用现有 `GET /system/authorization/resource-tree/{roleId}`，不另造重复 GET。
+3. **当前用户有效授权快照**：只返回当前可信 Subject 的导航树、页面访问摘要、按钮 action keys、授权 revision/过期信息；不得暴露策略内部敏感属性和全量策略 DSL。
+
+### 5.2 统一写入命令
+
+新增版本化授权命令（候选）：
+
+`PUT /system/authorization/roles/{roleId}/snapshot`
+
+请求包含：
+- `expectedRevision`
+- 资源 grants（resourceKey + actionKeys）
+- 角色级兼容范围配置
+- 策略绑定变更（policyKey/version/resourceKey/actionKey）
+- 变更原因/审批引用（敏感授权操作要求）
+
+后端一次事务完成：租户和资源归属验证、角色锁定、revision 比较、旧/新受影响成员集计算、关系替换、auth_version 递增、Outbox 事件写入和审计记录。任一步失败整体回滚。Redis 投影、Session revoke、缓存通知在数据库事务外通过可靠 Outbox/Worker 完成。
+
+旧 `assignRoleMenus`、`assignRolePermissions`、`assignRoleDepts` 暂时保留并委托同一领域服务，防止旧客户端绕过新版本/撤权逻辑。迁移后旧接口可弃用，但不得在兼容期形成双重事实来源。
+
+### 5.3 Admin 页面
+
+- 菜单/资源管理：一份资源目录树，目录 → 菜单/页面 → 按钮动作；可展开查看关联 API、数据资源和策略摘要。
+- 角色授权：一个授权工作区，不再把菜单、权限码、机构范围做成互不相关的保存流程；统一预览和提交 revision。
+- 数据权限设计器：以 DATA_OBJECT/查询域为中心选择服务端已注册 scope schema；不允许用户输入任意 SQL。
+- 字段权限设计器：字段读/写/脱敏规则与导出策略一致。
+- 策略工作台：属性字典、策略 AST 编辑/校验、模拟测试、差异对比、审批发布、版本回滚、决策审计。
+- 当前用户导航和按钮状态只消费有效授权快照；管理员目录和用户快照不可混用。
+- 所有页面保持分页、可滚动、国际化；授权保存后明确显示 revision 与刷新状态。
+
+## 6. 授权决策和撤权一致性
+
+### 6.1 决策语义
+
+- 默认 DENY；显式 DENY 优先。
+- 属性缺失、属性来源不可信、策略损坏、PDP/PIP 故障为 INDETERMINATE，PEP fail-closed。
+- Tenant 硬约束先执行，不可被普通 ALLOW 覆盖。
+- 资源/动作未知、映射歧义、策略 revision 不一致时不得退回前端静态菜单放行。
+- 决策结果必须带 reasonCode、policyRevision、matchedPolicyIds（按审计权限脱敏）和 request/trace 关联。
+
+### 6.2 撤权传播
+
+任何会改变存量 JWT 权限快照的变更均需要可靠撤权：
+- 用户角色增删、角色成员变化。
+- 角色资源 grant 变化。
+- 角色权限码/菜单/动作状态变化。
+- 数据范围、字段权限、策略版本发布/回滚。
+- 资源停用、API 映射变化、租户成员状态变化。
+- 可信主体属性变化。
+
+同一数据库事务内完成授权关系、授权 revision/auth_version、Outbox 事件、审计记录。锁前成员集合仅用于候选锁；锁后重读，集合漂移必须回滚重试；旧/新成员均进入受影响集合。GLOBAL 角色变更必须计算跨租户成员，不能只按当前租户处理。
+
+Redis CAS 投影和 BFF Session 清理在事务外执行；不能把 Session revoke 等同于 Bearer JWT 撤权。Redis 版本丢失、超时、DB/Redis 不一致需有明确 fail-closed 与重建策略。授权缓存必须按 tenant/subject/resource/revision 分区，避免跨租户命中。
+
+## 7. 分阶段迁移路线
+
+| 阶段 | 范围 | 允许变化 | 退出门禁 |
+|---|---|---|---|
+| P0 盘点 | 表、Flyway、API、PEP、数据查询、前端消费者、缓存和撤权 | 只读与文档 | 当前 main 全量证据、未知项标记、独立安全评审 |
+| P1 资源模型 | 资源/关系/动作目录、唯一键、scope | 新增兼容目录，不改变生产放行结果 | 资源映射完整、租户唯一性和关系无环测试 |
+| P2 管理 API/UI | 统一目录、角色快照、统一版本化写入 | 兼容 API 委托同一领域服务 | 原子保存、并发 revision、旧客户端兼容 |
+| P3 PDP + RBAC Adapter | 纯 PDP、受限 DSL、RBAC 转换、影子决策 | 只记录差异，不影响真实决策 | 无未解释安全放宽、独立安全评审 |
+| P4 功能 PEP | 按低风险领域逐项接入 API/Service | 资源域灰度 | 直达 API、伪造按钮、跨租户、撤权测试 |
+| P5 行级数据 | DATA_OBJECT 查询策略 | 领域级灰度 | 真实 PostgreSQL 全入口一致性 |
+| P6 字段/环境策略 | 字段、脱敏、MFA/设备/网络属性 | 按资源域灰度 | 字段/导出/异步任务与故障语义测试 |
+| P7 旧模型收敛 | 旧表/字段/API 冗余清理 | 独立审批后删除 | 100% 对账、双读观察、备份恢复、回滚窗口关闭 |
+
+任何阶段发现跨租户放行、INDETERMINATE 放行、授权扩大不可解释、撤权事件丢失，立即停止对应灰度并回滚。
+
+## 8. 当前代码基线与需要纠正的旧描述
+
+### 8.1 Admin 当前 main 的静态复核
+
+- `src/api/admin.ts` 当前已提供 `fetchAuthorizationResourceCatalog()`，调用 `GET /system/authorization/resource-tree`。
+- 同文件已提供 `fetchRoleAuthorizationTree(roleId)`，调用 `GET /system/authorization/resource-tree/{roleId}`。
+- `RolePage.tsx` 已实现同一角色资源树缓存、并发请求合并；不可重复开发同类 GET。
+- 角色授权写入仍分散为 `assignRoleMenus`、`assignRolePermissions`、`assignRoleDepts`；需统一事务命令。
+- `MenuPage.tsx` 已读取统一资源目录和菜单数据策略摘要，但仍嵌入 `PermissionPage`，需要继续核对实际 Tabs/独立权限 CRUD 是否重复维护事实来源。
+- 菜单目录和角色授权资源树是两种管理视图；不能合并为当前用户有效授权快照。
+
+### 8.2 后端已有数据策略基础，但不是完整 ABAC
+
+- `MenuDataPolicyResourceRegistry` 当前以服务端白名单注册资源键、菜单 path/type/permission 和支持的 schema。
+- `MenuDataPolicyResourceResolver` 从可信 `TenantContext` 解析唯一菜单映射并读取策略快照；未知/缺失/重复映射失败关闭。
+- `MenuDataPolicyExecutionSwitch` 默认关闭（`onevue.system.menu-data-policy.execution-enabled:false`）。
+- 当前解析器注释明确：它只完成资源绑定，不替代接口授权，也不直接拼接业务 SQL。
+- 目前已知首期注册资源为 USER_DIRECTORY、支持 ORG_SCOPE；这不能被描述为全系统行级授权已生效。
+- 必须逐个验证执行计划是否真实接入 Repository/SQL，以及列表、详情、导出、批量、后台任务的覆盖。
+
+## 9. Phase 0 必须补齐的交付物
+
+1. 现有全部授权表 DDL、外键、索引、唯一约束、软删除、tenant scope、Flyway checksum 与真实 schema history。
+2. 资源目录、菜单、页面、按钮权限码、API、业务数据对象、字段之间的完整映射。
+3. 所有授权写入口：user-role、role-menu、role-permission、role-dept、role-user、user_data_scope、role scope 字段、policy publish、resource status。
+4. 所有 PEP：Spring Security 注解、Gateway Filter、Controller、Service、Repository、SQL、导出/下载、异步任务。
+5. Subject/Resource/Action/Environment 属性可信来源、可空、时效、租户范围矩阵。
+6. 当前用户菜单快照、按钮权限、服务端 API 鉴权和数据查询过滤的消费者矩阵。
+7. 多角色、GLOBAL/TENANT、空值、失效角色、软删除、用户多维数据范围的 as-is 兼容测试。
+8. auth_version/Outbox/Redis/Session/Gateway 撤权传播调用图和并发锁顺序。
+9. 真实 PostgreSQL 多租户数据访问测试基线、前端授权管理 E2E 基线。
+10. 资源试点候选评估、威胁模型、回滚方案和独立安全评审记录。
+
+## 10. 验收标准
+
+每条结论绑定仓库、分支、精确 40 位 SHA、源码路径/行、执行命令、退出码、测试数量、失败细节和日志路径。静态阅读只能标记 STATICALLY_WIRED/STATIC_FINDING；未运行标 NOT_RUN；证据不足标 NOT_VERIFIED。Hosted CI 的 QUEUED/PENDING/CANCELLED 不能标 PASS。
+
+必须覆盖：
+- 跨租户资源目录读取/编辑、GLOBAL/TENANT 角色组合、平台管理员能力范围。
+- 直接 API 调用、伪造按钮、页面绕过、HTTP method/route 映射歧义。
+- 多角色合并、显式 DENY、缺失/伪造/过期属性、PDP/PIP 故障。
+- 数据列表/详情/更新/删除/统计/导出/下载/批量/异步任务一致性。
+- 字段读写、脱敏、导出列、批量写入。
+- 并发授权更新、revision 冲突、锁后集合漂移、Outbox 失败与重试。
+- Redis 丢失/超时、旧 JWT、旧缓存、Session revoke 与 Gateway 版本检查。
+- Flyway 空库安装、现网升级、回滚/前滚、数据对账。
+- 资源树单次读取、统一保存原子性、旧 API 兼容和前端快照刷新。
+
+## 11. 本轮已复核源码（仅静态）
+
+- Admin `RolePage.tsx` blob：`fcee304619c00cbbcf96dc40bf5d302ba1fa1c6f`。
+- Admin `MenuPage.tsx` blob：`0669aa68732ef1a0aae965286f24a7d60d1af19f`。
+- Admin `src/api/admin.ts` blob：`e31f1e3689f84690596a8c826c1eae66aa153ff9`。
+- Backend `AdminServiceImpl.java` blob：`29a64b6fa72987fd4ca611b3b08226b681b1476b`。
+- Backend `RoleService.java` blob：`850896548b7d841de89cc14451811ab5ccae5347`。
+- Backend `MenuDataPolicyResourceResolver.java` blob：`b6bbc0c2a5b72527a892b8ef534e2d5a342d9995`。
+- Backend `MenuDataPolicyResourceRegistry.java` blob：`c670925bf5c2d3789a1ffaef7e358a2935ad06bc`。
+- Backend `MenuDataPolicyExecutionSwitch.java` blob：`4a33bf42ddbdbe1d355add726d7880868412efe2`。
+
+这些是文件 blob SHA，不是仓库 commit SHA，也不是测试通过证据。尚未读取完整 Flyway/真实 PostgreSQL schema history，表结构盘点保持 NOT_VERIFIED；本轮没有执行 Maven、数据库或 E2E 测试。
+
+## 12. 执行顺序与并行关系
+
+1. 以 Backend/Admin/Ops 最新 main 重新冻结 Phase 0 精确基线；核对旧 Issue #1464/#1466/#386 与已有聚合 API 的真实差距。
+2. 并行完成表/Flyway 清单、授权写入口/PEP 调用图、Admin 资源树和当前用户快照消费图。
+3. 先评审资源类型、关系类型、稳定 resource_key、GLOBAL/TENANT 规则和旧 RBAC 映射。
+4. 再决定新增/改造表结构；不得在 Phase 0 结束前直接删除旧表或改历史迁移。
+5. 并行定义统一资源目录 DTO、角色授权快照 DTO、当前用户有效授权快照 DTO 和统一写入 revision 契约。
+6. 先实现只读兼容聚合，再统一写入事务和 Outbox；旧 API 通过同一领域服务兼容。
+7. PDP 纯逻辑和策略 DSL 可独立开发；生产 PEP 切换必须等待 Phase 0/1 退出门禁与独立安全审查。
+8. 选择低风险垂直资源域做影子决策，再逐步接入功能、行级和字段级 PEP。
+9. 每个阶段单独 PR/精确 SHA/独立验收；不得把文档 PR、静态审查或合并状态冒充功能完成。
+
+本轮结论：**可以重构，且建议重构；但先重构授权模型与兼容适配层，再分阶段迁移执行链，绝不进行一次性删表式重写。**
