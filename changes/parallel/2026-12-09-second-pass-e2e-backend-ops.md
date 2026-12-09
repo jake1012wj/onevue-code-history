@@ -260,3 +260,39 @@ Admin AI Dev E2E 日志显示：
 - 没有提交 Backend/Admin 产品代码。
 - 没有重开已关闭 PR #423/#424。
 - 新 Issue #425 是执行计划，不是已迁移页面的证据。
+
+
+## 第八轮推进：Admin 首个普通 CRUD 页面接入统一主框架（2026-12-09）
+
+### 静态抽样补充证据
+
+- Admin main：`acd38e9ee7ffc7919cca549dc2d265f8c39784c2`。
+- Git tree 中 `src/pages/admin` 下有 88 个直接 TSX/页面文件（排除 components 子目录）；文件数不等于列表页数。
+- 逐个读取 8 个常见 CRUD 页面，确认均直接导入 Ant Design Table、未使用 AdminListPage：UserPage、RolePage、MenuPage、DictPage、EmployeePage、AreaPage、ConfigPage、JobPage。
+- 对应 blob SHA 已记录在 Admin Issue #425；这属于静态抽样，不是全量盘点或本地门禁执行。
+
+### 首个实际迁移 PR #426
+
+- URL：https://github.com/jake1012wj/onevue-admin/pull/426
+- 状态：OPEN / Draft / 未合并。
+- 分支：`refactor/admin-config-page-use-admin-list-page`
+- HEAD：`d2717fcca10f49f3679eac967dec9699afaedd1c`
+- 文件：`src/pages/admin/ConfigPage.tsx`。
+- 改造：统一入口承载标题、查询、工具栏、数据、服务端分页；移除页面直接渲染的 Table、AdminTablePanel、AdminTableFooter；保留权限、列显隐、查询、CRUD Drawer 和 API 业务逻辑；稳定 rowKey。
+- Patch 已从 GitHub 回读核对，未发现遗留直接 Table/旧 panel/footer。
+- 截至本轮查询，PR commit 对应 workflow runs 尚未返回；typecheck、lint、门禁、build、E2E 全部 NOT_RUN。
+- PR 不得合并，直到 onevue-mac Runner 产生真实执行证据。
+
+### 后续批次顺序
+
+- 首批验证 ConfigPage 的通用查询/分页模式。
+- 后续 AreaPage 需先解决树表和左右分栏模式的框架扩展；不得强行套普通表格。
+- EmployeePage / JobPage 再验证多条件筛选、排序和执行操作。
+- RolePage / DictPage / UserPage / MenuPage 在权限、树形、多表及批量操作兼容方案明确后迁移。
+
+### 本轮未完成事项
+
+- 没有本地执行全量 `--all` 门禁。
+- 没有 typecheck/lint/build/E2E 结果。
+- 没有修改 Backend 产品代码；MFA / Outbox 两个后端 Issue 仍待实施。
+- Runner/Artifact 仍待 Ops 管理侧证据。
