@@ -1475,3 +1475,76 @@ OAuth2 授权服务器签发的是数据库保存 SHA-256 的不透明随机 Acc
 先修复 BFF AuthSession 对 authVersion 的显式持久化/恢复契约，并决定 refresh 是否重新读取权威用户和授权快照；不能把 session `version` 复用为 authVersion。随后统一 mobile Redis 版本初始化与 Refresh Token 原子轮换。OAuth2 opaque token 必须单独决定 introspection 强制策略、授权记录状态检查和撤权传播，不能仅依赖普通 JWT Filter。
 
 本轮仅静态审计并更新 Code History Draft；未修改 Backend/Gateway/Worker 产品代码、测试代码、V290、Redis 配置或 OAuth2 schema；未部署、未启用 Worker、未合并 PR。
+
+## 26. OAuth2 客户端绑定缺失与 BFF 续期测试漏检（2026-12-09 增量）
+
+### 26.1 OAuth2 Refresh / Introspection / Revoke 未将令牌绑定到认证客户端
+
+Backend main：`5df7b836c9793bc510819073324b4388827a7a10`。
+
+源码：
+- `OAuth2Controller.java` Blob `054aefcbd2fa90f4f74dc0cdc9bfd3480580b335`
+- `OAuth2Repository.java` Blob `8edefba080909e351d0c82e1eea5089c3d2bc8ae`
+- `V62__oauth2_full.sql` Blob `d9389877bdaa551c764c38333e92f66ee364768d`
+
+已确认的执行链：
+1. `/token` 先按请求 client_id 查出启用客户端，并验证该客户端 secret。
+2. `grant_type=refresh_token` 后，`refresh(client, token)` 调用 `repository.findActive("REFRESH", hash)`。
+3. `findActive(type, hash)` SQL 仅按 type/hash/revoked/expiry 查询，未附加 `client_id=:authenticatedClientId`。
+4. 查出的 TokenRow 保留原始 clientId、authorizationId、scopes，但 `issuePair(client,row)` 使用当前认证的 Client.clientId 写入新 token，同时沿用原 TokenRow 的 tenantId/userId/authorizationId/scopes。
+
+由此形成跨客户端绑定缺口：若 Client-B 的有效凭据持有人获得 Client-A 的 Refresh Token，当前代码会查到 A 的 Refresh Token，并在撤销旧 token 后，为 Client-B 签发新 token pair，却继承 A 的用户、租户、授权 ID 和 scopes。需要用双客户端隔离集成测试复现；这是源码级高置信风险，不代表已观察到真实攻击。
+
+另外：
+- `/introspect` 验证当前 client secret 后，同样按全局 type/hash 调用 `findActive`，没有比较返回 row.clientId 与认证 clientId。Client-B 可查询其持有的 Client-A Access Token 是否 active，并获得 client_id/sub/scope/exp 信息。
+- `/revoke` 验证当前 client secret 后调用 `revoke(hash)`；Repository UPDATE 只按 token_hash，没有 client_id 约束。Client-B 若持有 Client-A token，可撤销 A 的 token。
+- `consumeCode(clientId,hash)` 明确带 clientId 条件，说明授权码兑换路径有客户端绑定；不能将其正确性推及 Refresh/introspection/revoke。
+- Client record 包含 `grantTypes`，但本次完整读取的 `/token` 分支只校验客户端启用状态与 secret，再 switch grantType；没有看到将请求 grantType 与 client.grantTypes() 对照。应独立验证未授权 grant 被接受的可能性。
+- `oauth_authorization.status` 在 `hasActiveAuthorization` 中用于跳过 consent 判断，但 `findActive` / refresh / introspect / userinfo 本身未 join 授权记录状态。撤销授权后既有 token 的即时失效语义尚未闭合。
+
+修复设计必须以“token行绑定的 client_id 与已认证 client_id 相等”为必要条件，并确保 Refresh 的查找/消费/新 token pair 签发在可证明的原子边界内；introspection 和 revoke 同样实施客户端所有权约束。不能仅在 Controller 里做一次非原子预检查而忽略 Repository SQL 的边界。Refresh token rotation 需要双请求竞争时只允许一次消费；事务边界和并发唯一性须独立验收。
+
+### 26.2 BFF 现有测试覆盖续期行为，但没有覆盖授权版本 claims
+
+测试源码：
+- `BffSessionServiceTest.java` Blob `dc15d03f08d908b418db3d780d9fe2e82adaa69d`
+- `AuthSessionCodec.java` Blob `2ca2cac12c2571448d343c5a59351bb7e33eb529`
+- `AuthSession.java` Blob `07eec90e9db6f078fa7f77c41a738de0fb0b73e5`
+- `TokenServiceImpl.java` Blob `889f9052cedd2bb9fde4a181d511935dfd200719`
+
+BFF 测试已存在 `refreshRotatesInternalJwtWithoutExtendingSession`，也覆盖 MFA verify/confirm/recovery 等流程，但：
+- 测试 `context()` fixture 没有设置 `LoginUser.authVersion`；
+- AuthSession fixture 只设置会话 `version=1`，AuthSession 模型本身没有 authVersion 字段；
+- refresh 测试 mock TokenService 返回字符串 `new-jwt`，只断言字符串被存回会话，没有解码/验证 JWT 的 `authVersion`、roles、permissions；
+- MFA rotate/upgrade 测试同样 mock TokenService，没有检查 claims。
+因此现有测试能证明“会话刷新并替换 JWT 字符串”，不能证明“刷新 JWT 携带正确用户授权版本和当前授权快照”。这解释了为何版本缺失可漏过已有测试。
+
+`AuthSessionCodec` 直接 Jackson 序列化/反序列化 record。若未来为会话增加 authVersion，必须定义旧 Redis JSON 会话无该字段时的兼容处理：不能静默回退默认1；应按明确策略强制重新认证、重新加载权威上下文或撤销旧会话，并考虑滚动部署期间旧/新实例互读格式。
+
+### 26.3 测试仓库覆盖盘点
+
+基于 Backend main 完整 Git Tree（3810项，`truncated=false`）：
+- 存在 `BffSessionServiceTest`、`BffSessionControllerTest`、`AuthSessionCodecTest`、`RedisAuthSessionStoreIT`、Gateway `BffSessionTokenResolverTest`。
+- 未发现 `MobileLoginControllerTest`。
+- 未发现 auth OAuth2 Controller/Repository 的 OAuth2 专项测试类。
+- 未发现上述测试针对 BFF JWT claims 中 authVersion 的断言。
+- 这只是当前 main 测试文件路径覆盖盘点；不能证明不存在其他通用集成测试或外部测试仓库，相关全局覆盖仍 `NOT_VERIFIED`。
+
+### 26.4 新增验收项
+
+- **AUTHZ-WRITE-043 / OAUTH2-052**：两个启用客户端 A/B，A 签发的 Refresh Token 交由 B 认证调用 refresh；必须拒绝且不得撤销 A token、不得签发 B token。正确客户端 A 刷新成功；同一 Refresh Token 两个并发请求只允许一个成功。
+- **OAUTH2-053**：B 对 A Access Token 执行 introspect/revoke 必须按规范拒绝或不暴露状态，且不能撤销 A token；A 自己操作行为正确。
+- **OAUTH2-054**：请求 grant_type 必须属于 client.grantTypes 白名单；客户端未配置 refresh_token 时拒绝刷新。
+- **OAUTH2-055**：授权记录撤销后，既有 Access/Refresh Token 的 introspect、userinfo、refresh 和资源服务器行为符合撤权契约。
+- **BFF-056**：真实 JWT 解码断言 BFF login/refresh/me 自动 refresh/MFA confirm/verify/recover/rotate 的 authVersion 与权威用户版本一致；测试版本至少覆盖 1、2、V+1；旧 Redis Session JSON 不得默认签出版本1。
+- **BFF-057**：角色/权限更新与 BFF Session 旧快照交错，验证续期时按批准语义刷新或拒绝旧权限，不得静默续发旧授权快照。
+- **OAUTH2-052..055、BFF-056..057 均 NOT_RUN**。
+
+### 26.5 风险排序与实施边界
+
+1. OAuth2 跨客户端 Refresh / introspect / revoke 所有权边界：优先级最高，先补双客户端隔离测试，再修 Repository 查询与原子轮换。
+2. BFF authVersion 持久化和 claims 回归测试：紧随其后，兼顾 Redis 旧会话 JSON 的滚动兼容。
+3. OAuth2 grantTypes 与 authorization.status 生效语义。
+4. Mobile 版本初始化与 Refresh Token 原子消费恢复。
+
+本轮只增加源码审计和测试覆盖矩阵；未修改 Backend/Gateway 产品代码、测试代码、V290、OAuth2 schema、Redis 配置；未运行本地测试、PostgreSQL、Redis 或 OAuth2 资源服务器；未部署或合并。
