@@ -2941,3 +2941,90 @@ Backend `refs/heads/main` 当前指向 `5df7b836c9793bc510819073324b4388827a7a10
 - Maven/PG/Redis/Browser/Self-hosted Runner：`NOT_RUN`。
 - 未修改 Backend 产品代码、测试代码、V290 Schema、Gateway 行为或锁序。
 - PR #28 保持 Draft；本节不构成实施批准。
+
+
+## 47. ABAC 菜单数据策略：配置存储与业务 PEP 执行边界（2026-12-09）
+
+### 47.1 精确源码基线
+
+Backend main：`5df7b836c9793bc510819073324b4388827a7a10`，Git Tree 未截断。读取以下文件：
+
+| 文件 | Blob SHA |
+|---|---|
+| `PermissionServiceImpl.java` | `e15a159a6090e242b16574bfb3beeae02223a7ba` |
+| `UserServiceImpl.java` | `0f5bc9abc845b5cbfc0d322a8b71d01c311dbe15` |
+| `MenuDataPolicyService.java` | `05f7df7c8b108351481f487c20a66692163dd3b4` |
+| `MenuDataPolicyRepository.java` | `a1e93060f422ed4cde59940d5e659ba8ce3f7ebe` |
+| `MenuDataPolicyExecutionPlanFactory.java` | `dc3fe2fa499504e7dbffbc20c26146a3c300b28a` |
+| `MenuDataPolicySqlPredicateFactory.java` | `6ac44306b5dd49d6a2461e9b1b9c47c56cf2f867` |
+| `MenuDataPolicyController.java` | `3ef310c68a11d98ab3dce2f21cd35fbdb1ca7207` |
+| `MenuDataPolicyExecutionPlanFactoryTest.java` | `80f14fd3682c409be5d00e07b9eef03783a9d863` |
+| `MenuDataPolicySqlPredicateFactoryTest.java` | `5d78c2adecf38323fc54ef7452216c4bee1e540e` |
+| `MenuDataPolicyRepositoryPostgresIT.java` | `e960b93c227b2a234e4a5d9dfec3b28fa1b6a589` |
+
+### 47.2 重要澄清：当前菜单数据策略是配置管理，不是已生效的 ABAC PEP
+
+源码注释明确：
+- `MenuDataPolicyService` 当前只管理策略配置，不将配置注入业务查询，也不开放启用开关。
+- `MenuDataPolicyController` 明确说明只维护配置及 revision，不代表策略已经应用于业务数据查询；策略在查询执行层接入和专项验收完成前保持关闭。
+- Controller PUT 仅保存配置，不启用策略，也不改变现有业务查询的数据过滤行为。
+
+因此，当前不得将该菜单策略页面、Resolver 或 Predicate Factory 描述为“ABAC 已在业务查询中执行”。这是已知的功能边界，不应错误报告为运行时已生效的安全控制。
+
+### 47.3 执行工厂本身的约束
+
+`MenuDataPolicyExecutionPlanFactory` 对 `USER_DIRECTORY` 资源：
+- resourceKey不匹配即拒绝；
+- 启用策略只支持 `ORG_SCOPE`；
+- 配置字段白名单仅 `officeCodes/companyCodes`；
+- 编码列表最多500项，单项最多128字符，拒绝空白、重复及非字符串；
+- 已配置维度为空列表时返回 deny-all；
+- 未配置维度不附加限制；
+- 机构与公司维度由 Predicate Factory 分别生成固定列名的 AND 条件，编码只进入绑定参数。
+
+**关闭策略返回 unrestricted 是工厂当前明示语义**。在“配置仅存储、策略保持关闭”的当前阶段，这是显式的未启用语义；但在未来策略启用并承诺强制授权之后，任何策略状态丢失、解析失败或启用标志回退都不能静默降级为 unrestricted。启用路径必须有不可绕过的服务端状态、审计和失败关闭保证。
+
+### 47.4 当前已有测试证明了什么、没有证明什么
+
+- `MenuDataPolicyExecutionPlanFactoryTest` 覆盖关闭策略不附加限制、组织维度解析、空维度deny-all、非法配置失败关闭。
+- `MenuDataPolicySqlPredicateFactoryTest` 覆盖AND拼接、绑定参数、deny-all谓词和SQL注入值不插入SQL文本。
+- `MenuDataPolicyRepositoryPostgresIT` 覆盖租户隔离、revision乐观锁创建/更新、旧revision写入失败及数据库约束。
+
+这些测试分别证明策略配置存储、纯函数执行计划和SQL片段构造的局部性质。它们**没有证明任何实际业务列表/详情/导出/批量查询调用了Resolver、ExecutionPlanFactory和PredicateFactory，也没有证明业务PEP将菜单策略与Tenant/RBAC/用户/角色数据范围做不可放宽的AND合并**。
+
+当前三类证据必须分开：
+1. 配置存储：已有PG IT；
+2. 策略解析与谓词构造：已有单元测试；
+3. 业务PEP端到端强制执行：本轮源码未证明，专项集成测试未证明。
+
+### 47.5 下一阶段业务 PEP 接入验收矩阵
+
+| ID | 场景 | 必须证明 |
+|---|---|---|
+| ABAC-PEP-001 | 用户目录列表 | 实际SQL包含租户、既有RBAC/用户范围和菜单策略AND谓词 |
+| ABAC-PEP-002 | 用户目录详情 | 详情接口不绕过列表相同的数据范围约束 |
+| ABAC-PEP-003 | 导出 | 导出SQL与列表采用同一服务端策略快照和约束 |
+| ABAC-PEP-004 | 批量读取/批量操作 | 每个目标记录都受相同PEP约束，不能只校验首条 |
+| ABAC-PEP-005 | 缺失/重复/未知资源策略 | 不得跨资源复用策略；启用态解析异常失败关闭 |
+| ABAC-PEP-006 | 租户与GLOBAL菜单 | GLOBAL菜单定义不等于跨租户策略配置；策略数据仍严格tenant_id隔离 |
+| ABAC-PEP-007 | 并发修改策略revision | 单次业务请求使用一个一致快照，不混用多个revision |
+| ABAC-PEP-008 | 关闭/启用切换 | 明确“未配置”“管理员关闭”“系统未接入”三个不同状态，不把缺省配置等同授权放行 |
+| ABAC-PEP-009 | 角色/用户范围与菜单策略 | 只做交集AND，不得由菜单策略扩大已有权限 |
+| ABAC-PEP-010 | 失败与审计 | 策略拒绝、解析异常、PEP绕过尝试均可审计和观测 |
+
+### 47.6 Permission Catalog 写入口的边界
+
+`PermissionServiceImpl.save/delete/deleteBatch` 均有事务及按行锁/引用检查；本轮没有证据证明权限目录元数据维护会自动使关联角色成员的授权快照失效。权限目录变更与角色权限关系变更是两类写入口，需分别评估：
+- 仅修改展示名称/描述等元数据，不一定需要撤权；
+- 修改权限code、status或删除权限会改变授权语义，必须追踪关联角色、受影响用户和授权快照；
+- code修改已有角色引用检查，但状态变更、批量删除与角色授权的并发窗口需由PG测试证明。
+
+不能把 Permission Catalog CRUD 的事务性直接等同于所有角色用户的撤权完成。
+
+### 47.7 执行状态与保护边界
+
+- 本节为精确SHA/Blob静态源码与已有测试源码复核。
+- ABAC-PEP-001..010：`NOT_CREATED` / `NOT_RUN`。
+- 本轮未执行Maven/PG/Redis/Browser/Self-hosted Runner。
+- 未修改Backend产品代码、测试代码、V290、Gateway、策略启用开关或业务PEP。
+- PR #28继续Draft；本节不授权启用菜单策略。
