@@ -245,3 +245,14 @@ Admin main commit `fcc557386d2684c035f3e0ce97d64e392881d99d` 的 Push Run #2977 
 - 前一 SHA `097cb00f640940cc37206d51dcbfc8cc520a535f` 的 `argThat` 静态导入编译错误已在后续提交补齐。
 - 当前最终 HEAD：`797937125df9c143721cba811b32b7334fbb6dc0`，ahead=12 / behind=0；2 files。
 - 对应 workflow Run #9691 / ID `48376333444` 当前 PENDING，尚无 jobs；因此 testCompile 和定向 BFF suite 仍待重新执行。
+
+
+### BFF PR #1598 最终 HEAD CI 复验结果（2026-12-10）
+
+- Exact HEAD：`797937125df9c143721cba811b32b7334fbb6dc0`，与 backend-ci Run #9691 / ID `48376333444` 的 `head_sha` 完全一致，event=pull_request，workflow conclusion=success。
+- Unit Job `148568050129`：completed/success；命令 `./mvnw -B -ntp test`；`TOTAL: tests=2506 failures=0 errors=0 skipped=5`。报告目录：`/Users/davey/onevue-ci-reports/unit/48376333444-1`（869 files）。
+- PostgreSQL Job `148568049568`：completed/success；`TOTAL: tests=553 failures=0 errors=0 skipped=1`；AI Dev 子集 `AI_DEV_TOTAL: tests=123 failures=0 errors=0 skipped=1`。报告目录：`/Users/davey/actions-runner-webflux/_work/_temp/onevue-ci-reports/integration/48376333444-1`（113 files）。
+- Alert adapter security smoke Job `148568050523`：completed/success。
+- Unit/PostgreSQL 报告来自 self-hosted runner 工作目录；当前 job wrapper 未返回 runner_id/name，故不补猜测 runner 名称。
+- 这是 HOSTED_CI / CI_SUPPLEMENTAL PASS，不是 LOCAL_ACCEPTANCE PASS。当前本地 Maven/JUnit 未执行；真实 Redis + Gateway Mobile AuthVersion 联动仍 NOT_RUN。
+- 此次成功修复了此前 testCompile 缺少 `argThat` 静态导入的问题；最终 SHA 的 Unit testCompile 和测试均通过。
