@@ -3028,3 +3028,79 @@ Backend main：`5df7b836c9793bc510819073324b4388827a7a10`，Git Tree 未截断�
 - 本轮未执行Maven/PG/Redis/Browser/Self-hosted Runner。
 - 未修改Backend产品代码、测试代码、V290、Gateway、策略启用开关或业务PEP。
 - PR #28继续Draft；本节不授权启用菜单策略。
+
+
+## 48. 用户目录 PEP 实际接入复核与上一节结论修正（2026-12-09）
+
+### 48.1 本节结论优先于第47节中的旧判断
+
+第47节“业务查询完全未接入 Resolver / ExecutionPlanFactory / PredicateFactory”的结论不准确。本节基于 Backend main 精确 SHA `5df7b836c9793bc510819073324b4388827a7a10` 重新读取真实调用链，予以修正：
+
+- 用户目录列表、分页查询和 CSV 导出**已经存在静态源码可证明的 PEP 接入**。
+- 接入点位于 `AdminServiceImpl`，不是 `MenuDataPolicyService` 或配置 Controller；配置管理与运行时查询执行是分离的。
+- 这只能证明源码调用链和 SQL 组合方式，不能代替真实 PostgreSQL 集成测试、API/E2E 验收或生产运行证据。
+- 当前不能再笼统报告“ABAC 未接入业务查询”；准确表述是“USER_DIRECTORY 有首期 PEP 接入，其他资源与完整集成验收未证明”。
+
+### 48.2 精确源码证据
+
+基线 SHA：`5df7b836c9793bc510819073324b4388827a7a10`
+
+| 文件 | Blob SHA | 关键位置/职责 |
+|---|---|---|
+| `onevue-system/src/main/java/com/onevue/system/admin/service/impl/AdminServiceImpl.java` | `83ceb3835b87ab023fe4b0fc9cc1d5fea7fef0d1` | 747-749 列表入口；795-845 分页及单份权限快照；848-1035 SQL 执行与绑定；1568-1589 CSV 导出 |
+| `onevue-system/src/main/java/com/onevue/system/controller/UserController.java` | `6e75d6f09f0392988926776fb3ed722f17f147a5` | 205-220 列表；228-255 分页；269-290 导出 |
+| `onevue-system/src/main/java/com/onevue/system/config/MenuDataPolicyResourceRegistry.java` | `c670925bf5c2d3789a1ffaef7e358a2935ad06bc` | 仅注册 USER_DIRECTORY，路径 `/system/user`、菜单类型2、权限码 `system:user:list`、Schema `ORG_SCOPE` |
+| `onevue-system/src/main/java/com/onevue/system/service/MenuDataPolicyResourceResolver.java` | `b6bbc0c2a5b72527a892b8ef534e2d5a342d9995` | 39-49 从可信 TenantContext 解析资源；54-68 校验 GLOBAL/TENANT 菜单边界和资源特征；70-96 按 tenantId + menuId 读取策略 |
+| `onevue-system/src/main/java/com/onevue/system/service/MenuDataPolicyExecutionSwitch.java` | `4a33bf42ddbdbe1d355add726d7880868412efe2` | 24 默认关闭；33-40 启用策略但总开关关闭时抛错 |
+| `onevue-system/src/main/java/com/onevue/system/service/MenuDataPolicyExecutionPlanFactory.java` | `dc3fe2fa499504e7dbffbc20c26146a3c300b28a` | 31-60 只接受 USER_DIRECTORY/ORG_SCOPE；限制 officeCodes/companyCodes；空配置维度 deny-all |
+| `onevue-system/src/main/java/com/onevue/system/service/MenuDataPolicySqlPredicateFactory.java` | `6ac44306b5dd49e9a1ffaef7e358a2935ad06af` | 固定列名生成 AND 谓词，值通过绑定参数传入 |
+
+### 48.3 实际业务调用链与过滤交集
+
+1. `UserController.list/page/export` 分别调用 AdminService 的列表、分页和导出服务。
+2. `AdminServiceImpl.listUsers` 进入统一 `queryUsers`；`listUsersPageResult` 先解析一份 `UserQueryScopeSnapshot`，再用同一快照分别执行 count 与 page SQL。
+3. `resolveUserQueryScopeSnapshot` 同时解析字段权限、角色业务范围、当前用户角色/数据范围、租户机构树，以及 `USER_DIRECTORY` 菜单策略快照；策略快照先经过执行总开关，再转换成组织约束。
+4. SQL 基础条件固定约束当前 `tenant_id`、有效租户成员 `m.status=1` 和未删除用户 `u.is_deleted=0`。
+5. 同一 SQL 继续追加调用者机构筛选、角色业务范围、用户级 OFFICE/COMPANY/USER/ROLE 范围、角色 dataScope（SELF/CUSTOM/DEPT/COMPANY），最后追加菜单策略谓词。各约束以 AND 组合，菜单策略不能覆盖或扩大既有范围。
+6. CSV 导出 `exportUsersCsv` 明确复用 `listUsers`，因此源码上复用同一用户目录查询过滤链，而不是单独构造无权限导出 SQL。
+7. 菜单策略 Resolver 从可信 TenantContext 获取 tenantId；即使菜单元数据属于 GLOBAL，策略仍按当前 tenantId + menuId 读取，不把 GLOBAL 菜单定义当作跨租户共享策略数据。
+
+### 48.4 开关、失败关闭与边界语义
+
+- 系统执行开关默认 false；策略记录 enabled=true 而系统开关关闭时，`verify` 抛出 `MENU_DATA_POLICY_EXECUTION_DISABLED`，不会静默降级。
+- 策略记录 enabled=false 时，ExecutionPlanFactory 返回 unrestricted。这是“策略未启用”的显式语义；不能将其误读为策略已经生效。
+- 仅允许 `officeCodes` / `companyCodes`；最多500项、单项最多128字符；拒绝空白、重复、非字符串；已配置维度为空列表返回 deny-all。
+- Predicate 使用固定服务端列名 `e.office_code` / `e.company_code` 和参数绑定，不接受客户端 SQL 片段。
+- 上述是用户目录首期能力，不代表任意业务资源自动受到菜单策略约束。
+
+### 48.5 已发现的覆盖边界与剩余缺口
+
+- Registry 当前只有 `USER_DIRECTORY` 一个资源定义；尚无 `EMPLOYEE_DIRECTORY` 等其他资源定义。
+- AdminController 的 `/employee/list`、`/employee/page` 具备 `system:employee:list` 接口权限，但 AdminServiceImpl 的 `listEmployees` / `listEmployeesPage` 当前 SQL 只显式约束 `tenant_id`，分页 count 也仅按 tenantId 统计；未调用 USER_DIRECTORY Resolver，也未证明接入角色/用户数据范围或菜单级 PEP。由于员工目录与用户目录是不同资源，不能把用户目录策略错误套用到员工目录；若产品要求员工目录具备 ABAC，须新增独立资源定义、策略绑定和相应查询执行计划。
+- 本轮静态检查未发现用户目录详情/批量读取的独立业务查询入口可供证明；不得据此宣称详情/批量已覆盖。需结合当前路由/API清单继续核对。
+- 现有 `UserControllerPageSnapshotTest` 只证明分页 Controller 一次调用 `listUsersPageResult` 并从同一服务结果取总数和行数据，不验证 SQL/PEP。
+- `AdminServicePermissionRevocationTest` 仅 Mock 了 Resolver、ExecutionSwitch、ExecutionPlanFactory、PredicateFactory；未验证它们在真实用户查询 SQL 中被调用。
+- Factory/Predicate/Resolver 的独立单元测试和策略 Repository PG IT，不等于 AdminService 业务查询端到端验收。
+
+### 48.6 更新后的验收矩阵
+
+| ID | 场景 | 当前状态 |
+|---|---|---|
+| ABAC-PEP-001 | 用户目录列表实际追加菜单策略 AND 谓词 | 源码调用链已确认；真实 PG/API 测试 NOT_RUN |
+| ABAC-PEP-002 | 用户目录分页 count 与 rows 使用同一策略快照 | 源码已确认；并发 revision PG 测试 NOT_RUN |
+| ABAC-PEP-003 | 用户目录 CSV 导出复用列表过滤链 | 源码已确认；导出越权回归 NOT_RUN |
+| ABAC-PEP-004 | 用户目录详情/批量查询不绕过 PEP | NOT_VERIFIED |
+| ABAC-PEP-005 | 缺失/重复/未知资源与启用态解析异常失败关闭 | Resolver 单测覆盖局部条件；业务链集成测试 NOT_RUN |
+| ABAC-PEP-006 | GLOBAL 菜单元数据与 tenant-scoped 策略隔离 | Resolver 源码已确认；跨租户 PG 测试 NOT_RUN |
+| ABAC-PEP-007 | 策略 revision 并发变化不混用快照 | 分页源码使用同一对象；真实并发 PG 测试 NOT_RUN |
+| ABAC-PEP-008 | USER_DIRECTORY 关闭/启用及系统总开关语义 | 开关与工厂源码已确认；真实 Spring/业务测试 NOT_RUN |
+| ABAC-PEP-009 | 租户、角色、用户和菜单策略范围只能 AND 收敛 | SQL源码已确认；组合矩阵 PG 测试 NOT_RUN |
+| ABAC-PEP-010 | 员工目录独立 PEP 资源边界 | 当前仅 tenant_id 过滤；是否纳入 ABAC 需产品范围决策，NOT_VERIFIED |
+
+### 48.7 执行状态与保护边界
+
+- 本节仅为 Backend main 精确 SHA 的源码静态审计及测试源码审查。
+- 本轮没有执行 Maven、PostgreSQL、Redis、Browser E2E 或 Self-hosted Runner；均为 `NOT_RUN`。
+- 未修改 Backend 产品代码、测试代码、V290、Gateway、策略启用开关或业务运行配置。
+- 本节修正第47节关于 USER_DIRECTORY 未接入业务查询的错误表述；第47节中“员工目录等其他资源未证明接入”的风险仍保留。
+- PR #28 继续 Draft；本节不授权策略启用、Worker 启动、合并或部署。
