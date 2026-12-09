@@ -742,3 +742,18 @@ Backend main 源码确认：
 3. 单独补齐 BFF HTTP/Cookie 连续性 E2E，不能用 Redis 状态快照替代。
 
 本轮未合并、部署或访问真实浏览器。
+
+
+## 第二十六轮推进（2026-12-09）：Reactive Redis 清理 API 修复与 PR 恢复
+
+### 新发现与修复
+- 对 #1594 Redis 测试进行 API 级静态审查，发现 `ReactiveStringRedisTemplate.delete(key1, key2, ...)` 使用了不存在的多参数重载；Reactive Redis API 支持单 key 或 Publisher。
+- 已改为 `redis.delete(Flux.just(key1, key2, ...)).block()`，继续精确删除本测试创建的 key，不使用 FLUSHDB、KEYS 或通配符。
+- 代码提交：`02f0c03bccfaa073b567450fad31ab2aa3c8b8e7`。
+
+### 验收状态
+- 旧 SHA `8d8202e...` Run `48339779559` 仍 PENDING、Jobs 为空，不包含本轮修复。
+- 新 SHA workflow runs 与 combined status 查询均为空，未获得 testCompile 或测试执行证据。
+- #1594 曾被关闭但未合并；已重新打开，Draft/OPEN，head `02f0c03...`，base main `c0e0f4dc077237b862370277c5db0522319808ce`，mergeable=true。
+- Redis + PostgreSQL backing-state 测试仍待 CI；BFF HTTP/Cookie、`/auth/session/me`、Gateway protected API 同 Cookie E2E 仍 NOT_RUN。
+- 未合并、部署或访问真实浏览器。
