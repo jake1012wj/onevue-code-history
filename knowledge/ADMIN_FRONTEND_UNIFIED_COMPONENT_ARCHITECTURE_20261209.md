@@ -385,3 +385,44 @@ src/pages/admin/components/
 - 另有 tabs 与 RBAC catalog 的 Node 单元测试。
 
 这说明项目已经存在 Admin Page Standard 静态检查入口，可将本规范的强制约束逐步纳入该检查器：新增页面绕过统一 DataView、直接 Table/Tree、未分页、硬编码文案、缺少权限门禁等应由静态门禁识别；复杂树表行为仍需组件测试和 Playwright E2E。上述脚本本轮仅确认存在，**未执行**，状态均为 `NOT_RUN`。
+
+
+## 13. 超出视口自动滚动与滚动容器统一规则
+
+### 13.1 本轮源码问题确认
+
+管理端外壳 `.admin-shell` 已锁定 `100vh/100dvh` 并使用 `overflow:hidden`；`.admin-content` 本身已有纵向滚动。但普通路由容器 `.admin-content > .admin-route-pane` 原先为 `height:100%; min-height:0; overflow:hidden`。这使得当路由子页面没有单独实现滚动时，超出视口的表单、树、详情和长内容可能被裁切。
+
+### 13.2 滚动容器职责
+
+- 浏览器 body：管理端运行时不承担主滚动，避免顶栏/侧栏随页面抖动。
+- `.admin-content`：内容工作区的主纵向滚动容器。
+- `.admin-route-pane`：单个路由页面的兜底纵向/横向滚动容器，确保任何超出可视区域的内容均可访问。
+- DataView：表格数据区内部滚动；分页/工具栏固定在各自组件布局位置。
+- TreeNavigation：树节点超出树面板高度时在树面板内部滚动。
+- SplitLayout：左右分栏各自约束高度，左右内容区不得撑破父容器。
+- Drawer/Modal：大表单在弹层内部滚动，页头/底部操作按组件约定固定。
+
+### 13.3 实施规则
+
+1. 所有可滚动 Flex/Grid 子项必须显式设置 `min-height:0` 和必要的 `min-width:0`，避免默认 min-content 尺寸阻止滚动。
+2. 默认同时允许 `overflow:auto` 的横纵滚动；普通页面内容不得被 `overflow:hidden` 裁切。
+3. 对滚动区使用 `overscroll-behavior:contain`，避免滚动链传递到 body。
+4. 可视区滚动条出现/消失不能造成列宽和工具栏抖动；可使用 `scrollbar-gutter:stable`，但需验证不同浏览器支持与布局效果。
+5. 表格内部滚动和路由兜底滚动可以嵌套，但必须避免同方向多层滚动导致用户滚轮被错误截获；优先让最接近内容的数据区消费滚动，边界处滚动链不穿透。
+6. 不允许给全局所有节点统一加 `overflow:auto`；必须按页面壳、路由、DataView、树、弹层分层定义。
+7. 横向溢出时优先让 DataView 的表格滚动；非表格长内容由路由容器兜底横向滚动，不得全局缩放文字或裁切操作列。
+8. 移动窄屏下需检查固定列、长表单、树节点、页头按钮换行与触摸滚动。
+
+### 13.4 本轮真实实现
+
+管理端 PR #411：
+- 仓库：`jake1012wj/onevue-admin`
+- branch：`fix/admin-route-pane-overflow-scroll-20261209`
+- 基线：`4052b32e6340adeeb0d0d176a78e3e758a13a340`
+- commit：`be15c101f651db6214edea458001fd1e39557d1a`
+- 文件：`src/pages/admin/admin.css`
+- 修改：路由容器从 `overflow:hidden` 调整为 `overflow:auto`，并增加 `min-width:0`、`overscroll-behavior:contain`、`scrollbar-gutter:stable`。
+- PR：`https://github.com/jake1012wj/onevue-admin/pull/411`，Open / Draft，1 commit，1 changed file。
+
+该改动仅提供路由层兜底滚动，保留现有表格/树的内部滚动；不能据此声称所有嵌套滚动场景已通过浏览器验收。npm build、lint、Playwright 和本地 Self-hosted Runner 均为 `NOT_RUN`。后续必须覆盖长页面、长表单、树节点、宽表格、窄屏、滚动边界、Drawer/Modal 与固定分页。
