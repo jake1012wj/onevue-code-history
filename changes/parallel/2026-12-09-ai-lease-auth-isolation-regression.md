@@ -458,3 +458,23 @@ Backend main 源码确认：
 - Issue #1587 第十八轮评论 ID `7555438397`。
 - 未合并、未部署、未取消/重跑工作流；未触碰用户真实浏览器会话。
 - 下一步：持续刷新 #1592/#1593/Admin main 精确 SHA Jobs；队列启动后读取失败日志按首个根因修复。并推动 Runner 队列维护与 Artifact quota 清理/降载；独立 BFF HTTP/Cookie BrowserContext E2E 继续列为 NOT_RUN。
+
+
+## 第十三轮推进（2026-12-09 15:08 UTC）：#1592 Unit Job 启动并完成前置边界检查
+
+### 最新执行状态
+- Backend PR #1592 HEAD `a3b9d9951f0c4538c9582e995f6f0cf9300ef736`，Run `48327593958`：
+  - Alert adapter security smoke Job `148386861156` COMPLETED / SUCCESS。
+  - Unit tests Job `148386861744` 已从 QUEUED 进入 IN_PROGRESS。
+  - Unit Job 已完成 Set up、Checkout、Verify AI domain and database boundaries、AI domain boundary regression tests、Verify Maven modules referenced by PostgreSQL suites、Runner diagnostics、Setup Java；当前执行步骤为 `Run unit tests`，后续 OneVue model Agent tests、WAL retention regression、summary 与诊断步骤尚未执行。
+  - 日志下载接口返回 BlobNotFound；因此本轮只有 Job/step 状态证据，没有单测数量、失败数或 Maven 最终结果，不能标 PASS。
+  - PostgreSQL integration Job `148386861885` 仍 QUEUED。
+- Backend PR #1593 HEAD `f816d9ea805b6f9bdbd421ae828743a71e3bcdb8`，Run `48327756609`：Unit `148387428001`、Alert `148387428519`、PostgreSQL `148387428637` 仍全部 QUEUED。
+- Admin main SHA `af9bd1cf7a76ea74babadd772e34ce59ebdf9225`，Run `48327260301`：Changed-page guard 与 18/18 guard unit tests 已 SUCCESS；Typecheck and build Job `148385678306` 仍 QUEUED，BFF session-expiry 9 场景与 Vite build 仍无执行证据。
+- Backend main SHA `9a95184591aab3cd7001a8dcc51c80f62839d179`，Run `48327017763` 的 Unit/Alert/PG Jobs 仍 QUEUED；此前 merge SHA `e5fdc50...` 的完整 CI PASS 不能替代当前最新 main SHA 验收。
+
+### 本轮新结论
+- #1592 Runner 已实际启动，且 AI domain/database boundary 检查与回归测试步骤均 SUCCESS；这是队列开始消化的证据，但 Unit 主测试仍在执行中。
+- Job log endpoint 当前返回 BlobNotFound，不能据此推断测试失败，也不能虚构测试摘要；等待 Job 结束后再次取 steps/logs。
+- Admin Build、#1592 PG、#1593 三 Job 和最新 Backend main 仍排队；未确认 Runner 离线或容量根因。
+- 本轮没有合并、部署、取消/重跑工作流；未触碰真实浏览器会话。独立 Auth BFF HTTP/Cookie + BrowserContext E2E 仍 NOT_RUN。
