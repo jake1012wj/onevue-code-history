@@ -32,7 +32,8 @@
 - PR Run #48306151795 已生成，链接：https://github.com/jake1012wj/onevue-admin/actions/runs/48306151795
 - 当前三个 Job 均 QUEUED：Admin page standard unit tests、Changed admin page standard、Typecheck and build。
 - 该 workflow 当前配置没有在 PR 阶段执行完整 authenticated E2E；因此即使这三个 Job PASS，也不能替代 onevue-mac 上的 AI Chat authenticated E2E。
-- 未验证 TypeScript/Playwright 语法，不得标 PASS。
+- PR Run 当前仍为 QUEUED，三个Job尚未启动；未验证 TypeScript/Playwright 语法，不得标 PASS。
+- 最新复核 PR #423 无评论，Draft 状态未变。
 
 ## Backend 当前状态
 
@@ -40,9 +41,10 @@
 - Run #9638：`48301381578`
 - Unit tests：PASS
 - Alert adapter security smoke：PASS
-- PostgreSQL integration tests：IN_PROGRESS（Job setup 已开始）
+- PostgreSQL integration tests：IN_PROGRESS；最新步骤已推进到 `AI Studio workflow persistence IT`（之前依次经过 Job setup、Auth persistence and MFA concurrency IT）。
 - 尚未全部结束，不可宣布 Backend Run 整体 PASS。
 - MFA Reset 完整持久化恢复状态机仍是独立遗留项。
+- 额外核对 Admin 前端 API 与 Backend controller 契约：前端 `src/api/ai.ts` 读取 `/ai/v1/chat/providers` 和 `/{providerKey}/models`，期待标准 ApiEnvelope；Backend `AiChatProviderCatalogController` 对应返回 Flux<ChatProviderView> / Mono<ChatModelCatalogView>，DTO 字段与前端契约吻合（providerKey/displayName/adapterType/defaultModel；providerKey/models/fetchedAt）。这排除了明显的字段命名不一致，但不能代替真实HTTP封装/路由命中验证。
 
 ## Ops：CI 基础设施与 Artifact 配额是两个问题
 
