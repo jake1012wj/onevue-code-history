@@ -402,3 +402,10 @@
 - PR 保持 OPEN + DRAFT，merged=false，mergeable=true；base 精确 SHA 与当前 main 一致。
 - 新增 fencing counter 与 reservation 一致性校验及对应真实 Redis IT 源码；测试仍 NOT_RUN。
 - 任何先前 HEAD 的 CI 状态均不可移作当前 HEAD 的验收结论。
+
+### PR #1602 再次加固：Reserve key 类型预检回归
+
+- HEAD：`1f80d2656ea099688df6045ded89e24f4487fc49`
+- 新增真实 Redis IT 验证 reservation key 为 Hash 时，Reserve 在任何状态变更前返回 KEY_TYPE_INVALID。
+- 精确 SHA 尚无 PR workflow run；本地/真实 Redis验收 NOT_RUN。
+- 测试源码不可记为 PASS；继续等待 CI 并安排本地真实 Redis 验证。
