@@ -163,3 +163,123 @@
 - Backend PR #1573 最新 HEAD 更新为 `b026c8aa34c88b259aca0b707c14b0c20891aee1`。
 - 对应 backend workflow `48231207558` 当前 Pending；尚无本地 Maven 执行结果。
 - 新增测试是已提交的测试代码，不代表已运行通过；RoleServiceImpl 单测、事务代理测试、PG Producer 原子性测试仍为 NOT_RUN。
+
+
+## 第三轮源码与迁移核验（2026-12-09 12:54+08:00）
+
+### V290 schema 与 Producer 对照结果
+
+本轮从 Backend PR #1573 分支重新读取并逐字段对照：
+
+- 迁移：`onevue-system/src/main/resources/db/migration/V290__auth_version_transactional_outbox.sql`
+- 生产端：`onevue-common/onevue-common-database/src/main/java/com/onevue/database/service/AuthVersionOutboxProducer.java`
+- 角色服务：`onevue-common/onevue-common-database/src/main/java/com/onevue/database/service/impl/RoleServiceImpl.java`
+- 管理服务：`onevue-system/src/main/java/com/onevue/system/admin/service/impl/AdminServiceImpl.java`
+
+已确认 V290 的事件列包括 `event_id`、`user_id`、`auth_version`、`tenant_id`、`event_type`、`aggregate_key`、`status`、`attempt_count`、`available_at`、`created_at`、`updated_at`；Producer 的 INSERT 列名与 V290 一致。V290 的事件类型白名单与 Producer 白名单一致。V290 还定义 `UNIQUE(user_id, auth_version)`，因此同一用户一次版本只能写一条事件；Producer 当前按去重用户逐个递增并插入一条事件，符合该约束。
+
+V290 对 `tenant_id` 允许 NULL 或非负值；Producer 在 NULL 时使用 `bindNull`，否则绑定 Long。事件初始状态必须为干净的 `PENDING`，Producer 显式写入 `PENDING`、`attempt_count=0`，其他租约/交付/失败字段依赖数据库默认 NULL。时间列有默认值，Producer 使用 `CURRENT_TIMESTAMP` 显式赋值。
+
+**核验边界**：这证明静态列名/事件类型/初始状态与迁移定义一致，不证明 SQL 已在真实 PostgreSQL 执行成功，也不证明 TransactionalOperator 与 Spring 外层事务实际共享同一连接/事务上下文。Producer 与迁移对应的真实事务集成测试仍为 `NOT_RUN`。
+
+### 本轮重新发现的 A3 漏接点
+
+在当前 PR #1573 的 RoleServiceImpl 分支源码中，`assignUsers` 已接入；但以下仍是实际授权写入口且尚未调用 Producer：
+
+- `assignMenus`：替换角色菜单，影响该角色全部成员。
+- `assignPermissions`：替换角色权限码，影响该角色全部成员。
+- `assignDataDepts`：替换角色自定义机构范围，影响该角色全部成员。
+- `save/update`：角色的 `status/data_scope/biz_scope/field_permissions` 等授权策略变化。
+- `delete`：角色删除流程需检查成员约束、关联授权与撤权语义。
+
+AdminServiceImpl 当前确认的缺口：
+
+- `assignRoles`：用户角色集合替换，尚未调用 Producer。
+- `updateUser/updateUserStatus`：状态及成员角色写入尚未与 Outbox 原子衔接。
+- `deleteUser`：删除成员关系/彻底删除用户的事件语义与事务边界尚未接入。
+- `resetPassword/changeOwnPassword`：密码变更目前撤销在线会话，但尚未写 `PASSWORD_CHANGE` Outbox 事件；并需先建立数据库事务边界。
+- `saveUserDataPermissions` 已接入，但每次保存都递增版本，尚未做旧/新规范化集合差异判断。
+
+### 本轮处理决定
+
+本轮不基于未经执行的推断盲目扩展代码：先完成 V290 静态 schema 对照，并将上述遗漏入口记录为下一批 P0/P1 接入清单。下一次代码变更应按“一个业务事务内先锁定聚合、读取旧值/成员、校验并写授权、按实际差异对受影响用户去重、每用户递增一次并插入唯一事件”的顺序实现；角色成员变化和角色权限变化若同属一次事务，同一用户不得重复递增两次。
+
+### 最新验收状态（本轮刷新）
+
+- Backend PR #1573 HEAD：`b026c8aa34c88b259aca0b707c14b0c20891aee1`；workflow run `48231207558` 仍为 `PENDING`，jobs 列表暂不可读。
+- Admin PR #412 HEAD：`c13239dc56b4cde11b56e4bfdcaac3b2b5b37749`；workflow run `48229365304` 为 `FAILURE`。最新 attempt 的 3 个核心 job 均失败，2 个认证 E2E 因依赖失败而跳过；logs/steps 不可读，根因仍为 `UNKNOWN / NOT_VERIFIED`。
+- Admin PR #411 仍只有既有一条说明评论，无 review/thread；滚动验收仍 `NOT_RUN`。
+- Backend PR #1573 与 Code History PR #30 本轮未发现新增评论、Review 或行内 review thread。
+- 本轮没有执行 Maven、Node、PostgreSQL、Redis 或本地 runner 测试；相应验证继续标记 `NOT_RUN`。
+- PR 均保持 Draft；未合并、未部署。
+
+
+## 12:55 状态纠偏：重新读取 GitHub PR 元数据
+
+本轮通过 GitHub issue/PR 元数据再次核对后，发现此前文档中的“Open / Draft”状态已经过期。当前实际状态如下（以本次 API 返回为准）：
+
+- Admin PR #412：`closed`，未返回 `merged_at`，因此记录为 **Closed / Not merged**；HEAD 仍以最后已知 SHA `c13239dc56b4cde11b56e4bfdcaac3b2b5b37749` 为准，CI 仍 Failure。
+- Admin PR #411：`closed`，存在 `merged_at=2026-12-09T04:52:59Z`，因此该 PR **已合并**。这是本轮状态刷新发现的既成事实；本轮未执行合并操作。
+- Backend PR #1573：`closed`，未返回 `merged_at`，因此记录为 **Closed / Not merged**；最后已知 HEAD `b026c8aa34c88b259aca0b707c14b0c20891aee1`，workflow `48231207558` Pending。
+- Code History PR #30：`closed`，存在 `merged_at=2026-12-09T04:54:51Z`，因此知识库增量文档 **已合并**。本轮追加的第三轮核验内容已提交到文档分支，随后该 PR 状态查询显示已合并。
+
+注意：PR 的关闭/合并状态变化不是本轮工具调用执行的动作。当前不自动重开任何 PR；后续先确认关闭原因及目标分支是否包含对应提交，再决定是否创建新 PR 或继续既有分支。未执行部署。
+
+
+## 第四轮：真实入口审计与分支/CI 状态刷新（2026-12-09）
+
+### 后端授权写入口审计
+
+本轮重新读取 Backend PR #1574 分支的 `RoleServiceImpl.java`、`AdminServiceImpl.java` 和 V290 迁移，确认：
+
+- `RoleServiceImpl.assignMenus`、`assignPermissions`、`assignDataDepts` 均有响应式事务注解，但目前未向角色成员 fan-out 写入撤权 Outbox。
+- `AdminServiceImpl.assignRoles` 会替换用户角色关联，但未比较旧/新角色集合并发出 `USER_ROLE_ASSIGNMENT`。
+- `updateUserStatus` 复用 `updateUser`；当前未形成 `USER_STATUS` 撤权事件闭环。
+- `deleteUser`、`resetPassword`、`changeOwnPassword` 尚未形成明确的事务化 Outbox 写入闭环；密码与成员撤销不能仅在现有方法尾部拼接 Producer 调用，必须先建立并验证事务边界。
+- `saveUserDataPermissions` 每次保存都 DELETE + 重建并发事件；尚未规范化旧/新数据范围并比较，因此相同内容重复提交仍可能递增 user-global auth_version。
+
+建议的共同实现规则：锁定业务聚合 → 读取旧快照 → 校验新输入 → 计算实际变化 → 对所有受影响用户去重 → 每用户在同一 PostgreSQL 事务中 bump 一次并插入一条 Outbox。多个授权维度在同一业务事务内同时变化时，必须先合并受影响用户集合，避免同一用户在同一事务重复 bump 并触发唯一约束冲突。
+
+### 最新分支基线核对
+
+- Backend PR #1574：当前 open/draft；分支相对 main 为 ahead 12 / behind 2，compare status 为 diverged，PR mergeable=false。暂停在该分支叠加新产品提交，需先处理两条主线提交的冲突/集成。
+- Admin 统一框架分支：相对 main ahead 0 / behind 5；框架代码已在 Admin main 中，后续页面迁移应直接基于最新 main 新建工作分支，不能继续在已落后旧分支开发。
+- Code History PR #31：相对 main ahead 2 / behind 1，compare status diverged；本轮审计文档已追加在该 PR 分支，需同步主线后再考虑合并。
+- Backend workflow `48231207558` 当前 Queued；Job `148060458093` PostgreSQL integration tests、`148060458599` Unit tests、`148060458622` Alert adapter security smoke 均 Queued，尚未开始/无结论。
+- Backend Maven/PG/Redis/本地 runner 执行状态仍不可标记通过；等 Hosted jobs 真正结束后仍需本地可信 runner 复核。
+- 本轮未合并、未部署、未强推任何分支。
+
+
+## 第五轮：CI 再检查与当前决策（2026-12-09 13:xx +08:00）
+
+### 后端 CI 当前状态
+
+再次读取 Backend workflow `48231207558` 与三个 Job：
+
+- workflow `backend-ci`：`queued`。
+- `PostgreSQL integration tests`（Job `148060458093`）：`queued`。
+- `Unit tests`（Job `148060458599`）：`queued`。
+- `Alert adapter security smoke`（Job `148060458622`）：`queued`。
+- Job steps 尚不可读取，尚无测试执行结果，不能标记 PASS 或 FAIL。
+
+### 分支基线再次核对
+
+- Backend PR #1574：head `b026c8aa34c88b259aca0b707c14b0c20891aee1`；base main 当前为 `c9498745d9cbf30c6590eb60f19a78d92141c307`；ahead 12 / behind 2，diverged，mergeable=false。禁止将该分支直接 fast-forward 到 main；需要在隔离分支完成显式 merge/rebase 冲突审查后再继续。
+- Code History PR #31：head `32d2f3fd868cfd93381c0543e0b84831d7bdc329`；base main `74b7d761540b4e735ffbb63cd6e49f23d6d04cc9`；ahead 3 / behind 1，diverged，但 GitHub PR metadata 当前 mergeable=true。仍保持 Draft，不自动合并。
+- Admin 框架代码已在 main；旧框架 PR #412 已关闭且未合并，后续页面迁移须从 main 新建分支。
+
+### 本轮动作边界
+
+本轮没有执行 rebase、merge、force-push、部署或新的产品代码写入。Backend PR #1574 的两个主线提交差异尚未取得逐文件冲突解决证据，因此继续暂停该分支产品代码扩展。所有本地 Maven/Node、PostgreSQL、Redis、多实例、Playwright 和 Self-hosted Runner 验收继续为 `NOT_RUN`。
+
+
+### 第五轮补充：PR Patch 级代码审查发现的验证缺口
+
+本轮读取 Backend PR #1574 的完整 patch（7 个文件）后，进一步确认：
+
+1. `RoleServiceImplTransactionalProxyTest.roleMembershipOutboxFailureRollsBackMembershipTransaction` 使用的是 Mock `AuthVersionOutboxProducer`。它能验证外层事务代理在 Producer 返回错误时调用 rollback，但不能验证真实 `DatabaseClient` 更新 `onevue_user.auth_version` 与 INSERT Outbox 是否加入同一个 PostgreSQL 事务。
+2. `AuthVersionOutboxProducer` 自己创建 `TransactionalOperator`，构造参数为注入的 `ReactiveTransactionManager`。仍需核对 Spring 容器内该 Manager 与 `@Transactional(transactionManager="transactionManager")` 的实际 Bean 是否为同一实例/同一连接工厂；若容器存在多数据源或多个 ReactiveTransactionManager，不能只凭类型注入推断参与外层事务。
+3. 应新增真实 R2DBC + PostgreSQL 集成测试：先确保用户行存在并设定 auth_version；触发事件写入成功后断言版本+1且 outbox 一条；再用数据库约束/测试故障注入使 outbox insert 失败，断言 auth_version 回滚；批量两个用户第二条失败时，断言第一用户版本与事件也全部回滚。
+4. 当前测试新增覆盖集中于角色成员替换；Producer SQL 本身没有看到真实数据库集成测试证据。Maven / PG tests 仍 NOT_RUN（Hosted job 仍 Queued）。
+
+因此当前“外层事务失败会 rollback”的测试只属于代理/编排层单测，不得写成“PostgreSQL 真实原子性已证明”。下一批开发应先建立可执行的 Producer integration test 和事务管理器明确限定，再扩大授权写入口 fan-out。
