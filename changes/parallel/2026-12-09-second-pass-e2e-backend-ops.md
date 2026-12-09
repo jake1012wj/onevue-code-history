@@ -107,3 +107,39 @@ Admin AI Dev E2E 日志显示：
 - 可见最大artifact约 2.29 MB、1.44 MB，其余多为约 5.5 KB diagnostics。
 - 该列表不足以证明配额消耗来源，也没有发现可安全删除的“无价值”artifact。
 - 本轮未删除 artifacts；必须保留失败trace/报告直到有明确保留策略与用户授权。
+
+
+## 第四轮复核与新增诊断 PR（2026-12-09）
+
+### Backend Run #9638 最终结果
+
+- Run：`48301381578`
+- main SHA：`06048f39069010dc6837cae4c49b82ba0662b4d4`
+- Run status：completed / success。
+- Unit tests：PASS。
+- PostgreSQL integration tests：PASS。
+- Alert adapter security smoke：PASS。
+- 这是当前已核实的 Backend CI 全绿基线。仍不代表 MFA Reset 完整操作恢复状态机已实现；该项是未覆盖的产品能力遗留，不应被CI全绿掩盖。
+
+### 新增 Admin PR #424：AI Dev 任务列表刷新诊断
+
+- PR：https://github.com/jake1012wj/onevue-admin/pull/424
+- Draft，未合并。
+- 分支：`test/ai-dev-task-list-refresh-diagnostics`
+- HEAD：`4980df78ea789f47205708a532c0bf3e26a73716`
+- 文件 Blob：`ba2f04db8a52e753f7710db84c52e1b4581ce022`
+- 在任务创建按钮点击前监听后续 GET tasks，校验 POST 返回task id存在，且随后的列表GET包含该id。
+- 若列表缺少任务，失败信息包含接口URL、新task id和列表ID集合；若列表含ID但页面无行，则可继续定位React渲染层。
+- Run #48307663317：https://github.com/jake1012wj/onevue-admin/actions/runs/48307663317
+- 当前 Run QUEUED；PR E2E未执行，不能标PASS。
+
+### Admin PR #423 仍排队
+
+- PR #423 head：`4697f6476e6cb75ad48ba232aacc91e1acc196e4`
+- Run #48306151795仍 QUEUED，三个基础Job均无runner/steps。
+- 两个Draft PR均未合并；不要把诊断性改动记作生产修复。
+
+### Artifact 配额
+
+- Admin repo当前可见22个Artifacts，最大约2.29MB与1.44MB，其他大多为小型diagnostics。
+- 列表数据不足以证明当前配额使用全貌；没有删除证据文件。
