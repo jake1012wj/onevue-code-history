@@ -566,7 +566,8 @@ Admin PR #412 本轮继续强化页面门禁：
 - `4998704f3ecbff619f38683dc9901466c68e6fea`
 - 20 commits / 9 files / +595 lines。
 - 本地 TypeScript parser、门禁单测、build、lint 尚未执行；标记 `NOT_RUN`。
-- 此 HEAD 尚无可确认的 workflow run，不能标记 CI 通过。
+- 此 HEAD 对应 Hosted workflow `48228972630`：`completed / FAILURE`；Typecheck and build、Changed admin page standard、Admin page standard unit tests 三个 Job 均失败，两个认证 E2E 因依赖失败而 SKIPPED。
+- 三个失败 Job 的 steps API 均为空，日志下载均返回 `404 BlobNotFound`，失败根因仍 `UNKNOWN / NOT_VERIFIED`。
 - AST 当前识别命名导入与 AntD namespace Table；动态 createElement、复杂 wrapper 传递和默认导入仍需继续审查，不将静态门禁描述为形式化证明。
 
 前端统一框架仍未迁移 Permission/Menu/Office/Role 存量页面；旧表格组件能力收敛仍待实施。
