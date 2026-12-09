@@ -2411,3 +2411,70 @@ V61 仅约束 `UNIQUE(tenant_id, client_id)`，允许不同租户拥有相同 cl
 - Token Pair 故障注入及事务回滚：NOT_RUN。
 - 未修改 Backend 产品/测试代码、迁移或运行配置；未运行 Maven/PG/Redis/Browser；未部署、未合并。
 - 以上是安全审计发现和测试要求，不宣称已证明线上可利用。
+
+
+## 39. OAuth2 管理端生命周期变更与既有 Token 有效性脱节（2026-12-09）
+
+本节基于 Backend main `5df7b836c9793bc510819073324b4388827a7a10`，对 OAuth2 管理端租户约束与 Auth 端消费路径进行交叉审计。以下均为静态代码路径结论，未宣称运行时复现。
+
+### 39.1 证据文件
+
+- `onevue-system/.../OAuth2ClientService.java` Blob `067491452cc19cf27890a039e6ec54e2e43266e4`
+- `onevue-system/.../OAuth2ClientController.java` Blob `4aeeef21b3d8e5220c68117ae6c90ac543f00446`
+- Auth `OAuth2Repository.java` Blob `8edefba080909e351d0c82e1eea5089c3d2bc8ae`
+- Auth `OAuth2Controller.java` Blob `054aefcbd2fa90f4f74dc0cdc9bfd3480580b335`
+- V61 Blob `5514c0cbefd531414689be9a6704e94a0a6cc1fb`
+
+### 39.2 管理端 tenant scope 与 Auth 端 client lookup 不对称
+
+管理端 `OAuth2ClientService` 的 list/create/update/rotate/delete 均使用 `TenantContext.requireTenantId()`，并在 SQL 中限定 `tenant_id`；管理端 CRUD 本身具备租户条件。
+
+但 Auth `OAuth2Repository.findClient(clientId)` 只按 `client_id` 查询启用客户端，V61 的唯一键是 `UNIQUE(tenant_id, client_id)`。此外，`authorize` 已获得 BFF `view.tenantId()`，却未将该租户传入 `findClient`；随后 `issueCode` 又用 BFF tenantId 写授权记录，同时使用查询返回的 clientId/resources/redirect 配置。于是跨租户重复 client_id 时，可能将租户 B 的 Client 元数据与租户 A 的授权记录拼接。Consent GET/POST 也复用不带 tenant 的查询。新增 OAUTH2-TENANT-CLIENT-006，覆盖 authorize/consent/token 四条入口。
+
+### 39.3 授权状态修改不影响已签发 Token 的消费
+
+管理端 `updateAuthorization` 只更新 `oauth_authorization.scopes/resources/status`，未同时撤销关联 `oauth_token`。Auth 端：
+- `findActive` 只查询 Token 自身的 type/hash/revoked/expiry；
+- `userinfo` 直接 `findActive("ACCESS", hash)` 后加载用户；
+- `introspect` 先验证请求客户端，再 `findActive("ACCESS", hash)`；
+- Refresh 查找也没有 join `oauth_authorization.status`。
+
+因此，管理端将授权记录设为 REVOKED 后，既有 Access/Refresh Token 是否仍被消费取决于 token 自身状态和过期时间，而不是授权状态。静态路径显示授权撤销状态没有贯穿所有消费端。新增 OAUTH2-LIFECYCLE-007：授权状态撤销后，userinfo/introspect/refresh 必须按明确的授权撤销语义拒绝或撤销所有后代 Token。
+
+### 39.4 删除客户端与已有 Access Token 生命周期不一致
+
+管理端 `delete(id)` 仅执行 `DELETE FROM oauth_client WHERE id=:id AND tenant_id=:tenantId`。V61 的 oauth_token / oauth_authorization 未声明到 oauth_client 的外键级联关系（关联字段是 client_id 字符串），也未见该方法先撤销 token。
+
+客户端删除后：
+- Token Endpoint / Introspection 需要 `findClient`，客户端记录消失后会无法通过客户端查找；
+- UserInfo 不调用 `findClient`，只查有效 ACCESS Token，因此旧 Access Token 仍可能被接受；
+- 现有 Refresh Token 因 token endpoint 先查 client 而可能无法刷新，但旧 ACCESS 的 UserInfo 通道仍可继续使用。
+
+新增 OAUTH2-LIFECYCLE-008：删除/禁用客户端后，所有资源消费入口必须一致执行生命周期策略，不能只阻断 Token Endpoint 而保留 UserInfo 已签发 Token。
+
+### 39.5 删除授权的多语句原子性
+
+`deleteAuthorization` 先删除 `oauth_token`，再删除 `oauth_authorization`，两个 DatabaseClient 操作之间未见本方法声明的 `@Transactional` 或 `TransactionalOperator`。当前调用链也未见显式事务包装。若第一步成功、第二步失败，会留下授权记录但令牌已删除；反向失败注入必须确认是否部分提交。新增 OAUTH2-LIFECYCLE-009。
+
+### 39.6 新增验收矩阵
+
+| ID | 场景 | 静态发现 | 执行状态 |
+|---|---|---|---|
+| OAUTH2-TENANT-CLIENT-006 | BFF tenant A + 同名 client_id 跨租户 | Auth client lookup 不带 tenant，授权写入使用 BFF tenant | NOT_RUN |
+| OAUTH2-LIFECYCLE-007 | 授权 status=REVOKED 后消费旧 Access/Refresh | Token 查询未 join authorization.status | NOT_RUN |
+| OAUTH2-LIFECYCLE-008 | 删除/禁用 client 后调用 userinfo/introspect/refresh | userinfo 不查 client，消费路径不一致 | NOT_RUN |
+| OAUTH2-LIFECYCLE-009 | deleteAuthorization 第二条 SQL 故障 | 多语句缺少可见事务契约 | NOT_RUN |
+
+### 39.7 修复准入原则
+
+- 先定义授权记录状态、客户端状态、Token 自身 revoked 三者的权威关系与传播 SLA。
+- 所有 Access/Refresh/UserInfo/Introspection 消费路径采用一致的生命周期判断，或由明确的投影/缓存协议保证一致性。
+- 客户端解析必须携带可信 tenant/client identity；不能用 `LIMIT 1` 处理跨租户重名。
+- 删除客户端/授权的数据库操作需事务化；外部缓存/会话副作用另行定义 outbox 与补偿边界。
+- 未评审前不直接改 Backend 生产代码，不将静态审计结论标成可利用性验证。
+
+### 39.8 当前执行状态
+
+- 管理端 CRUD、授权修改/删除、Auth Token 消费路径：静态源码审计完成。
+- 多租户 HTTP 复现、授权撤销后 Access/Refresh 消费、删除客户端后 UserInfo、删除授权故障注入：NOT_RUN。
+- 未创建/修改 Backend 测试代码；未运行 Maven/PostgreSQL/Redis/Browser；未部署或合并。
