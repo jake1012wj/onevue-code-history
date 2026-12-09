@@ -441,3 +441,69 @@ Context 关闭后额外检查线程与调度任务归零。若测试框架无法
 6. 所有Context方法通过后，才允许独立评审是否开启A2-G产品代码实现；不自动授权A2-PG/A3或Worker执行。
 
 **本节状态：** 测试方法规格新增；Backend测试源码未创建；Maven/Context/Nacos/PG/Redis/Browser均NOT_RUN；PR #29保持Draft，不构成实施批准。
+
+
+## 16. A2-G 验收执行证据契约与准入判定（2026-12-09）
+
+本节把第13至15节的装配/依赖/执行三重门禁转为逐测试方法的证据收集与准入规则。它只定义验收方法，不代表Backend测试源码已创建或测试已执行。固定Backend基线：`5df7b836c9793bc510819073324b4388827a7a10`。
+
+### 16.1 每个测试方法必须形成独立证据记录
+
+每个Context测试方法分别记录，不允许只提供整套Maven汇总：
+
+| 字段 | 强制内容 |
+|---|---|
+| source | 测试类、方法全限定名、测试源码40位SHA |
+| baseline | Backend branch + 完整40位HEAD SHA |
+| environment | JDK/Maven版本、操作系统、应用名、profile |
+| invocation | 完整可复制命令、执行目录、开始/结束时间 |
+| result | 进程exit code、测试数、失败数、错误数、跳过数 |
+| context | 启动成功/失败、根因异常链、Bean清单摘要 |
+| isolation | datasource/Redis/Nacos客户端是否创建及连接次数 |
+| probe | workerBean、scheduler、thread、claim、projection、Redis、ack计数 |
+| artifacts | Surefire XML绝对路径、控制台日志路径、必要配置脱敏摘要 |
+| classification | PASS / FAIL / NOT_RUN / NOT_VERIFIED / NOT_APPLICABLE |
+
+缺少完整SHA、命令、exit code、测试数或日志路径时，不得判PASS。Maven启动失败但未执行测试时记NOT_RUN，并记录失败发生在依赖解析、编译、Context启动还是测试断言阶段。
+
+### 16.2 测试分层与不得互相替代的证据
+
+- 属性/条件快速测试：可用ApplicationContextRunner，但只证明局部条件逻辑。
+- 完整Boot Context：证明组件扫描、自动配置、Bean依赖和关闭生命周期。
+- Nacos refresh：必须走真实项目refresh事件链；手工改Environment、重建Context或仅发一个未经验证的自定义事件不能替代。
+- 外部依赖零连接：除Probe外还要检查连接工厂/客户端构造和连接日志；若启动时意外创建或连接PG/Redis/Nacos，按隔离失败处理。
+- A1 PostgreSQL IT：只证明A1 Repository行为，不能计入A2-G Context测试数或通过率。
+
+### 16.3 A2-G Go / No-Go 门槛
+
+**GO 必须同时满足：**
+
+1. Auth/System/unknown 应用身份矩阵符合预期，错误应用名不装配Worker。
+2. enabled缺省/false时Worker Bean为0，不要求Worker专属端口。
+3. Auth + enabled=true时，缺失/多候选真实端口均启动失败，根因明确且无资源泄漏。
+4. 唯一测试失败适配器可使Context启动，但任何主动调用都抛出明确异常。
+5. 所有成功/失败场景的Scheduler、后台线程、claim、projection、Redis命令、ack均为0。
+6. false→true、true→false refresh、重复refresh和重复close均满足第15节不变量。
+7. 完整Boot Context与真实refresh证据独立提供；无法执行的Nacos联调保持NOT_RUN，不以快速测试替代。
+8. 所有方法有独立XML、exit code、日志和完整SHA。
+
+任一项失败即NO-GO；缺少证据为NOT_VERIFIED/NOT_RUN，不得以“未观察到问题”判通过。GO仅代表A2-G隔离验收达到评审条件，不自动批准A2-PG、A3 Redis CAS、Worker执行门禁开启、部署或生产启用。
+
+### 16.4 失败归因分类
+
+- **BUILD_BLOCKED**：依赖解析/编译失败，测试未执行。
+- **CONTEXT_WIRING_FAILED**：应用身份、条件装配或唯一依赖门禁失败。
+- **SIDE_EFFECT_LEAK**：意外Scheduler、线程、claim、Redis、projection、ack或外部连接。
+- **REFRESH_INVARIANT_FAILED**：动态刷新改变装配/执行许可或重复注册生命周期钩子。
+- **RESOURCE_LEAK**：启动失败/关闭后线程、连接或任务残留。
+- **EVIDENCE_INCOMPLETE**：执行可能发生，但证据字段不完整。
+
+每个失败必须归入上述类别之一，可附加多个标签；不得用一个笼统的Context FAILED掩盖失败层次。
+
+### 16.5 当前执行状态
+
+- A2-G证据契约与Go/No-Go门槛：文档规格已补充。
+- Backend测试源码创建：NOT_CREATED。
+- Maven/Boot Context/Nacos refresh：NOT_RUN。
+- PG/Redis/Browser/本地Self-hosted Runner：NOT_RUN。
+- 未修改Backend产品代码、测试代码或运行配置；PR #29继续Draft。
