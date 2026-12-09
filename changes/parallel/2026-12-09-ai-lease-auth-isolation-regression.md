@@ -549,3 +549,20 @@ Backend main 源码确认：
 - Backend main Run `48327017763`：Unit、Alert Smoke、PostgreSQL 三个 Job 仍 QUEUED。
 - 对 #1593 patch 做了静态复核：测试通过 test-scope 引入 onevue-auth，使用真实 RedisAuthSessionStore / AuthVersionProjectionStore 建立 full + MFA pending sessions，并核对 user index、auth_version、revocation tombstone 在 lease lifecycle 前后不变；清理使用精确随机测试 key，没有 FLUSHDB/KEYS/通配符清理。静态复核不等于 PostgreSQL/Redis 集成测试执行通过。
 - 未合并、部署、取消 workflow，未触碰真实浏览器。独立 BFF HTTP/Cookie BrowserContext E2E 仍 NOT_RUN。
+
+
+## 第十八轮推进（2026-12-09）：确认 CI 调度持续停滞，转入调度根因排查
+
+### 最新刷新
+- #1592 PR head 仍为 `b3884de59777e9931513ed6ea212e90e77cf6f77`，Run `48333764430` 仍为 `pending`，Jobs 为空，pull_request 事件查询仅返回该 pending Run，push 事件无 Run，commit combined status 无条目。
+- #1593 head 仍为 `f816d9ea805b6f9bdbd421ae828743a71e3bcdb8`；Unit `148387428001`、Alert Smoke `148387428519`、PostgreSQL `148387428637` 均 QUEUED。
+- Admin Run `48327260301`：页面规范检查 SUCCESS、单测 18/18 SUCCESS；Build Job `148385678306` QUEUED。
+- Backend main Run `48327017763`：Unit `148401964920`、Alert `148401965829`、PostgreSQL `148401965904` 均 QUEUED。
+- #1592/#1593 PR HEAD 未变化；#1592 reviews 当前为空。
+- GitHub code search 对 `workflow_dispatch` / workflow trigger 的检索未返回匹配文件，当前不能据此断言 workflow 没有 dispatch；也没有可用的 workflow dispatch 工具。不可猜测工作流文件路径或盲目触发。
+
+### 本轮处理结论
+- 现有证据支持“CI 调度/Runner 阶段阻塞”，不支持“新 SHA 测试失败”或“修复通过”。
+- 需要仓库管理员/Runner 维护侧检查 Actions pending run 的实际状态、runner 在线/标签匹配、并发组等待/取消、环境审批或 workflow queue；取得 Run 级事件信息后再定根因。
+- 不重跑旧 SHA，不制造无意义提交，不调整生产代码来绕过 CI。
+- 未合并、部署、取消 workflow、触碰真实浏览器。
