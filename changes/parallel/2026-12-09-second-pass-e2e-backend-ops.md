@@ -360,3 +360,34 @@ Admin AI Dev E2E 日志显示：
 - 完成 Admin/Backend/Ops 开放 PR/Issue 状态刷新。
 - 将 PR #426 的真实工作流阻塞证据回写 Admin Issue #425。
 - 更新本项目中文历史记录；本轮未执行本地测试，也未提交产品代码。
+
+## 第十一轮推进：Backend 源码路径复核与任务实施锚定（2026-12-09）
+
+### 精确源码树复核
+
+- Backend main：`06048f39069010dc6837cae4c49b82ba0662b4d4`，递归 Git tree 返回 `truncated=false`。
+- 实际源码路径确认：
+  - `onevue-auth/src/main/java/com/onevue/auth/bff/BffSessionService.java`，blob `7583e6c9fedd5808ade8c85d22b40710d7fb585b`。
+  - `onevue-auth/src/main/java/com/onevue/auth/mfa/MfaService.java`，blob `4387bcc666b09539eb4f0f679ea5df188bdff019`。
+  - `onevue-auth/src/main/java/com/onevue/auth/outbox/AuthVersionOutboxWorker.java`，blob `86d6452bed4feba0cfe16527cccf631d4440c3b3`。
+  - `onevue-auth/src/main/java/com/onevue/auth/outbox/AuthVersionOutboxRepository.java`，blob `25d7722f1787069f4300bb6a8f726ed7ea209f4b`。
+  - 现有测试：`BffSessionServiceTest`、`MfaServiceTest`、`AuthVersionOutboxRepositoryPostgresIT`、`AuthVersionOutboxWorkerTest`，均位于对应 `onevue-auth/src/test/java/com/onevue/auth/... ` 目录。
+- 修正此前仅写类名未给出完整 package path 的任务描述，避免后续实施定位错误。
+
+### Issue 实施锚点更新
+
+- Backend #1585 已补充实际 Bff/MFA/Outbox 源码路径与 blob SHA，并明确先完成 operation schema/repository 状态迁移契约，再建设独立 worker；不混用现有 AuthVersionOutboxWorker。
+- Backend #1586 已补充真实 PostgreSQL IT、Worker 单测的落点，明确必须在真实 PostgreSQL fixture 上执行 Redis + PostgreSQL 跨组件恢复测试，Mockito 单测不能替代。
+- 两个 Issue 仍 OPEN，更新只完善实施锚点，不代表代码已实现。
+
+### 验收队列刷新
+
+- Admin PR #426 HEAD `d2717fcca10f49f3679eac967dec9699afaedd1c` 对应 Run `48309779462` 仍 QUEUED。
+- Jobs `148323556563`、`148323557072`、`148323557272` 全部 QUEUED，steps=null；Typecheck/build、changed-page standard、standard unit tests 均 NOT_RUN。
+- Backend 最新 main 仍为 `06048f39069010dc6837cae4c49b82ba0662b4d4`，没有新增实现提交；#1585/#1586 代码与专项测试仍 NOT_RUN。
+- 本轮没有本地 Runner/仓库工作区执行权限，不能声称执行了 Maven、Admin 全量门禁或 E2E。
+
+### 本轮交付边界
+
+- 完成两项 Backend Issue 的精确路径补充与 Code History 第十一轮归档。
+- 未创建未验证的生产代码补丁；未合并、部署或更改 Runner 配置。
