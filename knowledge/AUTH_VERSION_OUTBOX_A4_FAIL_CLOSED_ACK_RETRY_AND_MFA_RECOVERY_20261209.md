@@ -294,3 +294,9 @@ Run #2947 / ID `48280197524` 对应 Admin main SHA `acd38e9ee7ffc7919cca549dc2d2
 - 最新轮询当前步骤为 File object staging and cleanup IT；随后仍有 Worker Stage Outbox dispatcher PostgreSQL IT、诊断和报告步骤。
 - Unit tests Job `148288204710` 与 Alert adapter security smoke Job `148288205679` 仍 QUEUED。Run 顶层状态字段显示 queued，但 PostgreSQL Job 明确 in_progress；应以 Job/Step 级状态报告。
 - 当前不能宣称整个 PR PASS。
+
+## 2026-12-09 12:26 UTC — Backend PostgreSQL Job 最终通过
+
+- PR #1584 HEAD `a78aa21b71217a7acbb3d11dd7ccae30b436cf65` 对应 Run #9637（ID `48299646661`）。
+- PostgreSQL integration tests Job `148288204307` 已 COMPLETED / SUCCESS，48 steps 完成。包括 Auth Version Outbox 状态机、Outbox R2DBC 并发仓储、AI Dev Worker Stage Outbox dispatcher PostgreSQL IT 等。
+- Unit tests Job `148288204710` 与 Alert adapter security smoke Job `148288205679` 仍 QUEUED；Run 顶层仍未完成。只能记 PostgreSQL Job PASS，不可记完整 PR PASS。
