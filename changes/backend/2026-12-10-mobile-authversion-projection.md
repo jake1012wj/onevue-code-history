@@ -35,3 +35,14 @@ Mobile login/refresh 均通过 AuthService 获得当前 AuthContext，但 `issue
 | authz.mobile.refresh-rotation-recovery | NOT_VERIFIED | 本 PR 不涉及 refresh 轮换恢复 |
 
 当前未发现既有 MobileLoginController 单元测试；本 PR 尚未新增 controller-level test。精确 SHA 的 Maven/JUnit 运行结果待 CI，不能把 QUEUED 记为 PASS。
+
+
+## 精确 PR CI 增量结果（2026-12-10）
+
+- PR #1599 exact head：`189c0022c9c7d687e273badc5b7d5b1c22281df1`。
+- Workflow：`backend-ci` Run #9687 / ID `48375815449`，event=pull_request，head_sha 与 PR head 完全一致；实际 checkout 的 PR merge commit：`a8d93621c35ef50c9837f1c77ef41cf6081acdb6`。
+- Unit tests Job ID `148560095508`：completed/success；Runner `onevue-mac-webflux-2`；命令 `./mvnw -B -ntp test`；summary `tests=2504 failures=0 errors=0 skipped=5`。Run unit tests step、OneVue model Agent tests、WAL retention regression 均 completed/success。
+- Alert adapter security smoke Job ID `148560096091`：completed/success。
+- PostgreSQL integration Job ID `148560096154`：仍 in_progress；当前正在 `Flyway empty/upgrade IT`，不能标记 PostgreSQL suite PASS。
+- Unit diagnostics artifact 上传时遇到 GitHub Actions storage quota hit；但 Unit tests Job 最终 conclusion=success，Maven test step completed/success，artifact 上传是独立诊断步骤。无 artifact 不能反向否定 Maven 测试成功，也不能声称 artifact 已保存。
+- 此 CI 只证明 PR #1599 的编译/单测范围（未有 Mobile controller 专项测试），不证明真实 Redis+Gateway 投影联动，也不证明 Refresh Token 轮换恢复。
