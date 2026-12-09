@@ -68,3 +68,9 @@
 - Backend PR #1596 最新 HEAD：`3dd4c9d4fa1e9c78eb93a8c3c4fdb17b6c67361b`；Run `48347634179` PENDING，Jobs 尚未分配。
 - Frontend PR #433 HEAD：`0c6b721850d56f2d6e078459654f9bb41bd20857`；Run `48345855588` PENDING，三个 Jobs QUEUED。
 - Backend PR #1594 已由 GitHub 合并，merge commit `27a43d16ace56a1b2d20f82fbcd3b3ded56bf523`；该 merge commit 尚无可用 workflow run 证据，不能因此声称完整 BFF/Redis/PostgreSQL/Gateway 端到端验收通过。
+
+## 实验 Boot 4 应用纳入范围
+- 进一步扫描所有 Maven POM 与 Spring Boot Application 入口，发现 `experiment/boot4/overlay/ai/AiApplication.java` 是独立可执行的 Boot 4 实验 AI 应用。
+- 已在 `experiment/boot4/modules/ai/pom.xml` 增加 Springdoc WebFlux UI 依赖，并新增实验专用 OpenAPI 元数据类；与生产 8 个服务分开标识，默认根路径文档入口。
+- 其余 `experiment/boot4/modules/auth/file/gateway/system` 等是从生产模块映射源代码的构建模块，没有独立 Application 入口，不单独创建 Swagger 站点。
+- Backend PR #1596 最新 HEAD：`fcdd253459ab21b0eced7a0efd44eafb12d257d1`；仍需检查此最新 SHA 的 CI 结果和运行时验证。
