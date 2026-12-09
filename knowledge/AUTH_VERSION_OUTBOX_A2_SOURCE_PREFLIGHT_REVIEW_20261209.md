@@ -1844,3 +1844,67 @@ Backend main：`5df7b836c9793bc510819073324b4388827a7a10`。
 6. 与第26-29节的client身份域、PKCE、Consent状态和授权撤销策略一起设计，不做局部补丁。
 
 本轮只进行静态源码审计与 Code History Draft 更新；没有修改 Backend/Gateway 产品代码、测试代码或数据库迁移；没有运行本地 Runner、PostgreSQL、Redis 或浏览器E2E；没有部署、合并或启用 Worker。
+
+
+## 31. OAuth2 客户端 grant_types / auth_methods 配置未执行，管理面配置与认证行为脱节（2026-12-09 增量）
+
+Backend main：`5df7b836c9793bc510819073324b4388827a7a10`。
+
+源码：
+- `OAuth2Controller.java` Blob `054aefcbd2fa90f4f74dc0cdc9bfd3480580b335`
+- `OAuth2Repository.java` Blob `8edefba080909e351d0c82e1eea5089c3d2bc8ae`
+- `OAuth2ClientService.java` Blob `067491452cc19cf27890a039e6ec54e2e43266e4`
+- `V61__oauth2.sql` Blob `5514c0cbefd531414689be9a6704e94a0a6cc1fb`
+- `V62__oauth2_full.sql` Blob `d9389877bdaa551c764c38333e92f66ee364768d`
+
+### 31.1 grant_types 存储并返回管理端，但 Token Endpoint 不执行白名单
+
+管理端 create/update 将 `grant_types` 写入数据库，默认 `authorization_code,refresh_token`；Repository.Client record也加载grantTypes。但 OAuth2Controller.token只按请求的grant_type switch：
+- `authorization_code` -> exchangeCode
+- `refresh_token` -> refresh
+没有检查 `client.grantTypes()` 是否包含请求grant_type。
+
+因此管理端将某客户端配置为仅允许authorization_code，运行时仍可接受refresh_token；配置为仅refresh_token仍可走authorization_code。配置的安全策略没有成为服务端授权门禁。实际端点可达且客户端凭据正确即可触发，属于明确的配置执行缺口。
+
+### 31.2 auth_methods 存储并返回管理端，但认证端完全忽略
+
+V62增加`oauth_client.auth_methods`，管理端 create/update保存`client_secret_post,client_secret_basic`，列表返回配置值。但Repository.Client record没有authMethods字段，findClient SQL没有select该列；OAuth2Controller对token/introspect/revoke统一允许：
+- Authorization: Basic 凭据；
+- form body中的client_id/client_secret。
+
+未按客户端配置限制认证方式。即使管理员只允许client_secret_basic，调用方仍可通过表单提交secret；即使只允许client_secret_post，也可通过Basic认证。配置展示与实际安全行为不一致，也削弱了对凭据传递通道的管理。
+
+### 31.3 客户端注册参数缺少一致性校验
+
+create只验证clientId格式和clientName非空；grant_types、auth_methods、redirect_uris、scopes、resources、TTL没有统一白名单/范围校验。update则允许缺失clientName写空字符串，状态/TTL/列表字段也直接写入。当前表结构没有对这些逗号分隔字段建立规范化约束。
+
+需至少验证：
+- grant_types只允许服务器实现并声明支持的值；
+- auth_methods只允许实际实现的客户端认证方法；
+- public/confidential客户端类型与secret要求一致；
+- TTL正数、上下界、access/refresh关系；
+- redirect URI按独立精确条目校验；
+- scopes/resources必须来自服务端注册目录，拒绝空值/未知值/重复歧义；
+- status只允许枚举值，update不允许静默将必填名称写空。
+
+### 31.4 当前测试证据
+
+Backend main tree中OAuth2模块有Controller与Repository源码，但没有找到OAuth2ControllerTest/OAuth2RepositoryTest路径；仅有其他SSO签名/第三方OAuth客户端测试。此结论限定为main tree路径审计，不等同于证明没有任何间接集成测试。
+
+### 31.5 新增验收项
+
+- **OAUTH2-081 / GRANT-081**：客户端只允许authorization_code时，refresh_token必须拒绝；只允许refresh_token时，authorization_code必须拒绝；无效/空grant_types注册拒绝。
+- **OAUTH2-082 / AUTH-METHOD-082**：分别只允许client_secret_basic或client_secret_post时，仅允许对应方式；未配置/禁用方式对token/introspect/revoke统一拒绝。
+- **OAUTH2-083 / CLIENT-VALIDATION-083**：创建/更新对未知grant/auth method、非法redirect/scopes/resources、非正TTL、未知status、空clientName执行拒绝与事务回滚。
+- **OAUTH2-084 / CLIENT-TYPE-084**：机密客户端与公共客户端认证策略分离；公共客户端不得依赖静态client_secret作为唯一证明，并强制PKCE S256。
+- **OAUTH2-081..084 全部 NOT_RUN**。
+
+### 31.6 修复准入
+
+1. Repository.Client应显式包含client主键、tenant域、grantTypes、authMethods及client type。
+2. Token/Introspect/Revoke共用同一ClientAuthenticator，按注册的auth_methods进行认证，禁止各端点自行解析后绕过策略。
+3. grant_type在任何Token读取/消费/副作用之前完成白名单校验。
+4. 管理端注册与更新使用共享验证器，拒绝不支持配置，避免UI配置成功但运行时无效。
+5. 本节与第28节客户端身份域、第30节所有权校验、第29节PKCE一起评审；不可分别局部修补。
+
+本轮仅静态源码审计与 Code History Draft 更新；未修改Backend/Gateway产品代码、测试代码、迁移；未运行本地Runner、PostgreSQL、Redis或浏览器E2E；未部署、合并或启用Worker。
