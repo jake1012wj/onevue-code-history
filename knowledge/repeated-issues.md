@@ -336,7 +336,7 @@
 
 ### 2026-12-10 实施增量：Mobile Refresh Token Phase 1
 
-- Backend PR #1601，branch `feat/mobile-refresh-atomic-rotation-phase1`，base PR #1599 branch SHA `189c0022c9c7d687e273badc5b7d5b1c22281df1`，exact HEAD `f7193aecdc8b80549feaf470c5cb576c91b0bd97`。
+- Backend PR #1601，branch `feat/mobile-refresh-atomic-rotation-phase1`，base PR #1599 branch SHA `189c0022c9c7d687e273badc5b7d5b1c22281df1`，exact HEAD `f403fb9b0f5f9c3b75abe6272b2b50d0a322dc2b`（7 ahead / 0 behind）。
 - 已增加 Lua Reserve/Release/Commit、owner+fencing、幂等 replay key、AES-256-GCM 密文组件和真实 Redis IT 源码。
 - 本地 Maven/JUnit 和 Redis IT 未执行；新 SHA 没有 CI 证据，均 NOT_RUN。PR 保持 Draft。
 - 仍未接入 MobileLoginController，旧 GET+DEL 路径仍生效；Redis key schema 迁移、login/logout/kick、客户端幂等键、密钥轮换和 Gateway E2E 仍待完成。详见 `changes/backend/2026-12-10-mobile-refresh-token-rotation-phase1.md`。
