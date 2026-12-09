@@ -295,3 +295,65 @@ A2-G 证据按单项用例分别记录，启动失败测试也必须生成可审
 ### 13.5 本节状态
 
 这是对既有 Draft 的规范澄清，不是实现授权。A2-G 代码和测试仍未开始；所有 CTX 用例 NOT_RUN。Backend 产品代码、测试代码、V290、Gateway、Redis 配置均未修改；未连接数据库、Redis 或部署环境。
+
+
+## 14. Backend main 源码级 A2-G 实现映射与依赖门禁核对（2026-12-09 增量）
+
+### 14.1 当前 Backend 主线与真实代码边界
+
+- Backend main：`5df7b836c9793bc510819073324b4388827a7a10`。
+- `AuthApplication.java` Blob：`8f4af3af2f3c21716d7acdb653eb3773cd6e076d`。
+  - `@SpringBootApplication(scanBasePackages = {"com.onevue"})`，Auth 应用会扫描整个 `com.onevue`。
+  - `application.yml` 中 `spring.application.name=onevue-auth`，但 A2-G 不能仅依赖 YAML 中的默认值；必须使用启动时最终 Environment 值作精确门禁，并验证 system 应用不装配。
+- `application.yml` Blob：`0c99e014bc50b362674852271da5df29a530b846`。
+  - Nacos config `refresh-enabled: true`；因此执行许可不得由可刷新的配置值控制。A2-G 执行许可固定关闭，且不能有 refresh/Actuator/API 打开路径。
+- `AuthConfigGuard.java` Blob：`f378c43fce31c368205fc3adfe664e84e631beef`，现有配置守卫使用启动期校验模式；A2-G 仍需独立配置属性与条件装配，不要把 Worker 逻辑塞入登录配置守卫。
+- `AuthVersionOutboxRepository.java` Blob：`25d7722f1787069f4300bb6a8f726ed7ea209f4b`。
+  - 当前已有 `claimBatch`、`releaseExpiredLeases`、`renewLease`、`markDelivered`、`markRetry` 等数据库租约 API。
+  - Repository 明确不执行 Redis 投影，也不生产 auth_version 事件。
+  - 因此 A2-G 第一切片不能注入 Repository 后就调用 claim；它必须保持“无调度器、无 claim、无 Redis、无 ack”的零执行边界。
+- `ClaimedAuthVersionEvent.java` Blob：`6a074be48a2e088f9f4fcfb3f3ccf624d86e91ac`，携带 user_id、auth_version、tenant_id、event_type、aggregate_key、worker_id、claim_token、claimed_until；这些字段不构成 Redis 投影成功证据。
+- `onevue-auth/pom.xml` Blob：`149b17cd5c6bfbe5ce1a8d63082bbd9366dfbd0e`，当前已有 Spring Boot starter test、Reactor Test、R2DBC相关模块传递能力；不应新增第二套 JDBC连接池。
+- 当前 Auth 测试树只检索到 `MfaPolicyEngineContextTest` 与 A1 `AuthVersionOutboxRepositoryPostgresIT` 等相关文件；没有发现 A2 Worker Context 专项测试类。此结论限定于本轮 main Git Tree，不代表运行测试已执行。
+
+### 14.2 建议的最小实现文件清单（仅提案，未修改 Backend）
+
+生产源码（待批准后新增）：
+1. `onevue-auth/src/main/java/com/onevue/auth/outbox/config/AuthVersionOutboxWorkerProperties.java`
+   - 只绑定启动期 `onevue.auth-version.outbox-worker.enabled` 与非敏感参数。
+   - 不提供动态刷新执行许可；不得包含运行时enable setter/管理端操作。
+2. `onevue-auth/src/main/java/com/onevue/auth/outbox/config/AuthVersionOutboxWorkerConfiguration.java`
+   - 用启动期 Environment / 条件属性精确限定 `spring.application.name=onevue-auth` 且 enabled=true。
+   - 依赖唯一真实投影端口；0 个或多个候选均启动失败。
+   - 不提供 Noop/空实现，不创建 Scheduler/线程，不执行任何副作用。
+3. `onevue-auth/src/main/java/com/onevue/auth/outbox/projection/AuthVersionProjectionPort.java`
+   - 只定义未来 A3 Redis 投影边界；A2-G 不调用它。
+   - 该端口不能被误用为“已投影”或“可 ack”的标记。
+
+测试源码（待批准后新增）：
+1. `onevue-auth/src/test/java/com/onevue/auth/outbox/config/AuthVersionOutboxWorkerConfigurationContextTest.java`
+2. `onevue-auth/src/test/java/com/onevue/auth/outbox/config/AuthVersionOutboxWorkerDependencyGateContextTest.java`
+3. `onevue-auth/src/test/java/com/onevue/auth/outbox/config/AuthVersionOutboxWorkerZeroExecutionContextTest.java`
+
+测试必须证明：
+- 非 Auth 应用 + enabled=true：Worker Bean 不装配，不要求 Worker 专属投影端口。
+- Auth + enabled=false：Worker Bean 不装配，不要求 Worker 专属投影端口。
+- Auth + enabled=true + 缺失/多投影端口：Context 启动失败，错误根因可定位。
+- Auth + enabled=true + 唯一真实投影端口：Context 可启动，但 Scheduler/线程/claim/Redis/投影/ack调用数全部为0。
+- Nacos refresh 不改变启动期门禁快照，不引入动态启动/停止或执行许可。
+- 测试中不能把生产 Noop 当作“唯一真实投影端口”；如使用失败适配器，必须仅位于 test source set 且调用即失败。
+
+### 14.3 A2-G 与 A2-PG/A3 的严格切分
+
+- A2-G：仅配置属性、装配门禁、依赖唯一性门禁、Context 测试；保持零执行。
+- A2-PG：真实 PostgreSQL 双连接、事务、租约、claim/ack/retry/dead-letter 的并发与故障验收；不属于 A2-G。
+- A3：Redis 单调 CAS、DB权威版本与Redis投影恢复/并发排序；必须另行设计和验收。
+- A2-G 的 Worker Bean 存在不表示 Worker 已运行；Repository 可注入不表示可以 claim；投影端口存在不表示 Redis 已投影；任何一项都不能授权 ack。
+
+### 14.4 本轮证据状态
+
+- 上述文件 SHA 均由 Backend main `5df7b836c9793bc510819073324b4388827a7a10` 读取。
+- 本节为实现映射与测试提案，不是 Backend 代码变更。
+- CTX 测试、A2-PG、A3 均 NOT_RUN / NOT_IMPLEMENTED。
+- 未连接 PostgreSQL/Redis；未运行 Maven、本地 Runner 或 Browser E2E。
+- 未修改 Backend 产品/测试代码、V290、Gateway、Nacos 配置；未部署、未合并。
