@@ -1244,3 +1244,73 @@ PG-046、GW-046 均为 `NOT_RUN`；尚未进行真实 Gateway/Redis/PG 联合运
 ### 21.5 本轮准入与状态
 
 本轮只完成登录权限快照、JWT claims 与 Gateway authVersion Redis 比较链路的源码追踪，并新增 AUTHZ-WRITE-037、PG-046、GW-046。没有修改 Backend/Gateway 产品代码、测试代码、V290 Schema 或 Worker；没有连接 PostgreSQL/Redis/Gateway 测试环境；没有更改撤权 SLA 或投影策略。上述新增验收均 `NOT_RUN`，端到端线上影响仍未实测。
+
+
+## 22. 登录认证快照跨语句读取竞态（2026-12-09 增量）
+
+### 22.1 真实实现没有建立统一数据库快照
+
+基于 Backend main `5df7b836c9793bc510819073324b4388827a7a10` 的 Blob 源码回读：
+
+- `AuthServiceImpl.java`：`ab8edf551a4c163e5bf9ea540dc7f1de2c51571f`
+- `PermissionRepositoty.java`：`c33e1cac6b3147f492ffc7ee527878b6a33f7d6f`
+- `TokenServiceImpl.java`：`889f9052cedd2bb9fde4a181d511935dfd200719`
+- Gateway `AuthVersionFilter.java`：`f32f0fd3218a630613f47ad3a7faaf0a33034b7b`
+
+`AuthServiceImpl.authenticate` 的顺序是：
+
+1. `userService.findByUsername(username)` 读取用户实体，其中包含 `auth_version`；
+2. 校验密码并解析租户；
+3. 使用 `Mono.zip` 并行执行 `permissionService.getPermissionsByUserId(...)` 与 `roleService.findRoleCodesByUserId(...)`；
+4. 把第1步用户实体中的 `authVersion` 与第3步查询到的 roles/permissions 放进同一个 `AuthContext`；
+5. `TokenServiceImpl.generateToken` 将该组合签入普通 JWT。
+
+该认证方法没有声明事务，也没有把用户版本读取、权限查询、角色查询绑定到同一个 PostgreSQL MVCC 快照。多个 R2DBC 查询即使由同一 Reactor 链组合，也不自动成为同一事务/同一快照。
+
+### 22.2 可证伪的跨提交竞态
+
+在 PostgreSQL READ COMMITTED 下，语句级快照可能形成以下时序：
+
+- L1：登录事务/链路读取用户 U，得到旧版本 V。
+- W1：授权写事务提交权限关系变化、`auth_version=V+1` 与 Outbox（这里假设未来写入口已正确实现原子事务）。
+- L2：登录链路随后执行权限/角色查询，读到 W1 提交后的新授权关系。
+- L3：登录链路把新 permissions/roles 与旧版本 V 组合并签发 JWT。
+
+如果 Redis 投影尚未从 V 更新到 V+1，Gateway AuthVersionFilter 会看到 JWT 的 V 与 Redis 的 V 相等，并允许该令牌通过；但 JWT 内权限快照已经来自 W1 后的新权限状态。对授权收紧而言，反向时序也可能产生旧权限集合与新版本的组合，导致登录失败或不一致；必须分别验证，不得假设只有一种方向。
+
+因此，第21节的“授权写入口必须原子更新关系、版本与 Outbox”仍然必要，但还不足以单独证明认证快照一致：签发端也必须避免把不同提交时点的 user/authVersion 与 roles/permissions 拼接到同一个 JWT。
+
+本节是源码结构与数据库隔离级别推导出的竞态窗口，不代表已经通过并发测试复现，也不证明线上已出现权限扩张。
+
+### 22.3 新增验收项
+
+**AUTHZ-WRITE-038：登录认证上下文版本与权限快照跨提交不一致**
+
+**PG-047：认证快照与授权写事务并发一致性**
+
+- 使用真实 PostgreSQL 与真实 `AuthServiceImpl.authenticate` 查询链路；不得用单元 Mock 或单连接顺序执行代替。
+- 通过可控屏障分别暂停用户查询后、权限/角色查询前，以及两条权限查询之间；另一独立连接提交授权关系、auth_version 与 Outbox 事务。
+- 断言最终签发 JWT 的 `authVersion`、`roles`、`permissions` 必须来自同一逻辑提交版本；若不能保证，则签发流程必须检测版本变化并重试/失败关闭。
+- 覆盖授权授予、撤销、角色状态、权限状态、GLOBAL 角色跨租户成员变化；分别记录旧版本/新版本与权限集合，不仅检查 HTTP 登录成功。
+- 注入事务提交失败、权限查询失败、角色查询失败和重试耗尽，确认不签发混合快照 JWT。
+- 收集 PostgreSQL 隔离级别、事务 ID/快照证据、屏障时序、JWT claims 摘要（不记录可重放的完整 JWT）、Outbox 记录、测试数、exit code 与日志路径。
+
+**GW-047：混合快照 JWT 在 Redis 投影窗口的实际 Gateway 判定**
+
+- 使用 PG-047 生成的旧/新/混合快照令牌，接入真实 Redis 与 Gateway。
+- 明确区分 Redis 仍为 V、已更新为 V+1、miss、不可用四种状态。
+- 断言任何混合快照令牌不得在 Redis 仍为旧版本时获得新授权快照对应的放行结果；版本投影完成后旧版本令牌应拒绝。
+- 该项与普通 JWT 测试隔离；file delegated JWT 继续按独立 audience/purpose/scope 契约测试，不得用普通 API JWT 断言代替。
+
+PG-047、GW-047 均为 `NOT_RUN`。在确定性并发测试与实际运行前，不得声称该竞态已复现或已修复。
+
+### 22.4 实施准入边界
+
+本轮不直接给 `AuthServiceImpl.authenticate` 加 `@Transactional` 或提高全局隔离级别。应先比较并评审至少两种方案：
+
+1. **单事务一致快照**：用户、角色、权限读取使用同一 R2DBC 事务与可证明的快照隔离；评估 READ COMMITTED 与 REPEATABLE READ 的语义、连接占用、重试和只读事务成本。
+2. **版本围栏重读**：读取 auth_version 前后各一次；只有两次版本相同才签发，变化则有限重试/失败关闭。必须证明版本更新与所有授权变化原子提交，且权限/角色查询确实被版本前后读包围。
+
+不能仅因添加 `@Transactional` 注解就宣称获得 REPEATABLE READ；必须核对 TransactionalOperator、连接绑定、隔离级别设置与实际 PostgreSQL 快照。也不能让版本前后读绕过尚未闭环的授权写入口。
+
+本轮只增加源码审计和验收设计，不修改 Backend 产品代码、测试代码、V290、Gateway 或 Worker；不改变运行时授权行为，不构成实施批准。
