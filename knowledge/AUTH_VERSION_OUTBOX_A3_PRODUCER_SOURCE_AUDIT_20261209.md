@@ -224,3 +224,27 @@ AdminServiceImpl 当前确认的缺口：
 - Code History PR #30：`closed`，存在 `merged_at=2026-12-09T04:54:51Z`，因此知识库增量文档 **已合并**。本轮追加的第三轮核验内容已提交到文档分支，随后该 PR 状态查询显示已合并。
 
 注意：PR 的关闭/合并状态变化不是本轮工具调用执行的动作。当前不自动重开任何 PR；后续先确认关闭原因及目标分支是否包含对应提交，再决定是否创建新 PR 或继续既有分支。未执行部署。
+
+
+## 第四轮：真实入口审计与分支/CI 状态刷新（2026-12-09）
+
+### 后端授权写入口审计
+
+本轮重新读取 Backend PR #1574 分支的 `RoleServiceImpl.java`、`AdminServiceImpl.java` 和 V290 迁移，确认：
+
+- `RoleServiceImpl.assignMenus`、`assignPermissions`、`assignDataDepts` 均有响应式事务注解，但目前未向角色成员 fan-out 写入撤权 Outbox。
+- `AdminServiceImpl.assignRoles` 会替换用户角色关联，但未比较旧/新角色集合并发出 `USER_ROLE_ASSIGNMENT`。
+- `updateUserStatus` 复用 `updateUser`；当前未形成 `USER_STATUS` 撤权事件闭环。
+- `deleteUser`、`resetPassword`、`changeOwnPassword` 尚未形成明确的事务化 Outbox 写入闭环；密码与成员撤销不能仅在现有方法尾部拼接 Producer 调用，必须先建立并验证事务边界。
+- `saveUserDataPermissions` 每次保存都 DELETE + 重建并发事件；尚未规范化旧/新数据范围并比较，因此相同内容重复提交仍可能递增 user-global auth_version。
+
+建议的共同实现规则：锁定业务聚合 → 读取旧快照 → 校验新输入 → 计算实际变化 → 对所有受影响用户去重 → 每用户在同一 PostgreSQL 事务中 bump 一次并插入一条 Outbox。多个授权维度在同一业务事务内同时变化时，必须先合并受影响用户集合，避免同一用户在同一事务重复 bump 并触发唯一约束冲突。
+
+### 最新分支基线核对
+
+- Backend PR #1574：当前 open/draft；分支相对 main 为 ahead 12 / behind 2，compare status 为 diverged，PR mergeable=false。暂停在该分支叠加新产品提交，需先处理两条主线提交的冲突/集成。
+- Admin 统一框架分支：相对 main ahead 0 / behind 5；框架代码已在 Admin main 中，后续页面迁移应直接基于最新 main 新建工作分支，不能继续在已落后旧分支开发。
+- Code History PR #31：相对 main ahead 2 / behind 1，compare status diverged；本轮审计文档已追加在该 PR 分支，需同步主线后再考虑合并。
+- Backend workflow `48231207558` 当前 Queued；Job `148060458093` PostgreSQL integration tests、`148060458599` Unit tests、`148060458622` Alert adapter security smoke 均 Queued，尚未开始/无结论。
+- Backend Maven/PG/Redis/本地 runner 执行状态仍不可标记通过；等 Hosted jobs 真正结束后仍需本地可信 runner 复核。
+- 本轮未合并、未部署、未强推任何分支。
