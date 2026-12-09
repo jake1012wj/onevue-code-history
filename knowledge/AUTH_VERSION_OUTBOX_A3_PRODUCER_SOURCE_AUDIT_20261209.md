@@ -452,3 +452,12 @@ PR #32 已由 GitHub 状态刷新确认为 Closed / Merged，merge commit `902bc
 3. 测量 100、500、2000 成员规模的事件生产耗时、事务持续时间和内存。
 4. 验证授权表变更、auth_version 更新、Outbox 插入在同一数据库连接事务中原子提交。
 5. 前端优先恢复可读 CI 证据或本地执行，不根据 BlobNotFound 推断产品代码根因。
+
+
+## 第十二轮：主线漂移与 PR 状态复核（2026-12-09）
+
+- Backend PR #1576 仍 Open / Draft，HEAD `42e0b12306c45c5dc711ec54fd34b8597a37377b`，当前相对 main 为 ahead 16 / behind 11，GitHub 标记 mergeable=false。此前基于 `d0dfdf7b64ce6b9aa77c091518e1e163b736745b` 的“behind 0”已过期；下一步必须先同步/重建到最新主线并解决冲突，再重新验收，不能继续沿用旧基线结论。
+- Backend workflow `48237650622` 当前 queued，结论为空；测试仍未证明通过。
+- Admin PR #413 已于 `2026-12-09T05:42:35Z` 被 GitHub 标记 merged，merge commit SHA `6f5bd6a1f2e62bfcc341f8f718e44a6165933ad2`。该合并由 GitHub 记录，非本轮助手执行。原 workflow `48235010780` 的三个非 E2E Job Failure、两个 E2E Job Skipped，日志 BlobNotFound；合并状态不等于验收通过。
+- Code History PR #33 继续 Open / Draft，HEAD `2d4db11b223574db92e4cf45a599cb3969ca19fa`。
+- 本轮没有执行产品仓库合并、部署或强推。
