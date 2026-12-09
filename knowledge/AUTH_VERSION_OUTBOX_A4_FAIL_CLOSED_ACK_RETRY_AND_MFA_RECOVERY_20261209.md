@@ -161,3 +161,33 @@ Run #2947（ID `48280197524`）基础三个 Job 持续 PASS；AI Dev isolation E
 - 日志还显示 `actions/upload-artifact` 因 GitHub Actions artifact storage quota hit 而失败，诊断报告没有上传；应将测试编译失败与 artifact quota 分开记录。
 - 已将两个 Context.get 断言显式 cast 为 String，修复提交 `3a73574e4af5a41f3aeca812d6b2d1c4af115784`。
 - 新 HEAD 对应 Run #9636（ID `48295207530`），event=pull_request，SHA 精确匹配；当前 PENDING，Jobs 尚未分配，Commit Status pending/0 checks。未验收完成。
+
+
+## Admin Run #2947 最终 E2E 诊断（2026-12-09 11:54 UTC）
+
+Run #2947 / ID `48280197524` 对应 Admin main SHA `acd38e9ee7ffc7919cca549dc2d265f8c39784c2`，最终 conclusion=FAILURE。三个基础 Job（changed page standard、unit tests、typecheck/build）均 SUCCESS；两个认证 E2E Job 均 FAILURE。
+
+### AI Dev isolation Job（job ID `148233075548`）
+
+- navigation/configuration/MCP grant step：17 failed、7 passed、2 skipped（26 tests）。
+- MCP Tool grant 3 个用例均在等待 `getByRole('button', {name:'授权管理'})` 超时；页面可进入工具清单，但测试没有观察到授权管理按钮。需核实工具清单接口 mock/异步加载/权限注入与实际组件渲染，不应简单延长 timeout。
+- task pause/cancel contract 5 个用例均未找到 `Planning transition race task` fixture。
+- TEST_DESIGN selector mapping 在等待项目选择项时超时。
+- AI Dev API flow 在等待响应时超时。
+- workbench menu 失败包括 trusted workspace binding 不可见、无权限直达路由未出现 403、Git metadata fixture 未显示、分页测试 table row=0、proposal/snapshot/audit 操作按钮不可见。
+- requirement analysis review step：唯一用例超时 365001ms；日志显示 `dispatched=[]`、`requestFailed=[]`，浏览器没有观察到预期 `POST /requirements/analyze`。这不是模型响应慢的直接证据，应先查点击/按钮状态/API dispatch 路径。
+- proposal/request race step：15 个用例全部未通过，初始 task fixtures（如 `Proposal detail race fixture`、`Old project planning task`）均未出现在页面。
+- 失败诊断 artifact 上传因 GitHub Actions artifact storage quota hit 而失败；当前 run artifacts 为空。不能依赖 trace 下载。
+
+### AI Studio/Video Job（job ID `148233075491`）
+
+- Preflight login success。
+- `ai-chat-per-conversation-model-picker.spec.ts` 唯一用例失败：在选择 `Local Ollama · qwen3.5:latest` 时等待选项 120s 超时；说明动态 Provider 模型选项没有出现在 UI，需检查 mock route 是否命中、provider/model catalog 请求与加载状态。
+- 独立视频 segment retry E2E PASS（1 test，3.2s）。
+- 其他 Studio/Video E2E 由于 workflow 条件为 false 而 SKIPPED，不计 PASS。
+- 该 Job 的诊断 artifact 也因 storage quota hit 未上传。
+
+### E2E 安全边界
+
+- 当前 E2E 通过 Playwright 独立 Job/BrowserContext 使用专用 E2E credentials；不能把这些登录行为当作对真实用户浏览器会话的刷新/登出。
+- 不能通过盲目增加 timeout 掩盖 fixture 未渲染、按钮不存在、请求未 dispatch 等确定性失败。下一轮应按共同 fixture/permission/API route root cause 分组修复，再运行精确 SHA E2E。
