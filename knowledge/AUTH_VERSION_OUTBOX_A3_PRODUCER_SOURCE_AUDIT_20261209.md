@@ -433,3 +433,22 @@ PR #32 已由 GitHub 状态刷新确认为 Closed / Merged，merge commit `902bc
 - 需确认授权关联写、auth_version 更新、Outbox 插入共享同一响应式 PostgreSQL 事务上下文，并以真实数据库验证单条和批量失败回滚。
 - 用户状态、删除、密码变更、租户成员变更仍待接入。
 - Admin #413 的三个 CI Job 失败，日志下载 BlobNotFound，根因 UNKNOWN / NOT_VERIFIED；未扩大前端页面迁移。
+
+
+## 第十一轮：授权 fan-out 事务边界复核（2026-12-09）
+
+### 源码复核结论
+
+- 复核 `RoleServiceImpl` 当前分支：`assignMenus`、`assignPermissions`、`assignDataDepts`、`assignUsers` 均显式声明 `@Transactional(transactionManager = "transactionManager")`。
+- `AuthVersionOutboxProducer` 使用同名 `transactionManager` 创建 `TransactionalOperator`，设计上应加入调用上下文事务；仍需集成测试确认实际 R2DBC Connection/事务上下文确实共享。
+- `recordRoleMemberChanges` 当前使用 `collectList()` 拉取角色全部成员，再由 Producer 的 `concatMap` 逐用户更新 auth_version 并插入 Outbox。功能路径已接入，但大角色的内存占用、事务时长和吞吐尚未验证。
+- 当前测试仅有 Mockito/StepVerifier 单测代码，不能替代真实 PostgreSQL 事务测试。
+- 最新后端 workflow `48237650622` 仍 Pending；API 当前没有返回可读取的 job 结果。前端 workflow `48235010780` 三个非 E2E job Failure、两个 E2E job Skipped，日志 BlobNotFound，根因仍 UNKNOWN / NOT_VERIFIED。
+
+### 下一批质量门槛
+
+1. 为 Producer 增加 PostgreSQL 集成测试：正常提交、单条 Outbox 插入失败回滚、批量中途失败回滚。
+2. 为角色成员 fan-out 增加分页/批量策略评估；在确定仓储查询与事务约束前，不贸然更改为跨事务分页。
+3. 测量 100、500、2000 成员规模的事件生产耗时、事务持续时间和内存。
+4. 验证授权表变更、auth_version 更新、Outbox 插入在同一数据库连接事务中原子提交。
+5. 前端优先恢复可读 CI 证据或本地执行，不根据 BlobNotFound 推断产品代码根因。
