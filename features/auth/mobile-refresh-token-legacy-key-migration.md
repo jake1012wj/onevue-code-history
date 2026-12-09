@@ -236,3 +236,13 @@ Commit 不再只比较 reservation 字符串，还从 reservation 中解析 fenc
 - 修复为：新建 Hash 时设置 TTL；已有有限 TTL 仅当新 Token TTL 更长时延长；已有无过期时间的 Hash 不擅自改成过期键。
 - 新增两项真实 Redis IT 源码：`commitDoesNotShortenExistingDeviceIndexTtl`、`commitExtendsDeviceIndexTtlWhenNewTokenOutlivesExistingIndex`。
 - 精确 HEAD 尚未返回 PR workflow run；本地 Maven/JUnit 与真实 Redis IT 均 NOT_RUN。PR OPEN + DRAFT。
+
+## 14. Release 路径也必须防 Redis WRONGTYPE
+
+- Backend PR #1602 最新精确 HEAD：`c266030a317d6b77ae33c7b133104a9eedcdf07f`。
+- Reserve/Commit 已做 Redis Key 类型预检，但 Release 之前直接 `GET reservationKey`；若 Key 被污染为 Hash，Lua 会抛 WRONGTYPE。
+- Release 现先检查 reservation key 类型：仅 none/string 允许继续；异常类型返回内部哨兵值，由 Java 层显式失败，不执行删除。
+- Release 入参校验同步加强：token hash、owner、数字 fencing token、幂等键长度。
+- 新增真实 Redis IT 源码：`releaseRejectsWrongReservationKeyTypeWithoutDeletingIt`。
+- 设备索引 TTL 回归测试的 Duration 断言也已修正。
+- 最新 SHA 的 workflow 未返回；本地 Maven/JUnit 与真实 Redis IT NOT_RUN。PR 仍 OPEN/DRAFT，尚未验收。
