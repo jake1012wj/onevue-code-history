@@ -2144,12 +2144,15 @@ Backend main 固定基线：`5df7b836c9793bc510819073324b4388827a7a10`。
 
 因此 Consent POST 的关键安全参数完全来自客户端可修改的表单字段，不能把 GET /authorize 之前的校验视为 POST 时的授权凭证。需要在服务端保存/签名一次性授权事务，并在提交时重新校验 client、tenant、redirect URI、scope、state 与原始事务的一致性。
 
-### 35.4 OAUTH2-087：Consent CSRF 与 state 绑定尚未形成有效证明
+### 35.4 OAUTH2-087：Gateway CSRF 与原生 Consent 表单存在协议不兼容；Auth 直连边界需单独防护
 
-- Auth `SecurityConfig` 当前显式 `csrf(csrf -> csrf.disable())`。
-- Consent HTML 表单没有 CSRF token 或服务端事务 nonce。
-- `state` 作为 hidden input 回传；当前代码没有显示与授权请求创建时的 state 作服务端绑定或一次性消费。
-- 该组合形成需要优先测试的 CSRF / authorization response injection 风险面。但浏览器是否会自动携带 BFF Cookie，仍取决于实际 Cookie SameSite、Secure、Domain、代理和浏览器上下文；本轮未执行浏览器验证，故利用结果标记 NOT_VERIFIED，不声称已复现跨站攻击。
+本轮继续读取 Gateway `CsrfWebFilter`（Blob `5ecaff6c00c66f4a681a34a4e9134f943c5bebd0`）、Gateway `application.yml`（Blob `6391cf060e767c27ce9e994e7f29624069132690`）及 Auth `SessionCookie`（Blob `625aedda877b08ea873a9be62d00f427baab043f`），修正上一节对 CSRF 的风险表述：
+
+- Gateway BFF 默认开启，CSRF 默认开启；有 session Cookie 的非安全方法需要同时提供双提交 CSRF Cookie、`X-CSRF-Token` 请求头及允许的 Origin/Referer。
+- Session Cookie 的 SameSite 为 Lax；本轮未据此推断可跨站利用。
+- OAuth2 Consent HTML 使用原生 `<form method="post">`，没有脚本把 CSRF Cookie 读取后写入 `X-CSRF-Token` 请求头。因此在正常经 Gateway 且携带 BFF session Cookie 的路径上，Consent POST 预期会被 Gateway CSRF Filter 拒绝，属于待集成验证的功能不兼容，而不是已确认 CSRF 绕过。
+- Auth `SecurityConfig` 本身关闭 Spring Security CSRF，并将 `/auth/**` permitAll；Gateway CSRF Filter并不在 Auth 进程内。若 Auth 服务端口可被不受信任来源直接访问，必须确认网络隔离或增加服务侧等效保护。本轮没有网络部署证据，不断言服务端口公网可达。
+- `state` 仍作为 hidden input 回传，未见服务端授权事务记录/签名/一次性消费；需要防止表单篡改、跨会话重放和错误授权响应关联。
 
 ### 35.5 最小 HTTP / Browser 验收切片（提案）
 
@@ -2173,3 +2176,19 @@ Backend main 固定基线：`5df7b836c9793bc510819073324b4388827a7a10`。
 - OAUTH2-086：POST未重新校验与表单参数信任边界已由源码确认；攻击链是否可跨站触发 NOT_VERIFIED。
 - OAUTH2-087：CSRF关闭、无表单CSRF token、state无可见服务端绑定已确认；真实浏览器Cookie行为 NOT_VERIFIED。
 - 本轮没有修改 Backend 产品代码、测试代码、SecurityConfig、V61/V62/V290；没有执行 HTTP/Browser/PG 测试；没有部署、没有合并。
+
+
+### 35.7 Gateway/Auth 双路径验收补充
+
+新增验收项：
+- `OAUTH2-087A`：BFF enabled + Gateway CSRF enabled + 原生 Consent POST + session Cookie，验证当前请求是否因缺少 `X-CSRF-Token` 被拒绝；精确记录响应码/过滤器日志。该项是当前源码推导的预期功能失败，仍需真实集成验证。
+- `OAUTH2-087B`：若修复为脚本提交，验证 CSRF Cookie 与 Header 双提交值一致，并校验 Origin/Referer；不得关闭 Gateway CSRF 或增加宽泛 OAuth2 路径豁免。
+- `OAUTH2-087C`：Auth 服务直连与 Gateway 入口分别测试；确认 Auth 端口只允许受信任网络访问，或具备等效 CSRF 防护。
+- `OAUTH2-087D`：state 与一次性服务端授权事务绑定，篡改、过期、跨会话、跨 client、重放均拒绝。
+
+新增建议测试：
+1. `OAuth2ConsentGatewayCsrfIntegrationTest`
+2. `OAuth2ConsentDirectAuthBoundaryTest`（仅隔离测试网络，不代表生产端口暴露）
+3. `OAuth2AuthorizationStateBindingWebTest`
+
+以上均 NOT_RUN。Auth/Gateway 代码未修改。
