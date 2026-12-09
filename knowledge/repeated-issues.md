@@ -384,3 +384,21 @@
 - 本地 Maven/JUnit、真实 Redis IT、Redis Cluster E2E：NOT_RUN。
 - 不得把 Draft PR、queued CI 或测试源码存在记为 PASS；Controller 仍未接入 RotationStore。
 - 历史重复问题提示：Redis Lua 脚本原子隔离不等于运行时错误回滚。修改 Lua 写入顺序时，必须审查所有后续命令可能出现的 WRONGTYPE 和参数错误，并优先在任何写操作前做 key 类型/状态预检。
+
+
+### 2026-12-10 最新验收复查（再次刷新）
+
+#### Backend main
+- SHA：`280221b5028750d5d10e6114b2bf4f68e3eb4130`
+- Run ID：`48384316283`
+- Alert adapter security smoke：SUCCESS。
+- Unit tests：SUCCESS（本轮只取得 job 终态；未从本次查询读取到测试报告计数，因此不补写数量）。
+- PostgreSQL integration tests：仍 QUEUED。
+- 整体 workflow 未完成，不能标记 Backend main 全量 PASS。
+
+#### PR #1602
+- 当前 HEAD：`cd23ff50e40f0467629a9ffdf7c4edc5e9523550`
+- Run ID：`48386714672`，状态 PENDING，Jobs API 暂无 job 项。
+- PR 保持 OPEN + DRAFT，merged=false，mergeable=true；base 精确 SHA 与当前 main 一致。
+- 新增 fencing counter 与 reservation 一致性校验及对应真实 Redis IT 源码；测试仍 NOT_RUN。
+- 任何先前 HEAD 的 CI 状态均不可移作当前 HEAD 的验收结论。
