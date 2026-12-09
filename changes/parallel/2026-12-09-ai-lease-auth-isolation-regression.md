@@ -566,3 +566,27 @@ Backend main 源码确认：
 - 需要仓库管理员/Runner 维护侧检查 Actions pending run 的实际状态、runner 在线/标签匹配、并发组等待/取消、环境审批或 workflow queue；取得 Run 级事件信息后再定根因。
 - 不重跑旧 SHA，不制造无意义提交，不调整生产代码来绕过 CI。
 - 未合并、部署、取消 workflow、触碰真实浏览器。
+
+
+## 第十九轮推进（2026-12-09）：补齐验收矩阵缺口审计
+
+### 新发现：#1593 目前只验证 Redis 持久态，不覆盖 BFF HTTP/Cookie 链路
+复核 #1593 分支测试文件 SnapshotCaptureLeaseRepositoryPostgresIT.java（blob b65e08bb0df1de89276cd209cd7cc230f246e2ee）：
+- 已覆盖真实 RedisAuthSessionStore、完整会话、MFA pending 会话、user session index、auth_version、独立 revocation tombstone，并与 PostgreSQL lease lifecycle 同测。
+- 同一测试类未发现 Cookie/Set-Cookie、/auth/me、WebTestClient 或 HTTP client 调用。
+- 因而它能证明 lease 生命周期没有直接改变这些 Redis 记录，但不能证明 BFF HTTP 会话在 lease 操作前后仍有效，也不能证明 /auth/me 和受保护 API 可继续访问。
+- 这属于验收覆盖缺口，不是当前 CI 测试失败；不得将 Redis backing-state assertion 等同于完整 BFF 登录链路验收。
+
+### 补强要求
+在独立测试环境、独立测试用户和隔离 Redis/PostgreSQL fixture 中增加端到端集成断言：
+1. 通过真实 BFF 登录流程获取 Cookie（不使用真实用户浏览器 Cookie）。
+2. 保存 Cookie 原值及 auth session/index/auth_version/tombstone 快照。
+3. 执行 AI lease acquire/heartbeat/consume/release，以及 worker timeout/error/cancel 场景。
+4. 使用同一测试 Cookie 调用 /auth/me 和一个受保护 API，确认仍成功；比较 Cookie 与 Redis 会话快照未被意外改变。
+5. 只有显式 auth invalidation 才应触发 session expiry；普通 AI 401/403/409/5xx 不应登出。
+6. finally 只清理该测试用户与测试会话精确 key，不执行 FLUSHDB/KEYS/通配符清理。
+
+### 本轮状态
+- #1592 仍为 Pending 且 Jobs 为空；#1593 三 Job 仍 QUEUED；Admin Build 仍 QUEUED；Backend main 三 Job 仍 QUEUED。
+- 未提交产品代码：当前可见 PR 变更面为测试文件，且 CI 尚未启动；没有可靠证据支持修改生产实现。
+- 未合并、部署、触碰真实浏览器。此轮将明确的 HTTP/Cookie 验收缺口记录到 Issue #1587，等待后续独立测试补强。
