@@ -547,3 +547,26 @@ Admin 主框架 PR #412 后续增加：
 - 前端 CI 失败根因未取回，禁止猜测性修复。
 - 后端 Worker 的续租与 fencing 仍需真实 PG/Redis 集成测试验证；单元测试源码存在不等于已执行。
 - 两条产品分支均未合并、未部署；Worker 默认关闭。
+
+
+## 17. 管理端门禁升级为 TypeScript AST（2026-12-09）
+
+Admin PR #412 本轮继续强化页面门禁：
+
+- 将 `tools/check-admin-page-standard.mjs` 从 TSX 正则扫描升级为 TypeScript AST 解析。
+- AST 识别 JSX 组件节点，避免注释或普通字符串中的 `<Table>` 文本触发误报。
+- 识别 Ant Design `Table` 的命名导入别名，例如 `Table as DataTable`。
+- 识别统一入口 `AdminListPage` 的命名导入别名，但要求导入来源路径包含 `framework`，避免从 legacy/fake 模块伪造标准入口。
+- 通过 AST 检查标准入口本身是否提供 `rowKey`，以及是否同时直接渲染底层表格。
+- 保留 bigint 主键 Number 转换检查。
+- 增加 AST 别名、伪造入口、注释文本不应误判的测试用例。
+- CI 的门禁单测与变更检查 Job 显式安装 TypeScript parser 依赖（npm ci）。
+
+最新 Admin PR #412 HEAD：
+- `4998704f3ecbff619f38683dc9901466c68e6fea`
+- 20 commits / 9 files / +595 lines。
+- 本地 TypeScript parser、门禁单测、build、lint 尚未执行；标记 `NOT_RUN`。
+- 此 HEAD 尚无可确认的 workflow run，不能标记 CI 通过。
+- AST 当前识别命名导入与 AntD namespace Table；动态 createElement、复杂 wrapper 传递和默认导入仍需继续审查，不将静态门禁描述为形式化证明。
+
+前端统一框架仍未迁移 Permission/Menu/Office/Role 存量页面；旧表格组件能力收敛仍待实施。
