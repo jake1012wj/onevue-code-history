@@ -430,3 +430,31 @@ Backend main 源码确认：
 - 当前阻塞表现为多个 self-hosted onevue-mac 任务处于 queued/pending；GitHub 记录没有提供 Runner 离线或故障证据，因此只记调度排队，不推断机器状态。
 - 未执行重跑、合并、部署或浏览器操作；未触碰用户真实浏览器会话。
 - Auth BFF HTTP/Cookie 生命周期组合回归、独立 BrowserContext/storageState E2E：仍 NOT_RUN。
+
+
+
+## 第十二轮推进（2026-12-09 15:10 UTC）：Backend main 全量 CI 通过，验收队列瓶颈收敛
+
+### Backend main 精确 merge SHA 完整 CI
+- merge commit `e5fdc50bf2c4c8b5888ac77b458077d052c02592` / Run `48322860200` 最终 COMPLETED / SUCCESS，Unit、PostgreSQL integration、Alert adapter 三个 Job 全部 SUCCESS。
+- Unit Job `148369864213`：`TOTAL: tests=2499 failures=0 errors=0 skipped=5`。
+- PostgreSQL Job `148369864782`：`TOTAL: tests=552 failures=0 errors=0 skipped=1`；AI Dev 专项 `AI_DEV_TOTAL: tests=123 failures=0 errors=0 skipped=1`；`SnapshotCaptureLeaseRepositoryPostgresIT` 本次 16 tests、0 failures、0 errors、0 skipped。
+- Alert Job `148369864972`：18/18 smoke 项通过。
+- PG、Unit、Alert 的步骤全部成功。Artifact upload 因 GitHub Actions storage quota exceeded 失败，上传步骤为诊断附件且不改变 Job 最终 SUCCESS；日志仍可直接从 Job logs 读取。
+- 该结果只证明上述 Backend main merge SHA，不代表 #1592/#1593 新 HEAD 的专项新增测试已执行。
+
+### CI 队列积压证据
+- Admin 最近 100 条 Actions runs 中仍有 9 条 queued，包含 main Run `48327260301` 和多个历史 PR；Admin Build Job `148385678306` 没有执行 steps，Typecheck/lint/BFF 9 场景/Vite build 仍 NOT_RUN。
+- Backend #1592 Run `48327593958`、#1593 Run `48327756609` 仍 QUEUED；Backend main 最新 SHA `9a95184591aab3cd7001a8dcc51c80f62839d179` / Run `48327017763` 仍 PENDING。
+- Workflow 使用 self-hosted macOS ARM64 `onevue-mac` Runner 标签；Backend main #1588 PG Job 在本轮完成后，仍有其他 PR/Main 队列未启动。公开 Jobs API 不足以断言 Runner 离线或具体容量故障，准确状态记录为调度排队/容量瓶颈待维护侧核查。
+- Admin concurrency 对同一 ref 为 `cancel-in-progress: true`；Backend concurrency 为 `cancel-in-progress: false`。不擅自取消旧 run，以免丢失仍有价值的验收证据。
+
+### 专项测试源码覆盖更正
+- #1593 PostgreSQL IT 已有独立测试覆盖 lease expiry/reacquire、old token release/consume、Worker failure/timeout/cancel、父级 scope invalidation、archived project/session、cross-tenant scope。此前“仍需补这些场景”的描述已更正；目前缺口是新 HEAD 的真实 CI 执行，而不是缺少全部测试源码。
+- #1593 Redis + PostgreSQL 用例验证真实 Auth Store session、MFA pending session、user session index、auth_version、revocation tombstone 在 lease 正常生命周期前后不变；真实 BFF HTTP/Cookie/controller 与独立 BrowserContext E2E 仍 NOT_RUN。
+- #1592 生产 R2DBC config 事务代理专项测试仍待精确 SHA CI。
+
+### Issue 与安全边界
+- Issue #1587 第十八轮评论 ID `7555438397`。
+- 未合并、未部署、未取消/重跑工作流；未触碰用户真实浏览器会话。
+- 下一步：持续刷新 #1592/#1593/Admin main 精确 SHA Jobs；队列启动后读取失败日志按首个根因修复。并推动 Runner 队列维护与 Artifact quota 清理/降载；独立 BFF HTTP/Cookie BrowserContext E2E 继续列为 NOT_RUN。
