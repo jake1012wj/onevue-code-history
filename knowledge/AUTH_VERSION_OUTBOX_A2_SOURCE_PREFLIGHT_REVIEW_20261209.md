@@ -1908,3 +1908,81 @@ Backend main tree中OAuth2模块有Controller与Repository源码，但没有找�
 5. 本节与第28节客户端身份域、第30节所有权校验、第29节PKCE一起评审；不可分别局部修补。
 
 本轮仅静态源码审计与 Code History Draft 更新；未修改Backend/Gateway产品代码、测试代码、迁移；未运行本地Runner、PostgreSQL、Redis或浏览器E2E；未部署、合并或启用Worker。
+
+
+## 32. OAuth2 客户端查询未限定 tenant_id：数据库租户唯一约束未落实到运行时（2026-12-09 增量）
+
+Backend main：`5df7b836c9793bc510819073324b4388827a7a10`。
+
+源码：
+- `OAuth2Repository.java` Blob `8edefba080909e351d0c82e1eea5089c3d2bc8ae`
+- `OAuth2Controller.java` Blob `054aefcbd2fa90f4f74dc0cdc9bfd3480580b335`
+- `V61__oauth2.sql` Blob `5514c0cbefd531414689be9a6704e94a0a6cc1fb`
+
+### 32.1 Schema允许不同租户存在同名client_id
+
+V61定义：
+`CONSTRAINT uk_oauth_client UNIQUE (tenant_id, client_id)`。
+
+这意味着数据库明确允许Tenant A和Tenant B分别注册同一个client_id；唯一性是二元组，不是全局client_id唯一。
+
+### 32.2 Repository.findClient丢弃tenant边界
+
+当前方法签名：
+`findClient(String clientId)`。
+
+SQL：
+`SELECT ... FROM oauth_client WHERE client_id = :clientId AND status = 'ENABLED' LIMIT 1`。
+
+没有tenant_id过滤，没有ORDER BY，也没有返回多条并让调用者选择。数据库可合法存在多个同名记录时，LIMIT 1可能返回任意一个租户的Client。Client record本身包含tenantId和主键id，但当前查询调用方没有用session tenant验证结果。
+
+### 32.3 所有关键端点复用这个不带租户的查询
+
+- GET /authorize：先取得BFF session view，再调用findClient(clientId)；只检查redirect URI，不检查client.tenantId是否等于view.tenantId。
+- GET /consent：取得session view后调用findClient(clientId)，未校验租户相等。
+- POST /consent：重新findClient(clientId)，仍未校验租户。
+- POST /token：以提交client_id调用findClient(clientId)，再验证secret；未以token的tenant或明确客户端主键选择租户记录。
+- /introspect、/revoke：同样以client_id调用findClient(clientId)。
+
+因此这不是单一UI问题，而是共享Repository入口的租户身份解析缺口。授权码创建使用session的tenant_id与选中的client.clientId写入授权表；当选中客户端记录tenant与session不一致时，会产生跨租户混合上下文。token endpoint再按全局client_id消费CODE，使跨租户同名客户端无法被可靠区分。
+
+真实影响取决于部署是否允许跨租户相同client_id（当前Schema明确允许）以及数据中是否存在重复值；必须用真实PostgreSQL测试构造同名client_id来确认实际选中与跨租户行为。源码缺口已确定，运行时利用未复现。
+
+### 32.4 修复设计
+
+1. 将查询改为`findClient(tenantId, clientId)`并强制租户条件；若有全局平台客户端，必须使用显式、不可混淆的独立命名空间与策略，不能依赖LIMIT 1。
+2. authorize/consent从BFF session取得tenantId后，验证client.tenantId严格相等；所有错误统一返回invalid_client，避免租户枚举。
+3. confidential token endpoint认证需要明确client身份来源：客户端主键/tenant绑定的凭据；如果协议请求不携带tenant，必须通过全局唯一client_id或受控client registry解析，不能从任意同名租户记录中选一条。
+4. Authorization、CODE、ACCESS、REFRESH记录应绑定client主键（及tenant_id），所有消费、撤销、自省查询以主键/tenant域作条件。
+5. 增加数据库现存重复client_id盘点与迁移冲突处理，但不得擅自把复合唯一约束改成全局唯一，先评估现有多租户语义。
+
+### 32.5 新增验收项
+
+- **OAUTH2-085 / TENANT-CLIENT-085**：Tenant A/B建立相同client_id但不同secret/redirect/scopes；A session只能authorize A，B session只能authorize B；交叉组合拒绝。
+- **OAUTH2-086 / CLIENT-LOOKUP-086**：findClient(tenantId,clientId)精确返回单条；不存在、禁用、租户不匹配均拒绝；禁止无租户LIMIT 1。
+- **OAUTH2-087 / TOKEN-TENANT-087**：A/B相同client_id下CODE/REFRESH/ACCESS不可交叉消费、刷新、撤销、自省；数据库记录的client主键、tenant、authorization关系一致。
+- **OAUTH2-088 / DATA-MIGRATION-088**：盘点真实隔离测试库中跨租户同名client_id；迁移方案保留复合唯一约束语义并验证无数据串租户。
+- **OAUTH2-085..088 全部 NOT_RUN**。
+
+### 32.6 PostgreSQL 测试基建复核与安全约束
+
+发现可复用的现有测试设施：
+- `IntegrationTestEnvironment.java` Blob `2d1973923a94dd44dc0ebe38e9d82822cb289ec8`：仅允许`onevue_it`或`onevue_it_*`数据库名；分别读取DB URL与app/admin独立凭据；不打印连接串/密码。
+- `AuthVersionOutboxRepositoryPostgresIT.java` Blob `0b2e24f8700c4aa93d4b7f39230c508ca67625fa`：真实R2DBC PostgreSQL、TransactionalOperator、两个Repository对象、事件UUID精确清理、并发claim及事务回滚示例。
+- `PostgresAuthPersistenceIT.java` Blob `f1b409735c82e26304cf4d28f2cc4f03ceff08e9`：现有认证模块真实PostgreSQL集成测试，但部分fixture固定使用user id=1并确保基线用户存在；OAuth2新增测试不应照搬共享固定用户/宽泛清理模式。
+- Root `pom.xml` Blob `3a3f68ffe9eeb73760bd156b756efe6d4bf03b17`：integration profile使用Maven Enforcer要求专用DB URL、app/admin/maintenance credentials、独立Redis与文件存储；Failsafe只选`*IT.java`并要求integration group。
+
+### 32.7 建议新增隔离测试夹具（当前仅方案，未创建）
+
+新测试应使用随机UUID派生的client_id/user_id或隔离schema；app连接只执行业务DML，admin连接只做受控DDL/精确清理；两个并发参与者必须使用独立ConnectionFactory/事务，而不是共享单个Connection。测试结束仅删除本测试拥有的client/token/authorization ID。先校验`ONEVUE_IT_DB_URL`数据库名符合onevue_it策略；任何环境缺失应在Maven Enforcer阶段失败关闭。
+
+建议首批独立测试：
+- `OAuth2TenantIsolationPostgresIT`：同名client跨tenant查找/授权拒绝。
+- `OAuth2TokenConsumptionPostgresIT`：双连接同时消费同一CODE/REFRESH，恰好一个成功。
+- `OAuth2TokenPairAtomicityPostgresIT`：第二条Token insert故障时，验证第一条和旧Refresh消费状态一并回滚。
+- `OAuth2AuthorizationLinkagePostgresIT`：并发创建授权，验证INSERT RETURNING关联不串单。
+- `OAuth2ClientPolicyPostgresIT`：grant_types/auth_methods/redirect/scope策略实际生效。
+
+这些测试尚未创建或执行；本轮没有发现可直接复用的OAuth2专用PostgreSQL IT类。
+
+本轮仅静态源码、Schema和测试基建审计与 Code History Draft 更新；未修改Backend/Gateway产品代码、测试代码或迁移；未运行本地Runner、PostgreSQL、Redis或浏览器E2E；未部署、合并或启用Worker。
