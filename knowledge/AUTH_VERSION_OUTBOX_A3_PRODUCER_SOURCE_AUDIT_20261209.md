@@ -283,3 +283,28 @@ AdminServiceImpl 当前确认的缺口：
 4. 当前测试新增覆盖集中于角色成员替换；Producer SQL 本身没有看到真实数据库集成测试证据。Maven / PG tests 仍 NOT_RUN（Hosted job 仍 Queued）。
 
 因此当前“外层事务失败会 rollback”的测试只属于代理/编排层单测，不得写成“PostgreSQL 真实原子性已证明”。下一批开发应先建立可执行的 Producer integration test 和事务管理器明确限定，再扩大授权写入口 fan-out。
+
+
+## 第六轮：PR 实际状态复核与状态纠偏（2026-12-09）
+
+### Admin PR
+
+- #411 实际 Closed / Merged，merge commit `f99137b5f87cea6ae6c93ad78b2d31f7dc2daaa5`。已将 PR 描述纠正为已合并，并明确仅完成路由滚动兜底，未证明完整 E2E。
+- #412 实际 Closed / Not merged。已将 PR 描述纠正为关闭未合并，后续页面迁移须从 main 建新分支。
+
+### Code History PR
+
+- #31 在本轮复核期间实际已 Closed / Merged，merge commit `9698580cbb045acc16f726fa809550223819d0f8`。之前文档中“仍 Open / Draft”的表述属于合并前状态，现以 GitHub 实际状态为准。
+- 合并发生后追加到原分支的第六轮 21 行内容未包含在 #31 的合并提交中。本轮从最新 main 新建分支 `docs/auth-version-a3-sixth-review-20261209`，将状态纠偏记录纳入新变更。
+
+### Backend PR
+
+- #1574 当前实际 Closed / Not merged；head 仍为 `b026c8aa34c88b259aca0b707c14b0c20891aee1`。旧分支 ahead 12 / behind 2 的历史比较不能当作当前可继续开发的开放 PR。
+- workflow `48231207558` 的三个 Job 仍显示 Queued，steps 不可读；无测试结果。必须进一步确认 PR 关闭后的 workflow 是否仍有效，以及是否有更新的运行记录。
+- 关闭未合并不代表代码进入 main。后续需从最新 main 建立新分支，经过逐文件移植和重新审查后再创建新的 Draft PR。
+
+### 验收边界
+
+- Admin 本地 build/lint/Playwright/Self-hosted Runner：NOT_RUN。
+- Backend Maven、真实 PostgreSQL 原子性、Redis 多实例及故障注入：NOT_RUN。
+- 未执行合并、部署或强推；PR 的实际关闭/合并状态以 GitHub 当前元数据为准。
