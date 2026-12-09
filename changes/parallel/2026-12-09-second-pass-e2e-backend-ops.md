@@ -143,3 +143,33 @@ Admin AI Dev E2E 日志显示：
 
 - Admin repo当前可见22个Artifacts，最大约2.29MB与1.44MB，其他大多为小型diagnostics。
 - 列表数据不足以证明当前配额使用全貌；没有删除证据文件。
+
+
+## 第五轮复核：PR队列与 AI Dev 诊断补强（2026-12-09）
+
+### Backend 验收状态再次确认
+
+- Run `48301381578` 三个Job均 completed/success：Unit、PostgreSQL integration、Alert adapter security smoke。
+- 这是完整CI通过，不改变 MFA Reset 持久化恢复状态机的代码缺口。
+
+### Admin PR 队列现状
+
+- PR #423：OPEN / Draft；Run `48306151795`，三个基础Job QUEUED。
+- PR #424：OPEN / Draft；原Run `48307663317` 因分支更新被取消；新Run `48308090664`（head `e4065ea557f1aeb12686220a6af4b9f154ae4799`）已生成，三个基础Job仍QUEUED。
+- 当前队列没有runner/steps，不能称测试已执行或失败。需要继续观察，不推测是Runner离线还是GitHub队列资源问题。
+- Admin workflow使用自托管 `[self-hosted, macOS, ARM64, onevue-mac]`；concurrency group按github.ref隔离，cancel-in-progress=true。PR #424的旧run取消是分支同一ref的新run替代旧run，不应误判为测试失败。
+
+### AI Dev E2E 诊断补强
+
+- PR #424分支最新提交：`e4065ea557f1aeb12686220a6af4b9f154ae4799`。
+- 文件 `e2e/ai-dev-workbench-api-flow.spec.ts` blob `c82f56bc1cf50c4704d8b8c7ef05890120564433`。
+- 将请求匹配由 `response.url().endsWith('/tasks')` 改为 `new URL(response.url()).pathname.endsWith('/tasks')`，避免列表API带分页/筛选query string时漏匹配。
+- 新增断言仍需真实执行；TypeScript/Playwright尚未PASS。
+
+### MFA Reset 恢复缺口再次从生产代码确认
+
+- `BffSessionService.adminResetMfa` 先记录 revocation status，再 bump auth version并更新 Redis投影，随后删除用户session、重置MFA、发布WS撤销事件。
+- 当前 `AuthVersionOutboxWorker` 仅claim认证版本Outbox，执行Redis auth-version projection并ACK；它不会继续执行 session deletion、MFA reset或revocation publish。
+- Migration V291仅把 `MFA_RESET` 加入 auth-version outbox event_type约束，没有新增可恢复的MFA operation状态表。
+- 因此若在 auth-version projection后、session删除/MFA reset前崩溃，认证版本撤销会生效，但后续操作没有该Worker可恢复的持久化operation记录。这是已由当前代码结构确认的恢复缺口，不是CI失败。
+- 后续实现必须用独立MFA operation状态机，不得复用WebSocket revocation status作为业务操作持久状态。
