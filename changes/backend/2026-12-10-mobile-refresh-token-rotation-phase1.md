@@ -80,3 +80,12 @@
 - 新增真实 Redis IT：无 TTL token fail-closed；有 TTL 时 reservation/fencing 均不超过 token TTL；释放 reservation 后 fencing 仍保留到旧 Token 生命周期结束。
 - 当前最终 HEAD `669e5527e8b79f761c847b0e95e4df9dd1e82624` 没有匹配 CI run；Run #9698 / `48382020791` 只对应前一 SHA `da08dc314730b318188651fb5ec2acf580a765a1`，状态 PENDING，不能替代最终 SHA。Maven/Redis 实测仍 NOT_RUN。
 - PR #1601 仍 Draft；Controller 仍未接入，旧 GET+DEL 仍生效；Phase 2 迁移与控制器接线未完成。
+
+
+### 2026-12-10 第三轮状态刷新
+
+- 最新 PR HEAD：`669e5527e8b79f761c847b0e95e4df9dd1e82624`；base main：`089909201d761bbf919d099198adee1112a2114c`；PR #1601 仍 Draft。
+- 精确 HEAD 对应 backend-ci Run #9699 / ID `48382066393`：`pending`，Jobs API 返回空数组；没有当前 SHA 的测试执行记录。旧 SHA 的 Run #9698/#9696 等不能替代。
+- 当前仍未执行：本地 Maven/JUnit、真实 Redis IT、Redis+Gateway 多实例 E2E。均标记 `NOT_RUN`。
+- 当前仍未实现：Controller 编排接入、旧 Redis key 安全迁移、Login/Logout/Kick 原子设备索引、客户端幂等键 API 契约、AAD/payload 规范化、密钥轮换与启动校验。
+- 继续保持 Draft。先完成迁移协议与旧/新写入者隔离设计，再进入 Controller 接入；不得以简单双读/懒迁移代替并发安全迁移。
