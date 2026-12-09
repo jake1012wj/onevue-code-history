@@ -75,3 +75,33 @@
 - Backend PR #1573：HEAD `c0ebafcfd835810c4b9c4ae34115b8d74f0a98fa`；CI run `48229492205` Pending，尚无可读取 Job。
 - Code History PR #30：本文件将追加在该文档分支；保持 Draft。
 - 未合并、未部署。
+
+
+## 第二轮调用链补充（同日追加）
+
+进一步读取完整方法体后，补充以下已确认入口：
+
+- `RoleServiceImpl.assignDataDepts`：事务内替换角色自定义机构范围；影响角色成员的数据范围。
+- `RoleServiceImpl.assignUsers`：事务内替换 `onevue_user_role` 角色成员关系；应同时覆盖被加入和被移除的用户。
+- `RoleServiceImpl.delete`：事务内删除未被使用的角色；需确认关联菜单/权限/数据范围清理策略与缓存撤权语义。
+- `AdminServiceImpl.assignRoles`：`@Transactional` 更新单个用户的角色集合，是用户级角色授权变更入口；需在替换前后计算差异，用户本人版本必须与关联变更原子提交。
+- `AdminServiceImpl.assignRolePermissions`：先查询角色成员，再替换角色权限码，随后逐个调用 `sessionRevoker.revokeAll`。目前会话撤销不是 auth-version Outbox 事件；并且成员快照读取与角色权限写入不是一个可证明原子的一致性窗口，应将成员解析、授权替换、版本递增和事件插入收敛到同一事务服务。
+- `AdminServiceImpl.saveUserDataPermissions`：事务内替换 `onevue_user_data_scope`，应对该 user_id 写入撤权事件。
+- `AdminServiceImpl.resetPassword` 与 `changeOwnPassword`：密码更新前先撤销会话，但当前方法声明未见事务注解，也没有调用 `bumpAuthVersion`；密码凭据变化应纳入安全事件策略，避免只依赖在线会话撤销。
+- `AdminServiceImpl.updateOwnProfile` 与 `updateOwnSecurityQuestion`：前者更新昵称/邮箱/手机号，后者更新密保；应由事件分类明确哪些字段影响授权/身份风险，不能把所有资料更新都不加区分地当作权限撤销。
+
+### 事务接入优先级
+
+1. **P0 用户本人的授权集合**：`assignRoles`、`saveUserDataPermissions`。
+2. **P0 角色成员关系**：`assignUsers`（加入与移除两侧用户）。
+3. **P0 角色授权策略**：`save`、`assignMenus`、`assignPermissions`、`assignDataDepts`；按角色成员集合为所有受影响用户生成事件。
+4. **P1 用户安全凭据/状态**：`updateUser` / `updateUserStatus`、`deleteUser`、`resetPassword`、`changeOwnPassword`；先统一数据库事务边界和事件分类。
+5. **P2 用户非安全资料**：昵称/联系方式等字段不应无差别导致所有访问令牌失效，需按 claim 使用方式和风险策略确定事件类型。
+
+### 关键实现警戒
+
+- `assignRolePermissions` 当前的“读取成员 → 改权限 → 逐个撤销会话”存在跨操作窗口，不能直接把每个 `sessionRevoker` 替换成 producer 而保留原顺序。
+- `assignUsers` 变更成员时必须同时通知新增成员和被移除成员；仅对新集合发事件会漏掉被移除用户。
+- `assignRoles` 需要基于目标用户 auth_version 递增，不是角色 ID 递增。
+- 所有上述方法必须确认由同一个 reactive transaction manager 管理；不能在事务外并行调用 `Mono.when` 后误以为具备原子性。
+- 角色写入时的成员集合应在角色行锁/同一事务快照下读取，防止并发成员变更导致漏通知。对全局角色跨租户成员的批量策略需要明确规模上限与可重试语义。
