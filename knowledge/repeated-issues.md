@@ -283,3 +283,13 @@
 - Mobile Refresh Token 轮换需处理先删旧 token 后认证/签发失败的恢复与并发双重兑换，不能只调整删除顺序。
 - 验收按 suite 分层：authz.session.bff-authversion-refresh、authz.mobile.authversion-projection、authz.mobile.refresh-rotation-recovery；复用未变化的普通 BFF/Mobile 单元测试，不重复全套登录验收。真实 Redis+Gateway 测试未运行时保持 NOT_RUN。
 - 首次确认：Backend main `b67023b6f4038da808b0b6a917c2dd6d5f4262c1`，2026-12-10。
+
+
+## 31. Admin 多角色字段权限矩阵部分成功被误报为整体失败
+
+- 现象：多个角色同时保存字段权限时，一个请求失败，界面显示整体失败，但其他角色的请求可能已成功提交；用户重试可能重复提交已成功项。
+- 根因：`RolePage.handleSaveMatrix` 使用 `Promise.all`，首次 reject 即进入统一 catch，丢失其他请求的独立结果。
+- 当前修复：Admin PR #434 将其改为 `Promise.allSettled`，逐角色反馈结果，只失效成功角色缓存，刷新角色列表并保留失败项重试；增加中英文提示。
+- 一致性边界：每个角色仍是独立 API 事务；前端 allSettled 不提供跨角色原子性。真正全有全无需要服务端 expectedRevision、幂等键、批量事务和明确冲突协议。
+- 验收：`admin.role-field-matrix.source-review` 已完成源码审查；typecheck/build、unit、Playwright partial-success E2E、server atomicity 均 NOT_RUN/NOT_VERIFIED。精确 SHA 与结果写入 `changes/frontend/2026-12-10-role-field-matrix-partial-save.md`。
+- 首次修复分支：`fix/role-field-matrix-partial-save-feedback`，HEAD `5408791d12836a9c7fb8daf71e2f78494c9a9146`，Draft PR #434。
