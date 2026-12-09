@@ -46,3 +46,13 @@ Mobile login/refresh 均通过 AuthService 获得当前 AuthContext，但 `issue
 - PostgreSQL integration Job ID `148560096154`：仍 in_progress；当前正在 `Flyway empty/upgrade IT`，不能标记 PostgreSQL suite PASS。
 - Unit diagnostics artifact 上传时遇到 GitHub Actions storage quota hit；但 Unit tests Job 最终 conclusion=success，Maven test step completed/success，artifact 上传是独立诊断步骤。无 artifact 不能反向否定 Maven 测试成功，也不能声称 artifact 已保存。
 - 此 CI 只证明 PR #1599 的编译/单测范围（未有 Mobile controller 专项测试），不证明真实 Redis+Gateway 投影联动，也不证明 Refresh Token 轮换恢复。
+
+
+## 完整 PostgreSQL CI 结果
+
+- Workflow：backend-ci Run #9688 / ID `48375815449`，event=pull_request，head SHA 精确匹配 `189c0022c9c7d687e273badc5b7d5b1c22281df1`，结论 SUCCESS。
+- Unit tests Job `148560095508`：`./mvnw -B -ntp test`，2504 tests / 0 failures / 0 errors / 5 skipped，SUCCESS。
+- PostgreSQL integration Job `148560096154`：SUCCESS；日志汇总 `TOTAL: tests=553 failures=0 errors=0 skipped=1`，AI Dev 子集 `AI_DEV_TOTAL: tests=123 failures=0 errors=0 skipped=1`。
+- PostgreSQL 完成包含 Flyway empty/upgrade、RBAC 用户/机构/菜单策略、AuthVersion Outbox 状态机、Outbox R2DBC 并发仓储、权限仓储行锁、Auth Redis session multi-instance、AI Studio/AI Dev 多项生命周期与 Outbox 套件。
+- Job logs 的测试报告路径示例：`/Users/davey/actions-runner-webflux/_work/_temp/onevue-ci-reports/integration/48375815449-1/onevue-ai-dev_TEST-com.onevue.ai.dev.worker.AiDevPatchApprovalLifecyclePostgresIT.xml`；日志输出包含所有套件的独立 XML 路径。
+- Workflow 全部 SUCCESS。CI 未覆盖新增 Mobile Controller 专项测试、真实 Redis+Gateway Mobile AuthVersion 联动和 Refresh Token 两阶段轮换；这些仍 NOT_RUN/NOT_IMPLEMENTED。
