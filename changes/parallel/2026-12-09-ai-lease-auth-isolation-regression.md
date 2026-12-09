@@ -229,3 +229,9 @@ Backend main 源码确认：
 - 最新 Admin SHA `24b6892...`：Run `48321028626` QUEUED / 三 Job QUEUED。
 - onevue-mac 人工本地 Node 测试、BrowserContext 隔离 E2E、Auth BFF + AI lease 组合快照仍 NOT_RUN/NOT_VERIFIED。
 - 未合并、未部署。
+
+
+### 第五轮后续：最新 SHA 已分配 CI Job（14:14 UTC）
+- Backend PR #1588 最新 SHA `c480d3303eccf5b70a9361e46cbd01dcc22990aa` Run `48321160640` 状态 QUEUED，已出现 3 个 Job：Alert adapter security smoke `148364453030` IN_PROGRESS（查询时仅 Set up job）、PostgreSQL integration `148364453443` QUEUED、Unit tests `148364453568` QUEUED。修复后 Unit 编译验证尚未开始。
+- Admin PR #432 最新 SHA `24b6892d8be398a523e9569ab693f91d3d398511` Run `48321028626` 仍 QUEUED，3 个 Job 均 QUEUED。
+- Backend 最新过滤器测试方法清单确认覆盖缺失 userId、缺失 authVersion、Redis 无当前版本、匹配版本、Redis 无法验证时返回 503；stale version 走明确 AUTH_SESSION_REVOKED BizException。以上是测试源码覆盖，不代表 CI 执行通过。
