@@ -163,3 +163,39 @@ Backend main 源码确认：
 - 最新 Backend Run 为 PENDING 且无可见 Job；旧 SHA PostgreSQL Run 不可挪用。
 - 本地 onevue-mac Runner、真实 BrowserContext 隔离 E2E、Auth BFF + AI lease 组合验收仍 NOT_RUN/NOT_VERIFIED。
 - 前后端业务码契约 STATIC_CHECK_PASS；两个 PR 仍 Draft/OPEN，未合并、未部署。
+
+
+## 2026-12-09 第四轮：补齐 Admin 会话过期契约单测并刷新 PostgreSQL 验收
+
+### Admin 新增测试 PR
+- 新建 Draft PR #432：https://github.com/jake1012wj/onevue-admin/pull/432
+- 分支 `test/auth-session-expiry-interceptor-contract`
+- 最新 HEAD `41fb3fb46f6fa74c98099fa997558308c6f2c6df`
+- 将 `isSessionExpiredResponse` 抽为 `src/api/session-expiry.mjs`，生产 Axios interceptor 与 Node 单测共用该函数；添加 `src/api/session-expiry.d.mts` 类型声明及 `tools/session-expiry.test.mjs`。
+- 9 个场景：空 body AI 401、generic SYS_ERR 401、AI Studio 业务 401、AUTH-SESSION-REQUIRED、AUTH-SESSION-REVOKED、MFA 403、Redis 503、非 Axios 错误、无 response 的网络错误。
+- 可执行命令：`node --test tools/session-expiry.test.mjs`。未改 package.json，避免触发不相关的 Ollama probe path-filter workflow。
+- 最新 HEAD 精确 Run `48320419773`（frontend-ci）QUEUED；尚无测试结果。PR #432 Draft/OPEN/未合并/未部署。
+
+### CI 中间状态与归因限制
+- PR #432 初始中间 SHA `3944c00d7dff82e850a84ea793b92b0f3981672d` 曾因 package.json 临时改动触发 Ollama Probe Self-Test Run `48320120463`，Job `probe-self-test` FAILED。该工作流与会话过期测试无关；日志下载接口返回 BlobNotFound，无法判定失败细节。已在后续提交中将 package.json 恢复为 main 原内容，当前 PR diff 不再包含 package.json；失败记录保留，不将其伪装成测试通过，也不归因于新测试代码。
+- PR #432 中间 Run `48320120239` 三个前端 CI Job曾 QUEUED；最新 HEAD 的 Run 是 `48320419773`，仅可记录 QUEUED。
+- Admin 原修复 PR #431 HEAD `8a4bd2b751604790d050412edf9bfddeb8a87791` 的 Run `48318210082` 三个 Job仍 QUEUED。
+
+### Backend 旧 SHA PostgreSQL 专项验收推进
+- 旧 SHA `ff8c5aff3bc5238b41f06b0874d037a3f38baf21` Run `48318220119` 的 PostgreSQL integration Job `148353374956` 已完成 SUCCESS。
+- 该 Job 的全部关键步骤完成 SUCCESS，包括 Auth persistence/MFA concurrency、Auth Redis session multi-instance、Auth Redis limiter、AI Dev snapshot lease and parent admission PostgreSQL IT、AI Dev acceptance receipt、MCP/Plugin/Vector registry、task/workspace lifecycle、patch approval/grant lifecycle、AI Redis shared-state、Worker Stage Outbox 等；PostgreSQL suite summary/diagnostics 步骤也成功。
+- 同一旧 SHA Run 的 Unit Job `148353375553` 仍 IN_PROGRESS（只见 Set up job）；Alert adapter security smoke Job `148353375722` QUEUED。
+- 以上是旧 SHA 的 PostgreSQL 集成结果，不能作为最新 PR #1588 HEAD `91f8257495b6f0de5e5c3084b6fd54825a4c8527` 的验收。最新 HEAD Run `48318447205` 仍 PENDING、Jobs 列表为空。
+
+### AI lease 与 Auth 隔离代码复核
+- `AiDevDatabaseConfiguration` 仅显式导入 R2DBC connection factory builder；公共 `R2dbcMultiDataSourceConfig` 暴露 routing ConnectionFactory、Primary DatabaseClient 和 ReactiveTransactionManager。当前静态证据不足以证明存在 AI lease 专属事务管理器，也不足以证明它会更改 Auth 会话；需进一步追踪应用上下文中配置启用条件、实际 Bean 装配及运行时事务绑定。
+- Snapshot lease IT fixture 使用随机 tenant ID，清理动作按 tenant_id + 主键精确删除，并按注册逆序清理 lease/events/task/session/project；未发现 FLUSHDB 或 Auth Redis namespace 通配符清理。
+- 本轮未发现 AI lease Repository 直接调用 AuthSessionStore/AuthVersionStore 的证据。真实 Auth BFF + AI lease 同请求前后 session snapshot 组合测试仍未执行。
+
+### 本轮验收结论
+- Admin 会话过期判断单测：已编写，NOT_RUN（CI 最新 SHA QUEUED，未获得执行结果）。
+- Admin 最新 PR #432 frontend-ci：QUEUED。
+- Backend 旧 SHA PostgreSQL integration：PASS；旧 SHA Unit：IN_PROGRESS；旧 SHA Alert smoke：QUEUED。
+- Backend 最新 SHA CI：PENDING / NO_JOBS_VISIBLE。
+- onevue-mac 本地 Runner、真实 BrowserContext 隔离 E2E、Auth BFF + AI lease 组合验收：NOT_RUN / NOT_VERIFIED。
+- 所有相关 PR 保持 Draft；未合并、未部署。
