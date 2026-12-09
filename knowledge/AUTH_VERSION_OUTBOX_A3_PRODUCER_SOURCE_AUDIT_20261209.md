@@ -72,7 +72,7 @@
 
 - Admin PR #412：HEAD `c13239dc56b4cde11b56e4bfdcaac3b2b5b37749`；CI run `48229365304` Failure，Job logs/steps 不可读，根因 `NOT_VERIFIED`。
 - Admin PR #411：HEAD `be15c101f651db6214edea458001fd1e39557d1a`；仍 Draft，滚动行为验收 `NOT_RUN`。
-- Backend PR #1573：HEAD `c0ebafcfd835810c4b9c4ae34115b8d74f0a98fa`；CI run `48229492205` Pending，尚无可读取 Job。
+- Backend PR #1573：HEAD `b026c8aa34c88b259aca0b707c14b0c20891aee1`；CI run `48231207558` Pending，尚无可读取 Job。
 - Code History PR #30：本文件将追加在该文档分支；保持 Draft。
 - 未合并、未部署。
 
