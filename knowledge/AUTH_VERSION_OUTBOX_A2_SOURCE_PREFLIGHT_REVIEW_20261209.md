@@ -2266,3 +2266,82 @@ OAuth2 Consent 的 HTML 仅输出隐藏字段并使用浏览器原生 `form meth
 - PostgreSQL 写入零副作用断言：NOT_RUN。
 - Backend 产品代码、测试代码、Gateway 配置：未修改。
 - 本节是测试设计与修复边界，不构成产品实现、Worker 启用或部署批准。
+
+
+## 37. OAuth2 PostgreSQL 专项测试基建复用审计（2026-12-09）
+
+本节继续把 OAuth2 风险从静态清单推进到可落地的真实 R2DBC/PostgreSQL 测试夹具方案。固定 Backend main：`5df7b836c9793bc510819073324b4388827a7a10`。
+
+### 37.1 测试树核验结果
+
+固定 main 的 `onevue-auth/src/test` 当前存在：
+- `bff/BffSessionServiceTest`
+- `controller/AuthControllerTest`
+- `controller/BffSessionControllerTest`
+- `controller/BffMfaControllerTest`
+- `bff/CsrfCookieTest`、`bff/CsrfTokenGeneratorTest`
+- `outbox/AuthVersionOutboxRepositoryPostgresIT`
+- `persistence/PostgresAuthPersistenceIT)
+
+未发现 `oauth2` 包下的 Repository、Controller、Token 竞争或 Consent 专项测试类。该结论仅是固定 SHA 的测试树盘点，未执行测试。
+
+### 37.2 可复用的真实 PostgreSQL 测试基建
+
+Auth 已有 `IntegrationTestEnvironment` Blob `2d1973923a94dd44dc0ebe38e9d82822cb289ec8`：
+- 从 `ONEVUE_IT_DB_URL` 读取连接目标；
+- `requireTestDatabase` 限定数据库名为 `onevue_it` 或 `onevue_it_<suffix>`；
+- 应用连接与管理连接使用独立凭据；
+- R2DBC URL 禁止内嵌凭据，并验证显式 host/port/database；
+- Redis 另有显式启用门禁。
+
+`AuthVersionOutboxRepositoryPostgresIT` Blob `0b2e24f8700c4aa93d4b7f39230c508ca67625fa` 是较好的双 Repository / TransactionalOperator / 精确清理模式参考：使用专用测试库、独立 app/admin 凭据、按本测试持有的 UUID 精确清理；同一集成库上构造两个 Repository 实例，覆盖租约竞争与 fencing。
+
+但不能机械复制 `PostgresAuthPersistenceIT` Blob `f1b409735c82e26304cf4d28f2cc4f03ceff08e9`：该类使用固定 `USER_ID=1`，setup 会 `ON CONFLICT DO NOTHING` 写入基线用户并推进全局序列；且该类当前 setup 未调用 `requireTestDatabase`。OAuth2 专项测试必须采用专用测试数据库校验、随机/隔离测试实体、精确清理，不得复用固定业务用户 ID，也不得触碰共享开发库。
+
+### 37.3 OAuth2 专项测试夹具规格
+
+新增建议类：`onevue-auth/src/test/java/com/onevue/auth/oauth2/OAuth2RepositoryPostgresIT.java`，使用 `@Tag("integration")`，不纳入默认单元测试。
+
+@BeforeEach 必须：
+1. 首先执行 `IntegrationTestEnvironment.requireTestDatabase("ONEVUE_IT_DB_URL")`；
+2. 用 app user 创建 R2DBC ConnectionFactory；用 admin user 只做本测试数据清理；
+3. 创建 `DatabaseClient` 和 `TransactionalOperator`（由同一个 app ConnectionFactory 的 R2dbcTransactionManager 管理）；
+4. 在隔离库确认 V61/V62 已应用；不在测试过程中对非专用库执行 Flyway；
+5. 使用随机 client_id、随机 user_id（若需 FK 则在隔离库建立测试父行）、随机 token/code hash；记录本测试创建的主键/标识。
+
+@AfterEach 只能按本测试持有的授权 ID、token ID、client ID 和随机用户 ID 清理，按 FK 依赖顺序删除；不得全表 DELETE，不得按共享业务 ID 清理。
+
+### 37.4 最小 PostgreSQL 测试分层
+
+**Repository 单事务基础**
+- `createAuthorization` 在并发插入相同 tenant/client/user 时，验证返回 ID 确实属于本次 INSERT；当前源码是 INSERT 后按相同三元组 `ORDER BY id DESC LIMIT 1` 回查，需用双连接并发验证是否错配。
+- 授权记录插入后授权码插入失败，验证是否留下孤立授权记录；不得从方法调用顺序推断原子性，必须检查实际事务边界。
+- CODE 过期、已撤销、错误 client、错误 hash 均不可消费。
+
+**双连接并发**
+- 两个独立 ConnectionFactory 连接/事务并发消费同一 CODE；最多一个请求成功，数据库最终只有一个有效消费结果。
+- 同一 REFRESH token 并发刷新，最多一个请求成功，不能签发两组 ACCESS/REFRESH。
+- 旧 token 与新 token 的 client_id、tenant_id、authorization_id 必须一致；跨客户端不得继承别的客户端 TokenRow。
+- 用 latch/barrier 控制两个事务在 SELECT 后、UPDATE 前的竞争窗口；记录 SQLSTATE、更新行数、Token 数量及完整事务结果。不得用单连接串行调用伪装并发。
+
+**事务故障注入**
+- ACCESS 插入成功、REFRESH 插入失败时，验证是否整体回滚；
+- refresh 旧 token revoke 成功、新 token pair 插入失败时，验证不会出现“旧 token 已消费且新 token 不存在”的半完成状态；
+- createAuthorization 主记录成功、CODE 插入失败时，验证授权主记录不会残留，或明确记录设计选择。
+
+### 37.5 重要边界
+
+- 当前 `onevue-auth/pom.xml` Blob `149b17cd5c6bfbe5ce1a8d63082bbd9366dfbd0e` 已有 Spring Boot Test、Reactor Test；无需在未验证前盲目新增依赖。
+- 本节测试基建只覆盖 PostgreSQL Repository 语义，不覆盖 Gateway CSRF 浏览器行为；两者分别验收。
+- V61 的客户端唯一约束是 `UNIQUE(tenant_id, client_id)`，因此专项夹具必须创建两个租户相同 `client_id`，以验证 Repository `findClient(clientId)` 不带 tenant 条件的查询边界；不得用单租户数据声称租户隔离通过。
+- 不能把已有 Outbox PostgreSQL IT 的成功记录视为 OAuth2 通过；两者业务表、状态机与并发语义不同。
+
+### 37.6 当前执行状态
+
+- 固定 SHA 测试树盘点：已完成。
+- Auth IntegrationTestEnvironment 复用点：已确认。
+- OAuth2 Repository PostgreSQL IT：NOT_CREATED / NOT_RUN。
+- 双连接 CODE/REFRESH 竞争：NOT_RUN。
+- 事务故障注入：NOT_RUN。
+- V61/V62 迁移在本地隔离库执行：NOT_RUN。
+- 未连接任何数据库；未修改 Backend 产品/测试代码或迁移；未运行 Maven；未部署或合并。
