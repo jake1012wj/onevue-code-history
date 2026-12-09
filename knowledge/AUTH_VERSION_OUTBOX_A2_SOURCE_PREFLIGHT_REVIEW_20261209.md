@@ -1632,3 +1632,84 @@ Backend main：`5df7b836c9793bc510819073324b4388827a7a10`。
 5. authorization.status 撤销传播与 opaque-token 资源服务器接入契约。
 
 本轮仅静态源码审计并更新 Code History Draft；未修改 Backend/Gateway 产品代码、测试代码、数据库迁移或 OAuth2 schema；未运行本地 Runner、PostgreSQL、Redis、HTTP 集成或资源服务器测试；未部署、未启用 Worker、未合并。
+
+
+## 28. OAuth2 Client ID 跨租户歧义、客户端删除残留令牌与授权管理非原子边界（2026-12-09 增量）
+
+Backend main：`5df7b836c9793bc510819073324b4388827a7a10`。
+
+真实源码：
+- `OAuth2Repository.java` Blob `8edefba080909e351d0c82e1eea5089c3d2bc8ae`
+- `OAuth2Controller.java` Blob `054aefcbd2fa90f4f74dc0cdc9bfd3480580b335`
+- `V61__oauth2.sql` Blob `5514c0cbefd531414689be9a6704e94a0a6cc1fb`
+- `V62__oauth2_full.sql` Blob `d9389877bdaa551c764c38333e92f66ee364768d`
+- `OAuth2ClientService.java` Blob `067491452cc19cf27890a039e6ec54e2e43266e4`
+- `OAuth2ClientController.java` Blob `4aeeef21b3d8e5220c68117ae6c90ac543f00446`
+
+### 28.1 client_id 只在租户内唯一，但认证查询按全局 client_id 取 LIMIT 1
+
+V61 建表约束：
+`CONSTRAINT uk_oauth_client UNIQUE (tenant_id, client_id)`。
+没有全局 `UNIQUE(client_id)`。
+
+管理端 `OAuth2ClientService.create/update` 都按当前 TenantContext 写入租户内客户端，因此不同租户可以合法创建相同 client_id，但各自 secret、redirect_uris、grant_types、scopes、resources 均可能不同。
+
+认证端 `OAuth2Repository.findClient(clientId)` SQL：
+`FROM oauth_client WHERE client_id = :clientId AND status = 'ENABLED' LIMIT 1`
+未传 tenant_id，也没有排序或全局唯一约束。
+
+影响路径：
+- `/authorize` 先读取当前 BFF 会话 view.tenantId，再调用全局 findClient(clientId)；后续 createAuthorization 使用 view.tenantId，却使用 findClient返回的 Client 配置。
+- `/token` 根据 client_id/secret 调用同一全局 findClient，多个租户存在同名 client_id 时，可能命中另一个租户的记录，选择结果不确定。
+- client_id 相同的多个租户中，若一个被禁用、另一个启用，查询只会选中某个启用记录；无法表达调用方所属租户的唯一身份。
+- client_id + secret 并不是跨租户唯一身份，因为 secret 仅随某条被任意选中的记录校验。
+
+这不是“已复现跨租户越权”的结论，而是数据模型和查询条件不一致：租户内唯一的标识被当作全局唯一标识使用。必须先决定OAuth Client的身份域：
+A. 全局客户端：改为全局唯一client_id，并进行历史冲突清理；
+B. 租户客户端：所有认证/授权入口必须从可信租户上下文或明确注册域解析 tenant_id，并以 (tenant_id, client_id) 查找。
+不能在未确定客户端身份域前仅加全局唯一约束或随意取第一条。
+
+### 28.2 删除/停用客户端没有同步撤销其已有授权和 Token
+
+`OAuth2ClientService.delete(id)` 只执行：
+`DELETE FROM oauth_client WHERE id=:id AND tenant_id=:tenantId`。
+
+V61 中 oauth_authorization、oauth_token 都没有声明指向 oauth_client 的外键；它们保存 tenant_id/client_id 字符串。删除客户端不会由数据库级联清理或撤销相关授权/Token。
+
+`OAuth2ClientService.update` 可将 client.status 改为非 ENABLED；但：
+- `/introspect` 认证当前调用方 client 后，按全局 type/hash 查询 Access Token，不检查被 introspect 的 Token 所属客户端是否仍存在/启用；
+- `/userinfo` 按 token hash 查 active Access Token，不检查对应 oauth_client 是否存在/启用；
+- 已签发 Access Token 的资源服务器是否在每次请求时检查客户端状态尚未证明。
+因此删除/停用客户端后的既有 Token 生命周期未定义，存在残留授权继续可用的风险。必须制定删除/停用语义：即时撤销所有关联 Token、撤销授权记录、保留审计墓碑，还是允许已签发Token自然到期；不可默默依赖客户端行删除。
+
+密钥轮换 `rotate(id)` 仅更新 client_secret_cipher，没有撤销既有 Token。是否要求密钥轮换同时撤销会话/Token需明确安全契约。
+
+### 28.3 管理端删除授权是两个独立 SQL，缺少原子事务证据
+
+`OAuth2ClientService.deleteAuthorization(id)`：
+1. DELETE oauth_token WHERE authorization_id=:id AND tenant_id=:tenantId；
+2. 然后 DELETE oauth_authorization WHERE id=:id AND tenant_id=:tenantId。
+
+当前方法未见显式 TransactionalOperator/事务契约。若第二步失败，授权行可能保留但 Token 已被删除；若未来调整顺序，失败窗口也会不同。管理端更新授权状态也只更新 oauth_authorization，不同步标记其 Access/Refresh/Code Token revoked；而运行时 findActive/introspect/userinfo查询均未关联 authorization.status。
+
+这使授权记录状态和令牌状态可能分离。需要将管理端授权撤销、token撤销和审计写入放入明确事务/Outbox契约，并在运行时查询侧定义权威状态。
+
+### 28.4 新增验收项
+
+- **OAUTH2-063 / TENANT-063**：两个租户创建同名 client_id、不同 secret/redirect/scopes；authorize/token 必须按明确客户端身份域确定唯一租户，不允许 LIMIT 1 随机命中。
+- **OAUTH2-064 / TENANT-064**：同名 client_id 在租户 A/B 并存，A 的客户端凭据不得在 B 的 BFF 会话或授权请求中使用；反向同样测试。
+- **OAUTH2-065**：删除客户端后，关联 authorization、CODE、ACCESS、REFRESH 按批准策略处理；不得残留意外可用 Token。
+- **OAUTH2-066**：禁用客户端后，introspect、userinfo、refresh、token exchange与资源服务器按统一策略拒绝或允许已签发 Token。
+- **OAUTH2-067**：密钥轮换后的旧 Access/Refresh Token 按明确契约处理，且不影响其他租户同名客户端。
+- **OAUTH2-068 / PG-060**：管理端删除授权在删除 token 后、删除 authorization 前注入故障，验证事务原子回滚及审计一致。
+- **OAUTH2-069 / PG-061**：授权状态改为 REVOKED 与并发 refresh/introspect/userinfo 竞争，证明线性化撤权语义。
+- **OAUTH2-063..069 全部 NOT_RUN**。
+
+### 28.5 实施准入与边界
+
+1. 首先由架构决策明确 OAuth Client 是全局主体还是租户主体；当前V61约束明显是租户内唯一，代码却按全局查询，必须先统一身份域。
+2. 明确客户端删除、禁用、密钥轮换的 Token/Authorization 失效契约。
+3. 修复授权撤销事务和运行时状态联查，明确审计/Outbox。
+4. 与第26节跨客户端Token ownership、第27节原子消费及Scope边界合并成一套双租户/双客户端集成测试矩阵。
+
+本轮仅静态源码审计和 Code History Draft 更新；未修改 Backend/Gateway 产品代码、测试代码、V61/V62迁移或数据库结构；未运行本地 Runner、PostgreSQL、Redis、HTTP 集成或资源服务器测试；未部署、未启用Worker、未合并。
