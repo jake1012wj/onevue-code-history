@@ -691,3 +691,32 @@ Backend main 源码确认：
 4. 独立补齐 BFF HTTP/Cookie 同 Cookie 连续性测试。
 
 本轮完成静态生命周期审计和验收口径纠偏；没有本地 Maven/Redis/PostgreSQL 执行证据，不标 PASS。未合并、部署、取消工作流或触碰真实浏览器。
+
+
+## 第二十四轮推进（2026-12-09）：把真实 Auth Redis 测试移入有效 PR
+
+### 新发现
+- PR #1594 初始 patch 只有 `onevue-auth/pom.xml` 和 workflow 两个文件；#1593 的测试源码与 test-scope Auth 依赖并未随分支带入。由于 #1593 已关闭未合并，#1594 初始 CI 无法运行新 Auth Redis 测试。
+- #1593 原始失败描述是本地 `integration verify`；当前 backend-ci 专项命令执行 Maven `test`。test 阶段不会执行 package/repackage，故 workflow 中添加 repackage skip 参数是无效的。
+
+### 已完成代码变更
+- #1594 当前 HEAD：`873b3a6294840ff502742bc8bd5f4cf95a6b9eab`。
+- 将 #1593 中真实 Redis 隔离测试移植到 #1594 分支的现有 `SnapshotCaptureLeaseRepositoryPostgresIT`，以 main 当前测试文件为底稿保留其他测试，再插入新增 Redis 用例。
+- `onevue-ai-dev/pom.xml` 增加 `onevue-auth` test-scope 依赖；不增加生产依赖耦合。
+- 新用例使用真实 `RedisAuthSessionStore`、`AuthVersionProjectionStore`，在 PostgreSQL lease acquire/consume/release 前后核对 full session、MFA pending session、用户 session index、auth_version、revocation tombstone，并只清理本测试精确 key。
+- 删除 CI `test` 命令中的无效 repackage skip 参数。Auth POM integration profile 仍用于显式 `integration verify`，默认生产 repackage 保持。
+- PR #1594 描述已改写，明确测试覆盖与 HTTP E2E 的边界。
+
+### 验收状态
+- PR #1594 Draft/OPEN，HEAD `873b3a6294840ff502742bc8bd5f4cf95a6b9eab`。
+- 最新 SHA workflow Run `48338960936` PENDING、Jobs 空；无 Surefire/Redis/PostgreSQL 执行日志。
+- Backend main Run `48335447456` Jobs 空。
+- Admin guard 18/18 SUCCESS；Admin Typecheck/Build QUEUED。
+- BFF HTTP/Cookie、`/auth/me`、受保护 API 同 Cookie 连续性 E2E 仍 NOT_RUN。
+
+### 下一步
+1. 在精确 SHA Run 中确认新增用例被 Surefire 发现并执行，收集测试数量与日志。
+2. 验证 `-Pintegration ... verify` 的普通 Auth artifact 和默认 Boot repackage 两种打包路径。
+3. 补充真实 BFF HTTP/Cookie 同 Cookie 连续性端到端测试；Redis backing-state 断言不能替代该测试。
+
+本轮为真实测试代码/依赖补齐及生命周期配置纠偏；没有本地或 CI 执行 PASS 证据。未合并、部署或访问真实浏览器。
