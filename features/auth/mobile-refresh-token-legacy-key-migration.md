@@ -254,3 +254,12 @@ Commit 不再只比较 reservation 字符串，还从 reservation 中解析 fenc
 - Reserve 现使用 Lua `pcall(redis.call, 'INCR', fencingKey)` 捕获异常并返回 `FENCING_INVALID`；Java 状态枚举已增加对应值。
 - 新增真实 Redis IT 源码 `reserveRejectsNonNumericFencingCounterWithoutMutatingTokenOrReservation`，验证旧 Token 和异常 counter 保持不变，reservation 不创建。
 - 代码和测试源码已提交；本地/真实 Redis 测试 NOT_RUN。最新 SHA 尚未返回 workflow run，不得计 PASS。
+
+## 16. 幂等响应读取必须具备 Redis 类型防护
+
+- Backend PR #1602 本轮提交：`4c9391dfbdc8e298a6684402768b79a9ec375fba`。
+- 发现 Replay 读取路径原先直接执行 Redis GET；即使 Reserve/Commit 对 replay key 做了类型预检，独立 Replay 读取仍可能遇到错误类型并触发 WRONGTYPE。
+- 新增 Lua Replay 读取脚本：先 TYPE 检查，只允许 none/string；错误类型返回 KEY_TYPE_INVALID；不存在返回 NOT_FOUND；存在返回 REPLAY|密文。
+- Java 层统一校验 oldTokenHash 与幂等键长度，并将错误类型转换为明确异常。
+- 新增真实 Redis IT 源码 `replayRejectsWrongKeyTypeWithoutMutatingCorruptedValue`。
+- 本轮代码/测试已提交；本地 Maven/JUnit、真实 Redis IT NOT_RUN；该 SHA 当前无 workflow run，不计 PASS。
