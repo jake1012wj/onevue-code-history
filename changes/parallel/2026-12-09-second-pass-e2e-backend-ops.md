@@ -220,3 +220,43 @@ Admin AI Dev E2E 日志显示：
 - 两个 PR 的相关 Run Job 仍显示 QUEUED、steps=0；关闭时没有测试执行结果。
 - 不推断关闭原因，不自动 reopen，也不新建替代 PR；先保留分支与提交证据，等待明确后续处理指示。
 - 之前记载的“PR仍OPEN/Draft”仅适用于更早复核时间点，以上状态为当前更正。
+
+
+## 第七轮推进：补齐 Issue 执行锚点并恢复统一管理页主框架路线（2026-12-09）
+
+### Backend MFA Reset Issue #1585 细化
+
+- 在 Issue 正文加入当前 main 精确代码锚点：`BffSessionService.java` blob `7583e6c9fedd5808ade8c85d22b40710d7fb585b`，`adminResetMfa` 约 340–400 行。
+- 明确实施拆分：独立迁移/状态表、条件更新仓储、claim lease/token fencing、步骤执行器、幂等副作用、状态查询与渐进切换。
+- 明确不能把 Redis/WS 外部调用放进 PostgreSQL 事务；先新增可恢复执行链再切换旧同步路径。
+- Issue #1585 仍 OPEN，尚未提交代码。
+
+### Backend Outbox Issue #1586 细化
+
+- 明确 `AuthVersionOutboxWorker.deliver` 先 Redis projection 再 markDelivered，ACK失败分类为 `OUTBOX_ACK_FAILED` 并 markRetry。
+- 要求一次性 ACK 故障注入仅存在于测试配置，禁止生产暴露故障开关。
+- Issue #1586 仍 OPEN，集成测试未执行。
+
+### Ops Issue #132 细化
+
+- 最新 Admin Runs `48306151795` 与 `48308090664` 仍 QUEUED，Job steps=0。
+- Ops Run `48290493115` 四个 Job completed/failure，但 runner_id=0、runner_name空、steps=[]，历史 BlobNotFound；不能归类为脚本测试实际失败。
+- Runner 列表 API 未获当前连接器允许，Runner online/busy 仍 NOT_VERIFIED。
+- Issue #132 仍 OPEN，未修改 Runner 配置或删除 Artifact。
+
+### Admin 统一主框架恢复推进
+
+- Admin main SHA：`acd38e9ee7ffc7919cca549dc2d265f8c39784c2`。
+- `AdminListPage.tsx` blob `3a70f92d19680a8a7044504ae8ef45ae63561d3f`，目前组合 `AdminPage` + `AdminDataView`。
+- `tools/check-admin-page-standard.mjs` blob `980929d102c8baf28ba6aaa66d2be64b16012ede`，已提供变更页门禁和 `--all` 全量盘点；检查 framework 导入、rowKey、底层 Table 绕行、特殊页原因及 bigint 精度风险。
+- `tools/check-admin-page-standard.test.mjs` blob `9ee37164897ca50acf6b014b7b509559cee7b072`，覆盖AST识别、别名、React.createElement、全量模式等。
+- Git tree 中 `src/pages/admin` 有约114个 TSX 文件；此数字仅为文件数，不等于列表页数量/迁移率。
+- 新建 Admin Issue #425：https://github.com/jake1012wj/onevue-admin/issues/425
+- Issue 要求先真实执行 `node tools/check-admin-page-standard.mjs --all` 并生成页面清单，再按框架能力补齐、按业务域批量迁移、前后端契约同步验收。当前迁移率 NOT_VERIFIED。
+
+### 本轮没有声称的事项
+
+- 没有运行本地仓库测试或 onevue-mac Runner。
+- 没有提交 Backend/Admin 产品代码。
+- 没有重开已关闭 PR #423/#424。
+- 新 Issue #425 是执行计划，不是已迁移页面的证据。
