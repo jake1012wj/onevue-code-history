@@ -1,0 +1,364 @@
+# OneVue 管理端统一页面与数据组件架构规范
+
+> 版本：2026-12-09  
+> 适用仓库：`jake1012wj/onevue-admin`  
+> 状态：架构基线提案（需评审；未代表已完成代码重构）  
+> 语言约束：代码注释、组件说明、提交说明、验收报告使用中文
+
+## 1. 目标与强制原则
+
+管理端所有 CRUD、树形资源、权限配置、监控和 AI 工作台页面统一遵循同一套页面骨架、组件契约和交互约束。统一不是强迫所有数据形态使用同一个 DOM，而是统一其外层布局、状态模型、交互语义、样式 token、可访问性、国际化和验收行为。
+
+强制原则：
+
+1. 页面只负责业务字段、业务列、数据请求和业务动作；通用筛选、表格、树表、分页、排序、列设置、工具栏、空态、加载态、错误态、表单容器不得在页面重复实现。
+2. 普通表格与树形表格共享同一 DataView 契约和组件底座；树形结构是 DataView 的一种数据模式，不是另一套分页/工具栏/操作体系。
+3. 所有远端列表默认服务端分页、排序、筛选；仅明确的小型静态字典/本地树数据可使用客户端分页，并显式标记 `mode="client"`。
+4. 所有可见操作按钮必须同时满足前端 UX 权限和后端 API 权限；前端隐藏不是安全边界。
+5. 所有字段、列标题、筛选项、状态、空态、校验、确认、错误、成功提示必须 i18n；禁止新增硬编码中文/英文 UI 文案。
+6. Tenant、用户数据范围、字段权限、ABAC 只能展示服务端真实返回的决策/范围；禁止前端自行推导或放宽授权。
+7. 页面布局、交互密度、表格高度、横纵滚动、列固定、分页位置、抽屉/弹窗尺寸遵循统一 tokens 和响应式规则。
+8. 组件迁移必须分批完成并具备回归测试，不允许一次性全仓替换后没有可回滚的阶段提交。
+
+## 2. 当前源码审计结论
+
+当前管理端为 React + TypeScript + Ant Design。公共组件位于 `src/pages/admin/components`，目前已有：
+
+- `AdminTable`：工具栏、列显隐、排序、行操作、分页的组合式表格。
+- `AdminTablePanel`：包裹 Ant Design Table，注入排序、滚动容器和固定底部区域。
+- `AdminPagedTable`：客户端切片分页。
+- `AdminTableFooter`：统一分页器。
+- `AdminTableToolbar`：业务动作、视图工具、列显隐等工具栏。
+- `AdminTablePage`：页面/表格外壳。
+- `AdminFilter`：输入/选择/日期范围查询。
+- `TreePanel`：左侧树导航。
+- `treeOptions.ts`：扁平数据转树、树裁剪。
+- `FormDialog`、`StatusTag`、`useTablePagination`、`useColumnVisibility` 等。
+
+发现的问题：
+
+1. `AdminTable` 内部已有完整表格面板/分页能力，而 `AdminTablePanel` 又实现另一套表格面板、排序注入和尺寸测量，职责交叉。
+2. `AdminPagedTable` 采用客户端切片，不能被误用为远端分页；其数据集语义与服务端分页不同。
+3. `AdminTableFooter` 独立于分页状态 Hook，页面仍需手动拼装 state、pageSize、total、onChange。
+4. `TreePanel` 是导航树，不是树形数据表格；菜单页使用带 expandable 的 Table，角色页使用 Tree/Checkbox Tree，机构页使用 TreePanel + Table，地区页使用 Tree + Table，树结构交互并未统一。
+5. `MenuPage`、`RolePage`、`OfficePage`、`AreaPage`、`PermissionPage` 的工具栏、筛选、分页、表格组合存在多种拼法。
+6. 部分页面存在直接使用 Ant Design Table/Tree 的情况，绕过公共组件的列显隐、排序、密度、统一空态和操作列。
+7. 高度测量、滚动、固定列和 MutationObserver/ResizeObserver 逻辑分散在多个组件，可能形成重复监听与布局差异。
+8. 树导航、树形表格、权限勾选树、表单 TreeSelect 是不同交互语义，不能强行合成一个树组件；应共享 Tree primitives 与主题/搜索/展开/空态约定，再按用途提供薄封装。
+
+本规范要求在现有公共组件上收敛，先建立兼容适配层，再迁移页面，最后废弃重复入口；不立即删除现有组件。
+
+## 3. 目标组件分层
+
+### 3.1 页面骨架层
+
+目录建议：`src/pages/admin/components/layout/`
+
+- `AdminPage`：统一页面根节点，负责标题区、描述/面包屑、主操作区、内容区和响应式布局。
+- `AdminPageHeader`：标题、图标、说明、主/次操作、右侧扩展槽。
+- `AdminPageContent`：统一卡片/内容容器与最小高度。
+- `AdminSplitLayout`：树导航 + 主内容区的标准双栏布局。
+- `AdminDetailLayout`：详情/编辑页的主次栏布局。
+
+页面骨架只控制布局，不直接持有业务查询和 CRUD 逻辑。
+
+### 3.2 DataView 统一底座
+
+目录建议：`src/pages/admin/components/data-view/`
+
+唯一入口建议：`AdminDataView<T>`。
+
+```ts
+type DataViewMode = 'table' | 'tree-table'
+type DataLoadMode = 'server' | 'client'
+
+interface AdminDataViewProps<T> {
+  id: string
+  mode: DataViewMode
+  loadMode: DataLoadMode
+  columns: AdminDataColumn<T>[]
+  dataSource: T[]
+  rowKey: string | ((row: T) => React.Key)
+  loading?: boolean
+  query?: ReactNode
+  toolbar?: AdminDataToolbarConfig<T>
+  pagination?: AdminDataPagination
+  selection?: AdminDataSelection<T>
+  rowActions?: AdminDataRowActions<T>
+  tree?: AdminTreeTableConfig<T>
+  empty?: ReactNode
+  error?: AdminDataErrorState
+  onRefresh?: () => void
+  onSortChange?: (sort: AdminDataSort) => void
+  onFilterChange?: (filters: AdminDataFilters) => void
+}
+```
+
+说明：这是目标契约草案，不是现有 API，不可在后端接口未确认时误用。
+
+DataView 负责统一：
+- 标题行工具栏、查询区、数据区、分页栏；
+- loading/skeleton、empty、error/retry、permission-denied 状态；
+- 列显示/隐藏、列顺序（如启用）、列宽、固定列；
+- 服务端排序与筛选事件；
+- 行选择、批量操作、行操作；
+- 密度、表格高度、横向/纵向滚动；
+- 列配置持久化、状态恢复和 schema 版本；
+- i18n、键盘导航和 aria 标签。
+
+### 3.3 普通表格与树形表格
+
+普通表格：`mode="table"`。
+
+树形表格：`mode="tree-table"`，仍使用相同列模型、工具栏、分页、排序、行选择、行操作和空态。树形特有配置仅放在 `tree`：
+
+```ts
+interface AdminTreeTableConfig<T> {
+  childrenKey: keyof T & string
+  defaultExpandAll?: boolean
+  expandedRowKeys?: React.Key[]
+  onExpandedRowsChange?: (keys: React.Key[]) => void
+  indentSize?: number
+  showExpandColumn?: boolean
+  loadChildren?: (row: T) => Promise<T[]>
+}
+```
+
+树表约束：
+- 使用稳定 rowKey，禁止使用数组下标。
+- 服务端分页必须定义分页层级语义：根节点分页、整棵树分页或按父节点懒加载只能择一并由 API 明确；禁止前端先 flatten 再随意切片破坏父子关系。
+- 过滤后保留匹配节点的必要祖先；命中节点自动展开祖先，但不得改变服务端授权范围。
+- 排序必须声明同级排序或全树排序；默认同级排序，服务端负责确定性排序。
+- 勾选父节点是否级联子节点、半选状态、跨页选择语义必须显式配置。
+- 展开/收起不应触发重复请求；懒加载要有 loading/error/retry 与缓存失效策略。
+- 操作列、状态标签、列显隐和密度与普通表格一致。
+- 行级禁用/不可见由服务端数据/权限结果驱动，前端不能把隐藏行作为授权措施。
+
+### 3.4 树组件族：按语义拆分，统一基础行为
+
+目录建议：`src/pages/admin/components/tree/`
+
+| 组件 | 用途 | 约束 |
+|---|---|---|
+| `AdminTreeNavigation` | 左侧资源/机构/地区导航 | 搜索、展开、选中、空态统一 |
+| `AdminTreeTable` | 树形数据表格 | 复用 AdminDataView |
+| `AdminCheckTree` | 角色菜单、机构、权限勾选 | checked/halfChecked、级联语义显式 |
+| `AdminTreeSelectField` | 表单父级/机构选择 | 搜索、清空、禁选自身/后代 |
+| `AdminTreeView` | 只读层级展示 | 展开、搜索、状态节点统一 |
+
+共享 `AdminTreeBase` 只封装 Tree 的主题、节点标题、搜索、展开、键盘、空态和加载状态；不把上述不同业务语义塞入一个带大量布尔 Props 的万能组件。
+
+## 4. 统一页面组件元素规则
+
+### 4.1 页面标题与工具栏
+
+固定布局：
+- 左：页面标题、图标、可选说明/面包屑。
+- 右：主操作（新增/创建）与次操作（导入/导出/刷新/列设置/密度/全屏）。
+- 主操作最多一个强调按钮；危险操作与常规操作分组。
+- 操作按钮统一尺寸、图标位置、Tooltip、loading、权限码校验。
+- 页面不再自行拼装第二套 toolbar。
+
+### 4.2 查询区域
+
+- 默认使用统一 `AdminFilter` 字段配置。
+- 支持文本、单选/多选、日期范围、数字范围、树选择、异步远端选择。
+- 明确即时查询（防抖）或显式查询（点击查询）模式，不允许同一页面混用且无提示。
+- Reset 必须同时重置草稿值、已应用值、页码、排序和选择状态。
+- 查询条件改变时默认回到第一页。
+- 过滤值必须与 API DTO 一一映射，未知字段不允许直接透传。
+
+### 4.3 表格列与单元格
+
+统一列类型扩展：
+- `key/dataIndex/title/width/minWidth/fixed/align/ellipsis`
+- `valueType`：text、code、number、dateTime、status、tag、user、tenant、actions。
+- `render` 只处理页面专有展示；通用值类型由 Cell renderer 渲染。
+- 状态统一使用 `AdminStatusCell/StatusTag`；日期、金额、代码、用户/租户使用对应 Cell。
+- 列标题全部 i18n；空值统一展示占位符。
+- 列配置使用稳定列 key 和 schemaVersion；权限变化后不保留已无权显示的列配置。
+- 敏感字段必须遵循后端字段权限结果，不能仅靠隐藏列。
+
+### 4.4 行操作与批量操作
+
+- 统一 `AdminRowActions` 和 `AdminBulkActions`。
+- 详情、编辑、删除、启停、授权、撤权采用统一图标/文案/确认模式。
+- 危险操作必须显示对象和影响范围；高风险操作二次确认。
+- 多操作按权限逐项控制，后端仍强制校验。
+- 批量操作要有选择数量、部分成功/失败明细、幂等/重试反馈。
+
+### 4.5 分页、排序和选择
+
+统一分页契约：
+```ts
+interface AdminDataPagination {
+  mode: 'server' | 'client'
+  current: number
+  pageSize: number
+  total: number
+  pageSizeOptions?: number[]
+  onChange: (current: number, pageSize: number) => void
+}
+```
+
+- 所有远端业务列表使用服务端分页。
+- pageSize 默认 20，允许 10/20/50/100（业务可声明上限）。
+- pageSize 变化回到第一页；筛选变化回到第一页。
+- total 必须来自服务端真实总数，不用当前页长度伪造。
+- 服务端排序字段使用白名单；UI 只传列 key，API 层映射到允许字段。
+- 跨页选择必须明确：当前页、跨页缓存或服务端选择令牌；不得默认把当前页选择当全量选择。
+
+### 4.6 表单与详情
+
+- 统一 `FormDialog`，页面设置只决定 Drawer/Modal 模式，不另写独立容器。
+- 表单统一 label、help、extra、必填提示、校验错误、提交中状态。
+- 高风险授权表单展示主体、资源、动作、租户、有效期和影响摘要。
+- 新旧字段映射要可见、可追溯；迁移期保留兼容值。
+
+### 4.7 状态、空态、错误和加载
+
+每个 DataView 必须定义：
+- 首次加载：Skeleton/Spin；
+- 刷新加载：保留已有数据并显示局部 loading；
+- 空结果：说明当前筛选条件下无数据，并提供清空筛选；
+- 错误：显示统一错误文案、traceId（若有）和重试；
+- 无权限：明确显示无权访问，不伪装为空列表；
+- 部分成功：展示逐项结果，不把部分失败显示为整体成功。
+
+## 5. 统一样式 Token 与布局约束
+
+新增/收敛 CSS variables（由 theme 提供）：
+- 页面间距：`--admin-page-gap`、`--admin-section-gap`
+- 内容容器：`--admin-card-radius`、`--admin-card-padding`
+- 表格：`--admin-table-row-height`、`--admin-table-cell-padding`、`--admin-table-header-height`
+- 工具栏：`--admin-toolbar-height`、`--admin-toolbar-gap`
+- 筛选：`--admin-filter-control-width`、`--admin-filter-gap`
+- 树：`--admin-tree-row-height`、`--admin-tree-indent`
+- 状态：统一 semantic tokens，不在页面散落硬编码颜色。
+
+布局约束：
+- 页面根节点统一 flex column + min-height:0；数据区 flex:1/min-height:0。
+- 只有数据区滚动；页面标题、筛选区和分页栏不跟随表格纵向滚动。
+- 横向滚动由 DataView 唯一容器管理；禁止父子两层横向滚动。
+- 固定列必须有明确宽度并验证窄屏布局。
+- 禁止每个表格组件各自实现 ResizeObserver/MutationObserver；高度由统一 Layout/Viewport hook 管理。
+- 不使用全局 DOM 查询/Portal 作为默认工具栏定位机制；优先使用显式 React Slot。
+- 支持亮/暗主题、键盘焦点、屏幕阅读器和响应式断点。
+
+## 6. 统一状态与数据 Hook
+
+建议收敛：
+- `useAdminDataQuery`：query、draft、applied、reset、debounce。
+- `useAdminDataPagination`：server/client分页状态。
+- `useAdminDataSort`：排序字段白名单与方向。
+- `useAdminDataSelection`：当前页/跨页选择。
+- `useAdminColumnPreferences`：列显隐、顺序、宽度、schemaVersion。
+- `useAdminTreeState`：expanded/selected/checked/halfChecked。
+- `useAdminDataSource`：loading/error/retry/cancel/stale response 防护。
+- `useAdminCrudActions`：CRUD、幂等、成功/失败提示与列表刷新。
+
+Hook 不可重复维护同一状态；分页、筛选、排序变更统一重置 selection。
+
+## 7. 目录建议与兼容迁移
+
+建议最终结构：
+```
+src/pages/admin/components/
+  layout/
+    AdminPage.tsx
+    AdminPageHeader.tsx
+    AdminPageContent.tsx
+    AdminSplitLayout.tsx
+  data-view/
+    AdminDataView.tsx
+    AdminTableView.tsx
+    AdminTreeTableView.tsx
+    AdminDataToolbar.tsx
+    AdminDataFooter.tsx
+    AdminDataColumn.tsx
+    AdminCellRenderers.tsx
+    types.ts
+  tree/
+    AdminTreeBase.tsx
+    AdminTreeNavigation.tsx
+    AdminCheckTree.tsx
+    AdminTreeSelectField.tsx
+    treeOptions.ts
+  form/
+    AdminFormDialog.tsx
+    AdminFormSection.tsx
+  hooks/
+    useAdminDataQuery.ts
+    useAdminDataPagination.ts
+    useAdminDataSort.ts
+    useAdminDataSelection.ts
+    useAdminColumnPreferences.ts
+    useAdminTreeState.ts
+    useAdminDataSource.ts
+  feedback/
+    AdminStatusTag.tsx
+    AdminEmpty.tsx
+    AdminErrorState.tsx
+```
+
+兼容策略：
+- 先新增统一 Facade，内部可暂时代理现有 `AdminTable/AdminTablePanel/AdminPagedTable`。
+- 新页面只能使用 Facade；旧页面迁移时逐步切换。
+- 不允许新页面直接引入 Ant Design Table/Tree，除非经组件架构负责人批准并写明例外。
+- 迁移完毕后再将旧组件标记 deprecated，最后删除重复实现。
+- `TreePanel` 迁移为 `AdminTreeNavigation`；权限勾选树迁移为 `AdminCheckTree`；Menu expandable Table 迁移为 `AdminTreeTable`。
+- TreeSelect 作为表单控件保留独立语义，使用统一封装，不强制并入树表。
+
+## 8. 页面迁移顺序
+
+第一批（基础样板）：
+1. `PermissionPage`：普通服务端表格，作为 DataView 标准模板。
+2. `MenuPage`：树形表格，验证树节点分页/筛选/展开/操作。
+3. `OfficePage`：左侧 TreeNavigation + 右侧 DataView，验证 SplitLayout。
+4. `RolePage`：普通表格 + CheckTree + 授权矩阵，验证复杂交互。
+第二批：`AreaPage`、`CompanyPage`、`PostPage`、`UserPage`、`EmployeePage`。
+第三批：审计、在线会话、OAuth2、AI 配置、AI Dev、AI Studio、文件、CMS、BPM 等所有后台页面。
+第四批：全仓清理直接 Table/Tree、重复 CSS 和旧 Hook。
+
+## 9. 必须建立的组件验收矩阵
+
+### 单元/组件测试
+- 普通表格：列显隐持久化、固定列、排序、分页、密度、行操作。
+- 树形表格：展开/收起、同级排序、筛选祖先保留、懒加载、级联勾选、半选。
+- TreeNavigation：搜索、选中、展开、空态。
+- CheckTree：父子级联、半选、禁用节点、受控状态。
+- Pagination：服务端 total、pageSize 变更、筛选回第一页、无重复请求。
+- Query：防抖、Enter、Reset、请求竞态与过期响应。
+- Feedback：loading、empty、error、retry、permission denied。
+- Column preferences：schema 升级、权限变更、损坏本地缓存恢复。
+
+### 页面 E2E
+- 普通 CRUD 页面结构一致。
+- 树表展开/搜索/分页/操作一致。
+- SplitLayout 树选择驱动右侧列表筛选。
+- 不同权限用户看到正确的按钮，但直接 API 仍由后端拒绝。
+- 多语言、暗色主题、窄屏、键盘导航。
+- 列配置刷新恢复；无权字段不会因本地缓存重新出现。
+- 切换菜单/Tab 后无滚动错位、无重复请求、无事件监听泄漏。
+
+验收记录必须包括 40 位 SHA、branch、命令、exit code、测试数、失败详情和日志路径。未运行标记 `NOT_RUN`，Hosted CI 不替代本地 Self-hosted Runner 证据。
+
+## 10. 开发门禁
+
+新页面/新组件 PR 必须回答：
+1. 是否使用统一 AdminPage/DataView/Tree 组件？
+2. 是否复用统一 query/pagination/sort/selection hooks？
+3. 是否服务端分页？若否，为什么数据集足够小且静态？
+4. 普通表格/树表语义是否明确？
+5. 是否有 i18n、权限码、loading/empty/error/denied 状态？
+6. 是否支持亮/暗主题、窄屏、键盘和无障碍？
+7. 是否有组件测试和页面 E2E？
+8. 是否存在直接 Table/Tree 或自定义 CSS？例外原因是什么？
+9. 是否核对 API DTO，未臆造字段/接口？
+10. 是否提供真实验收证据与回滚方式？
+
+未满足门禁，不接受新增页面的独立表格/树实现。
+
+## 11. 本提案当前状态
+
+本文件是架构与开发约束提案，不代表统一组件代码已经实现，也不代表现有页面已经迁移。当前尚未运行 npm build、lint、unit、Playwright/E2E。下一步应先对组件 API 进行评审，随后实现 Facade 与第一批样板迁移；每批独立构建和验收，避免一次性全仓风险。
