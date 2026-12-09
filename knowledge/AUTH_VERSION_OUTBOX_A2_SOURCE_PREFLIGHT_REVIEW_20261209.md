@@ -1160,3 +1160,87 @@ PermissionRepositoty.findVisibleForUpdateByCodes 明确只返回 `status = 1` �
 3. PermissionService.save 对被角色引用的权限仍允许 status 更新；状态对在线鉴权的完整影响路径尚未确认，必须保持 NOT_VERIFIED。
 
 PG-043、PG-044、PG-045 均为 `NOT_RUN`。本轮只更新 Code History 评审文档；未修改 Backend 产品代码、测试代码、V290 Schema 或 Gateway；未连接 PostgreSQL；未批准事件聚合、锁序或任何运行时授权行为变更。
+
+
+## 21. JWT 权限快照与 Gateway authVersion 门禁的端到端撤权断点（2026-12-09 增量）
+
+### 21.1 登录认证上下文从数据库装载角色与权限快照
+
+Backend main `5df7b836c9793bc510819073324b4388827a7a10` 的源码证据：
+
+- `AuthServiceImpl.java` Blob `ab8edf551a4c163e5bf9ea540dc7f1de2c51571f`
+- `PermissionRepositoty.java` Blob `c33e1cac6b3147f492ffc7ee527878b6a33f7d6f`
+- `RoleRepositoty.java` Blob `e6e8a2e77661fa4f487ab6984e40d969ad1971ee`
+
+AuthServiceImpl.login 与 authenticateExternal 均在建立 AuthContext 时调用：
+- `permissionService.getPermissionsByUserId(userId, tenantId)`
+- `roleService.findRoleCodesByUserId(userId, tenantId)`
+
+PermissionRepository 的 getPermissionsByUserId SQL 实际过滤：
+- 当前租户成员关系 `onevue_user_tenant.status = 1)；
+- 用户 `onevue_user.status = 1) 且未删除；
+- 角色 `onevue_role.status = 1) 且未删除；
+- 角色 GLOBAL/TENANT 作用域；
+- 权限 `onevue_permission.status = 1) 且未删除。
+
+因此 permission.status、role.status 和成员/用户状态确实影响**新建认证上下文时**计算出的权限集合。角色仓储也分别查询 data_scope、field_permissions、biz_scope，并对用户、成员关系、角色状态及作用域进行过滤；但本轮尚未证明这些字段在所有 API 请求处理链中的实际强制执行点，不能把“仓储能读到字段”写成“每个接口都已执行字段/数据级授权”。
+
+### 21.2 TokenService 将权限与角色快照直接签入 JWT
+
+`TokenServiceImpl.java` Blob `889f9052cedd2bb9fde4a181d511935dfd200719` 的普通登录 JWT 构造逻辑明确写入：
+- `roles` = `ctx.getRoles()`
+- `permissions` = `ctx.getPermissions()`
+- `authVersion` = `ctx.getUser().getAuthVersion()`（空值回退 1）
+
+这不是仅在登录响应中返回权限快照，而是把角色/权限集合放入签名 JWT。后续请求若直接消费该 JWT claims，就不会因为数据库权限表更新而自动重算登录时的集合。
+
+### 21.3 Gateway 当前版本过滤只比较 JWT claim 与 Redis 投影
+
+Backend main 中 Gateway `AuthVersionFilter.java` Blob `f32f0fd3218a630613f47ad3a7faaf0a33034b7b`：
+
+1. 从普通 API JWT 读取 `authVersion` 和 `userId`；缺任一 claim 时拒绝。
+2. 查询 Redis key `onevue:auth:user:auth-version:{userId}`。
+3. 将 Redis 值与 JWT 的 authVersion 字符串比较；Redis miss 返回 false，Redis 异常返回 503。
+4. 匹配后执行下游链。
+
+该过滤器没有在每个请求上回源 PostgreSQL 查询 `onevue_user.auth_version`，也没有直接查询 permission/role 表。它依赖 Redis 中的 user-global 版本投影与 JWT 版本比较。
+
+由此得到端到端结论：
+
+- 数据库 permission.status 或 role.status 变化后，新登录查询可以反映新状态；
+- 但普通 API JWT 已携带旧 `permissions`/`roles` 快照；
+- 如果对应授权变更没有在同一事务递增 user-global auth_version，并通过可靠机制把新版本投影到 Gateway Redis，则 Gateway 仍可能看到 JWT claim 与 Redis 旧值相等；
+- 因此不能声称仅修改 permission.status 或 role.status 就已撤销所有存量普通 API JWT。
+
+该结论是基于上述源码调用链的条件性安全缺口，不代表已通过线上请求复现，也不证明 Redis 中当前实际存在某个特定陈旧值。它进一步说明 A2 Outbox/Redis Worker 只是投影链路的一部分，前提仍是所有授权写入口先原子地产生正确的 user-global auth_version + Outbox。
+
+### 21.4 需新增端到端验收，不把登录重算误当成存量令牌撤权
+
+**AUTHZ-WRITE-037：角色/权限状态变更缺少存量 JWT 版本传播**
+
+- 针对被引用 permission.status 1→0、role.status 1→0、角色权限关系删除、GLOBAL role 属性变化分别创建登录前后的 JWT。
+- 登录前签发的 JWT 固定旧 `permissions`/`roles` 与旧 authVersion；登录后 JWT 作为新状态对照。
+- 执行真实授权写入口后，验证 DB 关系/属性、user.auth_version、Outbox 与 Redis 投影顺序和原子性。
+- 在 Redis 仍持有旧版本的阶段，明确记录 Gateway 对旧 JWT 的实际结果；不得只验证新登录权限集合。
+- Redis 投影更新后，旧 JWT 应因版本不匹配被拒绝；新 JWT 应在版本匹配时继续通过。
+- 对 Redis miss、Redis unavailable、Outbox lease/retry/DEAD 和 Worker 重启分别验证安全失败与恢复行为。
+- 普通 API JWT 与 onevue-file delegated JWT 必须分开测试；本节只讨论普通 API JWT，不得将 file audience/purpose/scope 的授权语义混入普通 JWT 版本规则。
+
+**PG-046：授权写入—auth_version—Outbox 同事务端到端数据库验收**
+
+- 对每种被确认会影响权限集合的授权写入口，断言关系/状态变化、auth_version 恰好递增与单一 Outbox 事件同事务提交；
+- 在关系更新、版本更新、Outbox insert 三个阶段分别故障注入，验证全部回滚；
+- 多个权限变化作用于同一用户时，遵守 V290 `UNIQUE(user_id, auth_version)`，事件聚合规则未批准前不允许以多条同版本事件冒充完整记录。
+
+**GW-046：普通 JWT 存量令牌与 Redis 版本投影联动验收**
+
+- 使用真实 Gateway + Redis + 签发 JWT，覆盖版本匹配、版本不匹配、Redis miss、Redis 故障；
+- 明确记录从 DB 事务提交到 Redis 新版本可见的最大窗口，并对撤权 SLA 给出量化证据；
+- 验证 Worker 未运行、Outbox backlog、租约超时、重试和 DEAD 状态下的撤权窗口；不得将“最终一致”表述成“即时撤权”；
+- 评估是否需要独立 DB 回源/强一致撤权通道。该决策不得仅靠 Gateway Redis miss fail-closed 推导，因为 Redis 中旧版本仍命中时不会触发 miss。
+
+PG-046、GW-046 均为 `NOT_RUN`；尚未进行真实 Gateway/Redis/PG 联合运行。
+
+### 21.5 本轮准入与状态
+
+本轮只完成登录权限快照、JWT claims 与 Gateway authVersion Redis 比较链路的源码追踪，并新增 AUTHZ-WRITE-037、PG-046、GW-046。没有修改 Backend/Gateway 产品代码、测试代码、V290 Schema 或 Worker；没有连接 PostgreSQL/Redis/Gateway 测试环境；没有更改撤权 SLA 或投影策略。上述新增验收均 `NOT_RUN`，端到端线上影响仍未实测。
