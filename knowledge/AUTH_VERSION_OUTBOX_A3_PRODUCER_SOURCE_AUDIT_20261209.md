@@ -105,3 +105,22 @@
 - `assignRoles` 需要基于目标用户 auth_version 递增，不是角色 ID 递增。
 - 所有上述方法必须确认由同一个 reactive transaction manager 管理；不能在事务外并行调用 `Mono.when` 后误以为具备原子性。
 - 角色写入时的成员集合应在角色行锁/同一事务快照下读取，防止并发成员变更导致漏通知。对全局角色跨租户成员的批量策略需要明确规模上限与可重试语义。
+
+
+## 设计基线交叉核验：租户维度已由 V290 明确
+
+追加核对 `onevue-system/src/main/resources/db/migration/V290__auth_version_transactional_outbox.sql` 与 `doc/architecture/AUTH_VERSION_TRANSACTIONAL_OUTBOX_DESIGN_20261208.md` 后，修正前文“需先确认版本粒度”的未决表述：
+
+- **第一阶段版本粒度已经明确为 user-global**：`onevue_user.auth_version` 是唯一权威值；任一租户中的授权变化递增用户全局版本。
+- Outbox 的 `tenant_id` 是触发变更的租户审计字段，不是 Redis key 或 auth_version 的隔离维度。
+- 同一用户跨租户的旧 JWT 也会失效，这是设计已接受的安全性过度撤权。
+- 迁移唯一约束为 `UNIQUE (user_id, auth_version)`，因此同一用户同一版本只能有一个事件。生产端必须一次版本递增对应一个事件，并通过 event_type/aggregate_key 表达来源；不可在一个版本上插入多个角色明细事件。
+
+因此 A3 的多租户设计不再是“选择 user-global 还是 tenant-scoped”，而是严格遵循既有 user-global 设计，确保触发租户只用于审计。
+
+## 对 A3 实现的进一步约束
+
+- 新生产端应在一个 SQL/事务流程中先递增 `onevue_user.auth_version` 并取得返回值，再插入单条 Outbox 事件；推荐由同一 PostgreSQL 事务封装，不能依赖 Redis INCR。
+- 角色变更影响多名用户时，对每名用户分别递增一次并插入一个事件；批次必须整体原子提交，或设计明确可恢复的事务分片协议，不能半批成功。
+- 角色权限码、菜单、数据范围等若在同一业务操作中同时变更，同一用户在该事务内只递增一次，并用一个明确事件类型/聚合来源记录该授权变更，避免违反唯一约束。
+- 迁移 V290 与设计文档已定义事件类型集合、user-global 语义和唯一约束；实现时必须以这份已合并 schema 为准，不得再新建第二套语义。
