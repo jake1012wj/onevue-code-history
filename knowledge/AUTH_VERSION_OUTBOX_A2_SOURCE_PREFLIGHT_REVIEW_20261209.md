@@ -2609,3 +2609,44 @@ OAuth2 资源消费不能只用 Token 表的 `revoked/expiry` 两列代表完整
 - OAuth2 opaque Token消费接入auth_version或Outbox：未证明，NOT_VERIFIED。
 - CROSS-TOKEN-001..006：NOT_CREATED / NOT_RUN。
 - 本节未修改Backend产品代码、测试代码、V290/Flyway、Gateway或Redis实现；未运行Maven/PG/Redis/Browser/本地Runner；PR #28继续Draft。
+
+
+## 42. Backend 主线前移后的授权审计基线漂移门禁（2026-12-09）
+
+### 42.1 新观察到的主线提交
+
+本轮重新查询 Backend `main` 提交记录，最新可见提交为：
+
+- SHA：`223d83685c87a4d7229af99b02464002ce3bf1f2`
+- Commit：`merge: update menu data policy API branch with latest main`
+- 本轮获取的提交差异包含 DataBusEnvelope / DataBusCodec、请求关联ID和数据脱敏相关变更。
+- 该提交的可见差异未提供足够证据证明 OAuth2 / AuthVersion / V290 授权路径已改变或保持不变；不得据此推断授权代码无变化。
+
+之前审计使用的 Backend 基线 `5df7b836c9793bc510819073324b4388827a7a10` 因此只能作为历史基线，不应继续被写成当前main HEAD。
+
+### 42.2 审计结论的基线分级
+
+从本节起，所有既有源码发现分成三类：
+
+1. **历史源码事实**：在旧基线有精确Blob/commit证据的发现，保留其历史准确性。
+2. **当前主线待复核**：涉及OAuth2、AuthVersion、PBAC/ABAC、Gateway、V290、BFF、Mobile、File的结论，在新main上重新读取对应源码/DDL前均标记 `BASELINE_RECHECK_REQUIRED`。
+3. **协议/测试设计**：不依赖某个实现细节的状态机、双连接并发、故障回滚和证据契约可继续作为设计规格，但实际测试仍须以待验收分支的完整SHA为准。
+
+### 42.3 重新基线的强制步骤
+
+在下一次任何Backend实现或测试获批后，必须先：
+
+- 记录 main、目标分支、PR head 的完整40位SHA及父提交关系。
+- 在同一个目标SHA读取 OAuth2 Controller/Repository/Service、V61/V62 DDL、BFF/Mobile refresh、TokenService、AuthVersionStore、Gateway Filter、V290 migration/repository。
+- 逐项比对本文件第15至41节引用的源码Blob；不同则重新确认结论，不能只更新文档里的基线字符串。
+- 检查主线新增迁移是否改变 oauth_client、oauth_authorization、oauth_token 的唯一约束、外键、索引或状态字段。
+- 将每项结论标记为 CONFIRMED_ON_NEW_BASELINE、CHANGED、NO_LONGER_APPLIES 或 NOT_VERIFIED，并保留差异证据。
+- 所有专项测试必须针对同一目标SHA运行；不能用旧基线源码结论搭配新基线测试结果。
+
+### 42.4 当前状态与防误报
+
+- 最新可见 Backend main 提交：`223d83685c87a4d7229af99b02464002ce3bf1f2`。
+- OAuth2 / AuthVersion / V290 对应源码在该SHA上的逐文件复核：`NOT_RUN`。
+- 旧基线第15至41节的实现性结论：保留为历史源码事实，当前主线适用性 `BASELINE_RECHECK_REQUIRED`。
+- 未运行 Maven/PG/Redis/Browser/本地Runner；未修改Backend产品代码、测试代码或迁移。
+- 本节不改变 PR #28 Draft 状态，不构成实施、合并或部署授权。
