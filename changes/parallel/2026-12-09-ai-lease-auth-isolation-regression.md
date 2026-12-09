@@ -301,3 +301,14 @@ Backend main 源码确认：
 - Admin 9 场景测试：接入 CI，QUEUED，NOT_RUN。
 - Auth BFF + AI lease Redis 快照组合回归、独立 BrowserContext E2E：仍 NOT_RUN。
 - 所有 PR 保持 Draft，不合并、不部署。
+
+
+### 第七轮 CI 进度追加（14:23 UTC）
+- Backend #1588 精确 HEAD `c480d3303eccf5b70a9361e46cbd01dcc22990aa` 的 PostgreSQL Job `148364453443` 已推进：
+  - AI Dev snapshot lease and parent admission PostgreSQL IT（步骤 33）SUCCESS。
+  - AI Dev acceptance receipt PostgreSQL IT（步骤 34）SUCCESS。
+  - AI Dev MCP, Plugin and Vector registry PostgreSQL IT（步骤 35）IN_PROGRESS。
+  - AI Dev task/workspace lifecycle、patch approval/grant lifecycle 尚 pending。
+- 这两项 PASS 是当前修复 SHA 的实际 PostgreSQL 集成步骤结果，直接证明 lease/parent admission 与 acceptance receipt 的 PostgreSQL IT 已通过；但整个 PostgreSQL Job 尚未完成，且不替代 Auth BFF + AI lease Redis session 快照组合测试。
+- Backend Unit Job 仍 QUEUED；Admin 三 Job 仍 QUEUED。
+- PR #1589 最新 SHA `f2793f1fde64c4664fc77f372adf8485ad747740` Run `48322781166` PENDING、Jobs 尚不可见；新事务代理测试仍 NOT_RUN。
