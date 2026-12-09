@@ -363,3 +363,35 @@ Backend workflow `48234722516` 的 Unit tests Job 最终 FAILURE。已读取完�
 已在 Backend #1575 最新分支修复以上三个 fixture，最新 HEAD `af30fc79ce087d2fa55a69695f47e8c6e9ea57aa`，触发 workflow `48235422876`，当前状态 Pending，等待重跑。
 
 Admin #413 workflow `48235010780` 仍为 FAILURE：三个构建/规范 Job 失败、两个认证 E2E skipped；Job 日志接口返回 BlobNotFound，且无 artifacts，根因保持 UNKNOWN / NOT_VERIFIED。
+
+
+## 第八轮：数据范围撤权接入与主线重建（2026-12-09）
+
+### Backend PR #1576（替代 #1575）
+
+- #1575 已关闭、未合并；原因是开发分支期间主线出现两条仅涉及临时文件添加/撤销的提交，导致旧分支 ahead/behind 分歧。为避免带入分歧，从最新 main SHA `d0dfdf7b64ce6b9aa77c091518e1e163b736745b` 新建 `feat/auth-version-outbox-a3-mainline-r2-20261209`，将 6 个源码/测试文件移植。#1576 ahead 6 / behind 0，Open / Draft。
+- 新增 `AuthVersionOutboxProducer`：显式绑定 `@Qualifier("transactionManager")`，按用户去重，在主 PostgreSQL 事务内递增 auth_version 并写入 V290 Outbox。
+- `AdminServiceImpl.assignRoles`：用户行 `FOR UPDATE`，比较原角色与目标角色集合；仅真实变化才写 `USER_ROLE_ASSIGNMENT`。
+- `AdminServiceImpl.saveUserDataPermissions`：用户行 `FOR UPDATE`；OFFICE / COMPANY / USER / ROLE 四类范围编码去空、去重、排序；比较原始数据库集合与规范化目标集合。无变化时不 DELETE/重建、不递增 auth_version；真实变化后写 `USER_DATA_SCOPE`。
+- 新增 Producer 参数边界测试 4 项，数据范围规范化测试 3 项；同步更新两个测试文件中三个 AdminServiceImpl 构造 fixture。
+- 最新 HEAD `620bde858b6218106bd0e7ed389bcfe1e361f47c`；workflow `48236293098` 的 PostgreSQL integration tests、Unit tests、Alert adapter security smoke 均 Queued，未有结果。
+
+### 分支临时误写主线的纠正记录
+
+一次创建数据范围规范化测试时，工具调用漏传 branch 参数，测试文件短暂写入默认分支。发现后立即从 main 删除该文件，并明确指定 feature branch 重新创建。main 上文件已确认不存在；主线留下添加与删除两条历史提交，但无该测试文件内容。为避免把这两条历史提交带入 PR，#1575 关闭，#1576 从最新 main 重建。后续所有 Contents API 写操作必须显式传入目标 branch，并在写后核对 main 与 feature branch 两侧文件状态。
+
+### Admin #413 状态
+
+- PR 仍 Open / Draft，ahead 2 / behind 0。
+- workflow `48235010780` 的 Typecheck/build、Admin standard unit tests、Changed admin standard 均 FAILURE；两个认证 E2E SKIPPED。
+- 三个失败 Job 日志下载返回 BlobNotFound，且无 artifacts，根因仍 `UNKNOWN / NOT_VERIFIED`。不能将失败归因于 PermissionPage 迁移，也不能标记通过。
+
+### Code History PR #32
+
+PR #32 已由 GitHub 状态刷新确认为 Closed / Merged，merge commit `902bc68be2719d38a657f4be3210ea5efc3b3cc7`。第八轮记录由新 PR 承载。
+
+### 验收边界
+
+- Backend 当前分支 Hosted workflow 仍 Queued；Maven/真实 PostgreSQL 原子性 IT/Redis 故障注入/本地 Self-hosted Runner 均未执行或未验证。
+- Admin build/lint/AST/Playwright/本地 Self-hosted Runner 均未执行。
+- 不合并、不部署、不强推。
