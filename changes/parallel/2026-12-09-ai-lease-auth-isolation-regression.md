@@ -370,3 +370,13 @@ Backend main 源码确认：
 - PR #1589 最新 HEAD `aa6d639f960e0a08f926cafa1cdf00ced1d02733` / Run `48323730315` 仍 PENDING，无 Jobs。
 - Backend main merge SHA `e5fdc50bf2c4c8b5888ac77b458077d052c02592` 的 Run `48322860200`：Unit tests Job `148369864213` 已 COMPLETED / SUCCESS（AI domain boundaries、unit、Model Agent、WAL retention 均完成）；PostgreSQL integration 与 Alert smoke 仍 QUEUED，因此 main 整体 CI 尚未完成。
 - Admin #432 Run `48321028626` 三个 Job 仍 QUEUED。
+
+
+### 第九轮推进（2026-12-09 14:43 UTC）：加强 Redis 测试数据隔离、失败兜底清理与按需启动
+- Backend PR #1590 最新 HEAD `3fa01220f5897e67927e67944ea0513e5cf18e6f`，Run `48326917641` PENDING，尚无执行 Job。
+- 新增真实 Auth Store 测试的清理兜底：先走 `RedisAuthSessionStore.deleteAllByUserId` 的撤销路径；无论该路径是否因 Pub/Sub 失败，finally 都精确删除本测试的完整 session key、MFA pending key、随机 userId index、auth_version 和三个关联 tombstone；随后逐项断言所有测试 key 已清除。
+- Redis 客户端从测试类 `@BeforeAll` 改为仅在 Redis 隔离测试方法内按需初始化，避免该 PostgreSQL 集成测试类其他测试被无谓地强制依赖 Redis。CI integration job 已设置 `ONEVUE_TEST_REDIS_ENABLED=true`、Redis host/port，Compose 项目为每个 run 独立隔离。
+- 源码复核确认 Auth Store 的真实 key 规则：`p-` 前缀进入 pending namespace；user index 精确使用 `onevue:auth:user:sessions:{userId}`；auth_version 使用 `onevue:auth:user:auth-version:{userId}`；撤销 tombstone 使用 `WebSocketRevocation.key(sessionId)`。
+- Backend main Run `48322860200` Unit Job SUCCESS；PostgreSQL integration 与 Alert smoke 仍 QUEUED。Admin #432 Run `48321028626` 三个 Job 仍 QUEUED。PR #1589 Run `48323730315` 仍 PENDING。
+- 当前 workflow 使用 `self-hosted, macOS, ARM64, onevue-mac` Runner；排队任务没有开始步骤/Job 执行记录。此为调度等待，不是测试失败，也不能算 PASS。
+- 完整 BFF HTTP/Cookie 登录生命周期和独立 BrowserContext E2E 仍 NOT_RUN。
