@@ -246,3 +246,11 @@ Commit 不再只比较 reservation 字符串，还从 reservation 中解析 fenc
 - 新增真实 Redis IT 源码：`releaseRejectsWrongReservationKeyTypeWithoutDeletingIt`。
 - 设备索引 TTL 回归测试的 Duration 断言也已修正。
 - 最新 SHA 的 workflow 未返回；本地 Maven/JUnit 与真实 Redis IT NOT_RUN。PR 仍 OPEN/DRAFT，尚未验收。
+
+## 15. fencing counter 字符串类型仍需整数有效性校验
+
+- Backend PR #1602 最新提交：`5c1355f3f10f86a10c68e5357718f74a2071c05b`。
+- 进一步发现 Redis TYPE=string 不能证明 fencing counter 可被 INCR；若值为非数字字符串或超出 Redis 64 位整数范围，INCR 会让 Lua 脚本报错。
+- Reserve 现使用 Lua `pcall(redis.call, 'INCR', fencingKey)` 捕获异常并返回 `FENCING_INVALID`；Java 状态枚举已增加对应值。
+- 新增真实 Redis IT 源码 `reserveRejectsNonNumericFencingCounterWithoutMutatingTokenOrReservation`，验证旧 Token 和异常 counter 保持不变，reservation 不创建。
+- 代码和测试源码已提交；本地/真实 Redis 测试 NOT_RUN。最新 SHA 尚未返回 workflow run，不得计 PASS。
