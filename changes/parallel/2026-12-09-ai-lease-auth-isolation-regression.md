@@ -133,3 +133,11 @@ Admin PR #431：
 - AUTH-SESSION-REQUIRED 与 AUTH-SESSION-REVOKED 明确触发登出。
 - MFA 403、auth-version Redis unavailable 503 不登出。
 - E2E 使用独立 BrowserContext/storageState，不触碰用户真实浏览器会话。
+
+
+## CI 与补丁复核更正（2026-12-09 14:00 +0800）
+
+- Admin PR #431 HEAD `8a4bd2b751604790d050412edf9bfddeb8a87791`；Run `48318210082`，三个 Job（Changed admin page standard / Admin page standard unit tests / Typecheck and build）均 QUEUED。
+- Backend PR #1588 最新 HEAD `91f8257495b6f0de5e5c3084b6fd54825a4c8527`。Run `48318220119` 是早前 HEAD `ff8c5aff3bc5238b41f06b0874d037a3f38baf21` 的旧验收：PostgreSQL integration IN_PROGRESS、Unit QUEUED、Alert smoke QUEUED。不能将其计为最新 HEAD 的验收证据。
+- PR patch review 发现 Backend 测试有两个旧 helper 引用未替换，已修复并提交 `91f8257495b6f0de5e5c3084b6fd54825a4c8527`。新 HEAD 尚无可见 workflow run；必须等待精确 HEAD 的新 Run。
+- 两个 PR 仍 Draft/OPEN，未合并、未部署。所有 QUEUED/旧 SHA run 均不计 PASS。
