@@ -512,7 +512,7 @@ Admin 主框架 PR #412 后续增加：
 - HEAD：`f2c9b4e7f7b73e379dfa8b4e31b27fe4b1fbf1a6`
 - 新增/修改覆盖主框架、远端数据源、静态门禁和门禁单测。
 - Hosted workflow `48227333536`：三个 build/门禁 Job 为 FAILURE；两个认证 E2E 因依赖失败而 SKIPPED。
-- Job steps API 为空，日志下载为 `404 BlobNotFound`，失败根因 `UNKNOWN / NOT_VERIFIED`。
+- 对失败 Job 执行了仅重跑失败任务：run `48227333536` attempt 2 仍为 FAILURE；三个失败 Job 的 steps API 仍为空，日志下载仍为 `404 BlobNotFound`，失败根因 `UNKNOWN / NOT_VERIFIED`。
 - 本地 build、lint、门禁单测、Playwright 和 Self-hosted Runner 均为 `NOT_RUN`。
 
 这意味着门禁与数据源能力已进入源码，但尚不能宣称主框架通过 CI 或已迁移任何存量页面。后续先查明 CI 失败，再迁移 Permission/Menu/Office/Role 样板。
