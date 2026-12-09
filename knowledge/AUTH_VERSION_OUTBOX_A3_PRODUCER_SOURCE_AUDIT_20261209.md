@@ -1,0 +1,77 @@
+# 撤权版本 Outbox A3 生产端源码审计（2026-12-09）
+
+## 审计范围与证据基线
+
+本轮从 `jake1012wj/onevue-webflux` 的 `main` 读取以下真实源码，作为 A3 事务生产端接入前的审计依据：
+
+- `onevue-common/onevue-common-database/src/main/java/com/onevue/database/service/impl/RoleServiceImpl.java`
+- `onevue-common/onevue-common-database/src/main/java/com/onevue/database/repository/RoleRepositoty.java`
+- `onevue-common/onevue-common-database/src/main/java/com/onevue/database/service/impl/UserServiceImpl.java`
+- `onevue-common/onevue-common-database/src/main/java/com/onevue/database/repository/UserRepository.java`
+- `onevue-system/src/main/java/com/onevue/system/admin/service/impl/AdminServiceImpl.java`
+- `onevue-auth/src/main/java/com/onevue/auth/outbox/AuthVersionOutboxRepository.java`
+
+以上是源码阅读结果，不代表已执行测试。源码 SHA 见本次审计记录（后续应在实现 PR 中重新核验 main 基线）。
+
+## 已确认的撤权相关写路径
+
+### 1. 角色本体与授权策略变更
+
+`RoleServiceImpl.save` 当前使用 reactive `@Transactional(transactionManager = "transactionManager")`，创建/更新角色并可修改：
+
+- `status`（启停）
+- `data_scope`
+- `biz_scope`
+- `field_permissions`
+- `scope_type` / 保护属性
+
+这些字段直接影响角色成员的授权决策。创建角色通常不会立即撤销现有成员，但角色更新、停用/范围收窄需要识别该角色当前成员并生成对应用户撤权版本事件。不能只递增操作管理员自己的版本。
+
+### 2. 角色菜单授权
+
+`RoleServiceImpl.assignMenus` 已有事务与角色行锁，采用先校验菜单可见性、再替换 `onevue_role_menu` 的流程。变更影响该角色所有成员的菜单权限，应在同一事务内为受影响用户写入 auth-version Outbox 事件。
+
+### 3. 角色权限码授权
+
+`RoleServiceImpl.assignPermissions` 已有事务与角色行锁，采用完整校验后替换 `onevue_role_permission`。权限码变更影响该角色所有成员，应生成受影响用户事件。自动补齐 AI Studio 模板权限的分支也属于同一授权变更，不应遗漏。
+
+### 4. 用户状态、租户成员关系和资料更新
+
+`AdminServiceImpl.createUser` 创建用户后串行执行成员关系、员工档案、资料与密码历史写入；当前源码片段未显示该方法声明 `@Transactional`。创建用户不一定需要旧 token 撤销，但其用户与成员关系的一致性边界需要单独核实。
+
+`AdminServiceImpl.updateUser` 可更新用户状态、安全问题、租户成员角色和员工组织信息；停用用户前先调用 `sessionRevoker.revokeAll`。当前读取到的方法声明未见 `@Transactional`，且用户状态/成员角色更新没有在同一 SQL 事务里写入 auth-version Outbox。必须先核实类级/调用链事务代理与事务管理器，再设计原子写入，不能假定现有会话撤销等同于 JWT auth-version 递增。
+
+`AdminServiceImpl.deleteUser` 会撤销会话、删除员工与租户成员关系；当用户不再属于任何租户时删除用户和密码历史。此路径需要定义多租户语义：删除单个租户成员关系是否只影响该租户上下文，彻底删除用户则影响该用户所有租户会话。当前源码片段未见方法级事务声明，需补充事务边界审计。
+
+### 5. 用户认证版本现有能力
+
+`UserRepository.bumpAuthVersion(id)` 当前只执行 `UPDATE onevue_user SET auth_version = auth_version + 1`，没有插入 Outbox 事件，因此不能作为完整的 A3 生产端使用。单独 bump 与 Outbox insert 分开执行会产生丢失事件或版本不一致窗口。
+
+`AuthVersionOutboxRepository` 当前职责明确为认领、续租、状态持久化；类注释明确不负责生产事件。A3 应新增事务生产端（或扩展同一仓储职责边界），以一个 PostgreSQL 事务完成用户版本递增并返回新版本、插入带相同 user_id/auth_version/tenant_id/event_type 的 Outbox 事件。
+
+## A3 接入设计约束
+
+1. **同库同事务**：`UPDATE onevue_user ... RETURNING auth_version` 与 Outbox `INSERT` 必须处于同一 R2DBC 事务；任一失败整体回滚。
+2. **用户级事件**：角色菜单/权限/数据范围变化时，先在事务内解析受影响角色成员（去重 user_id），再对每个用户递增版本并写事件；不能只对发起操作的管理员发事件。
+3. **批量边界**：为大角色设置受控批量上限/分批事务策略，但不得出现“授权已提交、只写入部分撤权事件”的成功状态。超限应失败关闭或采用可靠的分片事务状态机。
+4. **租户语义**：同一用户可属于多个租户。当前 Redis 投影键与 worker 事件模型必须明确是用户全局版本还是用户-租户版本；在 schema、JWT claim、查询与缓存键统一之前，不得擅自将 tenant_id 当成版本隔离维度。
+5. **无变化不递增**：若替换后的菜单/权限/范围与原值相同，优先避免无意义版本递增；但需以数据库实际差异为准，不靠请求体猜测。
+6. **删除/停用**：用户停用、删除租户成员、彻底删除用户的事件语义分别定义；事件写入必须先于数据行删除或使用事务内可稳定引用的身份标识。
+7. **测试**：增加 PostgreSQL 真实事务测试，验证 Outbox insert 失败时 auth_version 回滚；角色授权变化对全部成员产生事件；跨租户用户去重与语义正确；事务回滚不留下事件；并发授权修改不丢失递增。
+8. **现有 A2 Worker**：保持 worker 默认关闭、租约 fencing、Redis 单调投影；A3 不激活生产 worker。
+
+## 当前结论与未完成项
+
+- 已定位明确 A3 入口：`RoleServiceImpl.save/assignMenus/assignPermissions`、`AdminServiceImpl.updateUser/deleteUser`，以及用户租户成员关系写路径。
+- 已确认 `UserRepository.bumpAuthVersion` 不是 Outbox 生产端。
+- **尚未修改业务生产代码**；尚未确认所有间接调用、类级事务配置、用户角色关系增删入口、密码重置/安全凭据写入入口。
+- 尚未执行编译、单测、PostgreSQL/Redis 集成测试；全部标记 `NOT_RUN`。
+- 下一步先补齐调用链和 `onevue_user_role` 写入路径清单，再实现可复用的事务化 producer，并逐条接入；禁止在未证明事务原子性的情况下批量替换旧 `bumpAuthVersion`。
+
+## 总体进度快照
+
+- Admin PR #412：HEAD `c13239dc56b4cde11b56e4bfdcaac3b2b5b37749`；CI run `48229365304` Failure，Job logs/steps 不可读，根因 `NOT_VERIFIED`。
+- Admin PR #411：HEAD `be15c101f651db6214edea458001fd1e39557d1a`；仍 Draft，滚动行为验收 `NOT_RUN`。
+- Backend PR #1573：HEAD `c0ebafcfd835810c4b9c4ae34115b8d74f0a98fa`；CI run `48229492205` Pending，尚无可读取 Job。
+- Code History PR #30：本文件将追加在该文档分支；保持 Draft。
+- 未合并、未部署。
