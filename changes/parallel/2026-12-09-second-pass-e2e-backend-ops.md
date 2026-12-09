@@ -72,3 +72,38 @@ Admin AI Dev E2E 日志显示：
 - Ops Job 没有实际 runner/steps，归类 NOT_EXECUTED。
 - Artifact quota 是证据存储问题，不是产品代码失败。
 - 不合并、不部署、不删除 artifacts，除非得到明确授权。
+
+
+## 第三轮复核补充（2026-12-09）
+
+### Admin PR #423 / workflow
+
+- PR #423 仍 OPEN Draft，head `4697f6476e6cb75ad48ba232aacc91e1acc196e4`，无合并。
+- Run #48306151795 仍 QUEUED；三个 Job：Admin page standard unit tests、Changed admin page standard、Typecheck and build 均未启动（runner/steps均无）。
+- 当前没有 PR 检查 PASS 或 FAIL，状态是 QUEUED/NOT_RUN。
+- 检查了 PR patch，改动仅限 `e2e/ai-chat-per-conversation-model-picker.spec.ts`，新增 route hit counters、pageerror/console/requestfailed和picker DOM失败快照；没有生产代码改动。
+
+### Backend PostgreSQL IT 进度
+
+- Run #48301381578：
+  - Unit tests PASS
+  - Alert adapter security smoke PASS
+  - PostgreSQL integration tests IN_PROGRESS
+- 最新步骤由 AI Studio workflow persistence IT 继续推进到 AI Redis shared-state IT。
+- 未出现失败结论；仍不能把Job标为PASS。
+
+### AI Dev 任务创建/列表路径代码复核
+
+- `src/pages/admin/AiDevWorkbenchPage.tsx` Blob `6d608f4fdc810c9147a99e3ea2982ce18ea9f4dd`。
+- `submitTask` 顺序为 POST create -> `refreshTasks(projectId, sessionId)`。
+- `refreshTasks` 会先清空旧列表，再发 GET，使用递增 requestId 丢弃过期响应；项目/会话变化也会递增 requestId 并清空列表，防止旧上下文覆盖。
+- 该实现具备基本竞态防护；仅凭旧 E2E 的列表超时，不能断定是 React 刷新竞态。下一步应采集 POST response task id、紧随其后的 GET list response中的task id集合、project/session id及页面实际行文本，区分后端租户/会话隔离、列表查询结果与渲染问题。
+- `e2e/ai-dev-workbench-api-flow.spec.ts` Blob `7f9879daabe9e28179476838f59c65a2fe54d3c9` 已在 POST 成功后直接等待表格行；但没有显式断言随后 GET list 响应包含刚创建的 task id。该点适合补充诊断断言，不应盲目改业务逻辑。
+- `AiDevWorkbenchPage.tsx` 中授权入口使用 `usePermission` 与 `has(...)`；需要用失败账号的 permission payload、授权API response、按钮DOM状态进一步确认，不能仅根据按钮超时认定权限系统故障。
+
+### Artifact 配额复核
+
+- 查询 Admin repo artifacts 当前第一页共 22 条。
+- 可见最大artifact约 2.29 MB、1.44 MB，其余多为约 5.5 KB diagnostics。
+- 该列表不足以证明配额消耗来源，也没有发现可安全删除的“无价值”artifact。
+- 本轮未删除 artifacts；必须保留失败trace/报告直到有明确保留策略与用户授权。
