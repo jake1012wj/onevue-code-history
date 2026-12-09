@@ -191,3 +191,42 @@ Run #2947 / ID `48280197524` 对应 Admin main SHA `acd38e9ee7ffc7919cca549dc2d2
 
 - 当前 E2E 通过 Playwright 独立 Job/BrowserContext 使用专用 E2E credentials；不能把这些登录行为当作对真实用户浏览器会话的刷新/登出。
 - 不能通过盲目增加 timeout 掩盖 fixture 未渲染、按钮不存在、请求未 dispatch 等确定性失败。下一轮应按共同 fixture/permission/API route root cause 分组修复，再运行精确 SHA E2E。
+
+
+## 2026-12-09 11:55 UTC — 新替代 PR、Admin E2E 与 Ops 合并状态复核
+
+### Backend：旧 PR #1582 已关闭，转入替代 PR #1583
+
+- PR #1582 当前 CLOSED、merged=false，HEAD `1dac7dadea12e4cfa721107b2a76cd35f991d2ab`；不再沿旧分支继续。
+- main 当前 SHA `a638cfef15b1f7a4c15e3b0131ef6c2705c3d526`，该 main commit 标题含 #1582，但它并非旧 PR HEAD 的合并；必须按实际父提交和文件内容判断，不能把标题当成安全修复已落地。
+- 替代 PR #1583：`https://github.com/jake1012wj/onevue-webflux/pull/1583`，base `a638cfef15b1f7a4c15e3b0131ef6c2705c3d526`，当前 HEAD `3a73574e4af5a41f3aeca812d6b2d1c4af115784`，OPEN/DRAFT、mergeable=true。
+- 当前 HEAD 对应 backend-ci Run #9636（ID `48295207530`，pull_request，精确 SHA 匹配）为 PENDING，3 个 Job 尚未分配。
+- 旧 SHA `85639d7d6de9268929db2709a3c68a31e53bbca3` 的 Run #9635 在 testCompile 阶段因两处 AssertJ overload ambiguity 失败；已改为显式 String cast。该失败只属于旧 SHA，不继承到 #9636，也不代表 #9636 PASS。
+- 本轮已同步 PR #1583 body 与评论，明确当前 HEAD、Run #9636 PENDING 和旧 SHA 失败边界。
+
+### Admin：Run #2947 已完成但整体 FAILURE
+
+- 精确 main SHA：`acd38e9ee7ffc7919cca549dc2d265f8c39784c2`。
+- Run #2947（ID `48280197524`，push/main）最终 FAILURE。
+- Changed admin page standard、Admin page standard unit tests、Typecheck and build：PASS。
+- AI Dev isolation E2E：FAILURE。日志显示 MCP grant 用例多次等待“授权管理”按钮超时；任务计划/暂停/取消契约用例的固定测试任务未出现在页面；需求分析用例等待“initial requirement analysis”请求 365 秒，日志明确 `dispatched=[]`、`requestFailed=[]`；proposal/request race 套件 15 failed、1 skipped（同一 Job 早期步骤另有 7 passed）。不能把所有失败简单归类为单一 locator 问题，必须检查各测试 fixture 请求是否真正命中、权限是否被注入、页面是否完成初始数据加载，以及模型请求是否实际派发。
+- AI Studio/video E2E：AI Chat per-conversation model picker 用例 120 秒超时，定位器等待 `Local Ollama · qwen3.5:latest` 未出现；同 Job 独立 video failed-segment retry 用例 PASS，后续多项用例因前序失败而 SKIPPED。
+- 两个 E2E Job 的 Playwright artifact 上传均受到 GitHub Actions artifact storage quota 限制；AI Dev job 无法上传 30 个文件。不得以 artifact 缺失推断测试没有执行；失败日志本身仍可读取。
+- AI Chat 当前代码分别异步加载旧模型 inventory 与动态 Provider catalog，测试在打开 Select 后立即查找动态 option，存在等待 catalog 加载完成的时序风险；应增加明确的 Provider/Model catalog 就绪断言后再交互。
+- MCP grant 的按钮由权限码 `ai:config:mcp:grant:read` 或 `ai:dev:mcp:grant:read` 决定；测试需要确认 BFF `/auth/session/me` 的 mock 确实注入权限，而非只确认登录成功。任务列表 fixture 应确认项目/会话/任务三个请求均命中且响应已渲染。当前仍是根因定位项，不要在没有 trace 的情况下臆断为 API glob/query 问题。
+- E2E artifact 额度问题需要 workflow 增加低体积、脱敏的 Job Summary 诊断输出；不能仅靠延长 artifact retention 或重复上传解决账户存储配额。
+
+### Ops：PR #131 已被合并，但验收仍失败/未完成
+
+- PR #131 当前 CLOSED、merged=true，merge commit `5d965a06942f48f61f618fde1c0ac455cbd380e5`；main 当前 SHA `b2d02b6b4fb8e863dc38bf25f30eb55c3b8ea3f6`。
+- 对应 PR Run #1522（ID `48285588596`）attempt 2 的 4 个 Job 仍全部 FAILURE；steps 空、日志 BlobNotFound，根因无法判定。Run #1521 是 main push，不可替代 PR 验收。
+- 因 PR 已合并，后续不再以 PR Draft 作为状态；但开发/生产 Compose config、多 Auth Worker 运行行为和实际部署均仍 NOT_RUN/NOT_VERIFIED。合并不等于本地验收或部署成功。
+- 未执行部署，未宣称 Outbox Worker 已在运行环境启用。
+
+### 下一批
+
+1. 刷新 Backend #1583 Run #9636，取得 Job 后检查精确 checkout SHA；不将旧 #9635 结果继承。
+2. 修复 Admin AI Chat E2E 的动态模型目录加载等待；核实 MCP grant 测试 BFF 权限注入；逐条验证 AI Dev 项目/会话/任务 fixture；追踪 requirement analysis 请求为何没有 dispatch。
+3. 统一 E2E 的路由/响应 fixture 辅助工具，但先用 Playwright 请求 URL 证据确认 matcher 根因，不做盲目全局替换。
+4. 为 E2E workflow 增加脱敏 Job Summary 诊断，避免 artifact quota 导致失败现场不可复核。
+5. 对已合并 Ops #131 执行本地开发/生产 Compose config 和 Worker 部署核验；没有 Runner/主机证据则保持 NOT_RUN。
