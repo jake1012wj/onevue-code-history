@@ -1411,3 +1411,67 @@ PG-048、REDIS-048 均为 `NOT_RUN`。尚未确认 Outbox A3 消费者与该 Red
 不直接把 `set` 改成 `max` 或 Redis Lua，也不假定 Redis 单调递增就足以修复 DB/Redis 不一致。先确定 DB `auth_version` 的唯一权威源、key 初始化/缺失恢复协议、Outbox 投影协议、并发写入排序与 Gateway fail-closed SLA，再评审安全的初始化/投影原语。
 
 本轮只新增源码审计与验收设计；未修改 Backend/Gateway/Worker 产品代码、测试代码、V290 或 Redis 配置；未连接 PostgreSQL、Redis 或 Gateway；不构成运行时实施批准。
+
+## 25. BFF / Mobile / OAuth2 续期路径的授权版本传播断点（2026-12-09 增量）
+
+### 25.1 BFF Session refresh 从会话重建 AuthContext 时丢失 auth_version
+
+Backend main 基线仍为 `5df7b836c9793bc510819073324b4388827a7a10`。本轮真实读取：
+- `BffSessionService.java` Blob `a669afecee2fc980ea529a6ca14ab2b331c4cc79`
+- `AuthSession.java` Blob `07eec90e9db6f078fa7f77c41a738de0fb0b73e5`
+- `BffSessionController.java` Blob `5de19d3f02a66e05cc0f2d216b87c11887c8fbc2`
+- `TokenServiceImpl.java` Blob `889f9052cedd2bb9fde4a181d511935dfd200719`
+
+确认：
+1. BFF 首次密码登录 `doLogin` 调用 `authService.authenticate`，再执行 `authVersionStore.set(userId, ctx.authVersion)`，随后签发内部 JWT 并保存 AuthSession。
+2. `AuthSession` record 保存 userId、租户、roles、permissions、内部 JWT、会话自身的 `version`，但没有独立的 `authVersion` 字段。其 `version` 是会话版本，不可当作用户授权版本。
+3. BFF `refresh(sessionId)` 直接 `tokenService.generateToken(toAuthContext(session), internalJwtTtl())`，不会重新读取数据库用户版本/角色/权限。
+4. `toAuthContext(session)` 重建 LoginUser 时仅设置 userId、username、tenantId、memberRole、platformAdmin、roles、permissions，没有设置 authVersion。
+5. `TokenServiceImpl.generateToken` 在 authVersion 为 null 时写入默认值 1。
+
+因此，BFF refresh、`me()` 在内部 JWT 过期时的自动续期，以及 MFA session upgrade/rotate 中复用 `toAuthContext(session)` 的签发路径，会把 AuthSession 中缺失的授权版本转换成 JWT `authVersion=1`。当用户真实 DB/Redis 授权版本已大于1且 Gateway 正确执行版本比较时，续期后的 JWT 会因版本不匹配而被拒绝；这是可由源码直接推导的会话续期功能缺陷。更重要的是，续期仍复用 AuthSession 旧 roles/permissions，不会自动刷新权限快照。不能将 `AuthSession.version`（会话乐观版本）误用作 auth_version。
+
+### 25.2 Mobile Refresh 重新读取认证快照，但缺少可见的版本缓存初始化
+
+真实读取：
+- `MobileLoginController.java` Blob `2f088861fd3e7ec54159dcf3e19a4ac0b9a0d296`
+- `AuthServiceImpl.java` Blob `ab8edf551a4c163e5bf9ea540dc7f1de2c51571f`
+- `TokenServiceImpl.java` Blob `889f9052cedd2bb9fde4a181d511935dfd200719`
+
+`/auth/mobile/refresh`：
+1. 以 Refresh Token 哈希读取 Redis 记录，提取 userId/tenantId/deviceId；
+2. 先 `redis.delete(oldRefreshKey)`；
+3. 再 `authService.authenticateExternal(userId, tenantId)` 重新读取用户、角色和权限；
+4. 调用 `issue` 生成新 Access/Refresh Token。
+
+正面行为：它不是简单复制旧 Access JWT claims，而是重新加载当前认证上下文。
+
+缺口：
+- `MobileLoginController` 没有注入/调用 `AuthVersionStore.set`；该类 login/refresh 都通过 `issue -> TokenService.generateToken` 签发 JWT。故本控制器本身没有为 mobile 用户初始化/修复 Gateway 所需的 Redis authVersion key。若该 key 未由其他受控流程初始化，Gateway 的缺失 key fail-closed 会拒绝 mobile JWT；需通过实际部署/配置确认是否另有初始化者。
+- Refresh Token 在重新认证、生成新令牌前已删除；后续 DB/权限查询、签发或 Redis 写入失败会使旧 Refresh Token 已消费但新 Token 未完整签发。该问题是刷新可靠性/恢复语义，不等同于授权绕过。
+- Refresh Token 记录当前仅编码 userId/tenantId/deviceId/deviceName；本次读取未见 family/rotation lineage 或重放检测证据。不得直接断言没有其他设备级防重放机制，需补完整审计。
+
+### 25.3 OAuth2 opaque token 属于独立授权域，未见 auth_version 联动
+
+真实读取：
+- `OAuth2Controller.java` Blob `054aefcbd2fa90f4f74dc0cdc9bfd3480580b335`
+- `OAuth2Repository.java` Blob `8edefba080909e351d0c82e1eea5089c3d2bc8ae`
+
+OAuth2 授权服务器签发的是数据库保存 SHA-256 的不透明随机 Access/Refresh Token，不是普通 `onevue-api` JWT。刷新时查找 active REFRESH token、撤销旧 refresh，再基于原 TokenRow 的 userId/tenantId/authorizationId/scopes 签发新 token pair；该路径不调用 AuthService、AuthVersionStore 或 TokenService。
+
+`findActive(type, hash)` 的 SQL 条件只校验 token type/hash、`revoked=FALSE`、未过期；`introspect` 依赖该查询返回 active；`userinfo` 也只按 ACCESS token hash 查询有效 token 后读取用户资料。本次读取未见这些查询联查用户 `auth_version`、用户状态或 `oauth_authorization.status`。因此，不能把普通 JWT Gateway authVersion Filter 的撤权覆盖范围延伸到 OAuth2 opaque token。若这些 Token 被下游服务作为 API 凭证接受，角色/权限变更、用户停用或授权记录撤销是否即时失效，必须由资源服务器 introspection/撤销策略明确保证。
+
+此结论仅限定于当前读到的 OAuth2 Controller/Repository 路径；下游资源服务器是否每次 introspect、是否额外校验 scope/用户状态仍 `NOT_VERIFIED`。
+
+### 25.4 新增验收项
+
+- **AUTHZ-WRITE-040 / BFF-049**：创建 auth_version=V>1 用户，BFF 登录保存会话，触发内部 JWT refresh、me 自动 refresh、MFA upgrade/rotate；断言签发 JWT 的 authVersion 始终等于权威用户版本，且角色/权限快照满足已批准的一致性语义。覆盖 Redis V、V+1、miss、error。
+- **AUTHZ-WRITE-041 / MOBILE-050**：mobile login/refresh 在 Redis key 缺失、存在 V、DB 为 V+1 时的行为；断言版本初始化/更新协议明确、不得回退；Refresh Token 在认证/签发失败时的消费/补偿符合原子轮换契约；重复使用旧 token 必须按批准策略拒绝并记录审计。
+- **AUTHZ-WRITE-042 / OAUTH2-051**：OAuth2 opaque access/refresh token 在角色权限变更、auth_version bump、用户停用、授权记录撤销、refresh rotation 和 token replay 后，introspect/userinfo/资源服务器的最终行为符合统一撤权 SLA。至少检查实际资源服务器是否强制 introspection，而不是只检查授权服务器响应。
+- **BFF-049、MOBILE-050、OAUTH2-051 均 NOT_RUN**；本轮没有运行 PostgreSQL/Redis/Gateway 或资源服务器测试。
+
+### 25.5 边界与建议顺序
+
+先修复 BFF AuthSession 对 authVersion 的显式持久化/恢复契约，并决定 refresh 是否重新读取权威用户和授权快照；不能把 session `version` 复用为 authVersion。随后统一 mobile Redis 版本初始化与 Refresh Token 原子轮换。OAuth2 opaque token 必须单独决定 introspection 强制策略、授权记录状态检查和撤权传播，不能仅依赖普通 JWT Filter。
+
+本轮仅静态审计并更新 Code History Draft；未修改 Backend/Gateway/Worker 产品代码、测试代码、V290、Redis 配置或 OAuth2 schema；未部署、未启用 Worker、未合并 PR。
