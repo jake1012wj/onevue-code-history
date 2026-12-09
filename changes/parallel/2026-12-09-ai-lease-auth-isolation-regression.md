@@ -352,3 +352,13 @@ Backend main 源码确认：
 - 独立 BrowserContext/storageState E2E：NOT_RUN；禁止刷新或登出用户真实浏览器会话。
 - PR #1589、#1590 和 Admin #432 的精确最新 SHA CI：等待执行。
 - 本轮没有执行合并或部署；上述 #1588/#431 合并是 GitHub 远端记录显示的既成事实。
+
+
+### 第八轮追加：Backend 修复 SHA 全部 Job 通过；跨存储测试改为真实 Auth BFF Store
+- Backend #1588 Run `48321160640` 已 COMPLETED / SUCCESS：Alert smoke、PostgreSQL integration、Unit tests 三个 Job 全部成功。
+- Unit Job 日志统计：447 个测试类结果，4,993 tests，0 failures，0 errors，5 skipped；Maven BUILD SUCCESS；Model Agent tests、WAL retention regression 成功。Artifact upload 受 GitHub Actions storage quota 限制失败，但 continue-on-error，Job 最终 SUCCESS。
+- Admin #431 也已合并（merge commit `9cd4503dededf64b225dc3258fa032a0300d84bd`）；本轮没有执行这两个合并，也没有部署。
+- PR #1590 已进一步加强，最新 HEAD `488a09c41c4e56e4c490cf367645ed9636d80f62`，Run `48325352657` PENDING。AI Dev 的 `onevue-auth` 依赖仅 test scope，生产依赖仍不引入 Auth 模块；测试直接使用真实 `RedisAuthSessionStore` 保存完整 session 和 MFA pending session，并通过 `AuthVersionProjectionStore` 写入 auth_version，建立真实 revocation tombstone；执行 PostgreSQL lease acquire/consume/release 后，逐项比较会话对象、pending 会话、user-session index、auth_version 和 tombstone 未变。测试清理仅限定随机用户的会话及其 key，不执行全库清理。
+- PR #1590 是 Redis store + PostgreSQL lease 的真实跨存储状态隔离集成测试，但尚未覆盖 BFF HTTP cookie/controller 登录链路或独立 BrowserContext；这些仍 NOT_RUN。
+- PR #1589 最新 HEAD `aa6d639f960e0a08f926cafa1cdf00ced1d02733`，Run `48323730315` PENDING，事务代理测试扩展至 acquire + consume；未执行。
+- Admin #432 Run `48321028626` 三个 Job 仍 QUEUED；Backend main merge SHA `e5fdc50bf2c4c8b5888ac77b458077d052c02592` 的 main CI Run `48322860200` 仍 QUEUED。
