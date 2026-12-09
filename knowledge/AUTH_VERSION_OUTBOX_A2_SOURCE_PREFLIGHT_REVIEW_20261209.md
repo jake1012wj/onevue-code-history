@@ -2043,3 +2043,69 @@ SQL：
 - 本节为测试实施准入与执行排序，不是测试实现或测试结果。
 - OAuth2-PG-A/B、LIFECYCLE-C：NOT_RUN。
 - 本轮未修改 Backend 产品代码、测试代码、Gateway、V290 或其他迁移；未运行本地 Runner、PostgreSQL、Redis、HTTP/Browser E2E；未部署、未合并、未启用 Worker。
+
+
+## 34. Backend main 最新复核：OAuth2 源码与现有 PG 测试夹具的实际边界（2026-12-09 增量）
+
+### 34.1 本轮重新确认的主线
+
+- Backend 默认分支：`main`
+- 当前 main SHA：`5df7b836c9793bc510819073324b4388827a7a10`
+- PR #1572 已合并；main 的 push Workflow `48141941913` 为 `completed / success`（Hosted CI，不是本地 Runner）。
+- 本轮重新从该 SHA 读取下列源码，确认 Blob：
+  - `onevue-auth/src/main/java/com/onevue/auth/oauth2/OAuth2Repository.java`：`8edefba080909e351d0c82e1eea5089c3d2bc8ae`
+  - `onevue-auth/src/main/java/com/onevue/auth/oauth2/OAuth2Controller.java`：`054aefcbd2fa90f4f74dc7f1de2c51571`
+  - `onevue-system/src/main/resources/db/migration/V61__oauth2.sql`：`5514c0cbefd531414689be9a6704e94a0a6cc1fb`
+  - `onevue-auth/src/test/java/com/onevue/auth/support/IntegrationTestEnvironment.java`：`2d1973923a94dd44dc0ebe38e9d82822cb289ec8`
+  - `onevue-auth/src/test/java/com/onevue/auth/outbox/AuthVersionOutboxRepositoryPostgresIT.java`：`0b2e24f8700c4aa93d4b7f39230c508ca67625fa`
+
+以上均为本轮从完整 main SHA 读取的 Blob SHA，不是 commit SHA。
+
+### 34.2 OAuth2 客户端租户域不一致已由当前主线复核
+
+V61 的 `oauth_client` 约束为 `UNIQUE(tenant_id, client_id)`；同一 `client_id` 可以合法存在于不同租户。当前 `OAuth2Repository.findClient(clientId)` 查询却只有 `WHERE client_id = :clientId AND status = 'ENABLED' LIMIT 1`，未传 tenant_id，也未按客户端主键选择。
+
+因此当前实现的数据库身份域是“tenant + client_id”，运行时查询域却是“全局 client_id”。这是可直接由 Schema 与 Repository SQL 证明的租户解析不一致。是否可跨租户利用仍需通过认证会话、客户端密钥、HTTP 请求和数据行关系测试确认，不把静态缺口写成已复现跨租户访问。
+
+### 34.3 单次消费与撤销 SQL 的当前实现证据
+
+当前 Repository：
+- `consumeCode` 先 SELECT 未撤销且未过期 CODE，再按 id 单独 UPDATE revoked；没有在同一条条件 UPDATE 中争抢单次消费。
+- `findActive(type, hash)` 查询有效 Token；`revoke(hash)` 按 hash 更新 revoked，不附加 tenant/client 所有权条件。
+- Controller 的 `refresh` 先 `findActive(REFRESH, hash)`，再 `revoke(hash)`，最后 `issuePair`；该顺序本身不能证明并发单次消费或 ACCESS/REFRESH 配对原子性。
+- Controller `exchangeCode` 将 `client.clientId()` 传给 consumeCode；当前 SQL仍以 client_id 字符串定位，未以 oauth_client.id 或 tenant_id 绑定。
+
+这些是 SQL/调用顺序审计结论。双连接并发复现、事务实际边界、失败注入与 HTTP 行为仍需独立验收。
+
+### 34.4 现有 PG 测试基建可复用，但不能直接视为 OAuth2 已覆盖
+
+`IntegrationTestEnvironment` 提供 fail-closed 环境校验，测试数据库命名模式为 `onevue_it` 或 `onevue_it_*`，并提供独立 app/admin 凭据的 R2DBC 连接创建入口。
+
+`AuthVersionOutboxRepositoryPostgresIT` 已展示可复用模式：
+- app 与 admin 使用独立连接；
+- Repository A/B 两个实例；
+- 独立 TransactionalOperator；
+- UUID 精确跟踪本测试事件并清理；
+- V290 隔离库前置条件。
+
+但该类测试对象是 Auth Version Outbox Repository，不是 OAuth2Repository；不能把现有 6 项 A1 PG 测试计入 OAuth2 测试通过数。
+
+### 34.5 OAuth2 最小测试实现切片（提案，非代码授权）
+
+建议先独立创建 OAuth2 专项 Backend Draft PR，按下列最小范围评审：
+1. `OAuth2TenantClientResolutionPostgresIT`：同一 client_id 在 tenant A/B 并存；验证解析必须受认证会话 tenant 约束，且客户端主键/密钥/授权/token tenant 一致。
+2. `OAuth2CodeSingleUsePostgresIT`：两独立连接竞争同一 CODE，恰好一个成功；失败方不得签发 Token。
+3. `OAuth2RefreshSingleUsePostgresIT`：两独立连接竞争同一 REFRESH，恰好一个成功；旧 token 只能被消费一次。
+4. `OAuth2TokenPairAtomicityPostgresIT`：注入第二条 Token insert 失败，验证第一条 insert 和旧 token revoke 的事务回滚语义。
+5. `OAuth2RevokeOwnershipPostgresIT`：跨 client/tenant revoke 不能修改非拥有者 Token。
+6. 每项均使用专用 `onevue_it` 数据库、随机数据、两个业务连接及独立观测连接；不使用生产库、不宽泛清表。
+
+**批准边界：** 上述是待评审测试切片建议，不授权修改 Backend 产品代码、测试代码或 V61/V290。实现前仍需用户批准；所有新测试均 NOT_RUN。
+
+### 34.6 本轮执行状态
+
+- 已刷新 Backend main SHA 和 A1 Workflow。
+- 已重新读取 OAuth2 Repository、Controller、V61、IntegrationTestEnvironment、A1 PG IT 源码。
+- 未执行本地 Runner、Maven、PostgreSQL、Redis、HTTP/Browser E2E。
+- 未修改 Backend 产品代码、测试代码、Schema、V61/V290、Gateway。
+- OAuth2 专项测试：NOT_RUN；A2-G CTX：NOT_RUN；A2-PG/A3：未实现。
