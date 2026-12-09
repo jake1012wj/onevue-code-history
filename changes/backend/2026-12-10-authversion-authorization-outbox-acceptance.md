@@ -175,3 +175,38 @@
 - 该 Run 的 Outbox 覆盖限于现有状态机和 R2DBC 仓储并发步骤；不能替代本文件中的 `authz.authorization.postgres-atomicity`、真实 Redis+Worker 恢复、Gateway 旧 JWT 撤权或 BFF/Mobile 新增 suite。
 
 Admin main commit `fcc557386d2684c035f3e0ce97d64e392881d99d` 的 Push Run #2977 / ID `48352181188` 在本轮读取时仍 queued；三个 Job 的 steps 为空，保持 QUEUED/NOT_RUN，不记 PASS。
+
+
+---
+
+## 2026-12-10 BFF 重签授权快照修复 PR #1598
+
+### 代码基线与范围
+
+- Repository：`jake1012wj/onevue-webflux`
+- Base：`main@b67023b6f4038da808b0b6a917c2dd6d5f4262c1`
+- Branch：`fix/bff-session-fresh-auth-context`
+- Exact HEAD：`31f099acf1afa86f057dc64ef1c9ae4d5a5bfaf8`
+- PR：[#1598](https://github.com/jake1012wj/onevue-webflux/pull/1598)，Draft/Open。
+- Compare：ahead 4 / behind 0；2 files：BffSessionService.java、BffSessionServiceTest.java。
+
+### 修复说明
+
+- BFF 内部 JWT 每次重签前调用 `AuthService.authenticateExternal(userId, tenantId)` 重新加载当前授权上下文，包含当前角色、权限、DB authVersion 与租户成员状态。
+- 新鲜 roles/permissions、memberRole、platformAdmin、tenant code/name 同步更新 AuthSession，再传给 TokenService；拒绝身份/租户漂移，不允许旧权限快照搭配新版本。
+- 覆盖 refresh、MFA verify/upgrade、confirm enrollment rotate、verify rotate 等重签路径；保留 MFA/session 生命周期字段。
+- 测试调整为验证 refresh 后会话角色/权限从当前认证上下文刷新，并验证调用 authenticateExternal。
+
+### 验收状态
+
+- Suite：`authz.session.bff-authversion-refresh`，当前代码已包含定向单测，但未获得运行结果。
+- PR workflow：`backend-ci` Run #9687 / ID `48374776875`，event=pull_request，精确 HEAD 如上。
+- PostgreSQL integration tests Job ID `148556406310` 已开始执行；初始读取时仍在 checkout 阶段，后续所有 PostgreSQL suite pending。Unit tests Job ID `148556406835` queued；Alert adapter smoke Job ID `148556407103` queued。
+- 本地 Maven/JUnit：NOT_RUN。真实 Redis + Gateway 撤权：NOT_RUN。尚无 completed conclusion、测试计数、exit code 或日志文件路径。
+- 不将 workflow queued/in_progress 标记为 PASS；该 workflow 的全量 PostgreSQL job 也不能自动替代本次 BFF Redis+Gateway 端到端验收。
+
+### 风险与后续
+
+- 本 PR 不更改 Auth 登录入口、Gateway filter、JWT audience、租户隔离策略；认证上下文重载失败时 fail-closed。
+- 需要在精确 HEAD 上等待 Unit tests Job 执行，核对 BffSessionServiceTest 的编译与测试结果；如失败只针对该 suite 修复。
+- 后续单独补真实 Redis + Gateway：权限收紧后旧 session refresh 不得签出旧权限；authVersion 与新鲜授权快照必须一致。
