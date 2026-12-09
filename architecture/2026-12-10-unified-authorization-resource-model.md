@@ -441,3 +441,77 @@ Redis CAS 投影和 BFF Session 清理在事务外执行；不能把 Session rev
 - F：最后再统一 Admin 写入体验；UI 聚合不能替代服务端事务。
 
 完成定义：所有写入口都可追溯到同一撤权契约；授权关系、DB 版本、Outbox 原子一致；Redis 投影可重建且单调；旧 JWT 在策略规定时限内失效；并发/故障矩阵在真实依赖下通过。缺少任一项时不得标记 P0 完成。
+
+
+## 16. 2026-12-10 Backend/Admin/ops 最新 main 撤权接线复核（增量）
+
+### 16.1 本轮精确基线与文件证据
+
+- Backend main：b67023b6f4038da808b0b6a917c2dd6d5f4262c1。
+- Admin main：fcc557386d2684c035f3e0ce97d64e392881d99d。
+- Ops main：b899cf845478ff2c47280825d5509ed0087c43ff。
+- Backend AuthVersionOutboxProducer.java blob：26a3c87c4d3db0090d472eba979ad958bafc563c。
+- Backend RoleServiceImpl.java blob：359b87de56f66cf471202054466d5901ddcdc04f。
+- Backend AdminServiceImpl.java blob：29a64b6fa72987fd4ca611b3b08226b681b1476b。
+- Backend AuthVersionOutboxWorker.java blob：86d6452bed4feba0cfe16527cccf631d4440c3b3。
+- Backend AuthVersionProjectionStore.java blob：0a42ecce55f43c5392222f6641637f808abee4c7。
+- Backend AuthVersionFilter.java blob：61cc19898d4ff127ba5cbd60cf3f1db3adea41ef。
+- Backend AuthVersionStore.java blob：f509fc5efd25c61bbfb0914bc24f88be583548c0。
+- Admin RolePage.tsx blob：fcee304619c00cbbcf96dc40bf5d302ba1fa1c6f；MenuPage.tsx blob：0669aa68732ef1a0aae965286f24a7d60d1af19f；PermissionPage.tsx blob：823210335f618eb7e97335260b7058fa2fa3bb80。
+
+以上 SHA 除仓库基线外均为文件 blob SHA，不能用作 commit SHA。
+
+### 16.2 已纠正：Outbox 已有生产端，多个写入口已经接线
+
+V290 创建 onevue_auth_version_outbox，V291 将 MFA_RESET 加入事件白名单。V290 明确 PostgreSQL onevue_user.auth_version 是权威版本，Redis 是可重建投影；事件表具有唯一 user/version、状态约束、claim fencing、失败重试和索引。
+
+当前 main 的 AuthVersionOutboxProducer.recordUserChanges 在同一个 TransactionalOperator 中逐用户执行 DB auth_version + 1 和 Outbox INSERT；任何一项失败应使该生产事务回滚。该方法本身有独立事务包装，真实调用方还需验证它与业务关系写入使用同一个 transactionManager/ConnectionFactory。
+
+静态调用链已确认：
+- 用户角色替换：AdminServiceImpl.replaceRolesAndRecord 在 assignRoles 的响应式事务内更新关系并调用 USER_ROLE_ASSIGNMENT Outbox。
+- 用户级数据范围：saveUserDataPermissions 锁定用户、比较并替换 onevue_user_data_scope，变化时调用 USER_DATA_SCOPE Outbox。
+- 角色自身 dataScope/bizScope/fieldPermissions/status/role code：RoleServiceImpl.update 锁定角色、比较授权字段并保存，再对受影响成员调用 Outbox；GLOBAL 角色使用全租户成员查询。
+- 角色菜单：RoleServiceImpl.assignMenus 在事务内替换菜单关系，再调用 recordRoleAuthorizationMemberChanges。
+- 角色权限码：RoleServiceImpl.assignPermissions 在事务内替换权限关系，再调用同一成员撤权事件生产路径。
+- 角色部门范围：assignDataDepts 替换部门关联后调用 ROLE_DATA_SCOPE。
+- 角色成员：assignUsers 计算旧/新成员对称差，只对变化成员写入 ROLE_MEMBERSHIP Outbox。
+- 角色字段/范围通过 RolePage 的 saveRole 最终进入角色更新路径；当前不是统一授权快照命令。
+
+因此，旧 Issue 中“assignRoles/saveUserDataPermissions 未接 Outbox”已过期；不能继续作为当前 main 的缺陷描述。
+
+### 16.3 Worker、Redis 投影与 Gateway 的当前状态
+
+- Worker 仅在 onevue.auth.version.outbox.worker.enabled=true 时创建；Ops main 的 deploy/docker-compose.yml 和 deploy/docker-compose.prod.yml 均显式为 Auth 容器设置 ONEVUE_AUTH_VERSION_OUTBOX_WORKER_ENABLED=true。这是部署配置证据，不等于当前运行实例已启动或积压为零。
+- Worker 通过 PostgreSQL claim lease、claim_token fencing、Redis 投影成功后 ACK；失败会重试并在达到次数后进入 DEAD。
+- Redis 投影用 Lua 做十进制字符串比较，保证 user-global authVersion 单调递增；登录写入的 AuthVersionStore.set 已委托同一 advance，不再普通 SET 回退。
+- Gateway AuthVersionFilter 对普通 API JWT 缺少 userId/authVersion 的情况拒绝放行；Redis 缺 key 拒绝，Redis 故障返回 503，不 fail-open。
+- 版本仍为 user-global；V290 的 tenant_id 是触发变更审计信息，不代表 tenant-scoped 版本。
+
+### 16.4 当前仍未关闭的缺口
+
+1. 生产端原子性缺少真实端到端证明：现有 Producer 单测只验证参数拒绝/空用户不访问 DB；RoleService 事务代理测试使用 mock transaction manager/producer；Outbox PostgreSQL IT 验证认领、并发、fencing、retry、ACK 状态机，不是业务授权关系 + auth_version + Outbox 同一真实事务的集成测试。
+2. 完整链路缺少真实 Gateway JWT 证明：AuthVersionFilter 单测覆盖缺失 claim、Redis 缺 key、版本匹配和 Redis 故障，但没有真实签发 JWT + PostgreSQL + Redis + Gateway 的撤权 E2E。
+3. 角色权限 API 有额外非持久化 Session revoke：AdminServiceImpl.assignRolePermissions 先读取成员，再调用已在 RoleServiceImpl 事务内写 Outbox 的 assignPermissions，随后串行执行 sessionRevoker.revokeAll。若后续 Session revoke 中途失败，API 会报错，但角色权限与 Outbox 可能已提交；必须明确其语义、补偿与 UI 部分失败提示，不能误认为该串行 revoke 是 JWT 撤权的唯一保障。
+4. Admin 字段权限矩阵仍是多角色 Promise.all：RolePage.handleSaveMatrix 对多个角色分别调用 saveRole；每个角色可能独立提交并写 Outbox。一个请求失败不代表其他角色回滚，前端当前整体错误提示可能掩盖部分成功。需要批次幂等/逐角色结果，或明确逐角色提交与恢复。
+5. 授权配置尚未统一写入：RolePage 仍分别保存菜单、权限码、部门、成员、角色字段范围；MenuPage 嵌入 PermissionPage，权限字典仍有独立 CRUD。现有聚合 GET 不等于一个 revision 化的写入快照。
+6. 部署配置不等于运行时证据：Compose 已设置 Worker enabled，但仍需检查运行实例环境、Worker 日志、PENDING/RETRY/DEAD 积压和投影延迟告警。
+7. 数据库实际应用版本仍未确认：已静态读取 V1/V2/V26/V50/V54/V285/V290/V291；目标 PostgreSQL 的 flyway_schema_history、checksum、失败/缺失记录仍 NOT_VERIFIED。
+
+### 16.5 当前授权模型的真实 DDL 线索（静态）
+
+- V1 基线已有 onevue_role：scope_type、is_protected、data_scope（默认 ALL）、biz_scope、field_permissions。
+- V1 基线已有 onevue_role_dept、onevue_role_menu、onevue_role_permission、onevue_user_role。
+- V2 增加/确保 onevue_role.field_permissions。
+- V26 增加 onevue_user.auth_version，默认 1。
+- V50 创建 onevue_user_data_scope，唯一键为 tenant_id/user_id/scope_type/scope_code。
+- V54 创建租户级 onevue_data_policy 和 onevue_data_scope_visible，其中 OFFICE/COMPANY/USER/ROLE 条件采用 AND；无用户范围记录时返回 TRUE。
+- V285 创建 onevue_menu_data_policy，并以 CHECK 约束强制 enabled = FALSE，明确配置存储不等于执行已启用。
+- 上述是 migration 文件 DDL，不是目标数据库真实 schema history。
+
+### 16.6 Admin 现状与实施优先级
+
+- Admin 已有目录 GET 和角色授权 GET；继续复用，不重复造 API。
+- RolePage 菜单、权限、部门、成员写入仍分离；字段矩阵为跨角色 Promise.all。
+- MenuPage 嵌入 PermissionPage；PermissionPage 自身执行 permission CRUD，需决定它是资源目录维护的兼容管理视图，还是保留独立权限字典；不能同时作为两个独立事实源。
+- 下一批优先级：A) 真实 PostgreSQL Flyway history/checksum；B) 真实 DB 原子事务测试（业务关系+auth_version+Outbox）；C) Worker runtime/积压/告警；D) JWT/Gateway 端到端撤权；E) Admin 部分成功语义和统一 revision 写入。
+- 本轮仅完成 GitHub 源码/迁移/Compose 静态读取与文档更新；未修改产品代码、未访问目标 PostgreSQL、未运行 Maven/Redis/Gateway/E2E。上述测试均 NOT_RUN 或 NOT_VERIFIED，不得标记 PASS。
