@@ -431,3 +431,10 @@
 - Redis TYPE=string 不能保证 fencing counter 可执行 INCR。非数字字符串或整数溢出会导致 Lua 执行异常。
 - Reserve 对 INCR 使用 pcall，失败返回 FENCING_INVALID；新增真实 Redis IT 源码验证旧 Token/counter 不变且不创建 reservation。
 - 最新 SHA 无 workflow 结果；本地 Maven/JUnit、真实 Redis IT NOT_RUN，不计 PASS。
+
+### 2026-12-10：Replay 读取 WRONGTYPE 防护
+
+- PR #1602 HEAD：`4c9391dfbdc8e298a6684402768b79a9ec375fba`。
+- Replay 读取由直接 GET 改为 Lua TYPE 预检后读取，错误类型返回 KEY_TYPE_INVALID；不存在返回 NOT_FOUND。
+- 新增真实 Redis IT 源码验证错误类型 key 不被修改且调用返回明确异常。
+- 本地/真实 Redis 测试 NOT_RUN；精确 SHA 无 workflow run，不计 PASS。
