@@ -533,3 +533,19 @@ Backend main 源码确认：
 - #1592 旧 Run `48327593958` Unit 仍是失败证据（旧 SHA）；PostgreSQL Job `148386861885` 仍 QUEUED。
 - #1593 Run `48327756609` 三 Job 仍 QUEUED；Admin Run `48327260301` Build 仍 QUEUED，page guard 18/18 PASS；Backend main Run `48327017763` 三 Job 仍 QUEUED。
 - 未重跑旧 SHA 的失败 Job，避免把旧 SHA 的重跑结果混淆成修复 SHA 验收；未合并、部署、取消工作流，未触碰真实浏览器。BFF HTTP/Cookie BrowserContext E2E 仍 NOT_RUN。
+
+
+## 第十七轮推进（2026-12-09）：修复 SHA 已触发 workflow，但仍处于 Pending
+
+### #1592 新 SHA CI 状态校正
+- PR #1592 最新 head 仍为 `b3884de59777e9931513ed6ea212e90e77cf6f77`，分支 `test/ai-lease-reactive-transaction-proxy-mainline`，OPEN / Draft。
+- 重新查询该 SHA workflow，发现已创建 Run `48333764430`，状态 `pending`，conclusion 为空。此前第十六轮写作“workflow 查询没有返回 Run”已被新查询结果更新；准确状态应为 Run 已创建但尚未开始执行。
+- 对 Run `48333764430` 查询 Jobs 两次均返回空数组，Commit combined status 也尚无 status entries；当前没有 Unit/PostgreSQL job 执行或通过证据。Artifacts 为空。
+- 因此修复代码已经进入 PR HEAD，CI 已排队/待处理，但尚不能标记 PASS，也没有新的失败根因。
+
+### 并行验收最新刷新
+- #1593 PR HEAD `f816d9ea805b6f9bdbd421ae828743a71e3bcdb8`，OPEN / Draft；Run `48327756609` 的 Unit、Alert Smoke、PostgreSQL 三个 Job 仍 QUEUED。
+- Admin Run `48327260301`：Changed admin page standard SUCCESS；Admin page standard unit tests SUCCESS（18/18）；Typecheck and build 仍 QUEUED。
+- Backend main Run `48327017763`：Unit、Alert Smoke、PostgreSQL 三个 Job 仍 QUEUED。
+- 对 #1593 patch 做了静态复核：测试通过 test-scope 引入 onevue-auth，使用真实 RedisAuthSessionStore / AuthVersionProjectionStore 建立 full + MFA pending sessions，并核对 user index、auth_version、revocation tombstone 在 lease lifecycle 前后不变；清理使用精确随机测试 key，没有 FLUSHDB/KEYS/通配符清理。静态复核不等于 PostgreSQL/Redis 集成测试执行通过。
+- 未合并、部署、取消 workflow，未触碰真实浏览器。独立 BFF HTTP/Cookie BrowserContext E2E 仍 NOT_RUN。
