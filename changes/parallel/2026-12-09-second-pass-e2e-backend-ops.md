@@ -391,3 +391,41 @@ Admin AI Dev E2E 日志显示：
 
 - 完成两项 Backend Issue 的精确路径补充与 Code History 第十一轮归档。
 - 未创建未验证的生产代码补丁；未合并、部署或更改 Runner 配置。
+
+
+## 第十二轮推进：Admin 统一列表框架契约复核（2026-12-09）
+
+### Admin 当前主干与 PR
+
+- Admin main 仍为 `acd38e9ee7ffc7919cca549dc2d265f8c39784c2`。
+- 当前唯一开放 PR #426，Draft，未合并；HEAD `d2717fcca10f49f3679eac967dec9699afaedd1c`。
+- PR 变更仅涉及 `src/pages/admin/ConfigPage.tsx`，44 additions / 54 deletions。
+
+### 本轮新增静态复核
+
+再次读取并核对：
+- `AdminListPage.tsx`：`AdminPage + AdminDataView` 组合入口。
+- `AdminDataView.tsx`：服务端分页回调、rowKey、loading、query、toolbar、横向滚动等属性契约。
+- `useColumnVisibility.ts`：`items/hidden/setHidden/visible` 返回契约。
+- `AdminTableToolbar.tsx`：查询显隐、列设置、extraLeft 插槽。
+- PR #426 patch：ConfigPage 的传参与以上共享组件接口一致；直接 Table/旧 Panel/Footer 已移除，Drawer 仍作为 children 保留。
+
+静态检查未发现直接的属性契约不匹配；这不是 TypeScript 或运行时验收。
+
+已在 PR #426 留下正式进展评论，ID `7552368064`，记录静态结论和未验收项。
+
+### 验收状态刷新
+
+- Run `48309779462`：QUEUED。
+- Job `148323556563` Typecheck and build：QUEUED。
+- Job `148323557072` Changed admin page standard：QUEUED。
+- Job `148323557272` Admin page standard unit tests：QUEUED。
+- 三个 Job 均无执行 steps；TypeScript、ESLint、门禁单测、Build、E2E 仍 NOT_RUN。
+- Backend main 仍 `06048f39069010dc6837cae4c49b82ba0662b4d4`；基础 CI Run `48301381578` 已完成 SUCCESS，但 MFA Reset 状态机与跨组件 ACK 恢复功能未因此完成。
+- Ops main 仍 `b2d02b6b4fb8e863dc38bf25f30eb55c3b8ea3f6`；Run `48290493115` 是 runner_id=0/steps=[] 的初始化前失败，不作为源代码测试失败证据。
+
+### 本轮边界
+
+- 完成 Admin PR 共享框架契约静态核验和正式评论。
+- Backend #1585/#1586 仍无生产代码提交；Ops Runner/Actions 分配问题仍待有权限的本机证据。
+- 本轮未运行本地命令、TypeScript、Maven、集成测试或 E2E；没有合并或部署。
