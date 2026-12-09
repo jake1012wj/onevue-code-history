@@ -271,3 +271,15 @@ AdminServiceImpl 当前确认的缺口：
 ### 本轮动作边界
 
 本轮没有执行 rebase、merge、force-push、部署或新的产品代码写入。Backend PR #1574 的两个主线提交差异尚未取得逐文件冲突解决证据，因此继续暂停该分支产品代码扩展。所有本地 Maven/Node、PostgreSQL、Redis、多实例、Playwright 和 Self-hosted Runner 验收继续为 `NOT_RUN`。
+
+
+### 第五轮补充：PR Patch 级代码审查发现的验证缺口
+
+本轮读取 Backend PR #1574 的完整 patch（7 个文件）后，进一步确认：
+
+1. `RoleServiceImplTransactionalProxyTest.roleMembershipOutboxFailureRollsBackMembershipTransaction` 使用的是 Mock `AuthVersionOutboxProducer`。它能验证外层事务代理在 Producer 返回错误时调用 rollback，但不能验证真实 `DatabaseClient` 更新 `onevue_user.auth_version` 与 INSERT Outbox 是否加入同一个 PostgreSQL 事务。
+2. `AuthVersionOutboxProducer` 自己创建 `TransactionalOperator`，构造参数为注入的 `ReactiveTransactionManager`。仍需核对 Spring 容器内该 Manager 与 `@Transactional(transactionManager="transactionManager")` 的实际 Bean 是否为同一实例/同一连接工厂；若容器存在多数据源或多个 ReactiveTransactionManager，不能只凭类型注入推断参与外层事务。
+3. 应新增真实 R2DBC + PostgreSQL 集成测试：先确保用户行存在并设定 auth_version；触发事件写入成功后断言版本+1且 outbox 一条；再用数据库约束/测试故障注入使 outbox insert 失败，断言 auth_version 回滚；批量两个用户第二条失败时，断言第一用户版本与事件也全部回滚。
+4. 当前测试新增覆盖集中于角色成员替换；Producer SQL 本身没有看到真实数据库集成测试证据。Maven / PG tests 仍 NOT_RUN（Hosted job 仍 Queued）。
+
+因此当前“外层事务失败会 rollback”的测试只属于代理/编排层单测，不得写成“PostgreSQL 真实原子性已证明”。下一批开发应先建立可执行的 Producer integration test 和事务管理器明确限定，再扩大授权写入口 fan-out。
