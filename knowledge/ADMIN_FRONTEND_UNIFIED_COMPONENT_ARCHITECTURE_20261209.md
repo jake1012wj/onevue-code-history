@@ -426,3 +426,72 @@ src/pages/admin/components/
 - PR：`https://github.com/jake1012wj/onevue-admin/pull/411`，Open / Draft，1 commit，1 changed file。
 
 该改动仅提供路由层兜底滚动，保留现有表格/树的内部滚动；不能据此声称所有嵌套滚动场景已通过浏览器验收。npm build、lint、Playwright 和本地 Self-hosted Runner 均为 `NOT_RUN`。后续必须覆盖长页面、长表单、树节点、宽表格、窄屏、滚动边界、Drawer/Modal 与固定分页。
+
+
+## 14. 统一主框架第一阶段产品代码落地（2026-12-09）
+
+### 14.1 目标调整
+
+实施目标由“每个页面各自适配规则”升级为“统一主框架作为新页面默认入口”。标准业务页面只声明业务数据、列、查询和动作；框架统一负责页面骨架、数据视图、分页、树表模式、布局、反馈状态和滚动边界。只有画布、流程设计器等具有特殊交互模型的页面允许申请受控例外，仍继承全局主题、权限、国际化、审计和滚动契约。
+
+### 14.2 Admin 产品代码提交
+
+仓库：`jake1012wj/onevue-admin`
+
+- PR：`https://github.com/jake1012wj/onevue-admin/pull/412`
+- branch：`feat/admin-main-framework-foundation-20261209`
+- base SHA：`4052b32e6340adeeb0d0d176a78e3e758a13a340`
+- 最新已知 HEAD：`be8ab5259d7b5b42d70b8e767153fdde8de55295`
+- PR 状态：Open / Draft，未合并。
+
+新增代码：
+- `src/pages/admin/components/framework/AdminPage.tsx`：统一页面标题、描述、操作区和内容容器。
+- `src/pages/admin/components/framework/AdminDataView.tsx`：普通表格/树形表格共用的数据视图入口与受控分页契约。
+- `src/pages/admin/components/framework/AdminListPage.tsx`：标准 CRUD/资源列表的一站式组合入口。
+- `src/pages/admin/components/framework/index.ts`：统一导出入口。
+- `src/pages/admin/components/framework/admin-framework.css`：页面骨架、数据视图、最小宽高和窄屏布局。
+
+标准页面示例：
+
+```tsx
+<AdminListPage
+  title={title}
+  columns={columns}
+  dataSource={rows}
+  rowKey="id"
+  pagination={pagination}
+/>
+```
+
+树形数据通过 `mode="tree-table"` 与 `childrenColumnName` 声明数据模式，复用统一表格契约；树导航、权限勾选树、TreeSelect 仍须按各自交互语义提供专用适配器，不能把 AntD Table 的树数据模式误当成树组件体系已经全部统一。
+
+### 14.3 主框架静态门禁升级
+
+同一 PR 增强：
+- `tools/check-admin-page-standard.mjs`：新增/修改的标准列表页必须通过 `AdminListPage`；禁止页面同时使用标准入口又直接渲染底层 Table/AdminTable/AdminPagedTable。
+- 特殊交互页面可使用 `@admin-page-special: <明确业务原因>` 声明受控例外，原因长度不足时拒绝通过。
+- 保留对潜在 bigint 主键精度损失的 Number 转换检测。
+- `tools/check-admin-page-standard.test.mjs`：更新为覆盖标准入口通过、旧式直接拼装拒绝、特殊页面合理例外、例外理由过短拒绝、底层表格绕行和 bigint 风险。
+
+门禁只检查 PR 本次变更页面，避免把存量页面债务错误归因给无关 PR；后续仍需扩大到新增页面创建、组件导入边界与全仓治理。
+
+### 14.4 明确未完成项
+
+本阶段是主框架基础层，不代表旧组件已经合并或所有页面已经迁移：
+- `AdminTable`、`AdminTablePanel`、`AdminPagedTable` 仍是存量独立实现，尚未完全收敛。
+- 列偏好持久化、统一查询/排序/选择 Hook、远端数据源竞态管理、批量操作、统一 Cell Renderer 尚未迁入新内核。
+- TreeNavigation、TreeTable、CheckTree、TreeSelect 适配器尚未完整实现。
+- PermissionPage、MenuPage、OfficePage、RolePage 尚未完成样板迁移。
+- 全站页面仍未完成统一入口改造。
+
+### 14.5 验收状态
+
+本阶段只记录 GitHub 源码提交与静态阅读证据。以下运行验收均为 `NOT_RUN`：
+- `npm run build`
+- `npm run lint`
+- `npm run check:admin-page-standard`
+- `npm run test:unit:admin-page-standard`
+- Playwright / 独立 BrowserContext E2E
+- 本地 `onevue-mac` Self-hosted Runner
+
+PR #412 保持 Draft，不合并、不部署。后续优先级：先将旧表格能力迁入统一内核，再迁移 Permission/Menu/Office/Role 四类样板页面，最后强制全站新页面只通过统一主框架创建。
