@@ -456,3 +456,36 @@ Admin AI Dev E2E 日志显示：
 - #427 BizCategoryPage：第二个页面已迁移到统一入口，仍 Draft、未验收。
 - 这仅表示两个 PR 分支上的源码迁移，不表示已进入 main；全量盘点及总迁移率仍 NOT_VERIFIED。
 - 本轮没有修改 Backend/Ops 产品代码，也没有运行本地 typecheck、lint、build、Maven 或 E2E。
+
+
+## 第十四轮推进：员工档案页统一列表框架迁移（2026-12-09）
+
+### Admin PR #428
+
+- PR：https://github.com/jake1012wj/onevue-admin/pull/428
+- 分支：`refactor/admin-employee-use-admin-list-page`
+- 最终HEAD：`47ef5485d064929807a9fc51e231d4df336a1e85`
+- 文件：`src/pages/admin/EmployeePage.tsx`
+- 迁移到 `AdminListPage`，移除页面直接Table、`AdminTablePanel`、`AdminTableFooter`。
+- 保留员工CRUD、权限、部门/公司/岗位选项加载、CSV导入导出、Modal/Drawer主题表单模式、列显隐和刷新。
+- 查询/排序/重置时回到第一页。
+- 静态回读确认patch只涉及该页面，PR Draft/OPEN/未合并。
+
+### 明确保留的既有语义边界
+
+- 工号/姓名/部门过滤仍在当前分页数据集执行，不代表跨分页服务端过滤。
+- CSV导出仍仅导出当前已加载页，不代表全量导出。
+- 本轮未改变后端API和导入导出语义，后续如需全量查询/导出必须另做前后端契约与权限/任务设计。
+
+### 统一迁移PR状态
+
+- #426 ConfigPage：Draft，未合并；此前Run #48309779462从QUEUED进入Typecheck and build的job初始化阶段，尚未有最终测试结果。
+- #427 BizCategoryPage：Draft，未合并；Run #48311812648此前查询为QUEUED。
+- #428 EmployeePage：Draft，未合并；最终HEAD未返回workflow run，测试NOT_RUN。
+- Admin main基线：`b9121774f5d0b6b55031aeecc872124527221029`。
+- 目前三个页面只是在PR分支迁移，不能视为main已迁移；全量门禁和迁移率仍NOT_VERIFIED。
+
+### 本轮边界
+
+- 未运行本地Node、TypeScript、ESLint、Build、E2E、Maven或集成测试。
+- 未修改Backend/Ops生产代码，未合并或部署。
