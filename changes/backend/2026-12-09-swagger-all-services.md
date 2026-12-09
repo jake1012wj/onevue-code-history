@@ -61,3 +61,10 @@
 - AI Chat / AI Dev / AI Studio / File / BPM 使用 Bearer JWT；Auth 使用 BFF Session Cookie + CSRF Header；Gateway 同时提供 Bearer、Cookie、CSRF 方案；System 继续使用既有 OpenAPI 配置。
 - 这些配置只建立服务级描述与可选择的认证方案，不代表每个操作已经完整绑定 SecurityRequirement，也不代表所有 Controller 参数、响应和错误码注解齐全。
 - 最新 Backend PR #1596 HEAD 为 `f17c60cdc4e19cba60163d9387ffb74b4301de0e`。PR 仍 Draft；对应 CI 需按最新 SHA 重新刷新，当前没有测试通过证据。
+
+## 最新补充（服务级认证方案）
+- AI Chat、AI Dev、AI Studio、File、BPM 的 OpenAPI Components 同时提供 Bearer JWT、BFF Session Cookie、CSRF Header 三种认证方案；Auth 提供 Cookie + CSRF；Gateway 提供 Bearer + Cookie + CSRF；System 提供 Bearer + Cookie 两种全局可选认证方案，并将 Cookie 作为 Bearer 的替代项。
+- AI Dev 的 `SecurityVerifyFilter` 仍要求经过 Gateway 的请求携带网关签名；该过滤器未被放宽。Swagger 经 Gateway 使用时必须验证 Gateway 确实为 UI、swagger-config、静态资源和 Try it out 请求正确签名。
+- Backend PR #1596 最新 HEAD：`3dd4c9d4fa1e9c78eb93a8c3c4fdb17b6c67361b`；Run `48347634179` PENDING，Jobs 尚未分配。
+- Frontend PR #433 HEAD：`0c6b721850d56f2d6e078459654f9bb41bd20857`；Run `48345855588` PENDING，三个 Jobs QUEUED。
+- Backend PR #1594 已由 GitHub 合并，merge commit `27a43d16ace56a1b2d20f82fbcd3b3ded56bf523`；该 merge commit 尚无可用 workflow run 证据，不能因此声称完整 BFF/Redis/PostgreSQL/Gateway 端到端验收通过。
