@@ -409,3 +409,10 @@
 - 新增真实 Redis IT 验证 reservation key 为 Hash 时，Reserve 在任何状态变更前返回 KEY_TYPE_INVALID。
 - 精确 SHA 尚无 PR workflow run；本地/真实 Redis验收 NOT_RUN。
 - 测试源码不可记为 PASS；继续等待 CI 并安排本地真实 Redis 验证。
+
+### 2026-12-10：多设备索引 TTL 共享生命周期回归
+
+- PR #1602 HEAD：`06d93d3755b31ee0a24b647a3acf160a34a9645c`
+- devices Hash 是用户级共享索引，不能在每次单设备轮换时无条件重设为该设备 token TTL，否则可能缩短其他设备仍有效的索引窗口。
+- 新增“不能缩短既有较长 TTL”和“新 token TTL 更长时延长 Hash TTL”两项真实 Redis IT 源码。
+- 当前精确 SHA 无 workflow run；测试未运行，状态 NOT_RUN，不计 PASS。
