@@ -318,3 +318,5 @@
 - 验收：source review 已完成；精确 SHA CI queued，Maven/JUnit、真实 Redis+Gateway miss/behind/ahead/failure 均 NOT_RUN。Refresh Token 先删除后认证/签发失败的恢复与并发兑换仍是独立问题。
 
 - BFF PR #1598 验收补充：SHA `097cb00f640940cc37206d51dcbfc8cc520a535f` 的 Unit Job 因测试源码缺少 Mockito `argThat` 静态导入，在 `BffSessionServiceTest.java:332` testCompile 失败；不是业务断言失败。已修复导入，最新 HEAD `8d063a43ef3b12b5730da1965c8316909b33c7b3`，Run #9689 / ID `48376062116` pending，无 jobs；必须在新 SHA 重新验收。该 run artifact storage quota 也已耗尽，测试执行与 artifact upload 必须分别判定。
+
+- BFF PR #1598 最新补充：fresh AuthContext 必须同时校验 authVersion 非空且 >=1；缺版本拒绝签发，不能让 TokenService 默认版本兜底。测试 fixture 默认 authVersion=1，并增加缺失版本 fail-closed 测试。最终 HEAD `797937125df9c143721cba811b32b7334fbb6dc0`；Run #9691 / `48376333444` pending、无 jobs；此前 SHA 的 testCompile 失败已补静态导入，仍需新 SHA 重验。
