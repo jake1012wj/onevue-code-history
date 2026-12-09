@@ -424,3 +424,10 @@
 - Release 参数校验覆盖 hash、owner、数字 fencing token 与幂等键长度。
 - 新增真实 Redis IT 源码 `releaseRejectsWrongReservationKeyTypeWithoutDeletingIt`。
 - 当前 SHA 未取得 workflow run；测试 NOT_RUN，不得计 PASS。
+
+### 2026-12-10：Fencing Counter 非整数异常
+
+- PR #1602 HEAD：`5c1355f3f10f86a10c68e5357718f74a2071c05b`。
+- Redis TYPE=string 不能保证 fencing counter 可执行 INCR。非数字字符串或整数溢出会导致 Lua 执行异常。
+- Reserve 对 INCR 使用 pcall，失败返回 FENCING_INVALID；新增真实 Redis IT 源码验证旧 Token/counter 不变且不创建 reservation。
+- 最新 SHA 无 workflow 结果；本地 Maven/JUnit、真实 Redis IT NOT_RUN，不计 PASS。
