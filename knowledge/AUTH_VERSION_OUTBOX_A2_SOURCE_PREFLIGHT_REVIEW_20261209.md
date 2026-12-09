@@ -2109,3 +2109,67 @@ V61 的 `oauth_client` 约束为 `UNIQUE(tenant_id, client_id)`；同一 `client
 - 未执行本地 Runner、Maven、PostgreSQL、Redis、HTTP/Browser E2E。
 - 未修改 Backend 产品代码、测试代码、Schema、V61/V290、Gateway。
 - OAuth2 专项测试：NOT_RUN；A2-G CTX：NOT_RUN；A2-PG/A3：未实现。
+
+
+## 35. OAuth2 Redirect URI 精确匹配缺口与 Consent POST 信任边界（2026-12-09 增量）
+
+### 35.1 本轮源码证据
+
+Backend main 固定基线：`5df7b836c9793bc510819073324b4388827a7a10`。
+
+- `OAuth2Controller.java` Blob：`054aefcbd2fa90f4f74dc7f1de2c51571`
+- `SecurityConfig.java` Blob：`858af50431a1c177ad2b6660c5346d4f1a79a4ed`
+- `OAuth2Repository.java` Blob：`8edefba080909e351d0c82e1eea5089c3d2bc8ae`
+
+### 35.2 OAUTH2-085：authorize 的 redirect URI 使用子串匹配而非 URI 精确匹配
+
+`GET /auth/oauth2/authorize` 当前校验：
+
+`client.redirectUris().contains(redirectUri)`
+
+`redirect_uris` 是数据库中的字符串配置字段。当前比较不是按规范化 URI 集合逐项精确相等，也没有对 scheme、host、port、path、userinfo、fragment 等结构进行独立比较。
+
+如果注册值是某个合法回调地址，子串比较可能接受包含该字符串但实际目标不同的 URI（例如合法地址后附加额外字符或路径）。后续 `issueCode` 直接将授权码拼接到传入 redirectUri 并重定向。
+
+这是源码直接证明的校验算法缺口；具体浏览器可利用性、代理重写和回调环境需 HTTP/E2E 验收，不将静态代码直接写成已完成攻击复现。
+
+### 35.3 OAUTH2-086：Consent POST 不重新校验 redirect URI 与客户端归属
+
+当前流程：
+1. `GET /authorize` 执行上述 `contains` 检查，随后可能显示 Consent 表单。
+2. `GET /consent` 可直接根据 session 和 `findClient(clientId)` 生成表单，没有再次验证 redirect URI 是否属于该客户端。
+3. Consent HTML 将 `client_id`、`redirect_uri`、`scope`、`state` 作为普通 hidden inputs 输出。
+4. `POST /consent` 只检查 client_id/redirect_uri 非空，再按 client_id 查询客户端；approve 分支直接调用 `issueCode(view, client, redirectUri, scopes, state, exchange)`。
+5. approve 与 deny 分支均未重新校验 redirect URI；deny 分支也直接向提交的 redirect URI 重定向。
+
+因此 Consent POST 的关键安全参数完全来自客户端可修改的表单字段，不能把 GET /authorize 之前的校验视为 POST 时的授权凭证。需要在服务端保存/签名一次性授权事务，并在提交时重新校验 client、tenant、redirect URI、scope、state 与原始事务的一致性。
+
+### 35.4 OAUTH2-087：Consent CSRF 与 state 绑定尚未形成有效证明
+
+- Auth `SecurityConfig` 当前显式 `csrf(csrf -> csrf.disable())`。
+- Consent HTML 表单没有 CSRF token 或服务端事务 nonce。
+- `state` 作为 hidden input 回传；当前代码没有显示与授权请求创建时的 state 作服务端绑定或一次性消费。
+- 该组合形成需要优先测试的 CSRF / authorization response injection 风险面。但浏览器是否会自动携带 BFF Cookie，仍取决于实际 Cookie SameSite、Secure、Domain、代理和浏览器上下文；本轮未执行浏览器验证，故利用结果标记 NOT_VERIFIED，不声称已复现跨站攻击。
+
+### 35.5 最小 HTTP / Browser 验收切片（提案）
+
+新增以下验收项：
+- `OAUTH2-085A`：合法 redirect URI 精确匹配成功；prefix/suffix/路径追加/不同 host/用户信息段/编码绕过均拒绝。
+- `OAUTH2-085B`：Consent GET 与 POST 对客户端、租户、redirect URI 绑定保持一致；直接 POST 伪造 URI 必须拒绝，deny 分支不得向未注册地址重定向。
+- `OAUTH2-085C`：授权事务中的 state 必须不可由表单篡改；过期、重放、跨会话、跨客户端提交拒绝。
+- `OAUTH2-085D`：真实浏览器验证 Cookie SameSite 与 CSRF 防护；不得只用 Mock ServerWebExchange 推断浏览器跨站行为。
+- `OAUTH2-085E`：授权码只能发往注册的精确回调地址，验证 code/state 不被拼接到攻击者控制的 Location。
+
+建议测试类：
+1. `OAuth2RedirectUriExactMatchWebTest`
+2. `OAuth2ConsentPostIntegrityWebTest`
+3. `OAuth2ConsentCsrfBrowserE2E`
+
+所有测试均需覆盖 tenant A/B 与相同 client_id 的边界；使用隔离测试用户、客户端和回调域名。当前均 NOT_RUN。
+
+### 35.6 结论与边界
+
+- OAUTH2-085：源码算法缺口已确认；HTTP/E2E利用结果 NOT_VERIFIED。
+- OAUTH2-086：POST未重新校验与表单参数信任边界已由源码确认；攻击链是否可跨站触发 NOT_VERIFIED。
+- OAUTH2-087：CSRF关闭、无表单CSRF token、state无可见服务端绑定已确认；真实浏览器Cookie行为 NOT_VERIFIED。
+- 本轮没有修改 Backend 产品代码、测试代码、SecurityConfig、V61/V62/V290；没有执行 HTTP/Browser/PG 测试；没有部署、没有合并。
