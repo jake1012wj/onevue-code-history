@@ -1314,3 +1314,44 @@ PG-047、GW-047 均为 `NOT_RUN`。在确定性并发测试与实际运行前，
 不能仅因添加 `@Transactional` 注解就宣称获得 REPEATABLE READ；必须核对 TransactionalOperator、连接绑定、隔离级别设置与实际 PostgreSQL 快照。也不能让版本前后读绕过尚未闭环的授权写入口。
 
 本轮只增加源码审计和验收设计，不修改 Backend 产品代码、测试代码、V290、Gateway 或 Worker；不改变运行时授权行为，不构成实施批准。
+
+## 23. 外部身份认证复用同一混合快照窗口（2026-12-09 增量）
+
+### 23.1 真实源码确认：普通密码认证与外部身份认证都存在相同的读取分段
+
+本轮重新读取 Backend main 基线 `5df7b836c9793bc510819073324b4388827a7a10` 的完整源码 Blob：
+- `AuthServiceImpl.java`：`ab8edf551a4c163e5bf9ea540dc7f1de2c51571f`
+- `TokenServiceImpl.java`：`889f9052cedd2bb9fde4a181d511935dfd200719`
+
+源码确认：
+1. Deprecated `AuthServiceImpl.login(username,password,tenantId)` 直接调用 `authenticate(...).flatMap(tokenService::generateToken)`，所以它继承普通认证的快照一致性问题；不能只修新登录 Controller 而遗漏该兼容入口。
+2. `authenticate(username,password,tenantId)` 先 `userService.findByUsername` 取得 OnevueUser（其中包含 auth_version），校验状态/密码并解析租户，再通过 `Mono.zip` 并行读取权限和角色，最终组合成 AuthContext。
+3. `authenticateExternal(userId,tenantId)` 也先 `userService.findById` 取得用户和 auth_version，随后解析租户，再通过 `Mono.zip` 并行读取权限与角色并构造 AuthContext。该方法没有密码校验，但其用户版本与授权关系读取同样未由源码证明处于同一事务快照。
+4. `TokenServiceImpl.generateToken(AuthContext, Duration)` 从传入 AuthContext 直接签入 roles、permissions、userId、authVersion；签发阶段不重新核对用户当前版本，也不校验角色/权限快照的版本来源。
+
+因此，第22节 PG-047 不应只覆盖密码登录；必须将 `authenticateExternal` 纳入同一并发屏障测试。任何 OAuth/微信/外部身份绑定回调若最终调用该方法并签发普通 API JWT，也继承同一风险。当前源码证据只证明该方法构造 AuthContext，尚未在本轮完整枚举所有外部回调调用点；具体调用点清单为 NOT_VERIFIED，不作臆测。
+
+### 23.2 普通 API JWT 与委托 File JWT 必须分开
+
+同一 `TokenServiceImpl` 中另有 AI Studio 资产委托令牌签发方法：
+- `generateAiStudioAssetUploadToken`
+- `generateAiStudioInputAssetReadToken`
+- `generateAiStudioGeneratedAssetProbeReadToken`
+
+这些方法签发约 60 秒短时 JWT，使用 audience `onevue-file`，并分别设置 purpose/scope、executionId、assetId/fileId 等受限 claims；不是普通 API JWT 的 roles/permissions/authVersion 快照签发路径。
+
+本轮不将这些 File delegated JWT 混入 PG-047 的普通登录快照结论，也不建议给它们全局添加普通 API audience 或直接套用普通 Gateway AuthVersionFilter。它们仍需独立验证文件服务端的 audience、purpose、scope、资源归属与短时有效性；撤权语义需按各自受限委托场景单独评审。
+
+### 23.3 新增验收扩展
+
+将 PG-047 扩展为以下独立子场景：
+- PG-047A：普通密码认证与授权写事务交错；验证 user.auth_version 与角色/权限快照同一逻辑版本。
+- PG-047B：`authenticateExternal` 与授权写事务交错；使用真实外部身份绑定后的 userId/tenantId 输入，验证同一版本围栏。
+- PG-047C：Deprecated `login` 兼容入口调用链覆盖，确保修复不只覆盖新 Controller 路径。
+- PG-047D：TokenService.generateToken 只接受经过一致性验证的 AuthContext；测试上下文过期/版本前后不一致时拒绝签发或由上游有限重试。
+
+外部认证回调调用点枚举、是否存在其他绕过 AuthService 的普通 JWT 签发入口，必须在后续完整调用图审计后定论。不得将本轮已读的三个签发方法等同于全仓库所有签发入口。
+
+GW-047 继续只验证普通 API JWT 的 userId/authVersion 与 Redis 投影窗口；File delegated JWT 独立建立 FILE-047，覆盖 onevue-file audience、purpose/scope 与执行资源绑定。PG-047A/B/C/D、GW-047、FILE-047 全部 `NOT_RUN`。
+
+本轮仍仅更新审计文档，不修改 Backend/Gateway/Worker 产品代码、测试代码或 V290，不连接 PostgreSQL/Redis，不启用 Worker，不构成运行时实施批准。
