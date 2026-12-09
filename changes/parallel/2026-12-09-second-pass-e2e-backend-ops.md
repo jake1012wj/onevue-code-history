@@ -305,3 +305,32 @@ Admin AI Dev E2E 日志显示：
 - Job #148323557072 Changed admin page standard：QUEUED，steps=0。
 - Job #148323557272 Admin page standard unit tests：QUEUED，steps=0。
 - 没有 runner_id/runner_name；测试执行结果仍 NOT_RUN。
+
+## 第九轮推进：复核首个统一列表迁移并提交审查意见（2026-12-09）
+
+### Admin PR #426 精确 HEAD 复核
+
+- PR：https://github.com/jake1012wj/onevue-admin/pull/426
+- 状态：OPEN / Draft / 未合并；base main acd38e9ee7ffc7919cca549dc2d265f8c39784c2。
+- 精确 HEAD：d2717fcca10f49f3679eac967dec9699afaedd1c。
+- 变更：仅 src/pages/admin/ConfigPage.tsx，44 additions / 54 deletions。
+- 重新读取主干 AdminListPage.tsx（blob 3a70f92d19680a8a7044504ae8ef45ae63561d3f）与 AdminDataView.tsx（blob 4f6fe2cac6c130a8a7044504ae8ef45ae63561d3f）的真实 Props/渲染实现。
+- 核实统一入口实际支持 title、query、toolbar、稳定 rowKey、loading、服务端 pagination；分页回调传递 current/pageSize，Table 不会对远端数据静默切片。
+- 对照 ConfigPage patch，确认业务查询、列显隐、权限控制、CRUD Drawer、敏感参数提示和 API 调用仍保留；页面不再直接渲染 Table，也不再使用旧 AdminTablePanel/AdminTableFooter。
+- 静态复核未发现明显框架接入阻断项；这不代表 TypeScript/ESLint/构建/E2E 已通过。
+- 已向 PR 提交 COMMENT 审查（Review ID 6260863855），明确当前不能合并、必须等待精确 HEAD 的真实执行证据。
+
+### PR #426 工作流刷新
+
+- Run 48309779462：仍为 QUEUED。
+- Job 148323556563 Typecheck and build：QUEUED，steps=null。
+- Job 148323557072 Changed admin page standard：QUEUED，steps=null。
+- Job 148323557272 Admin page standard unit tests：QUEUED，steps=null。
+- 三个 Job 均未开始执行；无测试 PASS/FAIL 结果，TypeScript、ESLint、门禁、Build、ConfigPage E2E 仍为 NOT_RUN。
+- 当前没有 runner 分配证据；不得推断 Runner 离线或代码失败。
+
+### 本轮交付边界
+
+- 新增一条 PR 正式审查记录，并将统一框架真实 Props 契约与审查结果归档。
+- 没有合并 PR、没有部署、没有本地仓库执行环境，因此没有提交产品代码或宣称产品功能完成。
+- 后端 #1585 MFA Reset 持久化状态机、#1586 PostgreSQL+Redis ACK 恢复集成测试仍是待实施项；本轮没有对其代码状态作新的 PASS 声明。
