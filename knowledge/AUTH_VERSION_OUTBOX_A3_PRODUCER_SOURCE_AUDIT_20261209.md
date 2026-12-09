@@ -349,3 +349,17 @@ PR #413 Open / Draft，当前 ahead 2 / behind 0，mergeable=true。仅做源码
 ### 第七轮动作边界
 
 本轮建立了新的 Backend 和 Admin 产品分支及 Draft PR；没有合并、部署、强推。Hosted workflow 只记录实际状态，不替代本地验收。
+
+
+### 第七轮补充：后端首轮 CI 编译错误定位与修复
+
+Backend workflow `48234722516` 的 Unit tests Job 最终 FAILURE。已读取完整 Job 日志，根因不是 Producer SQL，也不是参数边界单测，而是 `AdminServiceImpl` 增加必需构造依赖 `AuthVersionOutboxProducer` 后，以下测试 fixture 未更新构造参数：
+
+- `AdminServicePermissionRevocationTest` 两处构造调用。
+- `AdminServiceRoleIsolationIT` 一处构造调用。
+
+日志显示 3 处 Java 编译错误（constructor argument list mismatch）。Producer 参数边界测试 4 项通过；其它已生成测试报告的模块合计 418 项通过，但 `onevue-system` 未完成编译，因此不将 418 项报告描述为全仓测试通过。
+
+已在 Backend #1575 最新分支修复以上三个 fixture，最新 HEAD `af30fc79ce087d2fa55a69695f47e8c6e9ea57aa`，触发 workflow `48235422876`，当前状态 Pending，等待重跑。
+
+Admin #413 workflow `48235010780` 仍为 FAILURE：三个构建/规范 Job 失败、两个认证 E2E skipped；Job 日志接口返回 BlobNotFound，且无 artifacts，根因保持 UNKNOWN / NOT_VERIFIED。
