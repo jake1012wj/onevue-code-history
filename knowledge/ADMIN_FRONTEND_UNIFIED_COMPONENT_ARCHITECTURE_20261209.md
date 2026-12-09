@@ -516,3 +516,34 @@ Admin 主框架 PR #412 后续增加：
 - 本地 build、lint、门禁单测、Playwright 和 Self-hosted Runner 均为 `NOT_RUN`。
 
 这意味着门禁与数据源能力已进入源码，但尚不能宣称主框架通过 CI 或已迁移任何存量页面。后续先查明 CI 失败，再迁移 Permission/Menu/Office/Role 样板。
+
+
+## 16. 本轮前后端并行增量（2026-12-09）
+
+### Admin 前端主框架
+
+- 分支：`feat/admin-main-framework-foundation-20261209`
+- 最新 HEAD：`cea7a65aa38301032c421b974e7a6fb83413de75`
+- 本轮修复 `useAdminDataSource`：当 `enabled` 从 true 切换为 false 时，递增请求序号使在途响应失效，并清除残留 loading，避免禁用后界面永久显示加载中。
+- 标准数据源仍要求调用方通过 `useCallback` 稳定 load；分页由服务端返回，不进行静默客户端切片。
+- PR #412 仍 Open/Draft；当前 HEAD 没有可确认的新 workflow run，不能将上轮失败或新提交标记为通过。
+- 上轮失败 run `48227333536` 对应旧 HEAD `f2c9b4e7f7b73e379dfa8b4e31b27fe4b1fbf1a6`，重跑 attempt 2 仍失败；三个失败 Job 的步骤和日志无法取回，根因仍 `UNKNOWN / NOT_VERIFIED`。
+- 新 HEAD 的 build/lint/guard/unit/Playwright/Self-hosted Runner 均 `NOT_RUN`。
+- 旧组件收敛和 Permission/Menu/Office/Role 页面迁移尚未开始。
+
+### Backend A2 Outbox Worker
+
+- 分支：`feat/auth-version-outbox-a2-worker-projection-20261209`
+- 最新 HEAD：`4cc9e5b414835f980e42bb232c3d43a2dda78dc9`
+- 本轮在 Redis 投影前、投影后确认前分别续租，减少批量队列等待和慢 Redis 导致租约失效的风险。
+- 旧 Worker 检测到租约失效时不再写 RETRY/DEAD；对状态更新返回 false 记录告警。
+- 增加租约失效不投影、不确认的单测覆盖。
+- PR #1573 仍 Open/Draft；workflow `48228806155` 当前 Pending。
+- Maven、PostgreSQL、Redis、多实例故障注入及本地 Self-hosted Runner 均 `NOT_RUN`。
+- A3 授权写入口的 DB auth_version bump + Outbox insert 同事务闭环仍未实施；不能把 Worker 基础设施描述为生产撤权闭环。
+
+### 本轮风险判断
+
+- 前端 CI 失败根因未取回，禁止猜测性修复。
+- 后端 Worker 的续租与 fencing 仍需真实 PG/Redis 集成测试验证；单元测试源码存在不等于已执行。
+- 两条产品分支均未合并、未部署；Worker 默认关闭。
