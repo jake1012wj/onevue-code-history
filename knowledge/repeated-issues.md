@@ -295,3 +295,12 @@
 - 首次修复分支：`fix/role-field-matrix-partial-save-feedback`，HEAD `5408791d12836a9c7fb8daf71e2f78494c9a9146`，Draft PR #434。
 
 - 2026-12-10 PR #434 后续复核：`loadRoles()` 内部已捕获列表加载异常，因此去除外层不可达 catch，避免重复错误提示。最终 HEAD `aad8a067fbecd35dd0437789e43a4eadca8456e6`，ahead 6 / behind 0，Draft/Open。三个 exact-head checks 仍 QUEUED，runner_id=0/steps=0；本地 build/lint/Playwright NOT_RUN。
+
+
+## 32. BFF 重签不能使用 Session 缓存的旧授权快照
+
+- 根因：BFF refresh 与 MFA step-up/rotate 从 AuthSession 重建 AuthContext；该会话缓存可能包含过期 roles/permissions，且没有数据库 authVersion。
+- 当前修复分支 PR #1598：每次内部 JWT 重签前调用 `AuthService.authenticateExternal(userId, tenantId)`，重新加载当前用户/租户成员/角色/权限/authVersion，再同步刷新 Session 授权快照后签发；身份或租户不匹配时 fail-closed。覆盖普通 refresh、MFA verify/upgrade/rotate。
+- 不允许只给旧 roles/permissions 拼接新 authVersion。保留 MFA 状态、sessionId/绝对 TTL 和设备元数据。
+- Exact HEAD：`31f099acf1afa86f057dc64ef1c9ae4d5a5bfaf8`，base `b67023b6f4038da808b0b6a917c2dd6d5f4262c1`，Draft PR #1598。
+- 验收：BFF 定向单测源码已更新但运行状态待确认；PR Run #9687 的 Unit tests queued，PostgreSQL job 刚开始，真实 Redis+Gateway E2E NOT_RUN。未取得测试计数/日志时不能记 PASS。
