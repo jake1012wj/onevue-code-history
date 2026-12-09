@@ -208,3 +208,194 @@ return stored_version
 4. 评估 Outbox 存放在 system 数据库模块的实际依赖与迁移机制；共享契约放在低层模块，禁止 system 依赖 auth。
 5. 在实现 PR 中附带真实本地 Runner 命令与结果；未执行保持 NOT_RUN。
 
+
+
+## 11. 2026-12-09 主线与实施状态增量校正
+
+> 本节为后续增量状态记录；前文第 1、9、10 节中的旧 Backend 基线和旧 PR 状态应以本节为准。架构不变量仍有效。
+
+### 11.1 当前 Backend 主线
+
+- Backend `main` 当前基线：`04ab9825739a406a5500b94d7527fb74a87f40be`。
+- 该主线已包含 `onevue-system/src/main/resources/db/migration/V290__auth_version_transactional_outbox.sql`、`AuthVersionOutboxMigrationTest` 和 `AuthVersionOutboxPostgresIT`。
+- V290 明确第一阶段仍采用 user-global auth_version；`tenant_id` 仅记录触发变更的租户上下文，不表示 tenant-scoped 版本隔离。
+- V290 约束事件唯一性为 `UNIQUE(user_id, auth_version)`，并通过数据库 trigger 限制事件身份不可变、状态转换、认领次数、claim_token fencing 和 DELIVERED 终态不可变。
+- V290 只提供数据契约，不等于生产授权写入口、Worker、Redis CAS 或 Gateway DB 回源已实现。
+
+### 11.2 Backend 当前开放 Draft PR
+
+| PR | HEAD | 当前范围 | 当前验收状态 |
+|---|---|---|---|
+| #1563 | `ea1881bbe8c30f89d7edc0c7f9ab16820e5ffbe8` | 用户数据权限 DELETE+INSERT 的响应式事务原子性与 PostgreSQL 故障注入测试 | Hosted backend-ci queued；Maven/PostgreSQL IT/本地可信 Runner NOT_RUN |
+| #1564 | `075eba419e38f0512b158473f8cd2f69e518be3c` | 普通 API JWT 缺失 Claim fail-closed、Redis miss 拒绝、Redis 故障 503、fallback Mono.defer | Hosted backend-ci pending；Gateway Maven/单测/本地可信 Runner NOT_RUN |
+| #1565 | `45e466379d971de34a7e213ab4efdaf2b028d045` | V290 测试命名与注释修正 | Hosted backend-ci queued；Maven/PostgreSQL IT/本地可信 Runner NOT_RUN |
+
+以上均为 Open/Draft；workflow queued/pending 不得记为 PASS。#1563 只保证数据权限替换原子性；#1564 只修复 Gateway 验证端，当前 Redis miss 仍 fail-closed，不包含 DB 回源；#1565 不改变运行时行为。
+
+### 11.3 最新 P0 源码审计
+
+基于 Backend `main=04ab9825739a406a5500b94d7527fb74a87f40be`：
+
+1. `AdminServiceImpl.assignRoles/replaceRoles` 仍未在同一事务内锁定用户与租户成员、递增 `onevue_user.auth_version` 并插入 V290 Outbox。
+2. `AdminServiceImpl.assignRolePermissions` 仍先读取角色成员集合，再更新角色权限并逐用户远程撤销 Session；存在成员集合 TOCTOU 风险，Session revoke 不等于 JWT 撤权。
+3. 现有 `FencingOutboxConsumer` 消费的是另一张 `onevue_fencing_outbox_event`，不是 V290 的 `onevue_auth_version_outbox`，不能作为认证撤权 Worker 已实现的证据。
+4. `AuthVersionStore` 的 Redis SET/INCR 不是数据库权威版本的单调 CAS 投影。
+5. `AuthVersionFilter` 的 PR #1564 暂时采用 Redis miss 拒绝；契约要求的 DB 回源和 CAS 重建仍是后续独立实现项。
+6. 普通 API JWT 与 File delegated Token 必须继续按 audience/purpose/scope 隔离验证。
+
+### 11.4 下一批不可跳过的交付门槛
+
+- B 批：用户角色关系、DB auth_version bump、Outbox INSERT 同事务；用户行/租户成员行锁与跨租户并发测试。
+- C 批：角色权限和角色成员变更共用锁序/代际协议；旧成员与新成员均进入受影响用户集合。
+- E 批：独立消费 V290 表的 Worker，覆盖短事务认领、租约过期重领、新 claim_token、Redis 单调 CAS、条件 ACK、重试和死信。
+- F 批：Gateway Redis miss DB 回源、回源失败拒绝、缓存重建及 Token 类型隔离。
+- 每批必须记录精确 SHA、实际命令、退出码、测试数、失败详情和日志路径；未执行写 NOT_RUN，静态审查写 NOT_VERIFIED。
+
+
+## 12. 2026-12-09 PR #1563 合并与主线状态再次校正
+
+### 12.1 Backend 主线精确基线
+
+- Backend `main` 已从 `04ab9825739a406a5500b94d7527fb74a87f40be` 前进到 **`be5bc6a3871a3629e3e66956bc00e12dd73d8808`**。
+- 主线 HEAD 提交：`fix(authz): atomic user data permission replacement transaction (#1563)`。
+- 合并提交的第一父提交为旧 main `04ab9825739a406a5500b94d7527fb74a87f40be`，第二父提交为 PR head `ea1881bbe8c30f89d7edc0c7f9ab16820e5ffbe8`。
+- 因此 PR #1563 的准确状态是 **CLOSED / merged=true**；不得再将它列为 Open/Draft。
+
+### 12.2 已合入的真实范围与剩余边界
+
+PR #1563 已将 `AdminServiceImpl.saveUserDataPermissions` 标注为 `@Transactional(transactionManager = "transactionManager")`，并增加 PostgreSQL 故障注入测试，验证后续数据范围 INSERT 失败时前序 DELETE/INSERT 回滚。当前配置中的 `transactionManager` 是基于 `routingConnectionFactory` 的 `R2dbcTransactionManager`。
+
+该合并**没有**将撤权闭环接入数据范围更新：当前主线该方法仍只做数据范围 DELETE/INSERT，尚未在同一事务中递增 `onevue_user.auth_version` 并插入 V290 Outbox。该缺口仍属 P0，不能因事务原子性修复而关闭。
+
+### 12.3 PR #1564 / #1565 必须先同步主线
+
+以 Backend main `be5bc6a3871a3629e3e66956bc00e12dd73d8808` 为 base 比较：
+
+| PR | HEAD | 相对当前 main | 结论 |
+|---|---|---|---|
+| #1564 | `075eba419e38f0512b158473f8cd2f69e518be3c` | ahead 6 / behind 3，diverged | 先 rebase/更新到当前 main，再重新检查冲突与行为 |
+| #1565 | `45e466379d971de34a7e213ab4efdaf2b028d045` | ahead 2 / behind 3，diverged | 先 rebase/更新到当前 main，再重新检查迁移测试 |
+
+两者仍 Open/Draft。#1564 的 Gateway fail-closed 修改与 #1565 的 V290 测试命名修正均未合入。不得直接合并旧 base 分支，也不得仅凭旧 PR 的 mergeable 字段判定当前可合并。
+
+### 12.4 当前主线代码复核（Backend `be5bc6a...`）
+
+- `AdminServiceImpl.assignRoles` 仍只有 `@Transactional`，角色范围查询未见 `FOR UPDATE`；空角色集合直接进入 `replaceRoles`。私有 `replaceRoles` 仍只对 `onevue_user_role` 执行 DELETE + INSERT，没有用户/租户成员行锁、auth_version bump 或 Outbox INSERT。
+- `AdminServiceImpl.assignRolePermissions` 仍先调用 `roleService.findUserIds` 取得成员快照，再调用 `assignPermissions`，最后逐个远程 `sessionRevoker.revokeAll`；TOCTOU 与 JWT 撤权缺口仍存在。
+- `RoleServiceImpl.assignPermissions`、`assignUsers`、`assignDataDepts` 虽有响应式事务和角色行锁，但尚未证明会在同事务中对全部旧/新受影响用户递增 auth_version 并写 Outbox。
+- V290 的 `onevue_auth_version_outbox.user_id` 与 `auth_version` 为 BIGINT，事件唯一键为 `UNIQUE(user_id, auth_version)`；状态为 PENDING/CLAIMED/RETRY/DELIVERED/DEAD，认领字段由 CHECK/trigger 约束。事件类型必须来自 DDL allowlist；`tenant_id` 是来源租户审计字段，版本仍为 user-global。
+- `R2dbcMultiDataSourceConfig.transactionManager` 返回 `new R2dbcTransactionManager(routingConnectionFactory)`。实施前仍需确认 System 使用的 DatabaseClient/连接路由与该事务管理器处于同一事务上下文，不能只依据注解推断。
+
+### 12.5 验收证据状态
+
+- Backend main `be5bc6a3871a3629e3e66956bc00e12dd73d8808` 的 push workflow `backend-ci` 当前为 pending；combined status 没有可记录的成功状态。
+- #1564 当前 HEAD 的 Hosted workflow 为 pending；#1565 当前 HEAD 的 Hosted workflow 为 queued。它们都不是 PASS。
+- 本轮未运行 Maven、PostgreSQL IT 或本地可信 Runner：一律保持 `NOT_RUN`。PR #1563 的合并状态不替代这些本地验收证据。
+
+### 12.6 下一步执行顺序校正
+
+1. 先将 #1564、#1565 更新到 Backend main `be5bc6a3871a3629e3e66956bc00e12dd73d8808`，分别复核 diff，避免丢失 #1563 已合入改动。
+2. 建立独立 B 批 PR：只实现 `assignRoles` 的锁定协议、角色关系替换、数据库 auth_version 原子递增 RETURNING、V290 Outbox INSERT 同事务；严格核对用户/租户成员表字段与锁序后再编码。
+3. 为授权关系写入失败、auth_version 更新失败、Outbox 插入失败分别增加 PostgreSQL 回滚测试，并增加同用户跨租户并发测试；所有测试未实际执行前保持 `NOT_RUN`。
+4. 随后再扩展数据范围、角色权限/成员变更和身份生命周期入口；不能把 Session revoke 当作 JWT 撤权替代。
+
+
+## 13. 2026-12-09 PR #1564/#1565 主线同步与 Mono<Void> 重复执行缺陷修复
+
+### 13.1 两个 Draft PR 已同步到 Backend 最新 main
+
+Backend main 仍为 `be5bc6a3871a3629e3e66956bc00e12dd73d8808`。
+
+- PR #1564 分支 `fix/gateway-auth-version-fail-closed-20261209`：通过以旧分支 HEAD 和 main 为双父提交创建同步提交，保留原有提交历史；随后修复 Gateway 响应式链路并补测试。当前 HEAD：`c9189298d164093dfdea221c27640f3c4f861988`，base SHA 已更新为 main，compare 为 ahead 9 / behind 0，改动文件仍只有 AuthVersionFilter.java 与 AuthVersionFilterTest.java。
+- PR #1565 分支 `test/auth-version-outbox-v290-alignment-20261209`：同样保留原有提交历史同步 main。当前 HEAD：`7929d3a0a74b6b4d5807666e2fb99071688a1afd`，base SHA 已更新为 main，compare 为 ahead 3 / behind 0，改动文件仍只有 V290 migration 单测与 PostgreSQL IT 注释。
+- 两个 PR 仍 Open/Draft，均未合并；最新 mergeable 元数据为 true，但仍需以实际 workflow/测试/审查为准。
+
+### 13.2 PR #1564 新发现并修复 Mono<Void> 重复调用问题
+
+此前在 `AuthVersionFilter` 末尾使用：
+
+```java
+.switchIfEmpty(Mono.defer(() -> chain.filter(exchange)))
+```
+
+这是错误的。因为 `WebFilterChain.filter` 返回 `Mono<Void>`，正常完成就是 empty；当认证成功并执行下游链后，外层 `switchIfEmpty` 可能把该正常完成误判为“没有认证上下文”，再次执行下游链。
+
+已改为先构造 `Mono<Boolean> authValid`，仅在认证上下文没有匹配的 OnevueAuthenticationToken 时 `defaultIfEmpty(true)`，再统一调用一次下游链；认证声明缺失或 Redis 当前版本缺失仍拒绝 401，Redis 访问异常仍映射 503。
+
+新增/强化回归断言：
+- 无匹配认证上下文时，下游链在组装阶段调用次数为 0，订阅后恰好 1 次；
+- Redis 版本匹配时，下游链恰好执行 1 次；
+- 缺少 userId/authVersion、Redis miss、Redis 异常时下游链不执行。
+
+相关提交：
+- Gateway 修复：`004827a93d1252659f31bfd54eeb49d341d0b5dd`
+- Gateway 回归测试：`c9189298d164093dfdea221c27640f3c4f861988`
+
+### 13.3 最新验收状态
+
+- PR #1564 最新 HEAD workflow：`pending`。
+- PR #1565 最新 HEAD workflow：`pending`。
+- Backend main push workflow：`pending`。
+- 本轮没有可用的本地工作树/本地可信 Runner 执行结果；Gateway Maven、V290 Maven、PostgreSQL IT 均 `NOT_RUN`。
+- 不得因 mergeable=true 或 workflow pending 将 PR 标记为可合并/验收通过。
+
+### 13.4 下一步
+
+1. 等待或主动刷新两个 PR 的 Hosted workflow 结果；失败则读取具体 job/log，不重复盲目重跑。
+2. 对 #1564 追加检查普通 API JWT 与 File delegated Token 的认证类型边界，避免把非普通 API Token 误纳入该 user-global auth_version 路径。
+3. 保持 #1565 为独立迁移测试校正 PR，不与运行时撤权混合。
+4. 下一项运行时 P0 仍是统一授权写入口锁序与 auth_version + V290 Outbox 同事务；本轮没有声称该闭环已实现。
+
+
+## 14. 2026-12-09 R2DBC 事务绑定确认与授权写入口增量审查
+
+### 14.1 已从源码确认 AdminService 的 DatabaseClient 与事务管理器绑定同一连接工厂
+
+Backend main：`be5bc6a3871a3629e3e66956bc00e12dd73d8808`。
+
+源码证据：
+
+- `onevue-common/onevue-common-database/src/main/java/com/onevue/database/config/R2dbcMultiDataSourceConfig.java`：
+  - `databaseClient(ConnectionFactory routingConnectionFactory)` 使用 `DatabaseClient.builder().connectionFactory(routingConnectionFactory).build()`。
+  - `transactionManager(ConnectionFactory routingConnectionFactory)` 使用 `new R2dbcTransactionManager(routingConnectionFactory)`。
+- `onevue-system/src/main/java/com/onevue/system/admin/service/impl/AdminServiceImpl.java`：通过构造器注入 `DatabaseClient`，其使用上述 Primary DatabaseClient。
+- `assignRoles` 当前使用响应式 `@Transactional`；`saveUserDataPermissions` 已显式指定 `transactionManager`。
+
+结论：当前 AdminService 注入的 DatabaseClient 与名为 `transactionManager` 的 R2DBC 事务管理器确实共享同一个 `RoutingConnectionFactory`。此前“是否同一连接工厂”的静态配置疑点已关闭。该结论只确认事务资源绑定，不等于并发锁、授权版本递增或 Outbox 已实现。
+
+### 14.2 assignRoles 当前真实实现边界
+
+- 入口 `AdminServiceImpl.assignRoles` 使用 `@Transactional`，先检查当前租户成员与目标用户，再查询目标角色作用域/保护标识，最后调用 `replaceRoles`。
+- `replaceRoles` 仅按 `user_id + tenant_id` 删除旧 `onevue_user_role` 关系，再逐条 INSERT 新关系。
+- 入口当前未锁定 `onevue_user`、`onevue_user_tenant` 或完整角色集合；角色查询没有 `FOR UPDATE`。
+- 没有在该事务中执行 `auth_version = auth_version + 1`，也没有插入 V290 `onevue_auth_version_outbox`。
+
+因此现状只能说明 DELETE/INSERT 处于响应式事务边界内，不能说明授权修改与撤权事件原子提交。
+
+### 14.3 角色权限与角色成员变更的成员集合竞态
+
+- `AdminServiceImpl.assignRolePermissions` 先调用 `roleService.findUserIds` 读取成员快照，再调用 `roleService.assignPermissions`，最后逐个调用远程 `sessionRevoker.revokeAll`。
+- `RoleServiceImpl.assignPermissions` 使用 `requireManagedRoleForUpdate` 并在事务内替换角色权限；它的角色行锁并不会自动保护前置的成员快照查询。
+- `RoleServiceImpl.assignUsers` 先锁定角色，再校验用户集合并替换角色成员关系；它当前也没有对受影响用户执行 auth_version + V290 Outbox。
+- 因此成员集合在快照查询与角色权限变更之间可能变化。单纯给角色权限方法增加用户锁仍不能自动捕获新增成员；需要评审统一角色授权代际/锁协议，或在同一事务中锁角色后重新读取完整成员集合，再按统一顺序锁用户并完成版本/Outbox 写入。
+
+### 14.4 文件委托 Token 边界复核
+
+- Auth 服务签发的 AI Studio 委托文件 Token 使用 audience `onevue-file`，并带有 purpose/scope/executionId/assetId/jti 等窄授权声明；未签发普通 API `authVersion`。
+- `onevue-file` 的 `FileSecurityConfig` 根据 `DelegatedAssetJwtValidator.isDelegatedToken` 分流：委托 Token 走严格 issuer/audience/purpose/scope/permission/主体/资源/有效期验证；普通用户 Token 走普通 API 校验器。
+- Gateway 的 `AuthVersionFilter` 对转换成 `OnevueAuthenticationToken` 的普通认证链要求 userId/authVersion。Gateway 动态路由配置来自环境/Nacos，当前仓库快照不足以证明所有文件请求是否经该 Gateway 路径。
+- 因此不得给文件委托 Token 人工补 authVersion，也不得在 Gateway 全局放行所有 `onevue-file` audience。需先明确文件服务实际路由拓扑，再定义仅限文件路由的委托凭证透传与下游严格校验策略。
+
+### 14.5 本轮变更与验收
+
+- 未修改 Backend main 运行时代码；本轮为基于源码的事务资源绑定确认、授权竞态复核与安全边界审查。
+- PR #1564 新增“Redis 当前版本与 JWT Claim 不相等时拒绝请求”的回归测试，确保下游链不执行。
+- Hosted workflow 仍 pending 且尚无 job 记录；Gateway Maven、PostgreSQL IT、本地可信 Runner 均 NOT_RUN。
+
+### 14.6 下一步实施顺序
+
+1. 先确定 Gateway 与 File 服务的实际路由拓扑及委托 Token 经过的认证链，不添加全局豁免。
+2. 统一角色变更入口的锁序与授权代际方案，覆盖 assignRoles、assignPermissions、assignUsers、assignDataDepts。
+3. 角色变更事务内稳定确定完整受影响用户集合，并对所有受影响用户按稳定顺序锁定；对 user-global 版本方案明确跨租户撤权影响。
+4. 在同一事务中完成授权关系变更、auth_version 原子递增和 V290 Outbox INSERT。
+5. 增加成员集合并发变化、旧成员/新成员撤权、事务回滚与跨租户场景的 PostgreSQL IT。
