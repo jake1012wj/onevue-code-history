@@ -2650,3 +2650,33 @@ OAuth2 资源消费不能只用 Token 表的 `revoked/expiry` 两列代表完整
 - 旧基线第15至41节的实现性结论：保留为历史源码事实，当前主线适用性 `BASELINE_RECHECK_REQUIRED`。
 - 未运行 Maven/PG/Redis/Browser/本地Runner；未修改Backend产品代码、测试代码或迁移。
 - 本节不改变 PR #28 Draft 状态，不构成实施、合并或部署授权。
+
+
+## 43. 第42节主线 HEAD 误判的纠正与证据优先级（2026-12-09）
+
+### 43.1 纠正声明
+
+第42节将提交 `223d83685c87a4d7229af99b02464002ce3bf1f2` 描述为 Backend main 最新可见提交，该判断证据不足，现明确撤回。该SHA来自此前提交检索结果及其提交详情；检索结果并未证明该提交属于 main 分支HEAD。不得继续引用第42节的“main已前移”结论。
+
+### 43.2 本轮重新核对结果
+
+通过 Backend 仓库限定的最近提交查询（repository_full_name=`jake1012wj/onevue-webflux`，按 committer-date 降序）返回的首位提交为：
+
+- Backend main 当前可确认基线：`5df7b836c9793bc510819073324b4388827a7a10`
+- 随后返回的历史提交包括：`0e68494c409757c8f392bff00285960edfc91bd0`、`34c3cb125a8f8e489d77d7a7e99088351d80cc88`、`d03e6f5036d9c86cba4cc4e388e97849d4dc7e6d`。
+- 对比 `5df7b836...` 与 `223d836...` 返回 `status=behind`、`behind_by=210`、`ahead_by=0`、`total_commits=0`、文件列表为空；这不是main前移的证据，反而说明不能把223提交当作main当前HEAD。
+
+### 43.3 当前有效基线及证据纪律
+
+- 本文件第15至41节使用的 Backend 基线 `5df7b836c9793bc510819073324b4388827a7a10`，在本轮重新查询中仍是最近提交列表首位；恢复为当前可确认审计基线。
+- 第42节保留为审计记录，但其“主线已前移”结论已撤回；DataBus差异不作为授权主线变化证据。
+- 后续必须以仓库限定的main分支HEAD/PR base SHA/目标分支SHA三者交叉确认，不能只依赖全局提交搜索、提交消息或单个commit diff。
+- 若查询接口无法返回明确分支指向，则标记 `NOT_VERIFIED`，不猜测分支归属。
+- Code History PR 的 base SHA（Code History main）与 Backend main SHA 属于不同仓库，不得混用。
+
+### 43.4 当前状态
+
+- Backend main 可确认审计基线：`5df7b836c9793bc510819073324b4388827a7a10`。
+- OAuth2/AuthVersion/V290逐文件重新读取：`NOT_RUN`；本轮仅纠正分支基线误判，没有声称完成源码复核。
+- Maven/PG/Redis/Browser/本地Runner：`NOT_RUN`。
+- 未修改Backend产品代码、测试代码、迁移或运行配置；PR #28继续Draft，不构成实施或合并授权。
