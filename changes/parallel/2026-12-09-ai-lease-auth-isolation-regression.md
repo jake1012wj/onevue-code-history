@@ -478,3 +478,21 @@ Backend main 源码确认：
 - Job log endpoint 当前返回 BlobNotFound，不能据此推断测试失败，也不能虚构测试摘要；等待 Job 结束后再次取 steps/logs。
 - Admin Build、#1592 PG、#1593 三 Job 和最新 Backend main 仍排队；未确认 Runner 离线或容量根因。
 - 本轮没有合并、部署、取消/重跑工作流；未触碰真实浏览器会话。独立 Auth BFF HTTP/Cookie + BrowserContext E2E 仍 NOT_RUN。
+
+
+## 第十四轮推进（2026-12-09 15:12 UTC）：#1592 Unit 主测试步骤失败，日志接口暂不可取
+
+### 新增验收证据
+- Backend PR #1592 HEAD `a3b9d9951f0c4538c9582e995f6f0cf9300ef736`，Run `48327593958`：
+  - Alert adapter security smoke Job `148386861156` COMPLETED / SUCCESS。
+  - Unit tests Job `148386861744`：步骤 `Run unit tests` 已 COMPLETED / FAILURE；OneVue model Agent tests 与 WAL retention regression 因前序失败 SKIPPED；summary/diagnostics 步骤成功。Job 尾部仍显示 Complete job IN_PROGRESS，故整体 Job 最终结论尚未落定。
+  - Unit Job 的前置 AI domain/database boundary 检查、AI domain boundary regression tests、Maven module 引用检查均 SUCCESS。
+  - PostgreSQL integration Job `148386861885` 仍 QUEUED。
+- Unit Job logs 下载接口返回 GitHub BlobNotFound；Run artifact 列表为空。当前只能确认失败发生在 `Run unit tests` 步骤，无法确认 Maven 首个失败原因、测试类、断言或是否为基础设施问题。不得推测失败根因，也不得把它归类为代码测试失败已定位。
+- #1593 Run `48327756609` 三个 Job 仍 QUEUED。
+- Admin main Run `48327260301` 的 changed-page guard 和 guard unit tests SUCCESS（18/18）；Typecheck/build Job `148385678306` 仍 QUEUED。
+- Backend main Run `48327017763` 的 Unit/Alert/PostgreSQL 三 Job 仍 QUEUED。
+
+### 处置与边界
+- 当前不自动重跑 #1592 failed unit job：缺少首个失败日志，盲目重跑会掩盖确定性失败与环境偶发失败的区别。待取得日志/诊断摘要后先定位，再决定最小范围修复或仅重跑失败 Job。
+- 没有合并、部署、取消工作流或修改产品代码；没有触碰真实浏览器会话。独立 Auth BFF HTTP/Cookie + BrowserContext E2E 仍 NOT_RUN。
