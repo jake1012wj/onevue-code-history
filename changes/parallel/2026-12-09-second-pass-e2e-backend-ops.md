@@ -602,3 +602,16 @@ Typecheck and build Job `148334822380` 日志已可读取，实际执行记录�
 因此当前观察到的是单Runner标签池上的工作流Job积压，尚无证据表明Runner离线或某个Queued Job代码执行失败。没有手动重跑/取消工作流，也没有更改Runner并发或并行策略，避免未经验证地抢占/丢弃验收任务。
 
 #428已落定：框架单测SUCCESS、TypeScript/Build SUCCESS；变更页门禁和两组认证E2E仍未执行，不能整体标记PASS。
+
+
+## 第十八轮：#427 合并后的基线与验收状态校正（2026-12-09）
+
+本轮刷新纠正上一轮快照：
+- PR #427 已由仓库所有者合并，merge commit `139548990a20ed13c2c8f7b7b15538562b499016`；Admin main 当前为 `9a1d680291d5a7017508bbaa86a3abeaa93bfdcd`。
+- #427 对应 Run `48311812648` 仍 QUEUED，三个Job（变更页门禁、框架单测、TypeScript/Build）均无执行结果。PR正文在合并前声明这些检查NOT_RUN。因此代码已进入main，但验收仍NOT_VERIFIED，合并不代表PASS。
+- #428 HEAD `47ef5485d064929807a9fc51e231d4df336a1e85`、#429 HEAD `d8065bdfe2f36a94ed3dc6e644d4173509950d55`、#430 HEAD `6a80648e4097861fa939cbf76deb7d8d4254e1bf` 的base仍是旧main `b9121774f5d0b6b55031aeecc872124527221029`，而当前main已前进到 `9a1d680291d5a7017508bbaa86a3abeaa93bfdcd`。
+- #429/#430 API mergeable_state为unstable；不能据此断言冲突，但必须更新基线并重新验证后再考虑合并。
+- #428已有框架单测与TypeScript/Build SUCCESS；变更页门禁及两组认证E2E仍QUEUED。
+- #429 Run `48313339679`、#430 Run `48313831384` 的Job仍QUEUED。
+
+执行约束：不擅自合并、强推或取消现有队列；旧基线PR应先rebase/更新到最新main，再以更新后的精确HEAD重跑门禁。#427的合并代码必须补跑主干验证，尤其是TypeScript/Build与变更页标准检查。
