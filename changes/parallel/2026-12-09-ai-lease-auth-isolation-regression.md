@@ -82,3 +82,54 @@
 4. 加入组合 IT 与可观测快照，复现后只修复被证实的耦合点。
 5. 在 onevue-mac 对精确 SHA 执行 Maven/JUnit/PostgreSQL/Redis/Auth BFF E2E，并归档原始日志。
 
+
+
+## 2026-12-09 第二轮：确认并修复 401→全局登出误判
+
+### 关键根因已确认（前端行为闭环）
+
+Admin main 原始源码：
+- `src/api/http.ts` blob `7986070d8970fd02025c7d5d8f6d84f5fbb2c1ee`：BFF response interceptor 对几乎所有非白名单 URL 的 HTTP 401 派发 `onevue:session-expired`。
+- `src/App.tsx` blob `b080fe539454bc4e3e1d0a5a324b5d5fcccbbfad`：监听该事件后调用 `handleLogout()`，BFF logout、清除租户态并转登录页。
+- AI Dev `SecurityVerifyFilter` 对签名头缺失/错误会返回 HTTP 401；AI Dev tenant filter 对越权租户返回 403。AI 模块自己的 401 因前端“所有401即会话过期”策略而可能导致核心登录被清除。
+
+这条证据链已证明一个具体的跨模块故障机制：**AI/业务接口非认证语义的 401 被前端误判为核心 BFF 会话过期**。它不等于证明所有历史登录故障都来自此处；但这是已确认、可修复的根因之一。
+
+### Backend 配套修复
+
+- `AuthVersionFilter` 对 stale auth_version 原先抛 `ResponseStatusException(401, "stale auth version")`；`GlobalExceptionHandler` 会将未知 reason 包装为通用 `MESSAGE-SYS-ERROR`，前端无法可靠识别真实撤销。
+- 改为 `BizException(MessageConstant.AUTH_SESSION_REVOKED)`，保留 fail-closed 与 HTTP 401，同时返回明确认证业务码。
+- Redis auth_version 校验异常仍为 503，不伪装成会话撤销。
+- 更新现有 `AuthVersionFilterTest` 对 missing claims / missing Redis version 的断言。
+
+Backend PR #1588：
+- https://github.com/jake1012wj/onevue-webflux/pull/1588
+- branch `fix/auth-version-expired-session-code`
+- HEAD `ff8c5aff3bc5238b41f06b0874d037a3f38baf21`
+- production source commit `b7022880e0f87c3408419a636a1d9059640cbdd5`
+
+### Frontend 修复
+
+- 仅 HTTP 401 且 `msgCode` 为 `AUTH-SESSION-REQUIRED` 或 `AUTH-SESSION-REVOKED` 时派发全局 session-expired。
+- AI/业务模块的空 body 401、SYS_ERR 401 和其他业务码 401 不再清除核心 BFF 登录态。
+
+Admin PR #431：
+- https://github.com/jake1012wj/onevue-admin/pull/431
+- branch `fix/auth-expiry-only-on-auth-401`
+- HEAD `8a4bd2b751604790d050412edf9bfddeb8a87791`
+
+### 仍需补齐的验收
+
+- Admin TypeScript/build 与响应拦截器测试：NOT_RUN。
+- Backend Gateway Unit / 全量 Unit：NOT_RUN。
+- PostgreSQL/Redis/Auth BFF 组合 E2E：NOT_RUN。
+- 本地 onevue-mac Runner：NOT_RUN（本轮没有获得实际执行记录，不能推断 runner 状态）。
+- 两个 PR 均 Draft、OPEN、未合并、未部署。
+
+### 安全验收矩阵
+
+- AI 401 (empty body / generic SYS_ERR) 不登出。
+- AI Studio 业务 401 不登出。
+- AUTH-SESSION-REQUIRED 与 AUTH-SESSION-REVOKED 明确触发登出。
+- MFA 403、auth-version Redis unavailable 503 不登出。
+- E2E 使用独立 BrowserContext/storageState，不触碰用户真实浏览器会话。
