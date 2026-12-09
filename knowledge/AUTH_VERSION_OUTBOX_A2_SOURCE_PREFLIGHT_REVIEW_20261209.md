@@ -1986,3 +1986,60 @@ SQL：
 这些测试尚未创建或执行；本轮没有发现可直接复用的OAuth2专用PostgreSQL IT类。
 
 本轮仅静态源码、Schema和测试基建审计与 Code History Draft 更新；未修改Backend/Gateway产品代码、测试代码或迁移；未运行本地Runner、PostgreSQL、Redis或浏览器E2E；未部署、合并或启用Worker。
+
+
+## 33. OAuth2 PostgreSQL 验收执行顺序与夹具准入（2026-12-09 增量）
+
+本节把第28至32节的静态发现收敛为可执行测试批次；只更新 Code History 评审文档，不授权修改 Backend 产品/测试代码，不连接或写入任何非专用测试数据库。
+
+### 33.1 先决边界
+
+1. 测试数据库必须由 `IntegrationTestEnvironment` 校验为 `onevue_it` 或 `onevue_it_*`；缺少 URL、app/admin 凭据或环境隔离条件时立即失败，不回退本地默认库。
+2. 所有测试数据使用随机 UUID 派生的 tenant、client、user、authorization、token 标识；禁止固定 user id=1、宽泛清表或删除非本测试创建的记录。
+3. app 凭据只执行被测业务 DML；admin 凭据只执行明确受控的 schema/fixture 准备和精确清理。不得将 admin 凭据交给业务 Repository。
+4. 每个并发参与者使用独立 ConnectionFactory/连接和事务；观测连接独立。单连接串行执行不能证明竞争行为。
+5. 测试执行前后记录数据库名（脱敏）、schema、迁移版本和测试拥有的主键集合；不输出凭据、连接串、Token 明文。
+6. 先只创建隔离测试设计与代码评审 PR；本轮未获授权，不修改 Backend 测试源文件或 V290/既有迁移。
+
+### 33.2 第一批：租户身份与客户端策略（先于并发）
+
+| 顺序 | 测试类建议 | 必须证明 | 失败判据 |
+|---|---|---|---|
+| 1 | OAuth2TenantIsolationPostgresIT | Tenant A/B 可有相同 client_id；authorize/consent/token 必须选中 session/credential 对应的唯一 client 主键；交叉租户拒绝 | 任一端点依赖无 tenant 的 LIMIT 1 或产生混合 tenant/client 关联 |
+| 2 | OAuth2ClientPolicyPostgresIT | grant_types、auth_methods、client type、redirect URI、scope、TTL/status 的配置在运行时实际执行 | 管理端配置与 Token/Introspect/Revoke行为不一致 |
+| 3 | OAuth2AuthorizationLinkagePostgresIT | 并发创建授权时返回的 authorization 主键与 CODE token 关联同一请求 | 以 ORDER BY id DESC LIMIT 1 回查导致跨请求串联 |
+| 4 | OAuth2ConsentIntegrityPostgresIT（需 HTTP 层配合） | state 服务端绑定/一次性消费；Consent POST 重新验证 client、redirect、scope；CSRF 与 SameSite链路可正常且安全 | 隐藏字段篡改后仍签发 code，或合法 Consent 被 CSRF 机制错误阻断 |
+
+以上测试先做确定性单请求/双租户夹具，再进入竞争测试；不把静态 SQL 断言替代端到端服务行为。
+
+### 33.3 第二批：单次消费与原子签发（双连接）
+
+| 顺序 | 测试类建议 | 并发协议 | 唯一成功条件 |
+|---|---|---|---|
+| 5 | OAuth2TokenConsumptionPostgresIT | 两独立事务同时消费同一 CODE；另测两事务同时 Refresh 同一 REFRESH token | 每个 token 恰好一个请求成功，另一请求明确 invalid_grant；不得签发第二组 Token |
+| 6 | OAuth2TokenPairAtomicityPostgresIT | 注入 ACCESS 成功、REFRESH insert 失败；另测旧 Refresh revoke 后新 pair 写入失败 | 事务回滚后无孤儿 ACCESS、旧 Refresh 状态符合原子协议、无半套 Token |
+| 7 | OAuth2RevocationOwnershipPostgresIT | Client A/B 交叉 revoke/introspect，含相同 client_id 跨租户 | 非拥有者 revoke 被拒；introspect按明确协议授权，不泄露不应可见的 Token 元数据 |
+
+并发测试必须使用屏障控制两边同时越过读取/消费边界，并保存 SQLSTATE、行锁等待证据、每个事务的最终状态。不得用 Thread.sleep 或“Future都完成”作为单次消费证明。
+
+### 33.4 第三批：生命周期与撤权一致性
+
+1. 客户端禁用/删除/密钥轮换后，authorize、token、refresh、introspect、userinfo、revoke 的期望行为必须先形成协议矩阵，再验证数据库状态传播。
+2. authorization.status 改变、删除授权、撤销 Token 的事务边界必须分别验证；不得将“删除 Token 后删除授权”的顺序视为原子性证据。
+3. 资源服务器对 opaque Token 的实际接入方式必须从运行时调用链确认；未找到 introspection 调用点时记录 NOT_VERIFIED，不推断资源服务器已支持 OAuth2 opaque Token。
+4. File delegated JWT 的 `onevue-file` audience/purpose/scope 继续独立，不纳入普通 OAuth2 opaque Token 测试结论。
+
+### 33.5 执行批次与门禁
+
+- **OAUTH2-PG-A（单请求与租户）**：第1至4项；所有请求均在专用数据库与隔离 HTTP/Context 中执行。
+- **OAUTH2-PG-B（竞争与原子性）**：第5至7项；每项至少双业务连接+独立观测连接。
+- **OAUTH2-LIFECYCLE-C（生命周期）**：客户端、授权状态、资源服务器与委托 File Token 分开报告。
+- 每个测试类分别报告完整 40 位 SHA、branch、PR、Workflow/run/job、实际命令、exit code、JUnit tests/failures/errors/skipped、SQLSTATE/关键日志路径。
+- Hosted CI、Local Runner、PG、Redis、Browser E2E 分开记录；未执行写 NOT_RUN，查询为空不等于成功。
+- 只有真实执行的测试结果可以将对应编号从 NOT_RUN 更新为 PASS/FAIL；静态审计、文档提交和单步骤成功不得升级为端到端通过。
+
+### 33.6 本节状态
+
+- 本节为测试实施准入与执行排序，不是测试实现或测试结果。
+- OAuth2-PG-A/B、LIFECYCLE-C：NOT_RUN。
+- 本轮未修改 Backend 产品代码、测试代码、Gateway、V290 或其他迁移；未运行本地 Runner、PostgreSQL、Redis、HTTP/Browser E2E；未部署、未合并、未启用 Worker。
