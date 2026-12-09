@@ -615,3 +615,15 @@ Typecheck and build Job `148334822380` 日志已可读取，实际执行记录�
 - #429 Run `48313339679`、#430 Run `48313831384` 的Job仍QUEUED。
 
 执行约束：不擅自合并、强推或取消现有队列；旧基线PR应先rebase/更新到最新main，再以更新后的精确HEAD重跑门禁。#427的合并代码必须补跑主干验证，尤其是TypeScript/Build与变更页标准检查。
+
+
+
+## 第十九轮补充：#427 合并后主干验证被取消（2026-12-09）
+
+- 合并后的 Admin main SHA：`9a1d680291d5a7017508bbaa86a3abeaa93bfdcd`。
+- 主干 Push Run `48314970302`（run number 2963）已结束，结论 `cancelled`。
+- 五个Job全部 cancelled：Typecheck and build（`148342256514`）、Admin page standard unit tests（`148342256796`）、Changed admin page standard（`148342257247`）、Authenticated AI Studio and video E2E（`148342345923`）、Authenticated AI Development Workbench isolation E2E（`148342346045`）。没有可记录的PASS或代码失败证据。
+- 尝试通过GitHub API重跑三个基础Job时，接口返回HTTP 403：`The workflow run containing this job is already running`。因此重跑未成功，不得记为已触发；需通过Actions UI或具备相应权限的工作流控制入口恢复主干验证。
+- BizCategoryPage在main的源码已确认使用`AdminListPage`（文件blob `f35ff315aa7e99586cf6a8c0677cb209e350555e`），但静态源码存在不代表编译和门禁PASS。
+
+当前结论：#427 已合并但主干验证CANCELLED；#428/#429/#430旧base未更新；所有相关验收仍需按精确HEAD恢复。
