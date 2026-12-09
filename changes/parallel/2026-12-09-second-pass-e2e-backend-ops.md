@@ -29,7 +29,9 @@
   - 等待 Provider list 和模型目录请求命中，再检查 qwen option 实际进入 DOM。
   - 失败输出 catalog counters、picker text、options DOM、浏览器错误。
 - 该 PR 是诊断性测试改进，不是生产代码修复。
-- 尚无 PR Run 结果；pull_request commit run 查询返回空列表，必须继续确认是否有 workflow run 生成。
+- PR Run #48306151795 已生成，链接：https://github.com/jake1012wj/onevue-admin/actions/runs/48306151795
+- 当前三个 Job 均 QUEUED：Admin page standard unit tests、Changed admin page standard、Typecheck and build。
+- 该 workflow 当前配置没有在 PR 阶段执行完整 authenticated E2E；因此即使这三个 Job PASS，也不能替代 onevue-mac 上的 AI Chat authenticated E2E。
 - 未验证 TypeScript/Playwright 语法，不得标 PASS。
 
 ## Backend 当前状态
