@@ -74,3 +74,11 @@
 - 已在 `experiment/boot4/modules/ai/pom.xml` 增加 Springdoc WebFlux UI 依赖，并新增实验专用 OpenAPI 元数据类；与生产 8 个服务分开标识，默认根路径文档入口。
 - 其余 `experiment/boot4/modules/auth/file/gateway/system` 等是从生产模块映射源代码的构建模块，没有独立 Application 入口，不单独创建 Swagger 站点。
 - Backend PR #1596 最新 HEAD：`fcdd253459ab21b0eced7a0efd44eafb12d257d1`；仍需检查此最新 SHA 的 CI 结果和运行时验证。
+
+## 本轮新增的网关可用性修复
+- 真实检查 Nacos 配置发现，Gateway 的 dev/prod 显式路由原来均未包含 `onevue-bpm`；虽然 BPM 本身有 Swagger 依赖和 /bpm 文档路径，经过 Gateway 仍不可达。已在两份 Nacos 配置加入 `lb://onevue-bpm`、`Path=/bpm/**`，local profile 原本已有该路由。
+- 发现 Gateway `SecurityHeadersWebFilter` 对所有页面统一设置 `X-Frame-Options: DENY` 与 CSP `frame-ancestors 'none'`，会阻断前端 iframe Swagger 工作台。现仅对 Swagger UI HTML 入口（`/swagger-ui.html`、各服务前缀下的 `/swagger-ui.html`、Swagger UI index）设置 `SAMEORIGIN` + `frame-ancestors 'self'`；业务 API、OpenAPI JSON 和其他页面仍为 DENY/none。
+- 新增 `SecurityHeadersWebFilterTest`，覆盖 Swagger UI 同源嵌入成功边界和业务接口/OpenAPI JSON 不可嵌入边界。
+- 前端页面目录增加 Boot 4 AI 实验服务选择项，独立地址由 `VITE_BOOT4_AI_SWAGGER_UI_URL`、`VITE_BOOT4_AI_OPENAPI_JSON_URL` 配置；没有臆造实验服务端口。
+- Backend PR #1596 最新 HEAD：`60ea6a543a15feec36e2a494c8f36036bdc35c43`；Frontend PR #433 最新 HEAD：`94cd66a647849cc2cc0cbbb59cf1b34e11177333`。
+- 上述最新 SHA 均尚无 CI 完成证据；不声称 Maven、前端构建或真实网关联调通过。
