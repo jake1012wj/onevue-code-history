@@ -26,3 +26,9 @@
 - 最新 SHA combined status 为空；TypeScript/build、lint、E2E 和真实网关 Swagger iframe 联调均尚未取得通过证据。
 - 需要在真实环境验证 `/api/system/swagger-ui.html`、`/api/system/v3/api-docs`、iframe CSP/X-Frame-Options、Cookie/CSRF 行为。
 - PR 保持 Draft，不合并、不部署。
+
+
+## Swagger 服务目录扩展
+- 前端 Swagger 工作台增加 Boot 4 AI 实验服务选项，地址通过 `VITE_BOOT4_AI_SWAGGER_UI_URL` 与 `VITE_BOOT4_AI_OPENAPI_JSON_URL` 注入；不猜测实验服务端口。
+- Frontend PR #433 最新 HEAD `94cd66a647849cc2cc0cbbb59cf1b34e11177333`，Draft/OPEN，mergeable=true；Run `48349113256` QUEUED，Typecheck/build、单测和变更页面标准检查均 QUEUED。
+- 前端页面是否能真实展示，仍取决于 Gateway 对 Swagger UI HTML 的同源 iframe 安全头例外；后端 PR #1597 已针对该问题修复，但尚待 CI 和真实浏览器联调。
