@@ -320,3 +320,5 @@
 - BFF PR #1598 验收补充：SHA `097cb00f640940cc37206d51dcbfc8cc520a535f` 的 Unit Job 因测试源码缺少 Mockito `argThat` 静态导入，在 `BffSessionServiceTest.java:332` testCompile 失败；不是业务断言失败。已修复导入，最新 HEAD `8d063a43ef3b12b5730da1965c8316909b33c7b3`，Run #9689 / ID `48376062116` pending，无 jobs；必须在新 SHA 重新验收。该 run artifact storage quota 也已耗尽，测试执行与 artifact upload 必须分别判定。
 
 - BFF PR #1598 最新补充：fresh AuthContext 必须同时校验 authVersion 非空且 >=1；缺版本拒绝签发，不能让 TokenService 默认版本兜底。测试 fixture 默认 authVersion=1，并增加缺失版本 fail-closed 测试。最终 HEAD `797937125df9c143721cba811b32b7334fbb6dc0`；Run #9691 / `48376333444` pending、无 jobs；此前 SHA 的 testCompile 失败已补静态导入，仍需新 SHA 重验。
+
+- 2026-12-10 Mobile PR #1599 精确 HEAD `189c0022c9c7d687e273badc5b7d5b1c22281df1`：PR backend-ci Run #9687 / ID `48375815449`，Unit tests Job `148560095508` 在 `onevue-mac-webflux-2` 执行 `./mvnw -B -ntp test`，summary 2504 tests / 0 failures / 0 errors / 5 skipped，Job success；Alert adapter smoke Job success。PostgreSQL Job 仍 in_progress（Flyway empty/upgrade IT），Redis+Gateway E2E 未运行。Artifact quota hit 仅影响 artifact 上传，不改变 Maven test step 的成功结论。
