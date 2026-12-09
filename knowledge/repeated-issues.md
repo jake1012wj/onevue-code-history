@@ -360,3 +360,13 @@
 - PR #1601 当前仍 Draft；Controller 仍走旧 GET+DEL。Phase 1 的 Lua 状态机和 AES-GCM 组件尚未接入生产 refresh 流程；不得将其描述为已修复移动端刷新故障。
 - Admin PR #434：已合并，merge SHA `c25184964625851e4fa1bc157b0e2149bee8a32f`。精确分支 HEAD `aad8a067fbecd35dd0437789e43a4eadca8456e6` 的 Run #2980 / ID `48373662737` 仍 `queued`；Jobs API 显示 Typecheck/build、Changed admin page standard、Admin page standard unit tests 三项均 `queued`，没有测试计数或终态。不得记为 CI PASS。Playwright 部分成功 E2E 与服务端跨角色原子事务仍 `NOT_RUN/NOT_VERIFIED`。
 - 文档治理：全流程开发手册补充了浏览器请求/授权、菜单到数据权限映射、AuthVersion 撤权、需求到发布状态机和 Refresh Token 目标协议图；这些图属于架构导航，不代替源码或运行验收。
+
+
+### 2026-12-10 Backend main 精确 SHA 验收刷新与源码审计
+
+- Backend main 当前审计 SHA：`280221b5028750d5d10e6114b2bf4f68e3eb4130`。
+- 该 SHA 的 push workflow Run ID `48384316283`（backend-ci）状态 `pending`；Jobs API 返回 3 项且均 `queued`：Alert adapter security smoke、Unit tests、PostgreSQL integration tests。当前没有 job 终态、退出码、测试计数或日志，不能记 PASS。
+- 本轮完成 Mobile Refresh Token 主线静态源码审计：旧 key/value/设备 Hash 格式及 Login/Refresh/Logout/Devices/Kick 调用点已逐项登记到 `features/auth/mobile-refresh-token-legacy-key-migration.md`。
+- 重要纠正：main 中已有 RotationStore、ReplayCipher 和 Redis IT 源码；但 `MobileLoginController` 仍旧 GET+DEL，且 login/logout/kick 设备索引非原子。不能把基础组件存在等同于功能接入完成。
+- 本轮未执行本地 Maven/JUnit、真实 Redis IT、Redis Cluster 故障注入；均 NOT_RUN。
+- 下一阶段：先迁移 dry-run/批次账本/断点恢复，再接入 Controller 与 Login/Logout/Kick；在真实 Redis Cluster 与 Gateway 多实例验证前不关闭 P0 Issue #1600。
