@@ -212,3 +212,15 @@ AdminServiceImpl 当前确认的缺口：
 - Backend PR #1573 与 Code History PR #30 本轮未发现新增评论、Review 或行内 review thread。
 - 本轮没有执行 Maven、Node、PostgreSQL、Redis 或本地 runner 测试；相应验证继续标记 `NOT_RUN`。
 - PR 均保持 Draft；未合并、未部署。
+
+
+## 12:55 状态纠偏：重新读取 GitHub PR 元数据
+
+本轮通过 GitHub issue/PR 元数据再次核对后，发现此前文档中的“Open / Draft”状态已经过期。当前实际状态如下（以本次 API 返回为准）：
+
+- Admin PR #412：`closed`，未返回 `merged_at`，因此记录为 **Closed / Not merged**；HEAD 仍以最后已知 SHA `c13239dc56b4cde11b56e4bfdcaac3b2b5b37749` 为准，CI 仍 Failure。
+- Admin PR #411：`closed`，存在 `merged_at=2026-12-09T04:52:59Z`，因此该 PR **已合并**。这是本轮状态刷新发现的既成事实；本轮未执行合并操作。
+- Backend PR #1573：`closed`，未返回 `merged_at`，因此记录为 **Closed / Not merged**；最后已知 HEAD `b026c8aa34c88b259aca0b707c14b0c20891aee1`，workflow `48231207558` Pending。
+- Code History PR #30：`closed`，存在 `merged_at=2026-12-09T04:54:51Z`，因此知识库增量文档 **已合并**。本轮追加的第三轮核验内容已提交到文档分支，随后该 PR 状态查询显示已合并。
+
+注意：PR 的关闭/合并状态变化不是本轮工具调用执行的动作。当前不自动重开任何 PR；后续先确认关闭原因及目标分支是否包含对应提交，再决定是否创建新 PR 或继续既有分支。未执行部署。
