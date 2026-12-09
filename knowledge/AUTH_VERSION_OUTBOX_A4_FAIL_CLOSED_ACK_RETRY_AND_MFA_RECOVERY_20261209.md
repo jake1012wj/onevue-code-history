@@ -91,3 +91,31 @@
 3. 当前 Backend HEAD 应优先触发显式 expected_sha 验收，再按实际失败修复。
 4. MFA reset operation state machine 是下一项独立安全设计，不要在缺少幂等/恢复设计时直接做半成品实现。
 5. 所有验收报告写明 branch、40 位 SHA、run/attempt、Job、命令、退出码、测试数、失败摘要和日志位置；缺失证据标 NOT_RUN / NOT_VERIFIED。
+
+
+## 后续复核补充（2026-12-09 11:30 UTC）
+
+### PostgreSQL Outbox IT 的现有覆盖（纠正范围）
+
+Backend PR #1582 已包含 `AuthVersionOutboxRepositoryPostgresIT`，不能笼统描述为“没有 PostgreSQL Outbox 集成测试”。该测试当前覆盖：
+- 两个 Repository/Worker 实例并发 `claimBatch` 时获得不重叠事件（`FOR UPDATE SKIP LOCKED`）。
+- RETRY 后旧 claim token 无法 ACK，新 worker 使用新 token 可 ACK。
+- 租约过期达到最大尝试次数转 DEAD。
+- 租约过期未达上限转 RETRY 并可重新认领。
+- 错误 worker、过期租约不能续租或 ACK；有效租约续期保留 claim token。
+- 外层事务回滚后，认领状态和 claim token 不泄漏。
+- 数据库约束接受 MFA_RESET 事件类型。
+
+仍然缺少的是**跨 Redis + PostgreSQL 的完整 Worker 集成窗口**：真实 Redis projection 成功后，模拟 PostgreSQL `markDelivered` ACK 暂时失败，Worker 进入 RETRY，下一轮重投时 Lua 单调投影保持幂等，最终数据库状态 DELIVERED。现有 `AuthVersionOutboxWorkerTest` 的 ACK 失败用例是单元测试，不应冒充跨组件集成测试。
+
+### PR 基线已落后主干
+
+- PR #1582 HEAD：`1dac7dadea12e4cfa721107b2a76cd35f991d2ab`。
+- Backend main：`1fcbd1e12245245e3d11ad0e28d7f14159dfd127`。
+- compare(main...PR)：diverged，PR ahead 34 / behind 17；merge base 仍为 `4a9921b755696e21271df192d033cfd169c3128a`；GitHub `mergeable=false`。
+- 重叠关键文件包含 BffSessionService、AuthVersionStore、AuthServiceImpl、AuthVersionOutboxWorker、PostgreSQL IT、UserServiceImpl 和 V291 migration。
+- 必须做真实三方 rebase/冲突审查；不能用 PR 文件整体覆盖 main，也不能只修改 PR base 字段。新 SHA 必须重新验收，旧 SHA 的 CI 结果不可继承。
+
+### 最新 Admin E2E 状态复核
+
+Run #2947（ID `48280197524`）基础三个 Job 持续 PASS；AI Dev isolation E2E 的导航/配置/MCP grant 步骤仍 IN_PROGRESS，后续需求分析与竞态测试尚未开始；AI Studio/Video E2E 仍 QUEUED。Run 本身长期处于 queued/in_progress 混合状态，不能把局部预检通过记为 E2E 完成。
