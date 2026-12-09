@@ -237,3 +237,12 @@ Run #2947 / ID `48280197524` 对应 Admin main SHA `acd38e9ee7ffc7919cca549dc2d2
 - PostgreSQL Job `148268090494` 和 Unit tests Job `148268090881` 均因同一处 `assertThat(context.get("ds"))` overload ambiguity 编译失败；两者都在 testCompile 阶段停止，业务单元/集成测试均未执行。
 - Alert adapter security smoke Job `148268091035` 仍 QUEUED，旧 Run #9635 尚未结束。
 - 新 HEAD `3a73574e4af5a41f3aeca812d6b2d1c4af115784` 的 Run #9636（ID `48295207530`）仍 PENDING 且未分配 Jobs；不得将旧 SHA 失败算到新 SHA，也不得将新 SHA 尚未运行标成 PASS。
+
+
+## 2026-12-09 12:06 UTC — Admin AI Chat E2E 修复批次
+
+- 根据 Run #2947（main SHA `acd38e9ee7ffc7919cca549dc2d265f8c39784c2`）日志，AI Chat 模型选择器用例在等待 `Local Ollama · qwen3.5:latest` 时 120 秒超时。
+- AiAssistantPage 将旧版 model inventory 与动态 Provider catalog 分别异步加载；原 E2E 在确认 picker 可见后立即打开并点击动态模型，未显式等待 Provider catalog 完成。该测试存在目录加载竞态的可能。
+- 已创建 Admin PR #421：`https://github.com/jake1012wj/onevue-admin/pull/421`，HEAD `14f8ef05cdc21f1ee7cce81bb6ddb0f3d19007d7`，base `acd38e9ee7ffc7919cca549dc2d265f8c39784c2`，仅改 `e2e/ai-chat-per-conversation-model-picker.spec.ts`：等待模型目录 mock 响应并断言目标选项可见后再 click。
+- PR #421 对应 frontend-ci Run #2948（ID `48298210909`，pull_request，精确 SHA 匹配）当前 QUEUED；未执行 Playwright，不得标记 PASS。保持 Draft。
+- 此修复只针对模型目录加载时序，不证明后端 Provider endpoint 已真实联调，也不修复 AI Dev E2E 的其他失败。
