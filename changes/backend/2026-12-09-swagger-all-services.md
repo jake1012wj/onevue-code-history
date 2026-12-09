@@ -1,0 +1,56 @@
+# OneVue 全部后端服务 Swagger/OpenAPI 覆盖（2026-12-09）
+
+## 目标与范围
+用户要求所有模块具备 Swagger。盘点 backend 仓库中的 Spring Boot 入口后，确认 8 个可独立运行服务：
+- onevue-gateway
+- onevue-auth
+- onevue-system
+- onevue-file
+- onevue-bpm
+- onevue-ai-chat
+- onevue-ai-dev
+- onevue-ai-studio
+
+共享库/测试支持模块（onevue-ai-config、onevue-ai-core、onevue-common、onevue-framework、onevue-fencing、onevue-test-support、onevue-ai-test-support）不独立启动、无独立监听端口；它们的 Controller 如被服务扫描，应归属宿主服务的 OpenAPI 文档，不创建虚构的独立 Swagger URL。
+
+## 后端实现
+- Backend PR #1596：`https://github.com/jake1012wj/onevue-webflux/pull/1596`
+- 分支：`feat/all-services-openapi`
+- HEAD：`fcc706af0ae96aad1431406c2860cb52d4ecfabb`
+- 基于最新 main `82f21bbdbb49bec8c4872ac84eaa8f12b8f9b14c`。
+- WebFlux 服务使用 `springdoc-openapi-starter-webflux-ui`；BPM MVC 服务使用 `springdoc-openapi-starter-webmvc-ui`；版本由根 POM 管理。
+- 各服务配置与 Gateway 路由前缀对应的 Swagger UI / OpenAPI JSON 路径，并关闭默认外部 Swagger 示例地址。
+- 文档端点沿用现有服务安全链；没有放宽业务 API 的认证规则。Auth 的 `/auth/**` 原有 permitAll 规则意味着 Auth 文档端点也在该既有公开路径范围内。
+
+## 八个服务入口
+| 服务 | Swagger UI | OpenAPI JSON |
+|---|---|---|
+| Gateway | `/swagger-ui.html` | `/v3/api-docs` |
+| Auth | `/auth/swagger-ui.html` | `/auth/v3/api-docs` |
+| System | `/system/swagger-ui.html` | `/system/v3/api-docs` |
+| File | `/file/swagger-ui.html` | `/file/v3/api-docs` |
+| BPM | `/bpm/swagger-ui.html` | `/bpm/v3/api-docs` |
+| AI Chat | `/ai/swagger-ui.html` | `/ai/v3/api-docs` |
+| AI Dev | `/ai-dev/swagger-ui.html` | `/ai-dev/v3/api-docs` |
+| AI Studio | `/ai/studio/swagger-ui.html` | `/ai/studio/v3/api-docs` |
+
+## 前端实现
+- Frontend PR #433：`https://github.com/jake1012wj/onevue-admin/pull/433`
+- 最新 HEAD：`0c6b721850d56f2d6e078459654f9bb41bd20857`
+- Swagger 页面增加 8 个服务选择项，切换时同步 Swagger UI 与 OpenAPI JSON 地址；支持自定义两个地址。
+- 页面不改变 BFF 会话或 API 拦截器。
+
+## PR / CI 状态
+- Backend PR #1596 Draft/OPEN，mergeable=true。Run `48346419592` QUEUED，三个 Jobs 均 QUEUED，尚无执行结果。
+- Frontend PR #433 Draft/OPEN，mergeable=true。Run `48345855588` PENDING，三个 Jobs 均 QUEUED，尚无执行结果。
+- 早期 Backend PR #1595 因基于过期 main 被新 PR #1596 替代并关闭，避免重复验收。
+- 本轮没有本地 Maven/npm 执行证据，也没有真实 Gateway 环境的八服务联调证据。
+
+## 后续验收清单
+1. 全仓 Maven compile/test/package，确认 WebFlux 与 MVC Springdoc starter 的依赖兼容和启动自动配置。
+2. 八个服务分别直连验证 swagger-ui、swagger-config、swagger-ui 静态资源、OpenAPI JSON。
+3. 经 Gateway 验证路径前缀转发与 Swagger UI 所引用资源 URL；特别检查 UI 资源是否落到未代理的根路径。
+4. 验证 Swagger iframe 的 CSP / X-Frame-Options。
+5. 用真实 Cookie/JWT 测试 Try it out；确认业务 API 未授权仍拒绝，文档端点访问边界符合安全策略。
+6. 统计每个 Controller 的 `@Tag`、`@Operation`、参数/响应 `@Schema`、示例、错误码和鉴权说明覆盖率；运行 UI/JSON 能力不等于接口描述完整。
+7. 对公共库中的接口/Controller 归属进行扫描，确保宿主服务组件扫描确实收录，不遗漏。
