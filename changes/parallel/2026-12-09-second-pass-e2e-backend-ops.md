@@ -489,3 +489,45 @@ Admin AI Dev E2E 日志显示：
 
 - 未运行本地Node、TypeScript、ESLint、Build、E2E、Maven或集成测试。
 - 未修改Backend/Ops生产代码，未合并或部署。
+
+
+## 第十四轮补充：ConfigPage 合并后编译失败与紧急修复（2026-12-09）
+
+### PR #426 状态纠正
+
+- PR #426 当前已 CLOSED / MERGED。
+- merge commit：`d2717fcca10f49f3679eac967dec9699afaedd1c`。
+- Admin main 当前SHA：`b9121774f5d0b6b55031aeecc872124527221029`。
+- main上的 `src/pages/admin/ConfigPage.tsx` 已确认使用 `AdminListPage`。
+
+### Run #48309779462 真实失败证据
+
+- Runner：`onevue-mac-admin`，机器 `Daveys-Mac-mini`。
+- `npm ci --no-audit --no-fund` 成功。
+- `npx tsc -b --pretty false` 失败，精确错误：`src/pages/admin/ConfigPage.tsx(322,4): error TS1005: '}' expected.`
+- 后续lint、门禁单测、Build因前置TypeScript失败跳过。
+- diagnostics Artifact上传失败：`Artifact storage quota has been hit`。这是单独的Actions存储配额问题，不是TS错误的原因。
+- 结论：Runner已成功分配并执行；不能再将该次失败笼统归类为Runner队列/基础设施问题。
+
+### 紧急修复 PR #429
+
+- URL：https://github.com/jake1012wj/onevue-admin/pull/429
+- 分支：`fix/admin-config-page-return-syntax`
+- HEAD：`d8065bdfe2f36a94ed3dc6e644d4173509950d55`
+- 只修复 ConfigPage 函数返回表达式末尾多余的右花括号。
+- PR Draft / OPEN；Run #48313339679 QUEUED；修复尚未验证。
+
+### 当前Admin迁移状态纠正
+
+- #426 ConfigPage：已合并main，但对应Run真实TypeScript失败，必须通过#429修复回归。
+- #427 BizCategoryPage：Draft/OPEN，Run #48311812648仍QUEUED。
+- #428 EmployeePage：Draft/OPEN，Run #48312986183的Admin page standard unit tests正在执行，Typecheck/build与changed-page guard仍排队。
+- #429 ConfigPage语法修复：Draft/OPEN，Run #48313339679 QUEUED。
+- main仍为 `b9121774f5d0b6b55031aeecc872124527221029`。
+- 不得将PR合并数量、静态复核或排队任务记为PASS。
+
+### 本轮后续验收重点
+
+1. 先让#429精确HEAD通过TypeScript，再推进lint、门禁单测和Build。
+2. 观察#428已启动的标准门禁单测，若失败读取job log定位真实问题。
+3. 调查Artifact quota，不能为了消除错误而删除验收历史证据；优先检查artifact保留策略和diagnostic上传条件。
