@@ -2192,3 +2192,77 @@ Backend main 固定基线：`5df7b836c9793bc510819073324b4388827a7a10`。
 3. `OAuth2AuthorizationStateBindingWebTest`
 
 以上均 NOT_RUN。Auth/Gateway 代码未修改。
+
+
+## 36. OAuth2 Consent CSRF 不兼容：现有测试夹具映射与最小复现规格（2026-12-09）
+
+本节在第35.4/35.7节基础上补充 Backend main 的真实测试树映射，避免新增测试重复造轮子或错误地把 Filter 单测当成端到端证明。
+
+### 36.1 已存在测试与源码证据
+
+Backend main 固定 SHA：`5df7b836c9793bc510819073324b4388827a7a10`。
+
+| 文件 | Blob SHA | 已有覆盖 | 本次结论 |
+|---|---|---|---|
+| `onevue-gateway/src/main/java/com/onevue/gateway/filter/CsrfWebFilter.java` | `5ecaff6c00c66f4a681a34a4e9134f943c5bebd0` | 带 session Cookie 的非安全请求需要 CSRF Cookie/Header 双提交及 Origin/Referer | 可用于解释拒绝条件 |
+| `onevue-gateway/src/test/java/com/onevue/gateway/filter/CsrfWebFilterTest.java` | `43e0ea631b9dc2db93d80f4dcba56584767f96a9` | 覆盖缺失/不匹配 token、合法 token、Origin/Referer、Authorization 不绕过 | 现有单测没有 OAuth2 Consent 路由/HTML 表单场景 |
+| `onevue-auth/src/main/java/com/onevue/auth/oauth2/OAuth2Controller.java` | `054aefcbd2fa90f4f74dc7f1de2c51571` | Consent HTML 是原生 form；POST 为 form-urlencoded | 表单本身不可能设置自定义 `X-CSRF-Token` 请求头 |
+| `onevue-auth/src/main/java/com/onevue/auth/bff/SessionCookie.java` | `625aedda877b08ea873a9be62d00f427baab043f` | Session Cookie SameSite=Lax；支持 Secure/Host 形式 | 浏览器是否携带 Cookie 需按实际域名、协议和配置测试 |
+| `onevue-auth/src/main/java/com/onevue/auth/config/SecurityConfig.java` | `858af50431a1c177ad2b6660c5346d4f1a79a4ed` | Auth 内部 SecurityWebFilterChain 关闭 Spring Security CSRF；/auth/** permitAll | Gateway Filter 不会自动保护直连 Auth 端口 |
+
+本轮 Git Tree 未发现 OAuth2Controller/Consent 专项 WebTest 或 Gateway+Auth 联合测试。该结论仅指固定 main SHA 的测试树检索结果；不等于所有测试运行过。
+
+### 36.2 现有过滤器为何不能由原生表单满足
+
+Gateway `CsrfWebFilter.requiresCsrf` 对非安全方法检查配置的 session Cookie。若该 Cookie 存在，`hasValidCsrfToken` 要求：
+1. 配置的 CSRF Cookie 有非空值；
+2. 同值出现在配置的 `X-CSRF-Token` 请求头；
+3. Origin 或 Referer 通过允许来源检查。
+
+OAuth2 Consent 的 HTML 仅输出隐藏字段并使用浏览器原生 `form method=post`。普通 HTML 表单不能自行读取 CSRF Cookie 并添加自定义请求头。因此，在 Gateway 与 Auth 的 session Cookie 名称/域/路径配置一致、浏览器实际携带该 Cookie、CSRF 处于 enabled 的前提下，该 POST 将因缺少 Header 被拒绝。若 Cookie 名称配置不一致，则需要先修复/确认部署配置，不能将“不触发过滤器”误判为通过。
+
+### 36.3 最小复现测试（新增规格）
+
+新增 `OAuth2ConsentGatewayCsrfIntegrationTest`，必须使用实际 Gateway Filter Chain 与 Auth Consent 路由的集成上下文，不得只直接调用 Controller，也不得只复用 `CsrfWebFilterTest` 的 Mock Filter 单测。
+
+**用例 A：原生表单失败基线**
+- 配置 BFF=true、CSRF=true，统一 Gateway/Auth session Cookie 名称。
+- 建立隔离的已登录 BFF session；请求 Consent GET，取得实际 HTML。
+- 解析表单 action、method、hidden fields，确认没有 CSRF header 注入脚本。
+- 按浏览器原生表单语义提交 POST：携带 session Cookie、CSRF Cookie、Origin/Referer，但不携带 `X-CSRF-Token`。
+- 断言 Gateway 拒绝，Auth Consent Controller 未被调用，OAuth authorization/token 表无写入。
+- 记录 HTTP 状态、过滤器拒绝路径、Controller 调用计数、DB 写入计数。该用例预期揭示当前兼容性缺陷，不是安全绕过成功。
+
+**用例 B：双提交有效路径**
+- 在隔离浏览器上下文中取得合法 CSRF Cookie。
+- 使用同源脚本/Fetch 提交，显式添加与 Cookie 相同的 `X-CSRF-Token`，同时保留合法 Origin。
+- 断言 Gateway 放行；随后必须由 Consent 服务端事务绑定校验决定是否能签发授权码。
+- 不允许因 CSRF 通过而跳过 client/tenant/redirect_uri/scope/state 的服务器端重新校验。
+
+**用例 C：拒绝与回归**
+- 缺 Cookie、缺 Header、Cookie/Header 不一致、非法 Origin、跨源 Referer 均拒绝。
+- 不得通过关闭 CSRF、增加 `/auth/oauth2/**` 豁免或允许任意 Origin 修复。
+- 验证无副作用：拒绝路径不得创建授权记录、授权码或 Token。
+
+### 36.4 修复方向与安全边界
+
+首选保留 Gateway CSRF 策略，修改 Consent 提交交互，使浏览器能在同源上下文读取非 HttpOnly CSRF Cookie 并添加双提交 Header；若采用 Fetch，需处理响应状态、错误显示、重定向 Location 的安全导航及 CSP。也可由受控同源脚本拦截表单提交并注入 Header，但必须验证不依赖任意第三方脚本。
+
+无论采用何种 UI 修复，都必须同步修复服务端授权事务：
+- GET /authorize 创建不可由客户端篡改的一次性事务；
+- Consent 页面只携带不透明事务标识，不把 client/redirect/scope/state 当作可信授权数据；
+- POST 从服务端加载原始事务并校验 session、tenant、client、redirect URI 精确成员关系、scope 子集、state；
+- deny 路径也只能使用服务端保存的已验证 redirect URI；
+- 事务必须有过期和一次性消费语义，并覆盖并发双击/重放。
+
+本节不建议在未验证之前直接修改 Backend 运行时代码。需先由授权方批准后创建隔离集成测试，再按测试结果修复。
+
+### 36.5 当前执行状态
+
+- 源码静态映射：已完成。
+- 现有 Gateway CSRF 单测复用点：已确认。
+- OAuth2 Consent 集成测试：NOT_CREATED / NOT_RUN。
+- 浏览器真实 Cookie/CSRF 行为：NOT_VERIFIED。
+- PostgreSQL 写入零副作用断言：NOT_RUN。
+- Backend 产品代码、测试代码、Gateway 配置：未修改。
+- 本节是测试设计与修复边界，不构成产品实现、Worker 启用或部署批准。
