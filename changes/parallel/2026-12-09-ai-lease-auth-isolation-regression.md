@@ -312,3 +312,43 @@ Backend main 源码确认：
 - 这两项 PASS 是当前修复 SHA 的实际 PostgreSQL 集成步骤结果，直接证明 lease/parent admission 与 acceptance receipt 的 PostgreSQL IT 已通过；但整个 PostgreSQL Job 尚未完成，且不替代 Auth BFF + AI lease Redis session 快照组合测试。
 - Backend Unit Job 仍 QUEUED；Admin 三 Job 仍 QUEUED。
 - PR #1589 最新 SHA `f2793f1fde64c4664fc77f372adf8485ad747740` Run `48322781166` PENDING、Jobs 尚不可见；新事务代理测试仍 NOT_RUN。
+
+
+## 第八轮推进（2026-12-09 14:30 UTC）：核心修复合并、全量后端验收通过、Redis 隔离组合测试
+
+### 已合并的两个修复 PR（合并由 GitHub 记录确认，本轮没有执行合并操作）
+- Backend PR #1588：`c480d3303eccf5b70a9361e46cbd01dcc22990aa`，合并提交 `e5fdc50bf2c4c8b5888ac77b458077d052c02592`，合并时间 14:21:34 UTC。
+- Admin PR #431：`8a4bd2b751604790d050412edf9bfddeb8a87791`，合并提交 `9cd4503dededf64b225dc3258fa032a0300d84bd`，合并时间 14:24:04 UTC。
+- Backend PR #1588 merge commit 已成为 main HEAD；未执行部署。
+
+### Backend #1588 精确 SHA 的完整 CI 结果
+- Run `48321160640` 最终 COMPLETED / SUCCESS。
+- Alert adapter security smoke Job `148364453030` SUCCESS。
+- PostgreSQL integration Job `148364453443` SUCCESS；全部业务步骤已完成，包括：Snapshot Lease + Parent Admission、Acceptance Receipt、MCP/Plugin/Vector registry、Task/Workspace lifecycle、Patch Approval/Grant lifecycle、Provider dual-PostgreSQL migration、AI Redis shared-state、File object staging/cleanup、Worker Stage Outbox dispatcher，以及 PostgreSQL XML gate regression/scheduled XML checks。
+- Unit tests Job `148364453568` SUCCESS；日志统计 447 个测试类结果、总计 4,993 tests、0 failures、0 errors、5 skipped。Maven 输出 BUILD SUCCESS；OneVue model Agent tests 与 WAL retention regression 步骤均 SUCCESS。
+- Artifact upload 因 GitHub Actions storage quota exceeded 失败，但 Preserve diagnostics 步骤配置 continue-on-error，三个 Job 与 Run 最终均 SUCCESS；该问题仅影响附件上传。
+- 这次 Unit SUCCESS 验证了 AuthVersionFilter Redis unavailable 分支 imports 修复，之前编译错误已消除。
+
+### 新增跨 Redis/PostgreSQL 隔离 PR #1590
+- PR：`https://github.com/jake1012wj/onevue-webflux/pull/1590`，Draft/OPEN。
+- HEAD `2906e5898b42d531351f35ad294cdf222a72ed48`；Run `48324571998` QUEUED。
+- 在既有 `SnapshotCaptureLeaseRepositoryPostgresIT` 中增加真实 Redis + PostgreSQL 组合测试。写入带随机标识的 BFF session、pending-session、user-session index、auth_version、revocation tombstone 五类 key；执行 lease acquire/consume/release；逐项断言五类 Redis 值及用户索引保持不变。
+- 测试只删除本次创建的五个 Redis key，不使用 FLUSHDB、KEYS 扫描或通配删除；沿用既有 PostgreSQL 集成测试步骤，不增加 CI selector。
+- 该测试证明 AI lease 数据库操作不会改变这些 BFF Redis 状态；不等同于真实 Auth BFF HTTP 登录/cookie 生命周期组合测试，也不等同于浏览器 E2E。精确 SHA 测试仍 NOT_RUN（Run QUEUED）。
+
+### 事务代理专项测试 PR #1589
+- PR：`https://github.com/jake1012wj/onevue-webflux/pull/1589`，Draft/OPEN。
+- 最新 HEAD `aa6d639f960e0a08f926cafa1cdf00ced1d02733`；Run `48323730315` PENDING，尚无 Jobs。
+- 加强测试：同时覆盖 acquire 和 consume 两个 @Transactional 方法；DatabaseClient 改为由同一 RoutingConnectionFactory 构建，不再使用 mock DatabaseClient；受控错误验证两次事务启动均触达 master。
+- 精确 SHA 测试 NOT_RUN。
+
+### Admin 当前状态
+- Admin PR #431 已合并，merge commit `9cd4503dededf64b225dc3258fa032a0300d84bd`。
+- Admin PR #432 HEAD `24b6892d8be398a523e9569ab693f91d3d398511`，Draft/OPEN；Run `48321028626` 三个 Job 仍 QUEUED，会话过期 9 场景 Node 测试尚未执行。
+- Backend main merge commit `e5fdc50bf2c4c8b5888ac77b458077d052c02592` 的 main CI Run `48322860200` 仍 QUEUED，不能将 PR SHA 的 SUCCESS 自动视为 main SHA CI 完成。
+
+### 仍未完成的关键验收
+- Auth BFF HTTP 登录、Cookie/session id 保持、Redis session/pending/user index/auth_version/tombstone 快照的完整端到端组合：NOT_RUN。
+- 独立 BrowserContext/storageState E2E：NOT_RUN；禁止刷新或登出用户真实浏览器会话。
+- PR #1589、#1590 和 Admin #432 的精确最新 SHA CI：等待执行。
+- 本轮没有执行合并或部署；上述 #1588/#431 合并是 GitHub 远端记录显示的既成事实。
