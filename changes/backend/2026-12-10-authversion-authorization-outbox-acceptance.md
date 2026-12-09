@@ -237,3 +237,11 @@ Admin main commit `fcc557386d2684c035f3e0ce97d64e392881d99d` 的 Push Run #2977 
 - 已补入 `import static org.mockito.ArgumentMatchers.argThat;`。
 - 最新 HEAD：`8d063a43ef3b12b5730da1965c8316909b33c7b3`，ahead=9 / behind=0，2 files。
 - 对应 PR workflow Run #9689 / ID `48376062116` 当前 PENDING、尚无 jobs；修复后 testCompile 尚未复验。artifact storage quota 在旧 run 中耗尽，导致 artifact upload step 失败；应区分 Maven test step 与 artifact upload step。
+
+### 最新 fail-closed 校验与精确 HEAD
+
+- 在 fresh context 校验中增加 DB authVersion 非空且 >=1 的硬条件；缺失时拒绝签发，不能依赖 TokenService 的默认版本。
+- BFF 测试 fixture 显式提供 authVersion=1；新增缺少 authVersion 时拒绝 refresh、旧 JWT 不变的回归用例。
+- 前一 SHA `097cb00f640940cc37206d51dcbfc8cc520a535f` 的 `argThat` 静态导入编译错误已在后续提交补齐。
+- 当前最终 HEAD：`797937125df9c143721cba811b32b7334fbb6dc0`，ahead=12 / behind=0；2 files。
+- 对应 workflow Run #9691 / ID `48376333444` 当前 PENDING，尚无 jobs；因此 testCompile 和定向 BFF suite 仍待重新执行。
