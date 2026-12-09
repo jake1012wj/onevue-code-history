@@ -429,3 +429,30 @@ Admin AI Dev E2E 日志显示：
 - 完成 Admin PR 共享框架契约静态核验和正式评论。
 - Backend #1585/#1586 仍无生产代码提交；Ops Runner/Actions 分配问题仍待有权限的本机证据。
 - 本轮未运行本地命令、TypeScript、Maven、集成测试或 E2E；没有合并或部署。
+
+
+## 第十三轮推进：Admin 第二个页面迁移统一主框架（2026-12-09）
+
+### Admin PR #427
+
+- PR：https://github.com/jake1012wj/onevue-admin/pull/427
+- 分支：`refactor/admin-biz-category-use-admin-list-page`
+- 精确 HEAD：`6c6df3a5c4ba38d346246b9e396983f81a76271a`
+- 变更文件：`src/pages/admin/BizCategoryPage.tsx`
+- 变更：改用 `AdminListPage`，移除页面直接 Table、`AdminTablePanel`、`AdminTableFooter`；保留业务 CRUD、权限、列显隐、查询栏、刷新、服务端分页/排序回调、FormDialog。
+- 统一分页交互，筛选/关键字/重置/排序后重置页码；关键字输入清空时同步清理状态。
+- PR Draft / OPEN / 未合并。源码 patch 已回读；TypeScript、ESLint、门禁、Build、E2E 均 NOT_RUN；当前 commit 未返回 workflow run。
+
+### 查询契约注意事项
+
+- `fetchBizCategoriesPage` 当前只接收单个 `keyword` 参数。
+- 分类名称/编码两个筛选字段仍由页面对当前已加载页进行本地过滤，这是迁移前既有行为，本轮未改变后端API。
+- 若产品要求跨分页名称/编码组合筛选，需要单独扩展前后端查询契约；不能将当前实现误报为服务端组合筛选。
+- PR 评论 ID `7552450918` 已记录以上边界和验收要求。
+
+### Admin 统一迁移进度修正
+
+- #426 ConfigPage：一个页面已迁移到统一入口，仍 Draft、未验收。
+- #427 BizCategoryPage：第二个页面已迁移到统一入口，仍 Draft、未验收。
+- 这仅表示两个 PR 分支上的源码迁移，不表示已进入 main；全量盘点及总迁移率仍 NOT_VERIFIED。
+- 本轮没有修改 Backend/Ops 产品代码，也没有运行本地 typecheck、lint、build、Maven 或 E2E。
