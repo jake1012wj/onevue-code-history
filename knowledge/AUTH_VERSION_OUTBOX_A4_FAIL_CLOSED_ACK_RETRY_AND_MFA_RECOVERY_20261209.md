@@ -230,3 +230,10 @@ Run #2947 / ID `48280197524` 对应 Admin main SHA `acd38e9ee7ffc7919cca549dc2d2
 3. 统一 E2E 的路由/响应 fixture 辅助工具，但先用 Playwright 请求 URL 证据确认 matcher 根因，不做盲目全局替换。
 4. 为 E2E workflow 增加脱敏 Job Summary 诊断，避免 artifact quota 导致失败现场不可复核。
 5. 对已合并 Ops #131 执行本地开发/生产 Compose config 和 Worker 部署核验；没有 Runner/主机证据则保持 NOT_RUN。
+
+
+### PR #1583 旧 SHA Run #9635 补充结果（2026-12-09 12:05 UTC）
+
+- PostgreSQL Job `148268090494` 和 Unit tests Job `148268090881` 均因同一处 `assertThat(context.get("ds"))` overload ambiguity 编译失败；两者都在 testCompile 阶段停止，业务单元/集成测试均未执行。
+- Alert adapter security smoke Job `148268091035` 仍 QUEUED，旧 Run #9635 尚未结束。
+- 新 HEAD `3a73574e4af5a41f3aeca812d6b2d1c4af115784` 的 Run #9636（ID `48295207530`）仍 PENDING 且未分配 Jobs；不得将旧 SHA 失败算到新 SHA，也不得将新 SHA 尚未运行标成 PASS。
