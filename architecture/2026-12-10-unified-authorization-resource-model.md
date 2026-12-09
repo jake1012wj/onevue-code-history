@@ -551,3 +551,40 @@ V290 创建 onevue_auth_version_outbox，V291 将 MFA_RESET 加入事件白名�
 5. **并发路径**：同用户角色替换与角色成员变更并发，验证版本单调、事件无遗漏、锁顺序无死锁；对可重试冲突定义明确重试策略。
 
 禁止以 Mock TransactionManager、只验证 Outbox 状态机或仅检查 Compose worker 开关替代上述证明。本轮只做 GitHub 源码/测试覆盖静态复核，未运行 Maven、PostgreSQL、Redis、Gateway 测试，也未修改产品代码。
+
+
+## 18. 2026-12-10 角色权限撤权与 Admin 多角色矩阵保存复核
+
+本节基线：
+- Backend main commit `b67023b6f4038da808b0b6a917c2dd6d5f4262c1`
+- Admin main commit `fcc557386d2684c035f3e0ce97d64e392881d99d`
+
+### 18.1 assignRolePermissions 双层成员快照
+
+当前 `AdminServiceImpl.assignRolePermissions` 先通过 `roleService.findUserIds` 读取成员，再调用 `roleService.assignPermissions`，最后按先前快照逐个调用 `sessionRevoker.revokeAll`。
+
+而 `RoleServiceImpl.assignPermissions` 在角色锁定后执行权限变更，并由 `recordRoleAuthorizationMemberChanges` 再次读取成员集合，向 AuthVersion Outbox 写入事件。因此：
+- Bearer JWT 持久撤权的成员集合由 RoleService 锁内查询决定，不应依赖 Admin 层锁前快照。
+- Admin 层 Session 清理快照与 Outbox 快照不是同一时点；并发成员变化可能导致 Session 清理目标过期。
+- RoleService 事务和 Outbox 可能已经提交后，Admin 的同步 Session 清理才执行。若中途失败，API 报错不代表授权回滚。
+- BFF Session 清理与 Gateway JWT authVersion 校验是两种不同机制，不得混为同一个撤权成功条件。
+
+修复方向：先明确 SessionRevoker 的目的和幂等性；优先改为可重试、可观测的事务外副作用，或定义明确的部分成功响应。不得在未验证前直接删除调用。
+
+### 18.2 RolePage 字段权限矩阵部分成功
+
+当前 `src/pages/admin/RolePage.tsx` 对变化角色构造多个 `saveRole` 请求并使用 `Promise.all` 并发执行；每个角色成功后单独失效资源快照。任一请求失败时统一显示失败提示，没有保留逐角色结果。
+
+这意味着多角色矩阵不是原子批量操作：部分角色可能已提交，其他角色失败，UI 却没有披露成功/失败集合。直接换成 `Promise.allSettled` 只能改善结果可见性，不会把多次独立事务变成一个原子事务。
+
+短期：逐角色收集结果、明确成功/失败角色、仅刷新成功项、保留失败项重试状态。
+长期：若业务要求全有或全无，提供服务端批量命令，以 expectedRevision + 幂等键，在单一 PostgreSQL 事务中排序锁定全部角色、统一校验/写入并写 Outbox；否则明确采用逐角色独立提交协议。
+
+### 18.3 新增验收场景
+- 角色成员在 Admin 锁前读取后并发变化：验证 Outbox 按 RoleService 锁内成员集合产生。
+- SessionRevoker 在第 N 个用户失败：验证授权已提交状态清晰可见，清理任务可幂等重试。
+- N 个角色矩阵中间一个失败：页面准确显示部分成功，不重复提交已成功项。
+- 两个管理员并发编辑同一角色：expectedRevision 冲突后不覆盖对方更新。
+- 重复请求：幂等键避免重复执行非幂等副作用，授权版本事件仍可追踪。
+
+本节为源码静态审查和修复协议；没有修改产品代码，没有运行前端构建、Maven、PostgreSQL、Redis 或 E2E。
