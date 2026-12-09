@@ -413,3 +413,23 @@ PR #32 已由 GitHub 状态刷新确认为 Closed / Merged，merge commit `902bc
 - 角色菜单/权限/自定义机构变更也会影响当前角色成员，需要分别确定受影响用户集合并写事件；不能只记录角色自身而漏掉已分配用户。
 - `assignUsers` 的集合读取、关联替换、版本递增和 Outbox 插入需由同一 PostgreSQL 事务覆盖，必须用真实 PostgreSQL 集成测试证明。
 - 本地 Maven、Self-hosted Runner、真实 PostgreSQL 回滚测试仍 NOT_RUN。
+
+
+## 第十轮：角色授权 fan-out 扩展（2026-12-09）
+
+### Backend #1576 增量
+
+- `RoleServiceImpl.assignMenus`：比较旧/新菜单 ID 集合，真实变化后对角色当前成员写 `ROLE_PERMISSION`。
+- `assignPermissions`：比较旧/新权限编码集合；包含清空权限路径，清空后也对成员写 `ROLE_PERMISSION`。
+- `assignDataDepts`：比较旧/新机构编码集合，真实变化后对角色当前成员写 `ROLE_DATA_SCOPE`。
+- 三类入口共用 `recordRoleMemberChanges`，通过 `findUserIdsByRoleId(roleId, tenantId)` 找出角色当前成员，再调用 Producer 递增用户认证版本并写 Outbox。
+- `assignUsers` 已计算成员集合对称差；无变化跳过关系重建，清空成员时覆盖所有旧成员。
+- 新增菜单、权限、数据范围 fan-out 单测 3 项；加上前轮角色成员 3 项、Producer 4 项、数据范围规范化 3 项，累计新增测试代码 13 项。
+- 最新 HEAD `42e0b12306c45c5dc711ec54fd34b8597a37377b`；workflow `48237650622` Pending；分支 ahead 16 / behind 0。
+
+### 验收边界与风险
+
+- 以上测试代码尚未执行；Maven、本地 Self-hosted Runner、真实 PostgreSQL IT 均 NOT_RUN。
+- 需确认授权关联写、auth_version 更新、Outbox 插入共享同一响应式 PostgreSQL 事务上下文，并以真实数据库验证单条和批量失败回滚。
+- 用户状态、删除、密码变更、租户成员变更仍待接入。
+- Admin #413 的三个 CI Job 失败，日志下载 BlobNotFound，根因 UNKNOWN / NOT_VERIFIED；未扩大前端页面迁移。
