@@ -200,3 +200,23 @@ Redis Lua 脚本具有原子执行隔离，但运行时命令错误不会自动�
 - 真实 Redis IT：NOT_RUN。
 - Redis Cluster / 多实例 Gateway E2E：NOT_RUN。
 - 本 PR 只加固存储层前置检查，不代表 Controller 已接入 RotationStore，也不代表整个 Refresh Token P0 已完成。
+
+
+## 11. PR #1602 第二轮加固：提交时校验 fencing 计数
+
+- PR：`onevue-webflux#1602`（Draft）
+- 分支：`fix/mobile-refresh-commit-preflight`
+- 最新精确 HEAD：`cd23ff50e40f0467629a9ffdf7c4edc5e9523550`
+- 基线：`main@280221b5028750d5d10e6114b2bf4f68e3eb4130`
+- 新增测试：`commitRejectsReservationWhenFencingCounterNoLongerMatches`
+
+### 修复内容
+
+Commit 不再只比较 reservation 字符串，还从 reservation 中解析 fencing token，并要求 fencing key 当前值与其完全一致；fencing key 缺失、计数不匹配或 reservation 不匹配时，返回 FENCED，且不写入新 token、设备索引或 replay，不删除旧 token/reservation。
+
+### CI
+
+- 精确 HEAD 对应 PR workflow Run ID：`48386714672`，查询时状态 `pending`，Jobs API 尚未返回 job 项。
+- 前一版 HEAD `12c0c0b9329e89d1f2204f877c63fce7428452a4` 的 Run `48386039603` 不能作为最新 HEAD 验收。
+- 本地 Maven/JUnit、真实 Redis IT、Redis Cluster E2E：NOT_RUN。
+- PR 仍为 Draft、未合并；当前 PR base 与 main 精确 SHA 相同，mergeable=true。
