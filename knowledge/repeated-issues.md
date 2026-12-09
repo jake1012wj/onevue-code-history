@@ -256,3 +256,19 @@
 - 禁止项：不得以共享路径、页面菜单或接口权限迁移代替服务/数据库迁移；不得让 Core/Chat/Studio/Dev 直接依赖 Config 实现包；不得跨域 FK/JOIN/Repository/Entity。
 - 验收：逐个迁移 Provider/MCP/Plugin/Vector 服务与存储，验证独立 schema/Flyway/DB roles、跨域访问边界、租户隔离和回滚；ComfyUI 继续归 Studio 运行时，仅配置入口归 AI Configuration。
 - 出现：Backend main 964229da7c01119952fe0f4b7b44790997cbb01d、Frontend main 35ac8ff8c4dcee98c6dd2ebe46859e58fbf14312；V269 菜单拆分和 onevue-ai-config Provider adapter 已存在，MCP/Plugin/Vector 服务仍位于 onevue-ai-dev。
+
+
+## 23. 授权撤权验收重复执行：按层次复用，不重复跑已覆盖状态机
+
+- 现象：每轮授权重构都重新跑 Outbox claim/retry/fencing、Producer 参数边界、Mock 事务代理测试，却没有覆盖真正新增的授权关系 + auth_version + Outbox 原子性。
+- 根因：将同一领域的不同验收层混为一个“Outbox 验收”，没有按 suite_key 区分状态机、Producer 单测、事务代理、真实业务事务、Redis Worker 和 Gateway JWT。
+- 固定复用策略：
+  1. authz.outbox.postgres-state-machine：只在 Outbox Repository/SQL 状态机、租约、token fencing、claim/retry/terminal transition、migration 或 PostgreSQL fixture 变化时重跑。当前已有 PostgreSQL IT 源码覆盖 claim/fencing/retry/reclaim/delivery/terminal immutability；本轮未运行，不将其升级为 PASS。
+  2. authz.outbox.producer-unit：只在 Producer 参数校验、事件类型、用户版本 bump/insert 编排变化时重跑。当前参数边界单测已存在；本轮未运行。
+  3. authz.authorization.transaction-proxy：只在 RoleService/AdminService 事务注解、事务管理器、传播边界或代理调用方式变化时重跑。Mock rollback 测试不能替代 PostgreSQL。
+  4. authz.authorization.postgres-atomicity：独立新 suite，覆盖真实授权关系 + user.auth_version + Outbox 同事务成功/失败回滚、批量回滚、外层事务 join、并发。当前为 NOT_RUN/NOT_VERIFIED；不能用前 3 个 suite 的结果替代。
+  5. authz.outbox.redis-worker-recovery：复用 Worker Mockito ACK failure 单测与 PostgreSQL Repository 状态机 IT；仅新增真实 PostgreSQL + Redis + Worker 组合、崩溃/不确定 ACK 提交/租约重领场景。
+  6. authz.gateway.jwt-revocation：只在 Gateway AuthVersionFilter/JWT claims/Redis 投影/fail-closed 变化时执行；必须真实证明旧 JWT 被拒绝，不能由 Outbox 单测替代。
+  7. authz.session.core-isolation：与 AI lease/Auth BFF session 独立 suite；复用现有 Controller mock 测试历史，不重复跑未变化的 Controller 编排；只有 Auth session store、AI lease、Bean/TransactionManager/Reactor Context、Redis namespace 或 cleanup 变化时才做真实 Redis+PG+Gateway E2E。
+- 2026-12-10 当前判断：本轮只做源码静态复核，未运行以上任何测试。历史测试源码存在不等于历史 PASS；精确 SHA/命令/日志缺失的状态保持 NOT_RUN/NOT_VERIFIED。
+- 出现：2026-12-10 Backend #1559、#1586、#1587 和 Code History AuthVersion acceptance review。
