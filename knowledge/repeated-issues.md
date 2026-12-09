@@ -308,3 +308,11 @@
 - 增量补充：PR #1598 增加 fail-closed 单测，断言 authenticateExternal 失败时不调用 TokenService、旧 Session JWT 保持不变。最终 HEAD 更新为 `90310ae2040e8fc43ea4e5fd60cd806c332788fc`（ahead 5 / behind 0）。该 HEAD workflow run `48375067525` 当前 PENDING、尚无 jobs；旧 HEAD 的 CI 结果不可移植。当前 suite 仍 NOT_RUN。
 
 - 关键实现补充：不能把 fresh AuthContext 降格为 AuthSession 后再重建，因为 AuthSession 当前不存 DB authVersion。PR #1598 已改为返回 `FreshAuthorizationSnapshot(AuthSession, AuthContext)`，TokenService 直接使用 fresh context；新增断言 signer 收到 authVersion=7。最终 HEAD `097cb00f640940cc37206d51dcbfc8cc520a535f`，Run ID `48375384074` PENDING/无 jobs，suite 仍 NOT_RUN。
+
+
+## 33. Mobile Access Token 签发前必须推进 AuthVersion Redis 投影
+
+- 现象：Mobile login/refresh 拿到 AuthService 返回的 DB authVersion 后签发 Access Token，但 Gateway Redis 当前版本 key 可能缺失，导致刚签发的 Token 被 fail-closed 拒绝。
+- 固定修复：在统一 issue() 签发路径中校验 userId/authVersion 有效，先等待 `AuthVersionStore.set`（底层单调 `AuthVersionProjectionStore.advance`）完成，再调用 TokenService。禁止普通 SET 回退更高版本，禁止缺版本时默认签发。
+- 当前实现：Backend PR #1599，HEAD `189c0022c9c7d687e273badc5b7d5b1c22281df1`，Draft/Open。Login/Refresh 共用 issue()，所以共用投影门禁。
+- 验收：source review 已完成；精确 SHA CI queued，Maven/JUnit、真实 Redis+Gateway miss/behind/ahead/failure 均 NOT_RUN。Refresh Token 先删除后认证/签发失败的恢复与并发兑换仍是独立问题。
