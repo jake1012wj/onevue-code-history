@@ -348,3 +348,13 @@ undefined
 | ai-dev.software-workbench | features/ai-dev/overview.md | AI Dev | 项目/会话/Agent/任务/Worker/验收/交付；全链路多 Agent 完成度需逐项核验 |
 
 模块依赖方向、配置数据归属和禁止耦合见 code/architecture/ai-module-boundaries.md；Provider V1–V5 schema 和迁移执行器限制见 code/backend/ai-config-provider-migration.md；六个菜单 route key、页面组件和权限映射见 code/frontend/ai-configuration-navigation.md。
+
+
+## 10. 移动端 Refresh Token 迁移专项契约（2026-12-10）
+
+| feature_key | 契约 | 当前状态 |
+|---|---|---|
+| `auth.mobile-refresh-token-rotation` | `features/auth/mobile-refresh-token-rotation.md`（待从源码逐项核对） | Phase 1 组件分支已关闭且未合并；Controller 尚未接入 |
+| `auth.mobile-refresh-token-legacy-key-migration` | `features/auth/mobile-refresh-token-legacy-key-migration.md` | 迁移设计已建立；工具、冻结/排空、Redis Cluster 实测均 NOT_RUN |
+
+关键契约：旧/新 Redis key 不同 slot 时，不得假设跨 slot Lua 原子性；迁移前冻结并排空旧 writer；NX 写入、TTL 不延长、目标核验、旧值 compare-and-delete、全量残留扫描和中断恢复缺一不可。完成设计文档不代表迁移已实现或验收。
