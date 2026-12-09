@@ -362,3 +362,11 @@ Backend main 源码确认：
 - PR #1590 是 Redis store + PostgreSQL lease 的真实跨存储状态隔离集成测试，但尚未覆盖 BFF HTTP cookie/controller 登录链路或独立 BrowserContext；这些仍 NOT_RUN。
 - PR #1589 最新 HEAD `aa6d639f960e0a08f926cafa1cdf00ced1d02733`，Run `48323730315` PENDING，事务代理测试扩展至 acquire + consume；未执行。
 - Admin #432 Run `48321028626` 三个 Job 仍 QUEUED；Backend main merge SHA `e5fdc50bf2c4c8b5888ac77b458077d052c02592` 的 main CI Run `48322860200` 仍 QUEUED。
+
+
+### 第八轮最终刷新（14:37 UTC）：main 单元测试通过，跨存储测试切换真实 AuthSessionStore
+- PR #1590 最新 HEAD `22b2c2317d8a6ac189776d2d44924c834b201cc1`，Run `48325894181` PENDING、Jobs 尚未分配。之前 HEAD Runs 被后续提交取消，不能用作 PASS。
+- PR #1590 的 test-scope Auth 依赖已实际用于测试：`RedisAuthSessionStore` 保存完整 session 与 MFA pending session；`AuthVersionProjectionStore` 推进 auth_version；独立的 revoked-session tombstone 不与当前有效 session 冲突。执行 PostgreSQL lease 生命周期后断言全部状态不变；cleanup 删除完整 session/pending session、随机 userId 的 user index、专属 auth_version 与 tombstone，不影响共享 Redis 其他数据。
+- PR #1589 最新 HEAD `aa6d639f960e0a08f926cafa1cdf00ced1d02733` / Run `48323730315` 仍 PENDING，无 Jobs。
+- Backend main merge SHA `e5fdc50bf2c4c8b5888ac77b458077d052c02592` 的 Run `48322860200`：Unit tests Job `148369864213` 已 COMPLETED / SUCCESS（AI domain boundaries、unit、Model Agent、WAL retention 均完成）；PostgreSQL integration 与 Alert smoke 仍 QUEUED，因此 main 整体 CI 尚未完成。
+- Admin #432 Run `48321028626` 三个 Job 仍 QUEUED。
