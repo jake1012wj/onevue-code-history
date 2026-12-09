@@ -215,3 +215,114 @@ OneVue 采用“前端呈现、网关统一入口、认证建立可信身份、�
 6. **发布治理**：兼容迁移、灰度、观测、回滚和事故复盘制度化。
 
 当前未核实的运行时行为必须保留为待办，不以架构目标替代实现事实。每轮从最新验收状态开始，修复与开发并行推进。
+
+
+## 12. 关键运行链路图与跨模块协作契约（2026-12-10 补充）
+
+以下图示是代码审查和验收的导航，不替代具体服务的真实配置、源码与运行时证据。
+
+### 12.1 浏览器请求与授权链
+
+```mermaid
+flowchart TD
+  A[浏览器页面/操作] --> B[前端 API Client]
+  B --> C[Gateway 路由与凭据校验]
+  C --> D[Auth 身份/会话校验]
+  D --> E[可信用户与租户上下文]
+  E --> F[Controller 输入/动作校验]
+  F --> G[Service 业务规则与授权]
+  G --> H[Repository/事务]
+  H --> I[(PostgreSQL/Redis/对象存储)]
+  G --> J[统一响应/审计/Trace]
+  J --> B
+```
+
+约束：客户端提交的 userId、tenantId、role、permission 仅是业务输入，不是可信身份；服务端必须从可信凭据/上下文解析身份。页面按钮隐藏不构成 API 授权。数据范围和字段权限必须在服务端执行路径中验证。
+
+### 12.2 菜单、页面、按钮、API、数据权限映射
+
+```mermaid
+flowchart LR
+  M[菜单/导航资源] --> R[稳定 route_key]
+  R --> P[页面/交互资源]
+  P --> A[按钮/动作]
+  A --> E[API/Service 执行点]
+  E --> D[数据对象/行范围]
+  D --> F[字段级读写约束]
+  E --> L[授权决策与审计]
+```
+
+每项能力必须用稳定 `feature_key` 串联：菜单与 route、页面/按钮、API、表/数据对象、权限动作、租户范围、字段约束、OpenAPI 文档、测试 `suite_key`。任一层尚未核实时标记为待核实，不得用菜单存在推断 API 安全已经完成。
+
+### 12.3 认证、撤权与令牌续期
+
+```mermaid
+sequenceDiagram
+  participant U as 用户端
+  participant GW as Gateway
+  participant AU as Auth
+  participant DB as PostgreSQL
+  participant RD as Redis
+  U->>GW: 登录/续期请求
+  GW->>AU: 校验入口凭据与路由
+  AU->>DB: 加载用户、租户成员、角色、权限、authVersion
+  AU->>RD: 单调推进授权版本投影
+  RD-->>AU: 投影完成/失败
+  AU-->>U: 签发访问凭据
+  U->>GW: 携带访问凭据访问 API
+  GW->>RD: 比较 JWT authVersion 与当前版本
+  RD-->>GW: 匹配/缺失/不可用
+  GW-->>U: 放行或按 fail-closed 契约拒绝
+```
+
+BFF 重签必须重新加载新鲜授权快照；不能把旧 Session roles/permissions 与新 authVersion 拼接。Outbox 事件必须与授权写事务建立可证明的原子关系，Worker 的真实运行、积压和重试也必须有运行证据。
+
+### 12.4 功能从需求到生产的交付状态机
+
+```mermaid
+flowchart TD
+  A[需求登记] --> B[feature_key 与功能契约]
+  B --> C[菜单/API/数据/权限映射]
+  C --> D[实现与代码评审]
+  D --> E[受影响 suite 选择]
+  E --> F{REUSE / TARGETED / FULL}
+  F --> G[本地 Runner 与专项集成测试]
+  G --> H[证据归档与缺陷修复]
+  H --> I{必需门禁满足?}
+  I -- 否 --> D
+  I -- 是 --> J[合并/发布审批]
+  J --> K[灰度/观测/回滚准备]
+  K --> L[运行反馈与知识库更新]
+```
+
+每个状态转换都必须记录精确 SHA 和证据。文档完成不等于源码实现完成，CI 排队不等于测试通过，合并不等于生产部署完成。
+
+### 12.5 Refresh Token 原子轮换专项边界
+
+```mermaid
+sequenceDiagram
+  participant C as 移动客户端
+  participant A as Auth Controller
+  participant R as Redis 状态机
+  participant S as AuthService
+  participant T as TokenService
+  C->>A: 旧 Refresh Token + idempotencyKey
+  A->>R: Reserve(owner, fencing, lease)
+  R-->>A: RESERVED / REPLAY / CONFLICT
+  A->>S: 重新认证并加载当前授权
+  S-->>A: 新鲜 AuthContext
+  A->>R: 单调推进 authVersion
+  A->>T: 签发新 Access/Refresh Token
+  A->>R: Commit(新 token、设备索引、密文响应、消费旧 token)
+  R-->>A: COMMITTED / FENCED / COLLISION
+  A-->>C: 轮换响应
+```
+
+以上是目标协议，不代表 Controller 已接入。当前 PR #1601 只完成 Redis 状态机与密文基础；旧 Controller GET+DEL 仍在运行。新旧 Redis key schema 跨 Redis Cluster slot，不能在普通 Lua 脚本中假定可原子迁移。迁移前必须设计停写/排空旧写入者、扫描核验、TTL 保留、NX 写入、值校验、条件删除、残留检查和回滚窗口；不得采用“先读旧值、稍后删除”的无条件懒迁移，以免并发消费后复活旧 token。
+
+## 13. 文档覆盖状态与待核验原则（2026-12-10）
+
+- 本手册已覆盖系统分层、请求生命周期、认证授权、租户与数据权限、数据库演进、前后端开发、Swagger、AI 子系统、验收、发布运维、GitHub 中文规范与文档治理。
+- 模块清单、菜单路由和功能目录属于盘点结果；必须逐项与当前 main 源码、Flyway、运行时数据库菜单/权限、API 文档和部署配置交叉核验。
+- 状态统一使用：`INVENTORIED`、`CONTRACTED`、`SOURCE_RECONCILED`、`ACCEPTANCE_VERIFIED`、`COMPLETE`。缺少运行时或精确 SHA 证据不得跃迁。
+- 后续每批按模块输出“菜单/页面/按钮/API/表/租户/数据范围/字段权限/Swagger/suite_key”覆盖矩阵；不重复运行未受影响且已有可靠证据的公共 suite。
