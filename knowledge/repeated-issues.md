@@ -332,3 +332,11 @@
 - Login/Logout/Kick 的 token hash 与设备索引也必须保持原子一致，不能误删同设备新 token。
 - 追踪 Backend Issue #1600；协议详见 `changes/backend/2026-12-10-mobile-refresh-token-rotation-protocol.md`。目前是设计约束，未声称已实现。
 - Mobile AuthVersion PR #1599 CI：Run #9688 / `48375815449` 精确 HEAD `189c0022c9c7d687e273badc5b7d5b1c22281df1` SUCCESS；Unit 2504/0/0/5，PostgreSQL 553/0/0/1。该结果不覆盖 Refresh Token 新协议。
+
+
+### 2026-12-10 实施增量：Mobile Refresh Token Phase 1
+
+- Backend PR #1601，branch `feat/mobile-refresh-atomic-rotation-phase1`，base PR #1599 branch SHA `189c0022c9c7d687e273badc5b7d5b1c22281df1`，exact HEAD `f7193aecdc8b80549feaf470c5cb576c91b0bd97`。
+- 已增加 Lua Reserve/Release/Commit、owner+fencing、幂等 replay key、AES-256-GCM 密文组件和真实 Redis IT 源码。
+- 本地 Maven/JUnit 和 Redis IT 未执行；新 SHA 没有 CI 证据，均 NOT_RUN。PR 保持 Draft。
+- 仍未接入 MobileLoginController，旧 GET+DEL 路径仍生效；Redis key schema 迁移、login/logout/kick、客户端幂等键、密钥轮换和 Gateway E2E 仍待完成。详见 `changes/backend/2026-12-10-mobile-refresh-token-rotation-phase1.md`。
