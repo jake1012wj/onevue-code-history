@@ -8,8 +8,8 @@
 - 分支：`feat/mobile-refresh-atomic-rotation-phase1`
 - Base：PR #1599 分支 `fix/mobile-authversion-projection`
 - Base SHA：`189c0022c9c7d687e273badc5b7d5b1c22281df1`
-- 精确 HEAD：`f7193aecdc8b80549feaf470c5cb576c91b0bd97`
-- Compare：6 commits ahead / 0 behind；5 files；614 additions。
+- 精确 HEAD：`f403fb9b0f5f9c3b75abe6272b2b50d0a322dc2b`
+- Compare：7 commits ahead / 0 behind；5 files；614 additions。
 
 ### 新增代码
 
@@ -44,3 +44,10 @@
 | `authz.mobile.refresh-rotation` | `cross.local-stack-smoke` | NOT_RUN | Redis+Gateway 联合链路未运行 |
 
 该 PR 保持 Draft，不可合并。PR #1599 的 AuthVersion 投影 CI SUCCESS 是依赖基线的历史 CI_SUPPLEMENTAL 证据，不是本 PR 的验收结果。
+
+
+### 后续测试 fixture 修正
+
+- 为避免 `Math.abs(Long.MIN_VALUE)` 仍为负数的极小概率，真实 Redis IT 的随机 userId 改为 `Math.max(1L, UUID... & Long.MAX_VALUE)`。
+- 最终精确 HEAD：`f403fb9b0f5f9c3b75abe6272b2b50d0a322dc2b`。
+- 之前 SHA `f7193aecdc8b80549feaf470c5cb576c91b0bd97` 对应 Run #9693 / `48379225328` 仍 QUEUED；该 run 不匹配最终 HEAD，不能作为最终验收证据。最终 SHA 当前没有 workflow run 记录，NOT_RUN。
