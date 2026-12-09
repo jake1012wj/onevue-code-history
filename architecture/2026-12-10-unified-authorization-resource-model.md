@@ -515,3 +515,39 @@ V290 创建 onevue_auth_version_outbox，V291 将 MFA_RESET 加入事件白名�
 - MenuPage 嵌入 PermissionPage；PermissionPage 自身执行 permission CRUD，需决定它是资源目录维护的兼容管理视图，还是保留独立权限字典；不能同时作为两个独立事实源。
 - 下一批优先级：A) 真实 PostgreSQL Flyway history/checksum；B) 真实 DB 原子事务测试（业务关系+auth_version+Outbox）；C) Worker runtime/积压/告警；D) JWT/Gateway 端到端撤权；E) Admin 部分成功语义和统一 revision 写入。
 - 本轮仅完成 GitHub 源码/迁移/Compose 静态读取与文档更新；未修改产品代码、未访问目标 PostgreSQL、未运行 Maven/Redis/Gateway/E2E。上述测试均 NOT_RUN 或 NOT_VERIFIED，不得标记 PASS。
+
+
+## 17. 2026-12-10 PostgreSQL 原子性验收覆盖复核（Backend main）
+
+本节基线：Backend main commit `b67023b6f4038da808b0b6a917c2dd6d5f4262c1`。以下 blob SHA 均为文件对象 SHA，不是 commit SHA。
+
+### 17.1 已有测试实际证明的范围
+
+| 文件 | Blob SHA | 实际覆盖 | 未覆盖 |
+|---|---|---|---|
+| `V290__auth_version_transactional_outbox.sql` | `3722b4514304f70b00c0789058163e8193268d5f` | Outbox 表、约束、状态迁移、租约和索引 | 业务授权表与 Outbox 的事务联动 |
+| `V291__auth_version_outbox_mfa_reset_event.sql` | `05fabb5a3fc1946856dd6e61e0e4d6a324d8edfe` | MFA_RESET 事件类型扩展 | MFA 重置端到端撤权 |
+| `AuthVersionOutboxProducer.java` | `26a3c87c4d3db0090d472eba979ad958bafc563c` | 主 transactionManager + TransactionalOperator；逐用户 DB auth_version bump 后 insert Outbox | 真实数据库下事务管理器/Connection 绑定和故障回滚 |
+| `RoleServiceImplTransactionalProxyTest.java` | `020fa252958d1d8fc6e1579e6f6aad925abb92df` | Mock 事务管理器下代理、校验/授权写失败触发 rollback | PostgreSQL 真实事务 |
+| `AuthVersionOutboxProducerTest.java` | `2add723cc07cfc806b399cc16b2545e4f36dc598` | 参数边界 | DB 写入失败与事务回滚 |
+| `AuthVersionOutboxPostgresIT.java` | `daf51ceed9d162dc95fbed840920ebe1c7a85a0f` | PostgreSQL Outbox 初始状态、claim、fencing、retry、reclaim、delivery、终态不可变 | 调用 Producer；更新 onevue_user/角色关联；授权+版本+事件原子性 |
+
+### 17.2 重要结论
+
+不能将“存在 PostgreSQL Outbox IT”表述为“授权写入与 Outbox 原子性已通过”。当前 IT 直接操作 Outbox 表，未调用 Producer，也未触碰用户或角色授权关系。Producer 的代码使用相同命名的主 transactionManager 是正确设计方向，但仍需要真实 PostgreSQL 测试确认嵌套响应式事务确实共享连接和回滚边界。
+
+当前验收标签：
+- Outbox 状态机 PostgreSQL 测试代码：EXISTS_NOT_RUN。
+- 授权关系 + auth_version + Outbox 原子提交/回滚：NOT_VERIFIED。
+- 外层 RoleService/AdminService 事务与 Producer 事务 join：NOT_VERIFIED。
+- Worker/Redis/Gateway JWT 端到端撤权：NOT_RUN。
+
+### 17.3 下一项必须新增的 PostgreSQL 集成验收
+
+1. **成功路径**：创建专用用户和授权关联，调用真实 Producer/事务管理器；验证授权关联变更、auth_version 精确递增、Outbox 存在唯一对应事件。
+2. **Outbox 故障路径**：让事件插入触发可控约束错误；验证 auth_version 与授权关联同时回滚，Outbox 无残留。
+3. **批量回滚路径**：批量第二个用户插入事件失败；验证第一个用户的版本与事件也回滚。
+4. **外层事务路径**：经真实 RoleService 授权入口调用 Producer，验证内外层事务共享同一数据库事务。
+5. **并发路径**：同用户角色替换与角色成员变更并发，验证版本单调、事件无遗漏、锁顺序无死锁；对可重试冲突定义明确重试策略。
+
+禁止以 Mock TransactionManager、只验证 Outbox 状态机或仅检查 Compose worker 开关替代上述证明。本轮只做 GitHub 源码/测试覆盖静态复核，未运行 Maven、PostgreSQL、Redis、Gateway 测试，也未修改产品代码。
