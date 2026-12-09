@@ -757,3 +757,19 @@ Backend main 源码确认：
 - #1594 曾被关闭但未合并；已重新打开，Draft/OPEN，head `02f0c03...`，base main `c0e0f4dc077237b862370277c5db0522319808ce`，mergeable=true。
 - Redis + PostgreSQL backing-state 测试仍待 CI；BFF HTTP/Cookie、`/auth/session/me`、Gateway protected API 同 Cookie E2E 仍 NOT_RUN。
 - 未合并、部署或访问真实浏览器。
+
+
+## 第二十七轮推进（2026-12-09）：BFF Controller 同 Cookie 连续请求回归
+
+### 新增测试
+- 在 `onevue-auth/src/test/java/com/onevue/auth/controller/BffSessionControllerTest.java` 新增 `loginCookieRemainsUsableAcrossMeAndRefreshRequests`。
+- 使用 WebTestClient 走真实 BffSessionController HTTP 路由，登录响应断言 `onevue_session=s1` 且 HttpOnly，随后使用同一 Cookie 连续调用 `GET /auth/session/me`、`POST /auth/session/refresh`、再次 `GET /auth/session/me`。
+- BffSessionService 在该测试中为 mock；只验证 Controller HTTP/Cookie 编排，不代表真实 Redis、PostgreSQL、Gateway protected API 或真实登录链路通过。
+- 提交：`3ffdc31bd40a5ccd7b0fd0065fba8a39e4eab6e3`。PR #1594 描述已更新。
+
+### 验收状态
+- PR #1594 Draft/OPEN、未合并，HEAD `3ffdc31...`。
+- Run `48340517674` 对应前一 SHA `02f0c03...`，PENDING、Jobs 为空；不包含新增 Controller 测试。
+- 最新 HEAD workflow runs / combined status 暂无新证据；新增 Controller 测试与 Redis + PostgreSQL 用例均待 CI 实际执行。
+- 下一步需补真实 Redis session store + BFF HTTP + Gateway protected API 同 Cookie 集成链路；不得以 mock Controller 测试替代。
+- 未合并、部署或访问真实浏览器。
