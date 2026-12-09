@@ -122,3 +122,37 @@
 3. Redis Worker recovery 与 Gateway JWT revocation 是两个独立 suite；Worker 投影成功不能替代 Gateway 对旧 JWT 的拒绝。
 4. AI Session isolation 与 AuthVersion Outbox 不合并成一个巨大测试；只对共享依赖和实际变更边界执行必要回归。
 5. 每次新增验收记录先引用本表，再写精确 SHA、命令、exit code、用例数、日志路径；本轮未执行的仍为 NOT_RUN。
+
+
+---
+
+## 2026-12-10 BFF 内部 JWT 续期与 Mobile 版本投影复核（Backend main）
+
+### 精确基线
+
+- Backend main commit：`b67023b6f4038da808b0b6a917c2dd6d5f4262c1`。
+- `BffSessionService.java` blob：`7583e6c9fedd5808ade8c85d22b40710d7fb585b`。
+- `AuthSession.java` blob：`07eec90e9db6f078fa7f77c41a738de0fb0b73e5`。
+- `TokenServiceImpl.java` blob：`889f9052cedd2bb9fde4a181d511935dfd200719`。
+- `MobileLoginController.java` blob：`2f088861fd3e7ec54159dcf3e19a4ac0b9a0d296`。
+- `AuthVersionFilter.java` blob：`61cc19898d4ff127ba5cbd60cf3f1db3adea41ef`。
+
+### 已确认缺口
+
+1. BFF 登录链路会在认证后调用 AuthVersionStore.set，并将当时的内部 JWT 存入 AuthSession；但 AuthSession record 没有持久化数据库 authVersion 字段，只有独立的 session.version。
+2. BffSessionService.toAuthContext(session) 只恢复 userId、username、tenantId、memberRole、platformAdmin、roles、permissions，没有恢复 authVersion。
+3. BFF refresh、me 自动续期，以及 MFA verify/upgrade/rotate 等重签路径复用 toAuthContext(session)。TokenServiceImpl.generateToken 对缺失 authVersion 默认签发 1。
+4. Gateway AuthVersionFilter 对普通 API JWT 要求 userId/authVersion，Redis key 缺失或版本不匹配均拒绝；Redis 故障返回 503。因此用户 auth_version 大于 1 后，BFF 续期路径可能签发 authVersion=1 的内部 JWT 并被 Gateway 拒绝，形成会话续期可用性问题。
+5. 修复不能只是把 session.authVersion 复制进旧 roles/permissions 后重新签名：若权限已变化，这会用最新版本给旧授权快照盖章。BFF 每次重新签发必须重新从 AuthService 按 userId + tenantId 加载当前用户状态、成员关系、roles、permissions 和 DB authVersion，再用该新鲜 AuthContext 签发，并将会话授权快照同步更新；MFA 级别/会话 ID 等状态应保留。
+6. MobileLoginController 的 login/refresh 都通过 AuthService 获取带 DB authVersion 的 AuthContext，但 issue() 只 generateToken 并写 Refresh Token/设备索引，没有调用 AuthVersionStore.set，也未见对当前投影版本的显式确认。若 Redis projection key 尚未建立，Gateway 按 fail-closed 会拒绝该 Mobile Access Token；需在签发前确保投影至少推进到认证上下文版本，且投影必须单调，不能覆盖更高版本。
+7. Mobile refresh 当前先删除旧 Refresh Token，再 authenticateExternal 和签发新 Token；认证、签名或后续 Redis 写入失败会消耗旧 Refresh Token 且没有新 Token。需设计原子轮换/幂等恢复，不能简单把删除挪到最后而不处理并发双重兑换。
+
+### 变更与验收策略
+
+- 新 suite：`authz.session.bff-authversion-refresh`，覆盖 auth_version>1 的 refresh/me 自动续期/MFA step-up，验证重签 JWT 的 authVersion 与当前 roles/permissions 一致；权限收紧后旧 Session 不得重新签出旧权限。
+- 新 suite：`authz.mobile.authversion-projection`，覆盖 Redis key 缺失、投影落后、投影领先、Redis 故障及签发顺序；不得以仅生成 JWT 证明 Gateway 可用。
+- 新 suite：`authz.mobile.refresh-rotation-recovery`，覆盖 refresh 兑换并发、认证失败、签名失败、Refresh Token 写入失败和重试幂等。
+- 复用现有 BffSessionServiceTest / MobileLoginControllerTest 的 mock 编排覆盖；只补 authVersion>1、新鲜授权快照与真实 Redis+Gateway 行为，不重复跑未变化的普通登录表单校验。
+- 真实 Redis + Gateway JWT 仍 NOT_RUN；目标 PostgreSQL/Redis runtime 状态 NOT_VERIFIED。
+
+本轮为当前 main 源码静态审查与历史更新；没有修改 Backend 产品代码或测试源码，没有运行 Maven、PostgreSQL、Redis、Gateway 或 E2E。上述新 suite 均 NOT_RUN。
