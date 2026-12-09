@@ -416,3 +416,11 @@
 - devices Hash 是用户级共享索引，不能在每次单设备轮换时无条件重设为该设备 token TTL，否则可能缩短其他设备仍有效的索引窗口。
 - 新增“不能缩短既有较长 TTL”和“新 token TTL 更长时延长 Hash TTL”两项真实 Redis IT 源码。
 - 当前精确 SHA 无 workflow run；测试未运行，状态 NOT_RUN，不计 PASS。
+
+### 2026-12-10：Refresh Release WRONGTYPE 防护
+
+- PR #1602 HEAD：`c266030a317d6b77ae33c7b133104a9eedcdf07f`。
+- Release 之前直接 GET reservation key，类型被污染为 Hash 时会触发 Redis WRONGTYPE。现增加 TYPE 预检并拒绝删除异常类型 Key。
+- Release 参数校验覆盖 hash、owner、数字 fencing token 与幂等键长度。
+- 新增真实 Redis IT 源码 `releaseRejectsWrongReservationKeyTypeWithoutDeletingIt`。
+- 当前 SHA 未取得 workflow run；测试 NOT_RUN，不得计 PASS。
