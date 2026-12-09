@@ -155,3 +155,11 @@
 - 尚未接入：`assignRoles`、角色菜单/权限码/自定义机构/角色字段范围变更、用户状态、租户成员删除、密码重置/修改。
 - 重要风险：`saveUserDataPermissions` 当前每次保存均会递增版本，即使提交内容与现有数据完全相同；后续应增加规范化前后值比较，避免无变化写入导致不必要的全局 token 失效。
 - 重要风险：Producer 的事务参与行为需要通过 Spring 响应式事务代理测试与 PostgreSQL 集成测试证明；不能仅凭使用相同 transaction manager 就视为已验收。
+
+
+### 第二批 A3 测试补强与最新状态
+
+- 在 `RoleServiceImplTransactionalProxyTest` 增加 Outbox 生产失败时成员关系事务回滚测试：验证旧成员快照、新成员替换完成后，生产端错误会触发外层响应式事务 rollback，且不 commit。
+- Backend PR #1573 最新 HEAD 更新为 `b026c8aa34c88b259aca0b707c14b0c20891aee1`。
+- 对应 backend workflow `48231207558` 当前 Pending；尚无本地 Maven 执行结果。
+- 新增测试是已提交的测试代码，不代表已运行通过；RoleServiceImpl 单测、事务代理测试、PG Producer 原子性测试仍为 NOT_RUN。
