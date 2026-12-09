@@ -218,3 +218,14 @@ Admin main commit `fcc557386d2684c035f3e0ce97d64e392881d99d` 的 Push Run #2977 
 - Run #9687（旧 HEAD `31f099...`）只适用于旧提交，不作为最终 HEAD 结果。
 - 最终 HEAD 对应 workflow run ID `48375067525`，当前 status=PENDING，尚未生成 jobs；无执行步骤、exit code、测试计数或日志。
 - 因此最终 HEAD 的 `authz.session.bff-authversion-refresh` 仍 NOT_RUN；本地 Maven/JUnit 与 Redis+Gateway E2E 仍 NOT_RUN。
+
+### authVersion 透传修正（必须作为当前实现依据）
+
+静态复核发现若仅把 fresh AuthContext 中的 roles/permissions 复制到 AuthSession，再调用旧 `toAuthContext(session)`，会丢失 LoginUser.authVersion，TokenService 仍可能走默认版本。已在同一 PR 内修正：
+
+- `refreshAuthorizationSnapshot` 返回 `FreshAuthorizationSnapshot(AuthSession session, AuthContext context)`。
+- TokenService 直接接收原始 fresh AuthContext（包含 DB authVersion）；AuthSession 副本只用于持久化最新授权展示快照。
+- 删除旧的 Session→AuthContext 重建方法，避免再丢失 authVersion。
+- 测试现在断言 TokenService 实际收到 authVersion=7，并增加认证上下文加载失败时 fail-closed、旧 JWT 不变的测试。
+- 当前最终 HEAD：`097cb00f640940cc37206d51dcbfc8cc520a535f`；base `b67023b6f4038da808b0b6a917c2dd6d5f4262c1`；ahead=8 / behind=0；2 files。
+- 最终 HEAD workflow run ID `48375384074` 当前 PENDING，尚无 jobs；本地 Maven/JUnit NOT_RUN。此前 run 对旧 SHA 的状态不得外推到当前 SHA。
