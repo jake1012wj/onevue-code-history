@@ -8,8 +8,8 @@
 - 分支：`feat/mobile-refresh-atomic-rotation-phase1`
 - Base：PR #1599 分支 `fix/mobile-authversion-projection`
 - Base SHA：`189c0022c9c7d687e273badc5b7d5b1c22281df1`
-- 精确 HEAD：`f403fb9b0f5f9c3b75abe6272b2b50d0a322dc2b`
-- Compare：7 commits ahead / 0 behind；5 files；614 additions。
+- 精确 HEAD：`094a56fea6480ab691a1cfe68c373b4e669fca3e`
+- Compare：9 commits ahead / 0 behind；5 files；644 additions。
 
 ### 新增代码
 
@@ -51,3 +51,12 @@
 - 为避免 `Math.abs(Long.MIN_VALUE)` 仍为负数的极小概率，真实 Redis IT 的随机 userId 改为 `Math.max(1L, UUID... & Long.MAX_VALUE)`。
 - 最终精确 HEAD：`f403fb9b0f5f9c3b75abe6272b2b50d0a322dc2b`。
 - 之前 SHA `f7193aecdc8b80549feaf470c5cb576c91b0bd97` 对应 Run #9693 / `48379225328` 仍 QUEUED；该 run 不匹配最终 HEAD，不能作为最终验收证据。最终 SHA 当前没有 workflow run 记录，NOT_RUN。
+
+
+### 原子提交边界补强
+
+- Commit 新增 token-hash collision 检查；若目标新 token key 已存在，返回 `TOKEN_COLLISION`，不覆盖现有 token，也不消费旧 token。
+- Commit 成功后同时删除该旧 token 的 fencing counter，避免每次成功轮换永久遗留 fencing key；失败/释放时仍保留 counter，后续 reservation fencing token 单调增加。
+- Reserve/Commit 对 token hash 格式、idempotency key 长度、owner 分隔符和关键参数做边界校验。
+- 新增真实 Redis IT：预置新 token key 冲突时，旧 token 保留、既有新 token 不被覆盖，reservation 可由原 owner 释放。
+- 最新 HEAD：`094a56fea6480ab691a1cfe68c373b4e669fca3e`。Workflow Run #9694 / `48379473655` 是前一 SHA `f403fb9b...` 的 PENDING，当前最终 SHA 无匹配 CI run；本地 Maven/Redis 未运行，NOT_RUN。
