@@ -300,3 +300,27 @@ Run #2947 / ID `48280197524` 对应 Admin main SHA `acd38e9ee7ffc7919cca549dc2d2
 - PR #1584 HEAD `a78aa21b71217a7acbb3d11dd7ccae30b436cf65` 对应 Run #9637（ID `48299646661`）。
 - PostgreSQL integration tests Job `148288204307` 已 COMPLETED / SUCCESS，48 steps 完成。包括 Auth Version Outbox 状态机、Outbox R2DBC 并发仓储、AI Dev Worker Stage Outbox dispatcher PostgreSQL IT 等。
 - Unit tests Job `148288204710` 与 Alert adapter security smoke Job `148288205679` 仍 QUEUED；Run 顶层仍未完成。只能记 PostgreSQL Job PASS，不可记完整 PR PASS。
+
+
+## 2026-12-09 12:34 UTC — Merge 后 Backend 与 Admin E2E 追踪
+
+### Backend PR #1584 已合并，但验收尚未闭环
+
+- PR #1584 实际已于 12:25:10Z 合并，merge commit `a78aa21b71217a7acbb3d11dd7ccae30b436cf65`；Backend main 当前为 `06048f39069010dc6837cae4c49b82ba0662b4d4`（merge commit `fix(auth): revoke auth version before destructive MFA reset (#1584)`）。
+- PR Run #9637 的 PostgreSQL integration Job PASS；Unit tests 与 Alert adapter security smoke 仍 QUEUED。该 PR merge 不能被表述为完整 CI PASS。
+- 合并后的 main push Run #9638（ID `48301381578`，精确 SHA `06048f...`）pending，尚未产生 Jobs。前一个 main Run #9634（SHA `a638cf...`）PostgreSQL 与 Alert smoke PASS，Unit tests IN_PROGRESS；这不是合并后 SHA 的验收。
+- 合并 commit 的 GitHub commit status `pending` 且 `total_count=0`，无可引用的 status check。
+
+### Admin AI Chat E2E 的真实失败原因与下一轮
+
+- Admin Run #2947 的基础 Job（页面标准、单元测试、TypeScript/build）均 PASS；AI Studio/Video E2E 失败在 AI Chat picker：等待动态模型选项 `Local Ollama · qwen3.5:latest` 超时 120s。Video segment retry 独立测试 PASS。
+- Admin PR #422 生产代码修复 clearProviderSelection 同步意图和迟到模型请求失效；最新 HEAD `880e3e01afc65c664a32d8b24f32baa6612b094e`，base `acd38e9ee7ffc7919cca549dc2d265f8c39784c2`，Draft/mergeable。
+- 同批 E2E 测试已加强：在页面导航前监听 Provider model catalog 成功响应；等待目录加载后再断言动态 Qwen 选项可见并点击；第二个会话也显式等待动态 Llama 选项。该变更不放宽超时或跳过测试。
+- 新 HEAD 对应 frontend-ci Run #2951（ID `48302674918`，pull_request，SHA 精确匹配）当前 QUEUED；旧 Run #2949、#2950 对应更早 HEAD，结果不可继承。
+
+### AI Dev E2E 失败类别（Run #2947）
+
+- 导航/配置/MCP grant 组出现 `授权管理` 菜单按钮 120s 未出现；另有任务标题未出现、项目下拉选项缺失、等待创建/绑定 API response 超时、403 断言未出现、分页表格期望 10 行但实际 0 行。
+- 需求分析流程在 initial requirement analysis 阶段 365s 未观察到请求（dispatched=[]、requestFailed=[]），应先查 AI Dev 容器到 Provider HTTP 路径、模型服务及后端任务派发，不应简单提高 timeout。
+- proposal/request race 多个用例均未显示 `Proposal detail race fixture`，更像测试路由/数据加载前置条件失败，不能把 15 个下游断言失败当作 15 个独立生产缺陷。需要先核对导航菜单、API route interception URL、页面初始化网络请求和 fixture 是否被命中，再重跑受影响场景。
+- AI Dev E2E Job 最终 15 failed；Artifact upload 另因 GitHub Actions artifact storage quota hit 而失败。Artifacts缺失是独立的存储配额问题，不是测试失败的直接根因。
