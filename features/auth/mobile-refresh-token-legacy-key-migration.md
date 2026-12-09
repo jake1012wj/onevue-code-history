@@ -1,21 +1,62 @@
 # 移动端 Refresh Token 旧键迁移与灰度切换方案
 
-- 文档状态：设计基线，尚未实现、尚未验收
+- 文档状态：设计基线 + 主线源码静态审计；迁移工具与运行验收尚未完成
 - 更新日期：2026-12-10
 - 关联问题：`onevue-webflux#1600`
 - 关联旧实现 PR：`onevue-webflux#1601`（已关闭、未合并）
+- 本轮源码基线：`onevue-webflux/main@280221b5028750d5d10e6114b2bf4f68e3eb4130`
 - 目标：在 Redis Cluster、并发刷新、滚动部署和故障恢复条件下，安全迁移旧 Refresh Token key schema，并为后续 Controller 原子轮换接入提供无歧义的部署顺序。
 
-## 1. 当前事实与禁止推断
+## 1. 主线源码静态审计结果
 
-- PR #1601 分支 `feat/mobile-refresh-atomic-rotation-phase1`，HEAD `669e5527e8b79f761c847b0e95e4df9dd1e82624`，base `089909201d761bbf919d099198adee1112a2114c`；GitHub 状态为 CLOSED、merged=false。
-- PR #1601 的旧评论记录过多个 HEAD；它们均不能替代最终 HEAD 的验证。
-- 对最终 HEAD 的 Run #9699 / ID `48382066393` 状态为 `pending`，Jobs API 当时为空；当前 SHA 的测试执行结果为 NOT_VERIFIED。
-- 本地 Maven/JUnit、真实 Redis IT、Redis Cluster、多实例 Gateway E2E 均 NOT_RUN。
-- 旧 Controller 仍使用 GET+DEL 流程；Lua Reserve/Commit/Release 与 AES-GCM 组件未接入线上 refresh 编排。
-- 旧 key 与新 key 的 Redis Cluster hash slot 不同；不能假设 Lua 能跨 slot 原子操作。
+本轮直接读取 main 的 `MobileLoginController.java`、`MobileRefreshTokenRotationStore.java`、`MobileAuthProperties.java`、`MobileRefreshReplayCipher.java` 和真实 Redis IT 源码，确认如下事实。
 
-## 2. 迁移不变量
+### 1.1 旧 schema
+
+- Refresh Token Redis key：`auth:mobile:rt:{base64url(SHA-256(refreshToken))}`，没有 Redis Cluster user hash tag。
+- value 格式：`userId|tenantId|deviceId|deviceName`。
+- 设备 Hash key：`auth:mobile:devices:{userId}`。
+- 设备 Hash value：`deviceName|lastActiveAt|refreshKey`。
+- refreshKey 当前存的是 Redis key 字符串（以 `auth:mobile:rt:` 开头），不是原始 Refresh Token。
+
+### 1.2 已确认的读写调用点
+
+| 入口 | 当前源码行为 | 风险/结论 |
+|---|---|---|
+| `login()` → `issue()` | 先签 Access Token，再普通 Redis SET Refresh Token，随后 HSET 设备索引，再 EXPIRE 设备 Hash | Token 与设备索引不是原子提交；中途失败会留下半状态 |
+| `refresh()` | GET 旧 key → 解析 value → DEL 旧 key → authenticateExternal → issue 新 Token | 认证/签名/Redis 写入失败会消耗旧 token；并发请求存在竞争 |
+| `logout()` | GET 旧 key → DEL token key → HDEL 设备索引 | 非原子；读取后状态可能变化，设备索引可能误删并发更新 |
+| `devices()` | GET token key 验证持有者 → HGETALL 设备 Hash | 依赖旧 token value 格式与旧 key schema |
+| `kick()` | GET 当前 token → HGET 目标设备记录 → DEL 记录中的 token key → HDEL 设备字段 | 删除 token 与设备索引非原子，存在并发轮换/误删窗口 |
+
+源码文件：
+- `onevue-auth/src/main/java/com/onevue/auth/mobile/MobileLoginController.java`
+- `onevue-auth/src/main/java/com/onevue/auth/mobile/MobileRefreshTokenRotationStore.java`
+- `onevue-auth/src/main/java/com/onevue/auth/mobile/MobileRefreshReplayCipher.java`
+- `onevue-auth/src/main/java/com/onevue/auth/mobile/MobileAuthProperties.java`
+- `onevue-auth/src/test/java/com/onevue/auth/mobile/MobileRefreshTokenRotationStoreIT.java`
+
+### 1.3 新状态机组件现状
+
+main 中已经存在 `MobileRefreshTokenRotationStore`、`MobileRefreshReplayCipher` 和相关 Redis IT 源码；状态机新 key 使用 `auth:mobile:{userId}:...` hash tag，支持 Reserve/Release/Commit、owner/fencing、token TTL 检查和 replay 记录。
+
+但 Controller 没有注入/调用 RotationStore 或 Cipher，仍执行上述旧 GET+DEL。组件存在不等于业务路径已切换；测试源码存在也不等于已运行。必须继续完成 Controller 编排、Login/Logout/Kick 对齐、密钥启动校验、幂等键 API 契约和端到端验收。
+
+### 1.4 Redis Cluster 迁移特别说明
+
+旧 token key 的 value 可解析 userId，但 key 本身没有 user hash tag；新 key 使用 `{userId}`。旧 token key 与新 token key 可能处于不同 slot，旧设备 Hash 也没有 hash tag。因此不能将旧 token、旧设备 Hash、新 token、reservation/replay 等 key 放进同一 Lua 脚本并假定跨 slot 原子。
+
+迁移工具应按旧 token key 的 TTL 和 value 建立用户归属，再把新 token 与新设备索引作为目标 schema；但只有在所有旧 writer 停写、在途请求排空后，才能执行跨 slot 的分阶段搬迁与账本恢复。
+
+## 2. 当前事实与禁止推断
+
+- Backend main 当前静态审计基线：`280221b5028750d5d10e6114b2bf4f68e3eb4130`。
+- PR #1601 已 CLOSED、merged=false；其关闭原因目前尚未从讨论记录中确认。不能把 PR 状态等同于 main 未包含其代码；本轮已确认 main 中有 RotationStore/Cipher 源码。
+- PR #1601 记录的 HEAD `669e5527e8b79f761c847b0e95e4df9dd1e82624` 对应 Run #9699 / ID `48382066393` 曾为 pending、Jobs API 为空；该旧状态不能代替 main 当前 SHA 的验收。
+- 本轮没有运行本地 Maven/JUnit、真实 Redis IT 或 Redis Cluster E2E；均 NOT_RUN。
+- 旧 Controller 仍使用 GET+DEL 流程；状态机组件未接入线上 refresh 编排。
+
+## 3. 迁移不变量
 
 1. 任一有效旧 token 在切换期间只能有一个权威状态来源。
 2. 已消费、已撤销或已过期的 token 绝不能被迁移脚本复活。
@@ -25,7 +66,7 @@
 6. 迁移工具不得记录明文 token、完整 Redis value、密钥或可重放的凭证。
 7. 旧版服务恢复流量前必须确认不会覆盖或重新创建已迁移/已消费 token。
 
-## 3. 为什么不采用在线双写或简单懒迁移
+## 4. 为什么不采用在线双写或简单懒迁移
 
 旧 key 不含 user hash tag，新 key 使用 `{userId}` hash tag。Redis Cluster 对跨 slot Lua 操作有限制；将两个 key 放进同一个脚本并不能保证可执行。
 
@@ -37,7 +78,7 @@
 - 不比较 value/版本就删除旧 key；
 - 迁移期间让旧版本服务重新接收 refresh 流量。
 
-## 4. 推荐迁移路径：停写、排空、分批搬迁、验证、切换
+## 5. 推荐迁移路径：停写、排空、分批搬迁、验证、切换
 
 ### 阶段 A：部署前准备
 
@@ -90,14 +131,14 @@
 - 确认登录写入、刷新提交、logout/kick 精确 token hash 删除均使用一致的数据模型。
 - 观察成功率、冲突率、replay 命中、reservation 超时、fencing 拒绝、TTL 异常、Redis 脚本错误和旧 key 残留。
 
-## 5. 回滚策略
+## 6. 回滚策略
 
 - 在新协议启用前，若迁移核验失败：保持 refresh 暂停，按批次账本恢复旧 key（仅在旧 key 不存在且新 key 尚未对外签发时），复核后恢复旧 writer。
 - 新协议已对外签发新 token 后，不允许简单回滚到旧版本。旧版本不认识新 schema，回滚必须先停新 writer、排空请求，再执行经设计和验证的反向迁移或强制重新登录策略。
 - 不得同时让旧、新 writer 活跃以追求“无停机”；安全性优先于 refresh 可用性。
 - 任何无法证明 token 状态的异常，采取 fail-closed，并提供明确重新登录恢复路径。
 
-## 6. 必需自动化测试
+## 7. 必需自动化测试
 
 - 旧 key TTL 为正、无 TTL、TTL 到期边界；迁移不延长 TTL。
 - 目标 key 已存在且值相同/不同；NX 冲突处理。
@@ -110,16 +151,16 @@
 - logout/kick 与 refresh 并发时不能复活或误删新 token。
 - 真实 Redis Cluster + 多 Auth 实例 + Gateway 的故障注入与响应丢失恢复。
 
-## 7. 后续实现顺序
+## 8. 后续实现顺序
 
-1. 在源码中确认旧 key 生成/读取/删除/设备索引全部调用点与格式。
+1. 已完成本轮主线源码静态调用点审计，见第 1 节。
 2. 建立迁移工具 dry-run、账本、compare-and-delete 和断点恢复。
 3. 建立冻结/排空控制与部署门禁。
 4. 在真实 Redis Cluster 验证迁移与中断恢复。
 5. 再将 Controller 接入 Reserve → AuthContext/AuthVersion → Sign → Commit/Release。
 6. 最后联调 Login/Logout/Kick、客户端幂等键和 Gateway 多实例。
 
-## 8. 验收证据模板
+## 9. 验收证据模板
 
 每次执行必须记录：
 - 仓库、分支、完整 40 位 HEAD SHA；
@@ -130,4 +171,4 @@
 - 日志/报告路径（不包含明文 token 或密钥）；
 - 状态：PASS / FAIL / NOT_RUN / NOT_VERIFIED。
 
-本设计当前状态：设计已记录；源码调用点审计、迁移工具、Redis Cluster 实测、Controller 接入与 E2E 均 NOT_RUN/NOT_VERIFIED。
+当前状态：主线源码静态审计已完成；迁移工具、冻结/排空、Redis Cluster 实测、Controller 接入与 E2E 均 NOT_RUN/NOT_VERIFIED。
