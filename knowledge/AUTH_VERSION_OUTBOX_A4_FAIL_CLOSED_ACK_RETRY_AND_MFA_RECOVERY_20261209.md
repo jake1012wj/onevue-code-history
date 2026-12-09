@@ -285,3 +285,12 @@ Run #2947 / ID `48280197524` 对应 Admin main SHA `acd38e9ee7ffc7919cca549dc2d2
 - Backend PR #1584 HEAD `a78aa21b71217a7acbb3d11dd7ccae30b436cf65`，Run #9637（ID `48299646661`）QUEUED，三个 Job 尚未开始。
 - Admin PR #422 在首个 HEAD `35fbc4c0da694894dec9cd42d8c56d05f5129d08` 基础上又增加同会话旧模型查询失效保护，最新 HEAD `e138d122c33a07f4ae6fe557f1c1429c5a152358`。旧 Run #2949（ID `48300239132`）因 HEAD 更新 CANCELLED；最新 Run #2950（ID `48300884127`）QUEUED。旧 SHA 的结果不可继承。
 - Ops main 文件源核验：开发 Compose deploy/docker-compose.yml 的 auth service 在第 120 行设置 `ONEVUE_AUTH_VERSION_OUTBOX_WORKER_ENABLED: "true"`；生产覆盖 deploy/docker-compose.prod.yml 的 auth service 在第 44 行设置同一开关。当前只证明仓库配置文件已包含该设置；未执行 docker compose config、未验证容器环境变量、Worker 活性或部署，均 NOT_RUN。
+
+
+## 2026-12-09 12:24 UTC — Backend PR #1584 阶段性验收更新
+
+- 精确 HEAD `a78aa21b71217a7acbb3d11dd7ccae30b436cf65` / Run #9637（ID `48299646661`）。
+- PostgreSQL integration tests Job `148288204307` IN_PROGRESS。已 PASS：Flyway empty/upgrade、Ollama model lifecycle、Auth persistence/MFA concurrency、tenant role isolation、PostgreSQL routing、RBAC user/department/menu data policy、Auth Version Outbox state machine、Outbox R2DBC repository concurrency、权限仓储行锁、Auth Redis session multi-instance/limiter、AI Studio workflow/resource/convergence、AI Dev snapshot/acceptance/MCP/task/patch 等多组 PostgreSQL IT。
+- 最新轮询当前步骤为 File object staging and cleanup IT；随后仍有 Worker Stage Outbox dispatcher PostgreSQL IT、诊断和报告步骤。
+- Unit tests Job `148288204710` 与 Alert adapter security smoke Job `148288205679` 仍 QUEUED。Run 顶层状态字段显示 queued，但 PostgreSQL Job 明确 in_progress；应以 Job/Step 级状态报告。
+- 当前不能宣称整个 PR PASS。
