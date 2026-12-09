@@ -1713,3 +1713,71 @@ V61 中 oauth_authorization、oauth_token 都没有声明指向 oauth_client 的
 4. 与第26节跨客户端Token ownership、第27节原子消费及Scope边界合并成一套双租户/双客户端集成测试矩阵。
 
 本轮仅静态源码审计和 Code History Draft 更新；未修改 Backend/Gateway 产品代码、测试代码、V61/V62迁移或数据库结构；未运行本地 Runner、PostgreSQL、Redis、HTTP 集成或资源服务器测试；未部署、未启用Worker、未合并。
+
+
+## 29. OAuth2 PKCE 缺失、授权请求状态未绑定、Consent 回调校验缺口与 GET 授权副作用（2026-12-09 增量）
+
+Backend main：`5df7b836c9793bc510819073324b4388827a7a10`。
+
+源码：
+- `OAuth2Controller.java` Blob `054aefcbd2fa90f4f74dc0cdc9bfd3480580b335`
+- `OAuth2Repository.java` Blob `8edefba080909e351d0c82e1eea5089c3d2bc8ae`
+- Gateway `CsrfWebFilter.java` Blob `5ecaff6c00c66f4a681a34a4e9134f943c5bebd0`
+- Gateway `SecurityConfig.java` Blob `a1b4955e339f6b66c04e7c1944621eca1e35207c`
+- Auth `SecurityConfig.java` Blob `858af50431a1c177ad2b6660c5346d4f1a79a4ed`
+- CSRF 测试 `CsrfWebFilterTest.java` Blob `43e0ea631b9dc2db93d80f4dcba56584767f96a9`
+- OAuth2 Client 管理 Controller `OAuth2ClientController.java` Blob `4aeeef21b3d8e5220c68117ae6c90ac543f00446`
+
+### 29.1 授权码流程未实现 PKCE
+
+全仓库代码搜索 `code_challenge`、`code_verifier`、`code_challenge_method` 无结果；当前 OAuth2Controller:
+- /authorize 不接收 code_challenge / code_challenge_method；
+- createAuthorization 不存 challenge；
+- /token authorization_code 分支只按 client_id + code hash 调用 consumeCode；
+- Token 请求不要求 code_verifier；
+- 授权码记录/查询字段没有 PKCE challenge。
+
+结论：当前 authorization_code 流程没有可见的 PKCE 绑定。对无法安全保存 client_secret 的公共客户端，授权码被截获后缺少客户端持有者证明；必须将 PKCE S256 作为公共客户端强制机制，并定义机密客户端是否也强制。需要真实端到端截获/错误 verifier 拒绝测试，不能只用单元测试证明。
+
+### 29.2 state 只回显，不与发起请求绑定
+
+/authorize 接收 state，并在 issueCode 重定向时回显；consentPage 把 state 写入隐藏表单；consentSubmit 读取隐藏字段并直接回显。未看到服务端存储原始授权请求、会话绑定 state、nonce 或一次性消费记录。
+
+state 是客户端生成值，授权服务器不应替客户端伪造其安全语义；但授权服务器必须保证在授权流程中没有把一个浏览器会话的 consent 结果串到另一客户端/另一 redirect URI。当前流程未建立服务端不可篡改的请求关联记录，且隐藏表单字段完全由客户端浏览器控制。需以授权请求句柄/服务端状态记录绑定 client、tenant、user/session、redirect_uri、scope、state及过期时间，并一次性消费；不能仅把 state 放在 HTML hidden input。
+
+### 29.3 Consent POST 不重新验证 redirect_uri、scope、客户端授权请求
+
+GET /consent 接收 client_id/redirect_uri/scope/state 后，仅查询客户端并渲染表单；没有验证 redirect_uri 是否属于该 Client，也没有确认此 GET 对应一个先前有效的 /authorize 请求。
+
+POST /consent 读取 hidden client_id、redirect_uri、scope、state，重新 findClient(clientId)，然后直接 issueCode(view, client, redirectUri, scopes, state)。该分支没有再次检查 redirect URI allowlist，也没有把 scopes 与 client.scopes 求交集或拒绝越界值。
+
+因此，Consent页面不是对前一授权请求的可信确认：可直接访问Consent URL构造一组表单参数，若用户在已登录会话中完成确认，授权码可能被发往未注册的redirect URI，scope也可能超出注册范围。CSRF控制不能替代授权请求完整性与字段重验证。
+
+### 29.4 redirect URI 使用字符串 contains 而非精确注册项匹配
+
+/authorize 当前检查 `client.redirectUris().contains(redirectUri)`。数据库字段是逗号分隔的 VARCHAR，并没有结构化 redirect URI 表。字符串子串匹配不是精确URI集合匹配，可能把注册值的一部分误当成合法redirect URI。必须按规范化、精确字符串相等的注册集合匹配，并明确禁止通配符/模糊前缀；对URI组件的规范化需避免改变安全语义。
+
+### 29.5 GET /authorize 可能创建授权码；CSRF豁免和Consent表单存在组合风险/功能待验证
+
+/authorize 是 GET，但在 consentRequired=false 或 hasActiveAuthorization=true 时直接调用 issueCode，创建授权记录和 CODE token，并重定向。GET请求因此有持久化副作用。浏览器对跨站顶层导航通常会附带 SameSite=Lax Cookie；当前 Gateway CsrfWebFilter 对 GET/HEAD/OPTIONS 全部视为 safe method，不执行 CSRF校验。需要验证 SameSite配置、BFF session cookie策略和真实浏览器行为，不能把GET默认安全等同于无副作用。
+
+Consent POST 的 HTML form 是普通 form，没有设置 X-CSRF-Token header；CsrfWebFilter 对携带 session cookie 的非安全方法要求 CSRF Cookie/Header 双提交，并校验 Origin/Referer。若该过滤器在实际部署启用且覆盖此路由，原生 HTML form POST无法自行添加自定义 header，可能导致合法Consent无法提交。此项是代码组合推导，必须以实际Gateway filter chain + 浏览器测试确认；不能仅因存在CSRF过滤器就宣称Consent已安全，也不能未验证就断言生产一定无法使用。
+
+### 29.6 新增验收项
+
+- **OAUTH2-070 / PKCE-070**：S256 challenge绑定授权请求和授权码；缺失/错误/重用verifier拒绝；plain方法策略明确。
+- **OAUTH2-071 / STATE-071**：跨会话、跨客户端、跨租户、过期、重放、表单篡改state均拒绝；服务端授权请求记录一次性消费。
+- **OAUTH2-072 / REDIRECT-072**：直接调用Consent GET/POST伪造redirect_uri、篡改hidden字段、子串/前缀/编码/端口/路径差异均拒绝；精确匹配注册redirect URI。
+- **OAUTH2-073 / SCOPE-073**：Consent GET/POST篡改scope、添加未知scope、删除scope、重复scope；服务端只按注册授权策略接受，授权码和Token scopes一致。
+- **OAUTH2-074 / CSRF-074**：在真实Gateway配置启用下，验证GET /authorize跨站顶层导航副作用、Cookie SameSite、Origin；验证原生Consent form的CSRF token/header注入与拒绝行为。
+- **OAUTH2-075 / BROWSER-075**：使用独立BrowserContext验证完整授权流程，不读取/操作用户现有浏览器会话；记录真实redirect和授权码交换行为。
+- **OAUTH2-070..075 全部 NOT_RUN**。
+
+### 29.7 实施边界
+
+1. 先明确OAuth2服务器是否承诺RFC 6749/7636兼容及支持哪些客户端类型；若是，PKCE、精确redirect URI、state请求关联、scope边界需作为基线。
+2. 将授权请求写为短生命周期服务端记录；Consent GET仅读取请求句柄，POST只接受句柄+决策，不接受浏览器重写授权关键字段。
+3. 统一 authorize、consent、token 三阶段的 client/tenant/redirect/scope/PKCE 约束。
+4. 将GET副作用和CSRF浏览器兼容性放在真实Gateway链路验证，不凭静态阅读宣布漏洞已利用或修复。
+
+本轮只做源码静态审计与 Code History Draft 文档更新；没有修改 Backend/Gateway 产品代码、测试代码或数据库迁移；没有运行本地 Runner、PostgreSQL、Redis 或浏览器E2E；没有部署、合并或启用 Worker。
