@@ -357,3 +357,87 @@ A2-G 证据按单项用例分别记录，启动失败测试也必须生成可审
 - CTX 测试、A2-PG、A3 均 NOT_RUN / NOT_IMPLEMENTED。
 - 未连接 PostgreSQL/Redis；未运行 Maven、本地 Runner 或 Browser E2E。
 - 未修改 Backend 产品/测试代码、V290、Gateway、Nacos 配置；未部署、未合并。
+
+
+## 15. A2-G Context 测试逐方法实施规格（2026-12-09 增量）
+
+本节把第13/14节从测试类清单细化为可直接实施的测试方法、夹具和失败判据。仍为评审规格；没有新增 Backend 测试源码，也没有把 NOT_RUN 改为通过。
+
+### 15.1 源码映射与测试入口
+
+Backend 固定基线：`5df7b836c9793bc510819073324b4388827a7a10`。
+
+| 源码 | Blob SHA | 本测试要保护的行为 |
+|---|---|---|
+| `AuthApplication.java` | `8f4af3af2f3c21716d7acdb653eb3773cd6e076d` | 全局扫描 `com.onevue`，不能让 system 应用误装配 Auth Worker |
+| `AuthConfigGuard.java` | `f378c43fce31c368205fc3adfe664e84e631beef` | 现有启动期配置校验；Worker 门禁不能只依赖通用可刷新配置 |
+| `application.yml` | `0c99e014bc50b362674852271da5df29a530b846` | Nacos refresh 开启；执行许可必须与刷新属性隔离 |
+| `AuthVersionOutboxRepository.java` | `25d7722f1787069f4300bb6a8f726ed7ea209f4b` | 已存在 claim/lease/ack/retry API；Context启动本身不得触发它们 |
+| `AuthVersionOutboxRepositoryPostgresIT.java` | `0b2e24f8700c4aa93d4b7f39230c508ca67625fa` | A1 PG IT 只作为Repository行为已有证据，不替代A2 Context测试 |
+
+### 15.2 测试夹具的唯一设计
+
+使用一个测试专用 `WorkerContextProbe`，由测试配置显式注册并提供 AtomicInteger 计数：
+- `workerBeanCreated`
+- `schedulerRegistered`
+- `claimInvoked`
+- `projectionInvoked`
+- `redisCommandInvoked`
+- `ackInvoked`
+- `backgroundThreadStarted`
+
+计数器只用于观察，不得实现生产端口的成功语义。测试投影端口若必须存在，只允许一个 `FailFastTestProjectionPort`，任何方法立即抛出 `AssertionError` 并递增 `projectionInvoked`；它不能返回 Mono.empty()/true 或“成功”对象。Repository 使用 Mockito/手写测试代理时，所有 claim/ack方法必须配置为递增后抛出断言异常，而非返回空集合以掩盖调用。
+
+Context 关闭后额外检查线程与调度任务归零。若测试框架无法捕获某个计数，必须标记该断言 NOT_VERIFIED，不得以“未看到日志”代替零调用证据。
+
+### 15.3 逐方法测试清单
+
+| 测试类 | 测试方法建议 | 环境 | 关键断言 |
+|---|---|---|---|
+| `AuthVersionOutboxWorkerConfigurationContextTest` | `systemApplicationWithEnabledTrueDoesNotLoadWorker` | 真实 Spring Boot Context，application.name=onevue-system | Worker Bean=0；无端口也能启动；Scheduler/claim/线程=0 |
+| 同上 | `authApplicationWithEnabledMissingDoesNotLoadWorker` | 同一 Context 类型 | Worker Bean=0；无端口能启动；无副作用 |
+| 同上 | `authApplicationWithEnabledFalseDoesNotLoadWorker` | 同上 | Worker Bean=0；无端口能启动；无副作用 |
+| 同上 | `unknownApplicationNameNeverLoadsWorker` | application.name缺失/未知 | Worker Bean=0；不允许宽泛匹配 |
+| `AuthVersionOutboxWorkerDependencyGateContextTest` | `authEnabledWithoutProjectionPortFailsStartup` | Auth + enabled=true | 根因是唯一必需端口缺失；claim/Redis/ack=0 |
+| 同上 | `authEnabledWithMultipleProjectionPortsFailsStartup` | 两个候选端口 | Context失败且明确报告歧义；不使用 `@Primary` 静默选一个 |
+| 同上 | `authEnabledWithOneFailFastTestPortStartsWithoutCallingIt` | 仅test source set端口 | Context启动成功；投影/claim/Redis/ack=0；端口调用即失败 |
+| `AuthVersionOutboxWorkerZeroExecutionContextTest` | `startupNeverSchedulesOrClaimsOutbox` | Auth + enabled=true + 唯一测试端口 | Scheduler=0；后台线程=0；claim=0；Redis=0；投影=0；ack=0 |
+| 同上 | `refreshFalseToTrueDoesNotCreateWorkerInSameContext` | 启动false，发出真实EnvironmentChange/Refresh事件 | 同一Context Bean仍为0；无Scheduler/claim/副作用 |
+| 同上 | `refreshTrueToFalseDoesNotEnableOrDisableExecutionGate` | 隔离Context启动true | Bean生命周期不被refresh重算；执行许可始终关闭；无副作用 |
+| 同上 | `repeatedRefreshDoesNotRegisterLifecycleHooks` | 同一Context连续refresh至少20次 | 不创建任务/线程；无重复监听器；claim=0 |
+| 同上 | `contextCloseIsIdempotentAndLeavesNoWorkerResources` | 同一Context重复close | 终止副作用最多一次；无存活Worker线程/调度任务 |
+
+### 15.4 断言矩阵与失败条件
+
+所有启动成功和启动失败场景都必须在 finally 中采集同一份 Probe：
+- `claimInvoked == 0`
+- `projectionInvoked == 0`
+- `redisCommandInvoked == 0`
+- `ackInvoked == 0`
+- `backgroundThreadStarted == 0)
+- `schedulerRegistered == 0`
+
+对未装配场景，额外要求 `workerBeanCreated == 0`。对 Auth+enabled=true+唯一测试端口场景，Worker配置Bean可按实现定义存在，但不得据此放宽其他任何零执行断言。
+
+启动失败测试必须先断言失败原因，再断言所有副作用为零；不能仅断言 `assertThat(context).hasFailed()`。若失败发生在 Bean 创建后，还要检查已创建资源均被销毁。
+
+任何计数器缺失、异步副作用尚未收敛、测试超时、refresh事件未真正触发，均不得判PASS。
+
+### 15.5 Spring 测试框架分工
+
+- `ApplicationContextRunner`：仅用于属性组合和条件装配快速矩阵，不单独作为 A2-G 验收证据。
+- `SpringApplication` / 真实 Auth Boot Context：用于组件扫描、Nacos相关监听器、Bean依赖图、启动失败和关闭资源证明。
+- Nacos refresh：优先用项目真实 refresh 事件链；若无法在本地可控启动Nacos，则先将“真实Nacos联调”标记 NOT_RUN，不能以手工修改Map或重建Context替代。
+- A1 `AuthVersionOutboxRepositoryPostgresIT`：仅证明既有Repository/租约PG能力；A2-G不得把它计入Context用例数。
+- A2-G不需要Redis/PostgreSQL连接。若Context启动时意外连接数据库/Redis，应视为配置隔离失败，而不是把外部服务补齐后继续。
+
+### 15.6 推荐执行顺序
+
+1. 先执行4个不装配场景，验证 Auth/System/unknown 三种身份边界。
+2. 再执行缺失/多端口启动失败，验证依赖门禁和启动失败零副作用。
+3. 再执行唯一失败适配器场景，证明可启动但不可调用。
+4. 最后执行真实Boot Context、refresh、重复refresh和close资源清理。
+5. 每个测试方法单独记录 XML、exit code、Bean摘要、Probe计数和日志路径。
+6. 所有Context方法通过后，才允许独立评审是否开启A2-G产品代码实现；不自动授权A2-PG/A3或Worker执行。
+
+**本节状态：** 测试方法规格新增；Backend测试源码未创建；Maven/Context/Nacos/PG/Redis/Browser均NOT_RUN；PR #29保持Draft，不构成实施批准。
