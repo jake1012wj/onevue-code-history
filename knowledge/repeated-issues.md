@@ -256,3 +256,94 @@
 - 禁止项：不得以共享路径、页面菜单或接口权限迁移代替服务/数据库迁移；不得让 Core/Chat/Studio/Dev 直接依赖 Config 实现包；不得跨域 FK/JOIN/Repository/Entity。
 - 验收：逐个迁移 Provider/MCP/Plugin/Vector 服务与存储，验证独立 schema/Flyway/DB roles、跨域访问边界、租户隔离和回滚；ComfyUI 继续归 Studio 运行时，仅配置入口归 AI Configuration。
 - 出现：Backend main 964229da7c01119952fe0f4b7b44790997cbb01d、Frontend main 35ac8ff8c4dcee98c6dd2ebe46859e58fbf14312；V269 菜单拆分和 onevue-ai-config Provider adapter 已存在，MCP/Plugin/Vector 服务仍位于 onevue-ai-dev。
+
+
+## 23. 授权撤权验收重复执行：按层次复用，不重复跑已覆盖状态机
+
+- 现象：每轮授权重构都重新跑 Outbox claim/retry/fencing、Producer 参数边界、Mock 事务代理测试，却没有覆盖真正新增的授权关系 + auth_version + Outbox 原子性。
+- 根因：将同一领域的不同验收层混为一个“Outbox 验收”，没有按 suite_key 区分状态机、Producer 单测、事务代理、真实业务事务、Redis Worker 和 Gateway JWT。
+- 固定复用策略：
+  1. authz.outbox.postgres-state-machine：只在 Outbox Repository/SQL 状态机、租约、token fencing、claim/retry/terminal transition、migration 或 PostgreSQL fixture 变化时重跑。当前已有 PostgreSQL IT 源码覆盖 claim/fencing/retry/reclaim/delivery/terminal immutability；本轮未运行，不将其升级为 PASS。
+  2. authz.outbox.producer-unit：只在 Producer 参数校验、事件类型、用户版本 bump/insert 编排变化时重跑。当前参数边界单测已存在；本轮未运行。
+  3. authz.authorization.transaction-proxy：只在 RoleService/AdminService 事务注解、事务管理器、传播边界或代理调用方式变化时重跑。Mock rollback 测试不能替代 PostgreSQL。
+  4. authz.authorization.postgres-atomicity：独立新 suite，覆盖真实授权关系 + user.auth_version + Outbox 同事务成功/失败回滚、批量回滚、外层事务 join、并发。当前为 NOT_RUN/NOT_VERIFIED；不能用前 3 个 suite 的结果替代。
+  5. authz.outbox.redis-worker-recovery：复用 Worker Mockito ACK failure 单测与 PostgreSQL Repository 状态机 IT；仅新增真实 PostgreSQL + Redis + Worker 组合、崩溃/不确定 ACK 提交/租约重领场景。
+  6. authz.gateway.jwt-revocation：只在 Gateway AuthVersionFilter/JWT claims/Redis 投影/fail-closed 变化时执行；必须真实证明旧 JWT 被拒绝，不能由 Outbox 单测替代。
+  7. authz.session.core-isolation：与 AI lease/Auth BFF session 独立 suite；复用现有 Controller mock 测试历史，不重复跑未变化的 Controller 编排；只有 Auth session store、AI lease、Bean/TransactionManager/Reactor Context、Redis namespace 或 cleanup 变化时才做真实 Redis+PG+Gateway E2E。
+- 2026-12-10 当前判断：本轮只做源码静态复核，未运行以上任何测试。历史测试源码存在不等于历史 PASS；精确 SHA/命令/日志缺失的状态保持 NOT_RUN/NOT_VERIFIED。
+- 出现：2026-12-10 Backend #1559、#1586、#1587 和 Code History AuthVersion acceptance review。
+
+
+## 30. BFF 续期不能给旧权限快照盖上新 authVersion
+
+- 现象：BFF 登录成功，但用户授权版本升高后，me 自动续期、refresh 或 MFA step-up 重签的内部 JWT 被 Gateway 拒绝；仅补 authVersion 字段后又可能产生旧权限快照配新版本的风险。
+- 根因：AuthSession 只有 session.version，没有 DB authVersion；BffSessionService.toAuthContext 由会话缓存重建用户上下文，遗漏 authVersion；TokenServiceImpl 对 null 默认签发 1。会话 roles/permissions 也可能已过期。
+- 固定修复：每次 BFF 内部 JWT 重签都通过 AuthService.authenticateExternal(userId, tenantId) 重新加载当前用户状态、成员关系、roles、permissions、DB authVersion；以该新鲜上下文签发并同步更新会话授权快照，同时保留 MFA 状态/会话生命周期。不得把最新 authVersion 与旧 roles/permissions 拼接。
+- Mobile 签发还必须确保 Redis authVersion 投影已单调推进到认证上下文版本；缺 key 时不能靠默认值或 fail-open 绕过 Gateway。
+- Mobile Refresh Token 轮换需处理先删旧 token 后认证/签发失败的恢复与并发双重兑换，不能只调整删除顺序。
+- 验收按 suite 分层：authz.session.bff-authversion-refresh、authz.mobile.authversion-projection、authz.mobile.refresh-rotation-recovery；复用未变化的普通 BFF/Mobile 单元测试，不重复全套登录验收。真实 Redis+Gateway 测试未运行时保持 NOT_RUN。
+- 首次确认：Backend main `b67023b6f4038da808b0b6a917c2dd6d5f4262c1`，2026-12-10。
+
+
+## 31. Admin 多角色字段权限矩阵部分成功被误报为整体失败
+
+- 现象：多个角色同时保存字段权限时，一个请求失败，界面显示整体失败，但其他角色的请求可能已成功提交；用户重试可能重复提交已成功项。
+- 根因：`RolePage.handleSaveMatrix` 使用 `Promise.all`，首次 reject 即进入统一 catch，丢失其他请求的独立结果。
+- 当前修复：Admin PR #434 将其改为 `Promise.allSettled`，逐角色反馈结果，只失效成功角色缓存，刷新角色列表并保留失败项重试；增加中英文提示。
+- 一致性边界：每个角色仍是独立 API 事务；前端 allSettled 不提供跨角色原子性。真正全有全无需要服务端 expectedRevision、幂等键、批量事务和明确冲突协议。
+- 验收：`admin.role-field-matrix.source-review` 已完成源码审查；typecheck/build、unit、Playwright partial-success E2E、server atomicity 均 NOT_RUN/NOT_VERIFIED。精确 SHA 与结果写入 `changes/frontend/2026-12-10-role-field-matrix-partial-save.md`。
+- 首次修复分支：`fix/role-field-matrix-partial-save-feedback`，HEAD `5408791d12836a9c7fb8daf71e2f78494c9a9146`，Draft PR #434。
+
+- 2026-12-10 PR #434 后续复核：`loadRoles()` 内部已捕获列表加载异常，因此去除外层不可达 catch，避免重复错误提示。最终 HEAD `aad8a067fbecd35dd0437789e43a4eadca8456e6`，ahead 6 / behind 0，Draft/Open。三个 exact-head checks 仍 QUEUED，runner_id=0/steps=0；本地 build/lint/Playwright NOT_RUN。
+
+
+## 32. BFF 重签不能使用 Session 缓存的旧授权快照
+
+- 根因：BFF refresh 与 MFA step-up/rotate 从 AuthSession 重建 AuthContext；该会话缓存可能包含过期 roles/permissions，且没有数据库 authVersion。
+- 当前修复分支 PR #1598：每次内部 JWT 重签前调用 `AuthService.authenticateExternal(userId, tenantId)`，重新加载当前用户/租户成员/角色/权限/authVersion，再同步刷新 Session 授权快照后签发；身份或租户不匹配时 fail-closed。覆盖普通 refresh、MFA verify/upgrade/rotate。
+- 不允许只给旧 roles/permissions 拼接新 authVersion。保留 MFA 状态、sessionId/绝对 TTL 和设备元数据。
+- Exact HEAD：`31f099acf1afa86f057dc64ef1c9ae4d5a5bfaf8`，base `b67023b6f4038da808b0b6a917c2dd6d5f4262c1`，Draft PR #1598。
+- 验收：BFF 定向单测源码已更新但运行状态待确认；PR Run #9687 的 Unit tests queued，PostgreSQL job 刚开始，真实 Redis+Gateway E2E NOT_RUN。未取得测试计数/日志时不能记 PASS。
+
+- 增量补充：PR #1598 增加 fail-closed 单测，断言 authenticateExternal 失败时不调用 TokenService、旧 Session JWT 保持不变。最终 HEAD 更新为 `90310ae2040e8fc43ea4e5fd60cd806c332788fc`（ahead 5 / behind 0）。该 HEAD workflow run `48375067525` 当前 PENDING、尚无 jobs；旧 HEAD 的 CI 结果不可移植。当前 suite 仍 NOT_RUN。
+
+- 关键实现补充：不能把 fresh AuthContext 降格为 AuthSession 后再重建，因为 AuthSession 当前不存 DB authVersion。PR #1598 已改为返回 `FreshAuthorizationSnapshot(AuthSession, AuthContext)`，TokenService 直接使用 fresh context；新增断言 signer 收到 authVersion=7。最终 HEAD `097cb00f640940cc37206d51dcbfc8cc520a535f`，Run ID `48375384074` PENDING/无 jobs，suite 仍 NOT_RUN。
+
+
+## 33. Mobile Access Token 签发前必须推进 AuthVersion Redis 投影
+
+- 现象：Mobile login/refresh 拿到 AuthService 返回的 DB authVersion 后签发 Access Token，但 Gateway Redis 当前版本 key 可能缺失，导致刚签发的 Token 被 fail-closed 拒绝。
+- 固定修复：在统一 issue() 签发路径中校验 userId/authVersion 有效，先等待 `AuthVersionStore.set`（底层单调 `AuthVersionProjectionStore.advance`）完成，再调用 TokenService。禁止普通 SET 回退更高版本，禁止缺版本时默认签发。
+- 当前实现：Backend PR #1599，HEAD `189c0022c9c7d687e273badc5b7d5b1c22281df1`，Draft/Open。Login/Refresh 共用 issue()，所以共用投影门禁。
+- 验收：source review 已完成；精确 SHA CI queued，Maven/JUnit、真实 Redis+Gateway miss/behind/ahead/failure 均 NOT_RUN。Refresh Token 先删除后认证/签发失败的恢复与并发兑换仍是独立问题。
+
+- BFF PR #1598 验收补充：SHA `097cb00f640940cc37206d51dcbfc8cc520a535f` 的 Unit Job 因测试源码缺少 Mockito `argThat` 静态导入，在 `BffSessionServiceTest.java:332` testCompile 失败；不是业务断言失败。已修复导入，最新 HEAD `8d063a43ef3b12b5730da1965c8316909b33c7b3`，Run #9689 / ID `48376062116` pending，无 jobs；必须在新 SHA 重新验收。该 run artifact storage quota 也已耗尽，测试执行与 artifact upload 必须分别判定。
+
+- BFF PR #1598 最新补充：fresh AuthContext 必须同时校验 authVersion 非空且 >=1；缺版本拒绝签发，不能让 TokenService 默认版本兜底。测试 fixture 默认 authVersion=1，并增加缺失版本 fail-closed 测试。最终 HEAD `797937125df9c143721cba811b32b7334fbb6dc0`；Run #9691 / `48376333444` pending、无 jobs；此前 SHA 的 testCompile 失败已补静态导入，仍需新 SHA 重验。
+
+- 2026-12-10 Mobile PR #1599 精确 HEAD `189c0022c9c7d687e273badc5b7d5b1c22281df1`：PR backend-ci Run #9687 / ID `48375815449`，Unit tests Job `148560095508` 在 `onevue-mac-webflux-2` 执行 `./mvnw -B -ntp test`，summary 2504 tests / 0 failures / 0 errors / 5 skipped，Job success；Alert adapter smoke Job success。PostgreSQL Job 仍 in_progress（Flyway empty/upgrade IT），Redis+Gateway E2E 未运行。Artifact quota hit 仅影响 artifact 上传，不改变 Maven test step 的成功结论。
+
+
+## 34. Mobile Refresh Token 必须采用两阶段原子轮换与响应幂等恢复
+
+- 当前旧流程先 DEL 旧 Refresh Token，再 authenticate/sign/写新 token 与设备 Hash；认证、authVersion 投影、签名或 Redis 写入失败会消耗旧凭证，设备索引也可能部分提交。
+- 规范：Lua Reserve(owner + fencing + TTL) 不删除旧 token；Reserve 后重新认证、authVersion 单调投影、签名；任一失败 owner-only Release，旧 token 保持 ACTIVE。Lua Commit 单次原子验证 owner/旧 token/幂等键，写新 token hash、device index、加密 replay response，再删除旧 token。
+- 响应丢失：RefreshRequest 必须有 idempotencyKey；相同旧 token+同 key 返回相同响应，不同 key 只能有一个成功。Replay response 必须使用独立配置 AES-GCM 密钥加密，严禁明文存 Refresh Token。
+- Login/Logout/Kick 的 token hash 与设备索引也必须保持原子一致，不能误删同设备新 token。
+- 追踪 Backend Issue #1600；协议详见 `changes/backend/2026-12-10-mobile-refresh-token-rotation-protocol.md`。目前是设计约束，未声称已实现。
+- Mobile AuthVersion PR #1599 CI：Run #9688 / `48375815449` 精确 HEAD `189c0022c9c7d687e273badc5b7d5b1c22281df1` SUCCESS；Unit 2504/0/0/5，PostgreSQL 553/0/0/1。该结果不覆盖 Refresh Token 新协议。
+
+
+### 2026-12-10 实施增量：Mobile Refresh Token Phase 1
+
+- Backend PR #1601，branch `feat/mobile-refresh-atomic-rotation-phase1`，base PR #1599 branch SHA `189c0022c9c7d687e273badc5b7d5b1c22281df1`，exact HEAD `094a56fea6480ab691a1cfe68c373b4e669fca3e`（9 ahead / 0 behind）。
+- 已增加 Lua Reserve/Release/Commit、owner+fencing、幂等 replay key、AES-256-GCM 密文组件和真实 Redis IT 源码。
+- 本地 Maven/JUnit 和 Redis IT 未执行；新 SHA 没有 CI 证据，均 NOT_RUN。PR 保持 Draft。
+- 仍未接入 MobileLoginController，旧 GET+DEL 路径仍生效；Redis key schema 迁移、login/logout/kick、客户端幂等键、密钥轮换和 Gateway E2E 仍待完成。详见 `changes/backend/2026-12-10-mobile-refresh-token-rotation-phase1.md`。
+
+- Phase 1 后续补强：Lua Commit 对新 token key 冲突 fail-closed，不覆盖已有凭证、不消费旧 token；成功提交清理 fencing key，失败释放保留 fencing 计数；Reserve/Commit 参数增加 token hash/idempotency/owner 校验。新增 collision IT。最终 SHA `094a56fea6480ab691a1cfe68c373b4e669fca3e`；前一 SHA 的 Run #9694 pending 不适用于最终 HEAD，当前本地和 CI 验收仍 NOT_RUN。
+
+- BFF PR #1598 最新精确 HEAD `797937125df9c143721cba811b32b7334fbb6dc0` 的 backend-ci Run #9691 / `48376333444` 已 workflow SUCCESS：Unit `./mvnw -B -ntp test` 2506/0/0/5；PostgreSQL 553/0/0/1；AI Dev 子集 123/0/0/1；Alert adapter smoke SUCCESS。此为 CI_SUPPLEMENTAL PASS，不是 LOCAL_ACCEPTANCE；真实 Redis+Gateway BFF/Mobile 撤权仍 NOT_RUN。
+
+- 2026-12-10 mainline 变化：BFF PR #1598 merge SHA `e793900ce0f106f43f6562072d5c0ad58ac6742b`；Mobile AuthVersion PR #1599 merge SHA `7359985b5d2d56bf6f7fde34616582385937a346`。当前 Backend main `089909201d761bbf919d099198adee1112a2114c` 已包含两项。BFF 精确 SHA CI #9691 SUCCESS（Unit 2506/0/0/5、PostgreSQL 553/0/0/1、AI Dev 123/0/0/1、Alert smoke SUCCESS），为 CI_SUPPLEMENTAL，非 LOCAL_ACCEPTANCE。
+- Mobile Refresh PR #1601 已切换 base 到最新 main；HEAD `094a56fea6480ab691a1cfe68c373b4e669fca3e`，base `089909201d761bbf919d099198adee1112a2114c`，compare 9 ahead / 15 behind，diff 仍 5 个文件且 GitHub mergeability clean。精确 HEAD Run #9696 / `48380036320` pending、无 jobs；本地/Redis 验收 NOT_RUN。
