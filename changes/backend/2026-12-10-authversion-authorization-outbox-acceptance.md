@@ -210,3 +210,11 @@ Admin main commit `fcc557386d2684c035f3e0ce97d64e392881d99d` 的 Push Run #2977 
 - 本 PR 不更改 Auth 登录入口、Gateway filter、JWT audience、租户隔离策略；认证上下文重载失败时 fail-closed。
 - 需要在精确 HEAD 上等待 Unit tests Job 执行，核对 BffSessionServiceTest 的编译与测试结果；如失败只针对该 suite 修复。
 - 后续单独补真实 Redis + Gateway：权限收紧后旧 session refresh 不得签出旧权限；authVersion 与新鲜授权快照必须一致。
+
+### 精确 HEAD 增量修正
+
+- 新增 fail-closed 回归测试：当前认证上下文无法加载时，refresh 不得签发 Token，旧 Session JWT 不变。
+- 最终当前 PR HEAD：`90310ae2040e8fc43ea4e5fd60cd806c332788fc`；ahead=5 / behind=0；仍仅 2 个文件。
+- Run #9687（旧 HEAD `31f099...`）只适用于旧提交，不作为最终 HEAD 结果。
+- 最终 HEAD 对应 workflow run ID `48375067525`，当前 status=PENDING，尚未生成 jobs；无执行步骤、exit code、测试计数或日志。
+- 因此最终 HEAD 的 `authz.session.bff-authversion-refresh` 仍 NOT_RUN；本地 Maven/JUnit 与 Redis+Gateway E2E 仍 NOT_RUN。
