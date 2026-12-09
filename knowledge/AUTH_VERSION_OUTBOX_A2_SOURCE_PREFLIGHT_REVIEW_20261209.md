@@ -3053,7 +3053,7 @@ Backend main：`5df7b836c9793bc510819073324b4388827a7a10`，Git Tree 未截断�
 | `onevue-system/src/main/java/com/onevue/system/service/MenuDataPolicyResourceResolver.java` | `b6bbc0c2a5b72527a892b8ef534e2d5a342d9995` | 39-49 从可信 TenantContext 解析资源；54-68 校验 GLOBAL/TENANT 菜单边界和资源特征；70-96 按 tenantId + menuId 读取策略 |
 | `onevue-system/src/main/java/com/onevue/system/service/MenuDataPolicyExecutionSwitch.java` | `4a33bf42ddbdbe1d355add726d7880868412efe2` | 24 默认关闭；33-40 启用策略但总开关关闭时抛错 |
 | `onevue-system/src/main/java/com/onevue/system/service/MenuDataPolicyExecutionPlanFactory.java` | `dc3fe2fa499504e7dbffbc20c26146a3c300b28a` | 31-60 只接受 USER_DIRECTORY/ORG_SCOPE；限制 officeCodes/companyCodes；空配置维度 deny-all |
-| `onevue-system/src/main/java/com/onevue/system/service/MenuDataPolicySqlPredicateFactory.java` | `6ac44306b5dd49e9a1ffaef7e358a2935ad06af` | 固定列名生成 AND 谓词，值通过绑定参数传入 |
+| `onevue-system/src/main/java/com/onevue/system/service/MenuDataPolicySqlPredicateFactory.java` | `6ac44306b5dd49d6a2461e9b1b9c47c56cf2f867` | 固定列名生成 AND 谓词，值通过绑定参数传入 |
 
 ### 48.3 实际业务调用链与过滤交集
 
