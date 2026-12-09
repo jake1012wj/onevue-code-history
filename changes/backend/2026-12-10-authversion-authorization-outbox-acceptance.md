@@ -95,3 +95,30 @@
 - PostgreSQL + Redis + Worker recovery：NOT_RUN。
 - Crash / ambiguous ACK commit recovery：NOT_VERIFIED。
 - 本轮未运行 Maven、Redis 或 PostgreSQL 测试。
+
+
+---
+
+## 2026-12-10 重复验收去重与复用登记
+
+### 本轮执行规则
+本轮复核先读取 agents/verification.md、knowledge/unified-acceptance-rules.md、knowledge/repeated-issues.md 和本文件既有记录。后续不得按 Issue/PR/会话重新跑一遍所有 Outbox 测试；必须按 suite 依赖与变更路径选择。
+
+### 授权撤权 suite 去重矩阵
+
+| feature_key | suite_key | 已有证据/覆盖 | 本轮策略 | 触发重验条件 |
+|---|---|---|---|---|
+| authz-outbox | authz.outbox.postgres-state-machine | PostgreSQL IT 源码覆盖 claim、fencing、lease、retry/reclaim、delivery、终态不可变；历史记录未提供本轮实际运行命令与报告 | REUSE_SOURCE_COVERAGE，不重复设计同一组状态机用例；实际执行状态仍 NOT_RUN/NOT_VERIFIED | Repository SQL、状态约束、lease/token 或迁移变化 |
+| authz-outbox | authz.outbox.producer-unit | Producer 参数边界测试源码已存在 | REUSE_SOURCE_COVERAGE，不重写相同参数边界测试 | Producer 参数、事件白名单、版本 bump/insert 编排变化 |
+| authz-authorization | authz.authorization.transaction-proxy | Mock TransactionManager 代理/rollback 测试源码存在 | REUSE_SOURCE_COVERAGE；不能当真实事务 PASS | 事务注解、manager、传播或代理调用方式变化 |
+| authz-authorization | authz.authorization.postgres-atomicity | 尚无真实授权关系 + auth_version + Outbox 联动证明 | NEW / NOT_RUN | 需新增 PG 成功、失败回滚、批量回滚、外层事务 join、并发测试 |
+| authz-outbox | authz.outbox.redis-worker-recovery | Worker Mockito ACK failure 与 PG Repository 状态机分别存在 | TARGETED；只补真实 PG+Redis+Worker 跨组件恢复，不重复两边既有单层覆盖 | Worker/Redis projection/ACK/租约恢复实现变化 |
+| authz-gateway | authz.gateway.jwt-revocation | Gateway filter 与 Redis fail-closed 有源码/局部测试线索；真实旧 JWT 拒绝 E2E 未证明 | TARGETED / NOT_RUN | JWT claims、AuthVersionFilter、Redis projection/fail-closed 或路由链变化 |
+| auth-session | authz.session.core-isolation | PR #1594 Controller mock Cookie 测试已合并；真实 Redis+PG+BFF+Gateway E2E 未运行 | REUSE mock layer；真实跨层 suite 单独保留 NOT_RUN | Auth session store、AI lease、Bean/transaction/Reactor Context、Redis namespace 或 cleanup 变化 |
+
+### 防止重复劳动的硬约束
+1. PostgreSQL Outbox state-machine、Producer 参数边界、Mock transaction proxy 不得每轮从零重新设计或重复声称覆盖原子性。
+2. 新增 authz.authorization.postgres-atomicity 必须使用真实业务写入口和真实 PostgreSQL；不得把已有状态机 IT 扩写成含糊的“全链路通过”。
+3. Redis Worker recovery 与 Gateway JWT revocation 是两个独立 suite；Worker 投影成功不能替代 Gateway 对旧 JWT 的拒绝。
+4. AI Session isolation 与 AuthVersion Outbox 不合并成一个巨大测试；只对共享依赖和实际变更边界执行必要回归。
+5. 每次新增验收记录先引用本表，再写精确 SHA、命令、exit code、用例数、日志路径；本轮未执行的仍为 NOT_RUN。
