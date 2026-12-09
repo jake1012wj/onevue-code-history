@@ -3205,3 +3205,15 @@ Backend main：`5df7b836c9793bc510819073324b4388827a7a10`，Git Tree 未截断�
 - 本轮未执行 Maven、PostgreSQL、Redis、Browser E2E 或 Self-hosted Runner，全部 `NOT_RUN`。
 - 未修改 Backend 产品代码、测试代码、V290、Gateway、Outbox、授权缓存或权限状态处理。
 - PR #28/#29 保持 Draft；未批准任何策略启用、Worker 启动、合并或部署。
+
+
+### 49.9 上层调用链复核：Permission Catalog status 没有外层补偿撤权
+
+进一步读取 `AdminServiceImpl` 后确认：
+- `savePermission`（约3720-3722行）只从 TenantContext 取 tenantId 并调用 `permissionService.save`，没有在上层追加 sessionRevoker。
+- `deletePermission` / `deletePermissions`（约3731-3744行）同样只是委托给 PermissionService；删除因引用检查而拒绝仍被引用的权限。
+- 对照 `assignRolePermissions`（约3815-3823行），它会先读取受影响用户，再更新角色权限关系，随后逐用户调用 `sessionRevoker.revokeAll`。这证明角色权限关联变更有单独的会话撤销流程，而 Permission Catalog status 更新没有复用该流程。
+- 不能把 `assignRolePermissions` 的撤销能力外推到 `savePermission(status)`。
+- `PermissionRepositoty.countRoleReferencesByCode` 的 SQL 只按 `permission_code` 统计，没有 tenant_id 条件；当前是保守的全局 code 引用检查。若 GLOBAL/TENANT 允许相同 code，此行为可能造成跨作用域误拒绝；是否存在相同 code、DB唯一约束如何定义，需结合迁移和PG测试进一步确认，不能仅凭当前查询断言已发生实际冲突。
+
+因此，PERM-STATUS-001 的问题不是“确认缺少某个 session revoke 调用后就简单补一行”，而是要先确定权限目录状态变化的受影响角色/用户集合、全局权限传播范围、撤权SLA、DB Outbox 原子性及外部 Session 副作用补偿；不能直接把逐用户 HTTP revoke 塞入 PermissionService 的数据库事务。
