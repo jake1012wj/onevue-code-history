@@ -3317,3 +3317,28 @@ Backend 审计基线仍为 `5df7b836c9793bc510819073324b4388827a7a10`。本节�
 本轮读取了管理端以下真实文件：`PermissionPage.tsx`、`RolePage.tsx`、`UserPage.tsx`、`EmployeePage.tsx`、`MenuPage.tsx`、`SecurityAuditPage.tsx`、`OAuth2ClientsPage.tsx`、`AdminApp.tsx`、`AdminLayout.tsx`、`routes.ts`、`permission.tsx`、`src/api/admin.ts`、`src/api/oauth2.ts`。
 
 本节仅为前端现状审计与同步实施规格；未修改 `onevue-admin` 产品代码、测试代码、API、菜单或国际化文件；未新增前端接口；未运行 npm build/lint/unit/Playwright/E2E；未部署。前端这些测试状态均为 `NOT_RUN`。Backend Maven/PG/Redis/本地 Runner 仍为 `NOT_RUN`。PR #28/#29 继续 Draft，不合并、不部署、不启用 Worker。
+
+
+## A2 Worker 本轮代码实现复核（2026-12-09）
+
+Backend PR #1573 在 A1 Repository 基础上新增 Redis 单调投影和受控 Worker，本轮进一步加固租约：
+
+- Worker 对每条已认领事件在 Redis 投影前调用 `renewLease`。
+- Redis 投影完成后、`markDelivered` 前再次续租，确认当前 claim_token 仍有效。
+- 任一续租失败均不执行后续投影/确认。
+- 旧 Worker 检测到租约失效后不再写 RETRY/DEAD，避免旧持有者对新持有者的事件状态产生干扰。
+- RETRY/DEAD 更新返回 false 时输出告警。
+- 测试覆盖过期租约不执行 Redis 投影，并覆盖投影失败重试和最大尝试死信。
+- Redis Lua 仍使用十进制字符串比较，不经 double 转换。
+
+最新 Backend PR #1573 HEAD：`4cc9e5b414835f980e42bb232c3d43a2dda78dc9`。
+Hosted workflow `48228806155` 当前 Pending；Maven、真实 PostgreSQL/Redis、多实例、故障注入和本地 Self-hosted Runner 均 NOT_RUN。
+
+### 本轮明确未解决
+
+- 授权写入口尚未统一执行 PostgreSQL auth_version bump + Outbox insert 同事务。
+- Worker 指标、死信告警、运维重放/暂停能力尚未实现。
+- Redis 丢失后的权威版本全量重建流程尚未实现。
+- 需要真实 PG/Redis 测试证明租约续期、claim_token fencing 和 Lua 单调投影。
+
+因此本轮是 A2 Worker 可靠性加固，不是完整生产撤权闭环，也不是部署许可。
