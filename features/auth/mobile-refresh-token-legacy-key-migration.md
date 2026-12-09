@@ -172,3 +172,31 @@ main 中已经存在 `MobileRefreshTokenRotationStore`、`MobileRefreshReplayCip
 - 状态：PASS / FAIL / NOT_RUN / NOT_VERIFIED。
 
 当前状态：主线源码静态审计已完成；迁移工具、冻结/排空、Redis Cluster 实测、Controller 接入与 E2E 均 NOT_RUN/NOT_VERIFIED。
+
+
+## 10. 2026-12-10 Refresh RotationStore Redis key 类型前置校验
+
+- 关联 PR：`onevue-webflux#1602`（Draft，等待验收）
+- 分支：`fix/mobile-refresh-commit-preflight`
+- 精确 HEAD：`12c0c0b9329e89d1f2204f877c63fce7428452a4`
+- 变更文件：
+  - `onevue-auth/src/main/java/com/onevue/auth/mobile/MobileRefreshTokenRotationStore.java`
+  - `onevue-auth/src/test/java/com/onevue/auth/mobile/MobileRefreshTokenRotationStoreIT.java`
+
+### 风险与修复
+
+Redis Lua 脚本具有原子执行隔离，但运行时命令错误不会自动回滚脚本此前已执行的写操作。原 Commit 脚本先 SET 新 token，再 HSET 设备索引；若设备 key 被错误写成 String，HSET 会触发 WRONGTYPE，可能留下新 token 等部分状态。
+
+本轮新增写入前 TYPE 检查：
+- Reserve：校验旧 token、reservation、fencing、replay key 类型。
+- Commit：校验旧 token、reservation、设备 Hash、replay、fencing key 类型；在任何写入前完成检查。
+- 新增 `KEY_TYPE_INVALID` 状态，避免将数据结构损坏误判为普通冲突。
+- 真实 Redis IT 新增错误设备索引类型场景，断言旧 token 保留、新 token 不存在、replay 未写入、reservation 未被误删。
+
+### 验收状态
+
+- CI Run #9702 / ID `48386039603`：已创建，初次查询为 queued；三个 Job 均 queued。不可标记 PASS。
+- 本地 Maven/JUnit：NOT_RUN。
+- 真实 Redis IT：NOT_RUN。
+- Redis Cluster / 多实例 Gateway E2E：NOT_RUN。
+- 本 PR 只加固存储层前置检查，不代表 Controller 已接入 RotationStore，也不代表整个 Refresh Token P0 已完成。
