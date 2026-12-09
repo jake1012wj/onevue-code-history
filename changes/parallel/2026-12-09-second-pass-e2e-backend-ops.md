@@ -173,3 +173,40 @@ Admin AI Dev E2E 日志显示：
 - Migration V291仅把 `MFA_RESET` 加入 auth-version outbox event_type约束，没有新增可恢复的MFA operation状态表。
 - 因此若在 auth-version projection后、session删除/MFA reset前崩溃，认证版本撤销会生效，但后续操作没有该Worker可恢复的持久化operation记录。这是已由当前代码结构确认的恢复缺口，不是CI失败。
 - 后续实现必须用独立MFA operation状态机，不得复用WebSocket revocation status作为业务操作持久状态。
+
+
+## 第六轮推进：建立可执行的跨仓库工作项（2026-12-09）
+
+### Admin 验收队列最新状态
+
+- PR #423 Run `48306151795`：三个Job继续 QUEUED，无runner/steps。
+- PR #424 最新Run `48308090664`：三个Job继续 QUEUED，无runner/steps。
+- Backend Run `48301381578`：Unit、PostgreSQL integration、Alert security smoke 均 completed/success。
+- 队列状态只能归类 QUEUED/NOT_RUN，不能推断测试失败或 Runner 离线。
+
+### 新建后端 P0：MFA Reset 持久化操作恢复状态机
+
+- Issue #1585：https://github.com/jake1012wj/onevue-webflux/issues/1585
+- 依据：`BffSessionService.adminResetMfa` 先执行认证版本持久化与 Redis 投影，随后依次删除 Session、重置 MFA、发布 WebSocket 撤销事件。
+- 现有 `AuthVersionOutboxWorker` 仅处理 auth-version projection；`RevocationStatusStore` 仅跟踪 WebSocket 实例 ACK；二者均不承担 MFA reset 业务操作恢复。
+- Issue 明确状态机、幂等 operation_id、操作审计、逐步重试、lease + claim_token fencing、进程崩溃恢复与租户/step-up 安全门禁。
+- 该 issue 已创建，尚未实现代码；不得标记开发完成。
+
+### 新建后端 P1：Outbox ACK 跨组件恢复集成测试
+
+- Issue #1586：https://github.com/jake1012wj/onevue-webflux/issues/1586
+- 要求真实 PostgreSQL + Redis 集成测试覆盖 projection成功→ACK失败→RETRY→幂等重投→最终DELIVERED。
+- 需要断言 attempt_count、claim token、Redis auth_version；不能用 Mockito unit test 替代。
+- Issue 已创建，尚未实现测试。
+
+### 新建 Ops P0：onevue-mac Runner 与 Artifact 配额排障
+
+- Issue #132：https://github.com/jake1012wj/onevue-ops/issues/132
+- 要求检查 Runner online/busy/labels/access、Actions 调度与并发、Artifact 配额/保留策略。
+- 证据文件不得在未制定保留规则前擅自删除。
+- Issue 已创建，尚未修复基础设施。
+
+### 本轮边界
+
+- 本轮新增3个跨仓库 Issue，分别跟踪后端P0状态机、后端P1集成测试、Ops P0 Runner/Artifact。
+- 没有提交生产代码；这三项均为待执行工作，不计入产品功能完成率。
