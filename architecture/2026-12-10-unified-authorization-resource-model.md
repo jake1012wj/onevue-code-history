@@ -298,3 +298,25 @@ Redis CAS 投影和 BFF Session 清理在事务外执行；不能把 Session rev
 9. 每个阶段单独 PR/精确 SHA/独立验收；不得把文档 PR、静态审查或合并状态冒充功能完成。
 
 本轮结论：**可以重构，且建议重构；但先重构授权模型与兼容适配层，再分阶段迁移执行链，绝不进行一次性删表式重写。**
+
+
+## 13. 角色授权前端写入链的进一步静态核对
+
+补充读取 Admin `RolePage.tsx` 后，确认目前不仅是菜单、按钮和机构三个弹窗分别保存，还存在以下独立写入路径：
+
+- 菜单分配：`handleAssignMenus` -> `assignRoleMenus(roleId, checkedMenuIds)`。
+- 权限码分配：`handleAssignPermissions` -> `assignRolePermissions(roleId, checkedCodes)`。
+- 机构范围：`handleAssignDepts` -> `assignRoleDepts(roleId, checkedDeptCodes)`。
+- 字段权限矩阵：`saveRole({...role, fieldPermissions})`，矩阵对变更角色使用 `Promise.all` 并发保存。
+- 角色成员：`handleAssignUsers` -> `assignRoleUsers(roleId, checkedUserIds)`。
+- 角色自身的 dataScope/bizScope 等仍由角色保存表单处理。
+
+这些写入并非一个原子授权快照。尤其字段权限矩阵对多个角色并发保存时，若部分请求成功、部分失败，前端只显示整体异常，但服务端可能已有部分角色更新；需按每个 role 的事务/Outbox 状态核对，并设计可重放补偿。
+
+因此统一写入命令的边界要明确：
+- 单角色授权配置（资源 grants + 角色范围 + 策略绑定 + expectedRevision）作为一个原子命令。
+- 角色成员分配属于主体—角色关系变更，必须使用独立但同样带 revision/事务/Outbox 的命令；不要把大量用户成员操作与单角色策略内容无差别合并。
+- 多角色字段权限批量操作必须提供批次幂等键和逐角色结果，或拆为每角色独立事务并明确部分成功结果；不能使用无审计的 Promise.all 伪装全有或全无。
+- 用户级 `onevue_user_data_scope` 是用户主体覆盖/附加约束，不能混入角色级 snapshot 的角色授权字段。
+
+该发现为静态代码读取，不是并发故障测试结论。
