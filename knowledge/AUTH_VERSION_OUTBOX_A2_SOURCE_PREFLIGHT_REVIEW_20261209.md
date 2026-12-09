@@ -2557,3 +2557,55 @@ OAuth2 资源消费不能只用 Token 表的 `revoked/expiry` 两列代表完整
 - 本轮不修改 Backend 产品代码、测试代码、V290/Flyway 迁移、Gateway 行为或运行配置。
 - 未执行 Maven、PostgreSQL、Redis、Browser E2E、本地 Self-hosted Runner；没有测试 PASS 结论。
 - PR #28 继续 Open/Draft；本节不构成 APPROVE、合并、部署或 Worker 启用授权。
+
+
+## 41. OAuth2 Opaque Token 与 user-global auth_version / Outbox 撤权边界（2026-12-09）
+
+本节明确 OAuth2 opaque Token 生命周期与普通 OneVue JWT 的授权版本撤权链不能混为一谈。Backend 静态基线：`5df7b836c9793bc510819073324b4388827a7a10`。本节是跨模块契约审计，不代表 OAuth2 已接入 V290 Outbox。
+
+### 41.1 两条不同的令牌验证路径
+
+- 普通 API JWT：由 Gateway Resource Server 验签，并由 AuthVersionFilter 对 JWT 中的 userId/authVersion 与 Redis 投影版本执行门禁；Redis miss fail-closed。V290 Outbox A1/A2/A3设计面向该 user-global 授权版本投影。
+- OAuth2 opaque Access/Refresh Token：由 Auth OAuth2 Repository 按 token hash 查询数据库记录，依据 token type、revoked、expiry 等字段执行消费；它不是普通JWT，不会因为 Gateway JWT Filter 存在就自动获得同样的 auth_version 检查。
+- File delegated JWT：独立 audience `onevue-file`，并按 purpose/scope 与资源绑定校验；不能通过扩大普通JWT audience 或把 opaque token 当JWT来统一。
+
+因此，**AuthVersion Outbox 已工作不等于 OAuth2 opaque Token 已撤销**；反过来，撤销 oauth_token 行也不等于普通 JWT / BFF Session / File delegated JWT 已全部失效。
+
+### 41.2 必须决策的跨令牌撤权矩阵
+
+| 触发事件 | 普通 API JWT | OAuth2 opaque Token | File delegated JWT | BFF Session |
+|---|---|---|---|---|
+| 用户角色/权限变化 | user-global auth_version + Outbox投影 | 需定义是否同步撤销/版本检查 | 需定义短TTL与资源操作复核 | 需定义是否重建权限快照/重签 |
+| 用户跨租户成员关系变化 | user-global版本变化，tenant仅为事件上下文 | 按授权tenant/subject明确撤销范围 | 需检查绑定tenant和资源归属 | 必须防止旧tenant session继续重签 |
+| 用户停用/删除 | 版本门禁与用户状态检查 | opaque Token消费必须检查用户状态或原子撤销 | File入口必须检查委托目的与资源状态 | Session与refresh路径必须同步失效 |
+| 密码变更/全局登出 | auth_version按批准策略递增 | Refresh/Access后代处理需明确 | 短TTL不能替代资源级撤权 | refresh family/rotation需明确 |
+
+表中未有实现证据的格子均为待决策项，不得宣称已由Outbox覆盖。
+
+### 41.3 关键一致性缺口与验收项
+
+新增以下跨令牌验收：
+
+| ID | 场景 | 必须证明 | 状态 |
+|---|---|---|---|
+| CROSS-TOKEN-001 | user-global auth_version递增后旧OAuth2 opaque Access Token | UserInfo/Introspection/资源消费按批准策略拒绝或仍有效，所有入口一致 | NOT_CREATED / NOT_RUN |
+| CROSS-TOKEN-002 | user-global auth_version递增后旧OAuth2 Refresh Token | 不得生成超越撤权线性化点的有效后代 | NOT_CREATED / NOT_RUN |
+| CROSS-TOKEN-003 | 用户停用/删除与OAuth2 opaque Token消费竞争 | 用户状态提交后无迟到消费/签发 | NOT_CREATED / NOT_RUN |
+| CROSS-TOKEN-004 | BFF旧Session refresh与auth_version变化竞争 | 旧权限快照不能重签为过期/默认版本JWT | NOT_CREATED / NOT_RUN |
+| CROSS-TOKEN-005 | File delegated JWT与用户/授权撤销竞争 | audience/purpose/scope/resource绑定仍有效，短TTL不被误认为即时撤权 | NOT_CREATED / NOT_RUN |
+| CROSS-TOKEN-006 | Outbox投影延迟期间OAuth2 opaque Token消费 | 明确其独立撤权SLA，不得以JWT Redis投影成功冒充opaque token已撤销 | NOT_CREATED / NOT_RUN |
+
+### 41.4 设计边界
+
+- 不把 OAuth2 opaque Token 强行转换为 JWT，也不把 V290 Outbox 事件直接解释为 OAuth2 Token Row 已更新。
+- 若选择 opaque Token 消费时回源检查 user.auth_version/用户状态/授权状态，必须验证同一请求的事务快照、索引、故障时fail-closed语义及可接受延迟。
+- 若选择 Outbox 异步批量撤销 OAuth2 Token，必须定义事件到 Token Row 的映射键、幂等性、批量边界、重试/死信、撤权SLA和投影延迟监控；不能在尚无聚合键设计时假设一个 user_id 事件即可安全撤销所有tenant/client授权。
+- 若选择双路径并存，需明确数据库权威状态与缓存投影的优先级，不能让 Redis miss、stale hit 或 OAuth2 DB暂时不可用造成 fail-open。
+- File delegated JWT 和 BFF Session各有独立的生命周期与撤销契约，不能把其验证责任转嫁给普通 Gateway JWT Filter。
+
+### 41.5 当前状态
+
+- 普通JWT / OAuth2 opaque Token / File delegated JWT / BFF Session路径差异：静态架构契约已记录。
+- OAuth2 opaque Token消费接入auth_version或Outbox：未证明，NOT_VERIFIED。
+- CROSS-TOKEN-001..006：NOT_CREATED / NOT_RUN。
+- 本节未修改Backend产品代码、测试代码、V290/Flyway、Gateway或Redis实现；未运行Maven/PG/Redis/Browser/本地Runner；PR #28继续Draft。
