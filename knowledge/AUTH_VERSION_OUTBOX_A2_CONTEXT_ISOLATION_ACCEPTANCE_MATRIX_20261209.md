@@ -251,3 +251,47 @@ A2-G 证据按单项用例分别记录，启动失败测试也必须生成可审
 若评审要求保留 Scheduler Bean，则必须证明它仅注册惰性触发器且无首轮执行，并由独立关闭的执行许可在 Repository 调用前拦截。两种方案不得混合或含糊描述。
 
 **状态更新：** 本节是评审意见落实到文档的增量，不是代码实现或验收结果。PR #29 仍 Draft；A2-G 测试 NOT_RUN；Backend 产品代码无变更；A2-PG、A3、授权写入口事务闭环与 Gateway SLA 均未完成。
+
+
+## 13. A2-G 第一切片规范性裁决：启动门禁、依赖门禁与零执行边界
+
+本节用于消除第2、5、12节在“enabled=true、投影依赖、无 Scheduler”之间可能产生的实现歧义；若与前文存在解释冲突，以本节为准。
+
+### 13.1 三个独立门禁，不得合并
+
+1. **装配门禁**：仅当 `spring.application.name=onevue-auth` 且启动期 `onevue.auth-version.outbox-worker.enabled=true` 时，才允许装配 A2 Worker 配置/骨架。
+2. **依赖门禁**：装配门禁成立时，必须验证必需投影端口契约存在且唯一。缺失或多候选必须启动失败；不能因为当前不执行投影就以生产 Noop 代替。
+3. **执行门禁**：A2-G 第一切片固定关闭，不提供 Nacos refresh、Actuator、管理 API 或运行时属性打开路径。Worker Bean 即使存在，也不能调用 claim、投影、ack、retry、dead 或 Redis。
+
+这三者分别回答“是否允许创建 Bean”“依赖是否完整”“是否允许处理事件”，任何一个门禁都不能替代另外两个。
+
+### 13.2 A2-G 第一切片的唯一推荐实现
+
+- 不注册轮询 Scheduler，不创建自动触发器。
+- 不启动后台线程，不进行首次 claim。
+- 不连接 Redis；不执行任何 Outbox 状态更新。
+- enabled 缺省/false：Worker Bean 不存在，且不要求装配 Worker 专属投影端口。
+- auth + enabled=true：必须有且只有一个真实生产投影端口契约；无端口/多端口时启动失败。即使依赖齐备，执行门禁仍关闭。
+- system + enabled=true：不装配 Worker，且不因共享配置而要求 Worker 专属投影端口。
+- CTX-06 只能用 test source set 的失败适配器满足依赖门禁；其任何调用必须抛出异常，并断言 claim/投影/Redis/ack 全部调用为零。测试适配器不得进入生产制品。
+- 若当前 Backend 无真实生产投影端口，auth + enabled=true 的生产配置应保持未启用；不允许先加 Noop 使其启动。
+
+### 13.3 修订 Nacos refresh 的精确预期
+
+在同一 Context 内：
+- 启动 false 后 refresh true：Bean 不创建、依赖门禁不重新评估、Scheduler=0、claim=0、执行许可仍关闭。
+- 启动 true（仅隔离测试 Context 且使用测试失败适配器）后 refresh false：Bean 不销毁；执行许可始终关闭；Scheduler=0；claim/投影/Redis/ack 均为0。
+- 连续 refresh 不改变上述不变量；任何需要改变装配或依赖状态的配置变更必须滚动重启。
+- refresh 后 Bean 仍存在只表示启动期条件未重算，不能解释为可执行。
+
+### 13.4 对现有测试矩阵的精确补充
+
+- CTX-01..04：保持既有预期；额外断言执行门禁关闭。
+- CTX-05：auth + enabled=true + 无投影端口，启动失败；同时断言 Scheduler/claim/Redis/ack 为0、无残留线程/任务。
+- CTX-06：auth + enabled=true + test-only failing adapter，Context 可启动；Scheduler=0、执行门禁关闭、claim/投影/Redis/ack=0；主动调用测试适配器须立即失败。
+- CTX-08：多候选端口必须失败；同样采集完整启动失败副作用证据。
+- 新增 CTX-09：auth + enabled=true + 唯一真实投影端口，Context 可启动但不注册 Scheduler、不调用端口、不 claim、不 ack；此用例只在端口已存在且可安全注入隔离上下文时执行，否则 NOT_APPLICABLE 并记录原因，不可用 Noop 替代。
+
+### 13.5 本节状态
+
+这是对既有 Draft 的规范澄清，不是实现授权。A2-G 代码和测试仍未开始；所有 CTX 用例 NOT_RUN。Backend 产品代码、测试代码、V290、Gateway、Redis 配置均未修改；未连接数据库、Redis 或部署环境。
