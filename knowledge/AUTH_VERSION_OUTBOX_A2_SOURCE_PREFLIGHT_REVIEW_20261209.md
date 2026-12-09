@@ -2345,3 +2345,69 @@ Auth 已有 `IntegrationTestEnvironment` Blob `2d1973923a94dd44dc0ebe38e9d82822c
 - 事务故障注入：NOT_RUN。
 - V61/V62 迁移在本地隔离库执行：NOT_RUN。
 - 未连接任何数据库；未修改 Backend 产品/测试代码或迁移；未运行 Maven；未部署或合并。
+
+
+## 38. OAuth2 Token 归属边界：跨客户端 Refresh、Introspection 与 Revoke（2026-12-09）
+
+本节基于 Backend main 固定 SHA `5df7b836c9793bc510819073324b4388827a7a10` 对完整 OAuth2Repository / OAuth2Controller / V61 / V62 进行逐方法复核。源码证据是静态审计，不代表已在 HTTP/PG 环境复现。
+
+### 38.1 证据文件
+
+- `OAuth2Repository.java` Blob `8edefba080909e351d0c82e1eea5089c3d2bc8ae`
+- `OAuth2Controller.java` Blob `054aefcbd2fa90f4f74dc0cdc9bfd3480580b335`
+- `V61__oauth2.sql` Blob `5514c0cbefd531414689be9a6704e94a0a6cc1fb`
+- `V62__oauth2_full.sql` Blob `d9389877bdaa551c764c38333e92f66ee364768d`
+
+### 38.2 REFRESH 跨客户端归属混淆（源码缺口明确，利用结果未验证）
+
+调用链：
+1. `token()` 先用请求的 `client_id` / Basic client credentials 认证当前客户端 A。
+2. `refresh(clientA, refreshToken)` 调用 `findActive("REFRESH", hash)`，Repository 只按 type/hash/revoked/expiry 查询，返回 TokenRow，其中包含原始 `row.clientId()`。
+3. `refresh` 撤销旧 token 后调用 `issuePair(clientA, row)`。
+4. `issuePair` 新 ACCESS/REFRESH 两次 INSERT 都使用 `client.clientId()`，而不是校验 `row.clientId()` 与当前 client 一致。
+
+因此，若攻击/误用场景持有客户端 B 的有效凭据及客户端 A 的 Refresh Token，且 Token Endpoint 可达，当前代码没有在 Refresh 入口验证 TokenRow.clientId == authenticated client.clientId；新 Token Pair 将使用 B 的 client_id，同时继承 A TokenRow 的 user_id、tenant_id、authorization_id、scopes。该静态数据流成立；真实HTTP可达性、跨租户结果及DB记录需专项测试确认。此项升级为 OAuth2-CLIENT-OWNER-001（P0候选）。
+
+### 38.3 Introspection 客户端归属未约束
+
+`introspect` 认证请求客户端后，调用 `findActive("ACCESS", hash)`，查询仅按 type/hash/revoked/expiry；没有比较 TokenRow.clientId 与请求客户端 ID，也没有传 clientId 到 Repository 查询。
+
+结果：只要客户端 B 能提交客户端 A 的有效 Access Token，当前可见逻辑可能向 B 返回 `active=true`、A token 的 client_id/sub/scope。Token 是否被允许由其他网络层限制、是否存在额外调用方约束，尚未验证。新增 OAuth2-CLIENT-OWNER-002；要求以双客户端隔离测试验证预期策略（通常只允许 token 所属客户端 introspect，若产品支持受信任资源服务器代查则必须显式建模授权关系）。
+
+### 38.4 Revoke 客户端归属未约束
+
+`revoke` 先验证请求客户端凭据，再调用 `repository.revoke(hash)`；SQL 是按 token_hash 更新，不含 client_id 条件。故客户端 B 可尝试撤销 A 的 Token（前提是获得 token 明文）。这可能构成跨客户端可用性攻击，而非直接读取数据。新增 OAuth2-CLIENT-OWNER-003；需确定 OAuth2 Token Revocation 语义及客户端认证/归属策略，再用双客户端测试验证，不能只将 Repository 改成简单 client_id 条件而忽略受信任资源服务器场景。
+
+### 38.5 关联风险：客户端 ID 不是全局唯一键
+
+V61 仅约束 `UNIQUE(tenant_id, client_id)`，允许不同租户拥有相同 client_id；`findClient(clientId)` 却只按 client_id 查询并 `LIMIT 1`，无 tenant 条件，也无确定性排序。token endpoint、authorize、consent、introspect、revoke 均通过此入口解析客户端。应把 client 的真实主键/tenant 作为可信上下文绑定，不能在跨租户同名时随机取一条。
+
+新增 OAuth2-CLIENT-OWNER-004：双租户同 client_id、不同 secret/redirect/scopes/status 的冲突测试，覆盖 authorize、consent GET/POST、token、introspect、revoke。必须定义客户端身份解析输入，不能仅靠 client_id 字符串猜租户。
+
+### 38.6 修复与测试要求
+
+- Refresh：读取 token 后必须校验其 client 主体与当前认证客户端匹配；对可信委托刷新需使用显式授权关系，而非省略校验。
+- Token Pair：ACCESS/REFRESH 写入必须绑定同一个已验证的 client、tenant、authorization；新旧 token 的归属一致性需数据库约束/事务验证。
+- Introspection：明确请求方是否必须是 token 所属 client；若有资源服务器代查，使用单独的 introspection 授权机制和审计。
+- Revoke：明确 RFC 语义及本系统策略；不允许无意的跨客户端撤销。
+- Client lookup：以 client 主键/tenant 作为解析键，禁止依赖 `LIMIT 1` 消解跨租户重复 client_id。
+- 上述检查须覆盖 HTTP Controller + Repository + PostgreSQL；并发与事务测试需双连接；负向请求需断言不签发、不撤销、不泄漏 Token 元数据。
+
+### 38.7 新增验收项
+
+| ID | 场景 | 当前静态判断 | 执行状态 |
+|---|---|---|---|
+| OAUTH2-CLIENT-OWNER-001 | B 凭据刷新 A Refresh Token | 未见 client owner 比较，issuePair 使用 B clientId 和 A row | NOT_RUN |
+| OAUTH2-CLIENT-OWNER-002 | B introspect A Access Token | 查询无 client owner 条件 | NOT_RUN |
+| OAUTH2-CLIENT-OWNER-003 | B revoke A Token | UPDATE 仅按 hash | NOT_RUN |
+| OAUTH2-CLIENT-OWNER-004 | 两租户相同 client_id | findClient 无 tenant 条件且 LIMIT 1 | NOT_RUN |
+| OAUTH2-CLIENT-OWNER-005 | refresh旧Token撤销后新Pair写入失败 | 撤销与两次 INSERT 无可见事务契约 | NOT_RUN |
+
+### 38.8 当前状态与边界
+
+- Repository/Controller/V61/V62 静态复核：已完成。
+- 跨客户端 Refresh/Introspection/Revoke HTTP 复现：NOT_RUN。
+- PostgreSQL 双租户/双客户端测试：NOT_CREATED / NOT_RUN。
+- Token Pair 故障注入及事务回滚：NOT_RUN。
+- 未修改 Backend 产品/测试代码、迁移或运行配置；未运行 Maven/PG/Redis/Browser；未部署、未合并。
+- 以上是安全审计发现和测试要求，不宣称已证明线上可利用。
