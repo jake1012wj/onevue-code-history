@@ -410,3 +410,23 @@ Backend main 源码确认：
 #### 本轮明确边界
 - 没有执行任何 PR 合并或部署。
 - 完整 Auth BFF HTTP 登录/Cookie 生命周期、独立 BrowserContext/storageState E2E 仍 NOT_RUN；真实浏览器会话未触碰。
+
+
+## 第十一轮推进（2026-12-09 14:49 UTC）：刷新四条主线/专项 CI，Admin page guard 已通过
+
+### 精确 SHA 与 Run 状态
+- Backend PR #1592 HEAD `a3b9d9951f0c4538c9582e995f6f0cf9300ef736`，Run `48327593958`。Alert adapter security smoke Job `148386861156`、Unit Job `148386861744`、PostgreSQL integration Job `148386861885` 均 QUEUED；无 steps/logs，NOT_RUN。
+- Backend PR #1593 HEAD `f816d9ea805b6f9bdbd421ae828743a71e3bcdb8`，Run `48327756609`。Unit Job `148387428001`、Alert Job `148387428519`、PostgreSQL Job `148387428637` 均 QUEUED；无 steps/logs，NOT_RUN。
+- Backend main HEAD `9a95184591aab3cd7001a8dcc51c80f62839d179`，Run `48327017763` 仍 PENDING；Jobs API 当前返回空列表。不能标记 main CI PASS。
+- Admin main HEAD `af9bd1cf7a76ea74babadd772e34ce59ebdf9225`，Run `48327260301`：
+  - Changed admin page standard Job `148385677720` COMPLETED / SUCCESS，包含 Enforce changed admin page standard 成功。
+  - Admin page standard unit tests Job `148385678154` QUEUED。
+  - Typecheck and build Job `148385678306` QUEUED。
+  - 因两个关键 Job 仍排队，Admin main CI 整体不能标 PASS；九场景 session-expiry 测试的执行输出尚未确认。
+  
+### 本轮推进判断
+- 新增实质验收证据：Admin changed-page guard 在最新 main SHA 已通过。
+- #1592 生产 R2DBC 配置事务代理测试与 #1593 真实 Auth Redis Store + PostgreSQL lease 隔离测试均已接入 workflow，但精确 SHA 的所有 Job 仍 QUEUED，不能称已执行。
+- 当前阻塞表现为多个 self-hosted onevue-mac 任务处于 queued/pending；GitHub 记录没有提供 Runner 离线或故障证据，因此只记调度排队，不推断机器状态。
+- 未执行重跑、合并、部署或浏览器操作；未触碰用户真实浏览器会话。
+- Auth BFF HTTP/Cookie 生命周期组合回归、独立 BrowserContext/storageState E2E：仍 NOT_RUN。
