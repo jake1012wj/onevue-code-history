@@ -590,3 +590,17 @@ Backend main 源码确认：
 - #1592 仍为 Pending 且 Jobs 为空；#1593 三 Job 仍 QUEUED；Admin Build 仍 QUEUED；Backend main 三 Job 仍 QUEUED。
 - 未提交产品代码：当前可见 PR 变更面为测试文件，且 CI 尚未启动；没有可靠证据支持修改生产实现。
 - 未合并、部署、触碰真实浏览器。此轮将明确的 HTTP/Cookie 验收缺口记录到 Issue #1587，等待后续独立测试补强。
+
+## 第二十轮推进（2026-12-09）：#1592 未验收先合并的状态风险
+
+### 外部状态变化（非本轮执行）
+- 刷新 GitHub PR 元数据发现 #1592 已由外部操作合并：merged_at 2026-12-09T15:22:22Z，merge commit `7d33c3534255b2b653cb0132f5b53be90c9f2ea6`；本轮没有执行合并。
+- PR head 仍为 `b3884de59777e9931513ed6ea212e90e77cf6f77`。该 PR 描述中的 Validation SHA `a3b9d9951f0c4538c9582e995f6f0cf9300ef736` 与 PR 当前 head SHA 不一致，需在审计时避免混淆。
+- 对应 Run `48333764430` 已生成三个 Job：PostgreSQL `148416109111`、Unit `148416109586`、Alert smoke `148416109655`，目前全部 QUEUED；无执行步骤/结论，commit combined status 仍为空，不能标记 PASS。
+- 对 merge commit `7d33c3534255b2b653cb0132f5b53be90c9f2ea6` 查询 push / pull_request workflow runs 均未返回记录。
+
+### 处置要求
+- 将 #1592 标记为“代码已合并，CI 验收待执行”，不是“验收通过”。
+- 需要维护侧明确是否允许在主干合并后执行 Run `48333764430`；如需补充验证，必须在精确合并 SHA `7d33c...` 或可证明包含该提交的 main SHA 上运行，不能拿旧 SHA 或不同 PR 的结果替代。
+- 追踪 #1593 三 Job（仍 QUEUED）、Admin Build（仍 QUEUED）、Backend main 三 Job（仍 QUEUED）；BFF HTTP/Cookie 覆盖缺口仍存在。
+- 未执行合并、部署、取消 workflow；未访问真实浏览器。
