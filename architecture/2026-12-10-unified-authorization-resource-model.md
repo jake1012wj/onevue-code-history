@@ -320,3 +320,42 @@ Redis CAS 投影和 BFF Session 清理在事务外执行；不能把 Session rev
 - 用户级 `onevue_user_data_scope` 是用户主体覆盖/附加约束，不能混入角色级 snapshot 的角色授权字段。
 
 该发现为静态代码读取，不是并发故障测试结论。
+
+
+## 14. 2026-12-10 最新基线复核与 Phase 0 退出门禁（增量）
+
+### 14.1 精确仓库基线
+
+- Backend jake1012wj/onevue-webflux main 最近提交记录：b67023b6f4038da808b0b6a917c2dd6d5f4262c1（2026-12-09，Swagger/security headers）。
+- 该 SHA 是本次通过 GitHub 最近提交列表取得的最新可见 main 提交，不代表授权相关代码已修改。
+- Admin 与 Backend 授权源码的文件 blob SHA 见第 11 节；blob SHA 不是仓库 commit SHA。
+- 本文档 blob SHA：1e7a7051c4245e460edf636ca9805063e7143c30（本次更新前）；PR #35 分支仍存在。
+- Backend #1556 正文基线仍指向较早提交；后续必须先冻结各仓库 main SHA，再将证据逐项绑定到对应基线。
+
+### 14.2 当前已知差距的优先级
+
+| 优先级 | 范围 | 已知事实 | 退出证据 |
+|---|---|---|---|
+| P0-A | DB/Flyway | 尚未取得全部迁移文件清单、DDL、checksum 与目标库 flyway_schema_history | 迁移文件与真实数据库版本逐项对账；无目标库访问时保持 NOT_VERIFIED |
+| P0-B | 授权写入 | Admin 角色授权编辑仍有多条独立写入；统一 GET 不代表统一事务写入 | 所有写入口调用图、事务边界、revision/Outbox 契约及旧 API 委托测试 |
+| P0-C | 撤权 | assignRoles、saveUserDataPermissions 缺少已证明的版本递增/持久化撤权闭环；assignRolePermissions 存在关系写入与逐用户 revoke 分离 | DB 事务 + Outbox 原子性、失败重试、Redis 单调投影、Gateway 旧 JWT 拒绝的真实集成证据 |
+| P0-D | 授权消费 | 当前确认 USER_DIRECTORY 的一条真实行级查询消费链；不能外推为全域 ABAC | 按 DATA_OBJECT 列出查询、写入、count、导出、下载、异步任务所有 PEP |
+| P0-E | 前端资源树 | 已有目录 GET 和角色授权 GET；MenuPage 仍需核实 PermissionPage 独立 CRUD/重复事实源；当前用户有效授权快照需独立盘点 | 首屏网络请求断言、三类 API scope 契约、revision 一致性 E2E |
+
+### 14.3 不可破坏的兼容语义
+
+1. 多角色 dataScope 的现有最宽范围合并及 CUSTOM 部门并集。
+2. bizScope / fieldPermissions 的当前并集与空值宽松语义；迁移不得静默改为 DENY，也不得未经业务决策将 unrestricted 当作新模型的永久默认。
+3. onevue_user_data_scope 的 OFFICE/COMPANY/USER/ROLE 维度 AND 语义，继续作为用户级约束单独处理。
+4. MenuDataPolicy 只作为额外 AND；Tenant 是不可覆盖的硬隔离。
+5. 旧 JWT 缺少 authVersion/userId 的兼容放行行为必须列入安全决策与淘汰计划；在确认 token 签发覆盖率前，不可直接切换为全量拒绝造成登录/服务中断，也不可忽略其绕过风险。
+6. BFF Session revoke 不等于 Bearer JWT 撤权；Redis key 丢失、超时与版本不一致必须有明确的 fail-closed/恢复协议。
+
+### 14.4 本阶段执行限制与下一批工作
+
+- 本次只完成 GitHub 状态和已存在证据复核；没有修改产品代码，没有访问目标 PostgreSQL，没有运行 Maven、前端构建、API 或 E2E。
+- 不允许以候选表清单替代真实 DDL；不允许在 Phase 0 结束前新增生产 PDP/PEP 切换或删除历史表。
+- 下一批按并行工作流执行：①读取完整 Flyway 目录并提取授权相关 migration；②全仓枚举授权 Repository 写入口及调用方；③列出 Controller/Security 注解与 Gateway 路由保护；④核查 Admin PermissionPage 与当前用户授权快照消费；⑤以同一精确 commit SHA 生成可复核矩阵。
+- 只有在所有 P0 未知项有证据或明确 NOT_VERIFIED、旧语义决策表经审查、攻击矩阵可执行后，Phase 0 才可退出。
+
+本增量仍属于设计/静态证据整理，不是产品实现或验收通过。
