@@ -248,3 +248,26 @@ AdminServiceImpl 当前确认的缺口：
 - Backend workflow `48231207558` 当前 Queued；Job `148060458093` PostgreSQL integration tests、`148060458599` Unit tests、`148060458622` Alert adapter security smoke 均 Queued，尚未开始/无结论。
 - Backend Maven/PG/Redis/本地 runner 执行状态仍不可标记通过；等 Hosted jobs 真正结束后仍需本地可信 runner 复核。
 - 本轮未合并、未部署、未强推任何分支。
+
+
+## 第五轮：CI 再检查与当前决策（2026-12-09 13:xx +08:00）
+
+### 后端 CI 当前状态
+
+再次读取 Backend workflow `48231207558` 与三个 Job：
+
+- workflow `backend-ci`：`queued`。
+- `PostgreSQL integration tests`（Job `148060458093`）：`queued`。
+- `Unit tests`（Job `148060458599`）：`queued`。
+- `Alert adapter security smoke`（Job `148060458622`）：`queued`。
+- Job steps 尚不可读取，尚无测试执行结果，不能标记 PASS 或 FAIL。
+
+### 分支基线再次核对
+
+- Backend PR #1574：head `b026c8aa34c88b259aca0b707c14b0c20891aee1`；base main 当前为 `c9498745d9cbf30c6590eb60f19a78d92141c307`；ahead 12 / behind 2，diverged，mergeable=false。禁止将该分支直接 fast-forward 到 main；需要在隔离分支完成显式 merge/rebase 冲突审查后再继续。
+- Code History PR #31：head `32d2f3fd868cfd93381c0543e0b84831d7bdc329`；base main `74b7d761540b4e735ffbb63cd6e49f23d6d04cc9`；ahead 3 / behind 1，diverged，但 GitHub PR metadata 当前 mergeable=true。仍保持 Draft，不自动合并。
+- Admin 框架代码已在 main；旧框架 PR #412 已关闭且未合并，后续页面迁移须从 main 新建分支。
+
+### 本轮动作边界
+
+本轮没有执行 rebase、merge、force-push、部署或新的产品代码写入。Backend PR #1574 的两个主线提交差异尚未取得逐文件冲突解决证据，因此继续暂停该分支产品代码扩展。所有本地 Maven/Node、PostgreSQL、Redis、多实例、Playwright 和 Self-hosted Runner 验收继续为 `NOT_RUN`。
