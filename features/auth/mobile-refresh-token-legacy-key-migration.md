@@ -263,3 +263,5 @@ Commit 不再只比较 reservation 字符串，还从 reservation 中解析 fenc
 - Java 层统一校验 oldTokenHash 与幂等键长度，并将错误类型转换为明确异常。
 - 新增真实 Redis IT 源码 `replayRejectsWrongKeyTypeWithoutMutatingCorruptedValue`。
 - 本轮代码/测试已提交；本地 Maven/JUnit、真实 Redis IT NOT_RUN；该 SHA 当前无 workflow run，不计 PASS。
+
+- 后续测试卫生修正：最新 Backend HEAD `b6f02a88825662df057dbeb3c9402e6b42aa60c4`，将新增 Replay 错误类型用例的动态 Redis key 纳入 AfterEach 清理，避免集成测试污染共享 Redis。
