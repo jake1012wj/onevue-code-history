@@ -324,3 +324,15 @@ Run #2947 / ID `48280197524` 对应 Admin main SHA `acd38e9ee7ffc7919cca549dc2d2
 - 需求分析流程在 initial requirement analysis 阶段 365s 未观察到请求（dispatched=[]、requestFailed=[]），应先查 AI Dev 容器到 Provider HTTP 路径、模型服务及后端任务派发，不应简单提高 timeout。
 - proposal/request race 多个用例均未显示 `Proposal detail race fixture`，更像测试路由/数据加载前置条件失败，不能把 15 个下游断言失败当作 15 个独立生产缺陷。需要先核对导航菜单、API route interception URL、页面初始化网络请求和 fixture 是否被命中，再重跑受影响场景。
 - AI Dev E2E Job 最终 15 failed；Artifact upload 另因 GitHub Actions artifact storage quota hit 而失败。Artifacts缺失是独立的存储配额问题，不是测试失败的直接根因。
+
+
+## 2026-12-09 12:40 UTC — Backend merge 后源码复核与 Runner 队列状态
+
+- Backend main 当前 SHA `06048f39069010dc6837cae4c49b82ba0662b4d4`，已确认 PR #1584 的两个关键改动确实进入 main：`BffSessionService.adminResetMfa` 在 `sessionStore.deleteAllByUserId` 和 `requireMfaService().reset` 前先执行 DB auth_version + Outbox + Redis projection；`AuthVersionOutboxWorker` 对 `projectionStore.advance` 的 empty Mono 使用 `switchIfEmpty(error)`，不允许空完成后误 ACK。
+- PR #1584 对应 Run #9637：PostgreSQL IT PASS，但 Unit tests、Alert smoke 仍 QUEUED。
+- 合并后 main Run #9638（ID `48301381578`，HEAD `06048f...`）当前三个 Jobs 全部 QUEUED；当前没有任何合并后 SHA 的测试 PASS。
+- 旧 main Run #9634（HEAD `a638cf...`，合并前基线）最终 PostgreSQL IT、Alert security smoke、Unit tests 三个 Job 全部 SUCCESS。这只证明合并前基线通过，不替代合并后 SHA 验收。
+- Admin PR #422 最新 HEAD `880e3e01afc65c664a32d8b24f32baa6612b094e` 仍 OPEN/DRAFT/mergeable；Run #2951（ID `48302674918`）三个基础 Jobs 全部 QUEUED。未有新 SHA PASS。
+- Run #2947 AI Studio/Video E2E 失败的详细根因：动态 Provider model catalog 没有等待成功响应，测试直接查找选项并超时 120s；Video segment retry 单测本身 PASS。
+- Run #2947 AI Dev 15 个 proposal race 用例多数在页面初始化后找不到被拦截的 fixture task，另有授权管理菜单不可见、任务/项目选择器/工作区绑定响应未出现、分页表格 0 rows、需求分析 365s 未观察到 model request。应优先核对测试路由是否被页面实际请求命中、登录角色菜单、数据初始化、AI Dev容器到模型Provider HTTP路径；不可单纯提高 timeout。
+- AI Dev job artifact 上传另因 GitHub Actions storage quota hit 失败；此为独立证据保存问题。需要清理/控制旧 artifact 或调整 retention，不能将其与产品测试失败混为一类。
