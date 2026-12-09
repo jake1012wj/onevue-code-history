@@ -604,3 +604,27 @@ Backend main 源码确认：
 - 需要维护侧明确是否允许在主干合并后执行 Run `48333764430`；如需补充验证，必须在精确合并 SHA `7d33c...` 或可证明包含该提交的 main SHA 上运行，不能拿旧 SHA 或不同 PR 的结果替代。
 - 追踪 #1593 三 Job（仍 QUEUED）、Admin Build（仍 QUEUED）、Backend main 三 Job（仍 QUEUED）；BFF HTTP/Cookie 覆盖缺口仍存在。
 - 未执行合并、部署、取消 workflow；未访问真实浏览器。
+
+
+## 第二十一轮推进（2026-12-09）：合并后主干 SHA 与 CI 队列重新对齐
+
+### 主干变化与精确验收对象
+- 重新读取 Backend `main` 分支，当前 HEAD 为 `b5abd951eba95f471cbfc6d82c87aa35d4d3307a`。
+- 该 main commit 的父提交包含 #1592 merge commit `7d33c3534255b2b653cb0132f5b53be90c9f2ea6`，因此它是目前应优先验收的主干 SHA。
+- 精确 main SHA 已创建 backend-ci Run `48335447456`，状态 PENDING；combined commit statuses 为空，尚无 PASS 证据。
+- #1592 原 Run `48333764430` 已分配三个 Job（PostgreSQL `148416109111`、Unit `148416109586`、Alert `148416109655`），当前仍全部 QUEUED。不要将 Job 已分配误判为已执行。
+- 对 merge commit `7d33c...` 单独查询 push/pull_request workflow 均未返回 Run；当前主干 SHA 的 Run 是更直接的验收目标。
+
+### 并行状态
+- #1593 HEAD `f816d9ea805b6f9bdbd421ae828743a71e3bcdb8`：Unit、Alert、PostgreSQL 三 Job 仍 QUEUED。
+- Admin main Run `48327260301`：changed-page guard SUCCESS，page-standard unit tests SUCCESS（18/18）；Typecheck/build Job `148385678306` 仍 QUEUED。
+- Backend main 前一 SHA `9a95184591aab3cd7001a8dcc51c80f62839d179` 的旧 Run 不替代新 main SHA `b5abd951...` 的验收。
+
+### #1593 静态补充审计
+- 当前 PR patch 仅在测试范围引入 `onevue-auth`，并用真实 `RedisAuthSessionStore` / `AuthVersionProjectionStore` 对 Redis 会话状态做前后快照；未发现 BFF HTTP 登录、Cookie/Set-Cookie、`/auth/me` 或受保护 API 请求。
+- 因此 Redis backing-state isolation 与 HTTP/Cookie session continuity 必须分开验收；后者仍是未覆盖项，不能由前者推断通过。
+
+### 处置边界
+- 当前 GitHub 工具连接可读 workflow、jobs、steps、logs 和 rerun failed jobs，但没有可用的 workflow_dispatch/runner 管理写操作；所有 Job 仍 queued 时也没有可安全重跑的失败 Job。
+- 不触碰真实浏览器会话，不合并/部署/取消 workflow，不用旧 SHA 结果冒充新 SHA 通过。
+- 当前状态：#1592 已合并但 CI 未通过验收；Backend main 最新 SHA PENDING；#1593 与 Admin build QUEUED；BFF HTTP/Cookie E2E NOT_RUN。
