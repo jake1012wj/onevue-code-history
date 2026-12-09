@@ -61,3 +61,9 @@
 - 增量修正：移除对 `loadRoles()` 的重复 catch。该函数自身已捕获并展示列表刷新失败，原新增 catch 不可达；删除无用的刷新失败 i18n key。
 - 精确 HEAD checks：Typecheck and build、Admin page standard unit tests、Changed admin page standard 均 QUEUED；runner_id=0、steps=[]，尚无实际执行证据。
 - 本地 typecheck/build、lint、Playwright：NOT_RUN。服务端批量原子性：NOT_VERIFIED。
+
+### CI 轮次刷新（2026-12-10）
+
+- Workflow：`frontend-ci` Run #2980 / ID `48373662737`，event=`pull_request`，head=`aad8a067fbecd35dd0437789e43a4eadca8456e6`。
+- 三个 Jobs：`Typecheck and build`（148552434398）、`Admin page standard unit tests`（148552435124）、`Changed admin page standard`（148552435054），均 QUEUED。
+- 每个 Job 当前 `runner_id=0`、无 runner_name、`steps=[]`；不能算本地执行或远端执行 PASS，也没有失败证据。
