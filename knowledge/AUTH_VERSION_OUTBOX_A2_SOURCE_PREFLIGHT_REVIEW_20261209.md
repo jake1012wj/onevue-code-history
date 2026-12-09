@@ -2478,3 +2478,82 @@ V61 仅约束 `UNIQUE(tenant_id, client_id)`，允许不同租户拥有相同 cl
 - 管理端 CRUD、授权修改/删除、Auth Token 消费路径：静态源码审计完成。
 - 多租户 HTTP 复现、授权撤销后 Access/Refresh 消费、删除客户端后 UserInfo、删除授权故障注入：NOT_RUN。
 - 未创建/修改 Backend 测试代码；未运行 Maven/PostgreSQL/Redis/Browser；未部署或合并。
+
+
+## 40. OAuth2 客户端/授权/Token 生命周期一致性状态机与竞态验收（2026-12-09）
+
+本节将第38、39节的静态发现收敛为跨入口的状态机与并发验收契约。它不预设当前系统已实现任何修复，也不把协议语义尚未决策的部分伪装成确定缺陷。Backend 审计基线仍为 `5df7b836c9793bc510819073324b4388827a7a10`。
+
+### 40.1 必须分离的四类状态
+
+OAuth2 资源消费不能只用 Token 表的 `revoked/expiry` 两列代表完整授权状态。至少需要分别表达：
+
+1. **Client 状态**：客户端是否存在、是否启用、密钥是否仍有效、允许的 grant/auth method 是否包含本次请求。
+2. **Authorization 状态**：授权记录是否 ACTIVE/REVOKED/EXPIRED，授权 scopes/resources 是否仍覆盖本次访问。
+3. **Token 状态**：Token 类型、hash、有效期、revoked 状态、client/tenant/authorization 归属及 refresh lineage。
+4. **请求主体状态**：当前认证客户端、BFF 用户会话、tenant、资源服务器身份和调用目的。
+
+这些状态不能相互替代：删除 BFF Session 不等于撤销 opaque Token；删除 Client 不自动证明 Token 已失效；Token 未过期也不代表 Authorization 仍有效；当前请求客户端认证成功也不代表它拥有传入 Token。
+
+### 40.2 生命周期决策表（修复目标，不是现状声明）
+
+| Client | Authorization | Token | 请求关系 | 期望结果 |
+|---|---|---|---|---|
+| ENABLED | ACTIVE | 未撤销且未过期 | client/tenant/授权匹配 | 继续执行 Scope/Resource 检查 |
+| DISABLED | 任意 | 任意 | 任意 | 按冻结的禁用策略拒绝新签发；既有 Token 是否立即失效须明确决策并统一执行 |
+| DELETED | 任意 | 任意 | 任意 | 不允许遗留消费入口绕过 Client 生命周期；删除应有可审计的 Token 后代处置 |
+| ENABLED | REVOKED | 未撤销且未过期 | 任意 | 不得仅因 Token 自身有效而继续访问；授权撤销必须传播到所有消费入口 |
+| ENABLED | ACTIVE | REVOKED/EXPIRED | 任意 | 拒绝 |
+| ENABLED | ACTIVE | 有效 | 请求 Client 不具备 introspection 委托权限 | 拒绝 introspection；不得把资源服务器代查与普通客户端身份混为一谈 |
+| ENABLED | ACTIVE | 有效 | UserInfo Bearer Token 有效且授权仍有效 | 按 UserInfo 资源策略判定；不应机械要求调用方 client_id 等于 token owner |
+
+对 DISABLED 的既有 Token 处置、Introspection 受信资源服务器名单、UserInfo 的资源策略必须作为显式架构决策记录；在决策未批准前，相应验收标记 `NOT_VERIFIED`，不能擅自选择破坏兼容性的策略。
+
+### 40.3 必须定义的线性化点
+
+以下竞争不能只用单请求顺序测试：
+
+- **Refresh vs Authorization revoke**：若撤销事务先提交，之后不能再基于旧 Refresh Token 签发有效后代；若 Refresh 先完成，撤销必须覆盖新签发后代。需要同一授权聚合上的数据库锁/条件更新/事务协议，并由双连接测试验证。
+- **Refresh vs Client disable/delete**：客户端状态变更提交后，不得有旧客户端凭据继续签发；并发签发的线性化点必须可证明。
+- **Authorization delete vs Token consume**：删除 Token 与 Authorization 必须原子提交；任一 SQL 故障都应完整回滚，不能留下半删除状态。
+- **Refresh token consume vs consume**：两个并发请求只能有一个成功消费同一旧 Refresh Token；不能依赖先 SELECT 后无条件 UPDATE。
+- **Client secret rotate vs token endpoint**：定义轮换前后 Secret 的有效窗口、旧密钥撤销时间和正在进行的请求如何线性化；不得在无审计的情况下无限期双密钥有效。
+
+所有并发用例至少使用两个独立业务连接/事务和一个独立观测连接；需要记录 SQLSTATE、锁等待、提交顺序、最终数据库状态和返回的 Token Hash。单连接串行测试不能证明竞争安全。
+
+### 40.4 跨入口一致性矩阵
+
+新增以下独立验收项，所有状态均为 `NOT_CREATED / NOT_RUN`，除非后续提交提供真实测试证据：
+
+| ID | 入口/竞争 | 必须证明 |
+|---|---|---|
+| OAUTH2-LIFECYCLE-010 | Client disable → token endpoint | 禁用后不能按不允许的策略继续签发 |
+| OAUTH2-LIFECYCLE-011 | Client delete → UserInfo | 删除后的既有 Access Token 按统一生命周期策略处理，不存在 UserInfo 绕过 |
+| OAUTH2-LIFECYCLE-012 | Authorization revoke → UserInfo | 授权撤销后旧 Access Token 不得仅凭 token row 有效而放行 |
+| OAUTH2-LIFECYCLE-013 | Authorization revoke → Introspection | introspection 对撤销授权的 Token 返回 inactive/拒绝，且不泄漏额外元数据 |
+| OAUTH2-LIFECYCLE-014 | Authorization revoke → Refresh | 撤销提交后旧 Refresh Token 不得生成有效后代 |
+| OAUTH2-LIFECYCLE-015 | Authorization delete 第二条 SQL 故障 | Token 与 Authorization 删除同事务回滚 |
+| OAUTH2-LIFECYCLE-016 | Refresh 与 Authorization revoke 双连接竞争 | 以数据库提交顺序证明无撤销后复活 |
+| OAUTH2-LIFECYCLE-017 | Refresh 与 Client disable/delete 双连接竞争 | 无客户端停用/删除提交后的迟到签发 |
+| OAUTH2-LIFECYCLE-018 | 同一 Refresh Token 双消费 | 仅一个条件消费成功，另一个无 Token Pair 副作用 |
+| OAUTH2-LIFECYCLE-019 | Client secret rotate 与 token 请求竞争 | 旧/新 Secret 窗口符合批准策略且可审计 |
+| OAUTH2-LIFECYCLE-020 | Resource Server introspection delegation | 仅显式受信资源服务器可查询，并按资源受众限制结果 |
+
+### 40.5 实施前的数据库契约检查
+
+实施者必须先核对 V61/V62 的完整 DDL 与现有数据约束，再决定是否新增约束/索引。重点检查：
+
+- `oauth_token` 到 `oauth_authorization`、`oauth_client` 的关联键是否能唯一定位租户和客户端；不能仅凭非全局唯一的 client_id 关联。
+- Refresh Token 是否有明确 family/parent/consumed_at/replaced_by 语义；若无，不能声称已支持 Token Family 撤销。
+- 授权撤销是否可在一个数据库事务内定位并处理所有 Access/Refresh 后代；大集合处理若改异步，必须定义撤销 SLA、Outbox 重试和消费端 fail-closed 策略。
+- 删除客户端若保留历史 Token，必须有 tombstone/状态字段或其他稳定身份引用；物理删除不得让资源消费入口失去生命周期判断依据。
+- 所有 token hash 查询和状态更新必须有唯一索引/条件更新；用 EXPLAIN 与真实 PostgreSQL 验证性能，不在未评估数据规模时引入全表扫描。
+
+### 40.6 当前状态与安全边界
+
+- 第38、39节源码发现已收敛为状态机与竞态验收契约；本节为设计/测试规格，不代表代码修复。
+- 新增 OAUTH2-LIFECYCLE-010..020：`NOT_CREATED / NOT_RUN`。
+- Client 禁用既有 Token 策略、Introspection 委托、UserInfo 资源策略：`NOT_VERIFIED`，需独立决策。
+- 本轮不修改 Backend 产品代码、测试代码、V290/Flyway 迁移、Gateway 行为或运行配置。
+- 未执行 Maven、PostgreSQL、Redis、Browser E2E、本地 Self-hosted Runner；没有测试 PASS 结论。
+- PR #28 继续 Open/Draft；本节不构成 APPROVE、合并、部署或 Worker 启用授权。
