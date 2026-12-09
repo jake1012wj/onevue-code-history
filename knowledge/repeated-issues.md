@@ -438,3 +438,5 @@
 - Replay 读取由直接 GET 改为 Lua TYPE 预检后读取，错误类型返回 KEY_TYPE_INVALID；不存在返回 NOT_FOUND。
 - 新增真实 Redis IT 源码验证错误类型 key 不被修改且调用返回明确异常。
 - 本地/真实 Redis 测试 NOT_RUN；精确 SHA 无 workflow run，不计 PASS。
+
+- 测试清理补充：HEAD `b6f02a88825662df057dbeb3c9402e6b42aa60c4` 已将 Replay 错误类型测试 key 加入 AfterEach 清理；测试仍 NOT_RUN。
