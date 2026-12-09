@@ -1,0 +1,70 @@
+# 2026-12-09 第二轮并行推进：Admin E2E 诊断 PR、Backend 验收与 Ops 配额
+
+## Admin 当前主干与失败证据
+
+- main：`acd38e9ee7ffc7919cca549dc2d265f8c39784c2`
+- 主干 Run：`48280197524`
+- Typecheck/build/lint、管理页规范检查、规范单测 PASS。
+- Authenticated AI Studio/video E2E FAIL。
+- AI Dev isolation E2E FAIL。
+
+### AI Chat 的已知失败
+
+- Job：`148233075491`
+- 测试文件：`e2e/ai-chat-per-conversation-model-picker.spec.ts`
+- 第120行等待 `Local Ollama · qwen3.5:latest` option 超过120秒。
+- 已确认 picker 可见，但目标动态模型 option 不存在。
+- 当前生产加载链路为 Provider list -> Promise.all(provider model catalog) -> providerModelOptions -> Ant Select options。
+- 失败日志没有 Provider API 命中计数、响应状态、浏览器错误和 options DOM，无法可靠区分 route 未命中、接口请求未触发、catalog envelope 解析失败或 options 未渲染。
+
+### 本轮新建诊断 PR
+
+- PR #423：<https://github.com/jake1012wj/onevue-admin/pull/423>
+- Draft，未合并。
+- Head SHA：`4697f6476e6cb75ad48ba232aacc91e1acc196e4`
+- 文件 Blob：`4e3fdb553789c680db18089400d3fd7c714184b5`
+- 改动只在 E2E spec：
+  - Provider inventory/list/model catalog route hit counters。
+  - pageerror、console error、requestfailed diagnostics。
+  - 等待 Provider list 和模型目录请求命中，再检查 qwen option 实际进入 DOM。
+  - 失败输出 catalog counters、picker text、options DOM、浏览器错误。
+- 该 PR 是诊断性测试改进，不是生产代码修复。
+- 尚无 PR Run 结果；pull_request commit run 查询返回空列表，必须继续确认是否有 workflow run 生成。
+- 未验证 TypeScript/Playwright 语法，不得标 PASS。
+
+## Backend 当前状态
+
+- main：`06048f39069010dc6837cae4c49b82ba0662b4d4`
+- Run #9638：`48301381578`
+- Unit tests：PASS
+- Alert adapter security smoke：PASS
+- PostgreSQL integration tests：IN_PROGRESS（Job setup 已开始）
+- 尚未全部结束，不可宣布 Backend Run 整体 PASS。
+- MFA Reset 完整持久化恢复状态机仍是独立遗留项。
+
+## Ops：CI 基础设施与 Artifact 配额是两个问题
+
+- main：`b2d02b6b4fb8e863dc38bf25f30eb55c3b8ea3f6`
+- Run #1524 attempt 2：四个 Job 在约两秒内结束。
+- Job runner_id=0、runner_name 空、steps=[]，labels 为 ubuntu-latest。
+- 日志返回 BlobNotFound；代码步骤没有执行。
+- 因而归类为 GitHub Actions job allocation/log infrastructure failure，不归因 Python/Bash/JSON schema。
+
+## 新增发现：GitHub Actions Artifact storage quota
+
+Admin AI Dev E2E 日志显示：
+`Failed to CreateArtifact: Artifact storage quota has been hit. Unable to upload any new artifacts.`
+
+- 这发生在测试执行失败之后的证据上传阶段。
+- 它不会解释授权按钮缺失或任务列表缺失，但会导致 trace/report 不能上传。
+- 后续需要在 GitHub Actions Artifacts/Billing 中清理过期或无用 artifacts，或调整 artifact 保留与上传策略。
+- 本轮没有删除任何 artifact，避免未经授权清除用户验收证据。
+- 应优先保留失败 trace，清理时需明确保留策略；仅降低 retention days 不会立即释放当前已占用配额。
+
+## 状态纪律
+
+- Admin PR #423 是诊断改动，不是产品缺陷修复；未执行的测试标 NOT_RUN。
+- Backend 只有两个 Job PASS，PostgreSQL Job 仍 IN_PROGRESS。
+- Ops Job 没有实际 runner/steps，归类 NOT_EXECUTED。
+- Artifact quota 是证据存储问题，不是产品代码失败。
+- 不合并、不部署、不删除 artifacts，除非得到明确授权。
