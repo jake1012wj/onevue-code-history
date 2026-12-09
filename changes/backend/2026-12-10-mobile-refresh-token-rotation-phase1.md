@@ -60,3 +60,13 @@
 - Reserve/Commit 对 token hash 格式、idempotency key 长度、owner 分隔符和关键参数做边界校验。
 - 新增真实 Redis IT：预置新 token key 冲突时，旧 token 保留、既有新 token 不被覆盖，reservation 可由原 owner 释放。
 - 最新 HEAD：`094a56fea6480ab691a1cfe68c373b4e669fca3e`。Workflow Run #9694 / `48379473655` 是前一 SHA `f403fb9b...` 的 PENDING，当前最终 SHA 无匹配 CI run；本地 Maven/Redis 未运行，NOT_RUN。
+
+
+## Mainline 更新与当前 PR 基线（2026-12-10）
+
+- BFF PR #1598 已合并：merge commit `e793900ce0f106f43f6562072d5c0ad58ac6742b`；对应精确 HEAD `797937125df9c143721cba811b32b7334fbb6dc0` 的 CI Run #9691 SUCCESS（Unit 2506/0/0/5；PostgreSQL 553/0/0/1；AI Dev 子集 123/0/0/1；Alert smoke SUCCESS）。
+- Mobile AuthVersion 投影 PR #1599 已合并：merge commit `7359985b5d2d56bf6f7fde34616582385937a346`。
+- 当前 Backend main：`089909201d761bbf919d099198adee1112a2114c`，包含上述两个合并提交。
+- PR #1601 已从已合并的 stacked base 切换到 `main`；当前 HEAD `094a56fea6480ab691a1cfe68c373b4e669fca3e`，base `089909201d761bbf919d099198adee1112a2114c`。GitHub compare 显示 9 ahead / 15 behind、共同祖先 `189c0022c9c7d687e273badc5b7d5b1c22281df1`，diff 仍仅 5 个预期文件，mergeability clean；没有重写历史。
+- 最终 HEAD workflow Run #9696 / ID `48380036320` 当前 PENDING、尚无 jobs。Run #9693/#9694/#9695 对应更早 SHA，分别 queued/cancelled，不可作为当前 HEAD 验收。
+- 本地 Maven/JUnit、真实 Redis IT、Redis+Gateway E2E 仍 NOT_RUN；PR #1601 保持 Draft。
