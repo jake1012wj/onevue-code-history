@@ -293,3 +293,5 @@
 - 一致性边界：每个角色仍是独立 API 事务；前端 allSettled 不提供跨角色原子性。真正全有全无需要服务端 expectedRevision、幂等键、批量事务和明确冲突协议。
 - 验收：`admin.role-field-matrix.source-review` 已完成源码审查；typecheck/build、unit、Playwright partial-success E2E、server atomicity 均 NOT_RUN/NOT_VERIFIED。精确 SHA 与结果写入 `changes/frontend/2026-12-10-role-field-matrix-partial-save.md`。
 - 首次修复分支：`fix/role-field-matrix-partial-save-feedback`，HEAD `5408791d12836a9c7fb8daf71e2f78494c9a9146`，Draft PR #434。
+
+- 2026-12-10 PR #434 后续复核：`loadRoles()` 内部已捕获列表加载异常，因此去除外层不可达 catch，避免重复错误提示。最终 HEAD `aad8a067fbecd35dd0437789e43a4eadca8456e6`，ahead 6 / behind 0，Draft/Open。三个 exact-head checks 仍 QUEUED，runner_id=0/steps=0；本地 build/lint/Playwright NOT_RUN。
