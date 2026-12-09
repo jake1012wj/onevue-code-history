@@ -306,3 +306,5 @@
 - 验收：BFF 定向单测源码已更新但运行状态待确认；PR Run #9687 的 Unit tests queued，PostgreSQL job 刚开始，真实 Redis+Gateway E2E NOT_RUN。未取得测试计数/日志时不能记 PASS。
 
 - 增量补充：PR #1598 增加 fail-closed 单测，断言 authenticateExternal 失败时不调用 TokenService、旧 Session JWT 保持不变。最终 HEAD 更新为 `90310ae2040e8fc43ea4e5fd60cd806c332788fc`（ahead 5 / behind 0）。该 HEAD workflow run `48375067525` 当前 PENDING、尚无 jobs；旧 HEAD 的 CI 结果不可移植。当前 suite 仍 NOT_RUN。
+
+- 关键实现补充：不能把 fresh AuthContext 降格为 AuthSession 后再重建，因为 AuthSession 当前不存 DB authVersion。PR #1598 已改为返回 `FreshAuthorizationSnapshot(AuthSession, AuthContext)`，TokenService 直接使用 fresh context；新增断言 signer 收到 authVersion=7。最终 HEAD `097cb00f640940cc37206d51dcbfc8cc520a535f`，Run ID `48375384074` PENDING/无 jobs，suite 仍 NOT_RUN。
