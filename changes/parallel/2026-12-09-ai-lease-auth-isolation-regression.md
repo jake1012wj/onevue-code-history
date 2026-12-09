@@ -380,3 +380,33 @@ Backend main 源码确认：
 - Backend main Run `48322860200` Unit Job SUCCESS；PostgreSQL integration 与 Alert smoke 仍 QUEUED。Admin #432 Run `48321028626` 三个 Job 仍 QUEUED。PR #1589 Run `48323730315` 仍 PENDING。
 - 当前 workflow 使用 `self-hosted, macOS, ARM64, onevue-mac` Runner；排队任务没有开始步骤/Job 执行记录。此为调度等待，不是测试失败，也不能算 PASS。
 - 完整 BFF HTTP/Cookie 登录生命周期和独立 BrowserContext E2E 仍 NOT_RUN。
+
+
+### 第十轮推进（2026-12-09 14:46 UTC）：将两个专项测试分支清洁地重置到最新 main；Admin #432 已合并
+
+#### Admin 会话过期拦截器测试
+- Admin PR #432 已由 GitHub 记录合并，merge commit `6a0fff471cea0ff030a661728e64c6d8a0adc431`，14:43:02 UTC；本轮没有执行合并。
+- PR SHA Run `48321028626` 的三个 Job 仍 QUEUED；Admin main 最新 SHA `af9bd1cf7a76ea74babadd772e34ce59ebdf9225` 的 Run `48327260301` PENDING，三个 Job 均 QUEUED。因此 9 场景测试已合入代码，但尚无精确 SHA 执行证据。
+
+#### 事务代理测试
+- 原 PR #1589 已由 GitHub 记录合并，merge commit `ca0e35cb13f4c94fe6f201b5927f8a693e93d840`，14:41:53 UTC；本轮没有执行合并。
+- 随后把代理测试升级为加载真实生产 `R2dbcMultiDataSourceConfig`，而非在测试配置中手工复制 DatabaseClient/TransactionManager wiring。现在 Spring 测试上下文导入生产配置，只 mock 低层 ConnectionFactory builder；断言 Repository AOP proxy、真实配置创建的 R2dbcTransactionManager 与 RoutingConnectionFactory bean identity，并执行 acquire/consume 事务探针。
+- 为避免原测试分支相对新 mainline diverged，创建清洁主线分支并提交 `a3b9d9951f0c4538c9582e995f6f0cf9300ef736`，新 Draft PR #1592：`https://github.com/jake1012wj/onevue-webflux/pull/1592`。
+- PR #1592 精确 SHA Run `48327593958` QUEUED；Jobs（Unit、PostgreSQL、Alert）均 QUEUED。测试 NOT_RUN。
+- 旧 follow-up PR #1591 已关闭并标记 superseded，未合并。
+
+#### Redis/Auth Store + PostgreSQL 组合隔离测试
+- 为跟上 mainline `9a95184591aab3cd7001a8dcc51c80f62839d179`，把 PR #1590 两个变更文件重新应用到新分支，保持测试实现不变；新 Draft PR #1593：`https://github.com/jake1012wj/onevue-webflux/pull/1593`。
+- 最新 SHA `f816d9ea805b6f9bdbd421ae828743a71e3bcdb8`；compare mainline ahead 2 / behind 0，mergeable true。
+- Run `48327756609` QUEUED，Unit、PostgreSQL、Alert 三个 Job 均 QUEUED。测试 NOT_RUN。
+- 旧 PR #1590 已关闭并标记 superseded，未合并。
+
+#### 当前主线 CI
+- Backend main HEAD `9a95184591aab3cd7001a8dcc51c80f62839d179`，Run `48327017763` PENDING。
+- 更早 Backend main SHA `e5fdc50bf2c4c8b5888ac77b458077d052c02592` Run `48322860200` 仍 QUEUED（Unit 已 SUCCESS，PostgreSQL/Alert 未开始）；它不是最新 main SHA 验收。
+- Admin main HEAD `af9bd1cf7a76ea74babadd772e34ce59ebdf9225`，Run `48327260301` PENDING，三个 Job QUEUED。
+- 多个自托管 `onevue-mac` Runner 任务目前均排队，尚无测试步骤执行记录；全部如实标记 QUEUED/PENDING，不能报 PASS。
+
+#### 本轮明确边界
+- 没有执行任何 PR 合并或部署。
+- 完整 Auth BFF HTTP 登录/Cookie 生命周期、独立 BrowserContext/storageState E2E 仍 NOT_RUN；真实浏览器会话未触碰。
