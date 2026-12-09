@@ -228,3 +228,11 @@ Commit 不再只比较 reservation 字符串，还从 reservation 中解析 fenc
 - 将 reservation key 故意设为 Hash，验证 Reserve 返回 `KEY_TYPE_INVALID`，旧 Refresh Token 保留，错误类型 reservation 原值保留，且 fencing key 不创建。
 - 当前 PR workflow 对该精确 SHA 尚未返回 run；本地 Maven/JUnit 与真实 Redis IT 均 NOT_RUN。
 - PR 仍 OPEN + DRAFT，未合并。
+
+## 13. 多设备索引 Hash TTL 防止被单设备轮换缩短
+
+- Backend PR #1602 最新精确 HEAD：`06d93d3755b31ee0a24b647a3acf160a34a9645c`
+- 发现 Commit 原逻辑每次轮换都对用户级 devices Hash 执行 `EXPIRE tokenTtl`。该 Hash 汇总多个设备，短 TTL 设备刷新可能缩短仍有长 TTL 设备的索引整体寿命。
+- 修复为：新建 Hash 时设置 TTL；已有有限 TTL 仅当新 Token TTL 更长时延长；已有无过期时间的 Hash 不擅自改成过期键。
+- 新增两项真实 Redis IT 源码：`commitDoesNotShortenExistingDeviceIndexTtl`、`commitExtendsDeviceIndexTtlWhenNewTokenOutlivesExistingIndex`。
+- 精确 HEAD 尚未返回 PR workflow run；本地 Maven/JUnit 与真实 Redis IT 均 NOT_RUN。PR OPEN + DRAFT。
