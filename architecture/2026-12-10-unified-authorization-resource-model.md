@@ -359,3 +359,85 @@ Redis CAS 投影和 BFF Session 清理在事务外执行；不能把 Session rev
 - 只有在所有 P0 未知项有证据或明确 NOT_VERIFIED、旧语义决策表经审查、攻击矩阵可执行后，Phase 0 才可退出。
 
 本增量仍属于设计/静态证据整理，不是产品实现或验收通过。
+
+
+## 15. 授权变更与撤权的事务协议（实施前设计）
+
+> 本节是待评审的实现契约，不是现有代码行为。表名、锁 SQL、隔离级别和 Outbox 字段必须以 Phase 0 的实际 DDL 与数据库能力为准。
+
+### 15.1 唯一事实源与版本分工
+
+- 数据库用户授权版本（现有 auth_version 或经迁移确认后的等价字段）作为可恢复的持久化事实源；Redis 只作为 Gateway 快速读取的投影/缓存，不允许 Redis 单独生成权威版本。
+- 一次授权变更必须在同一数据库事务内完成：授权关系变更、受影响用户版本递增、Outbox 事件持久化、审计记录。任一步失败整体回滚。
+- 事务提交后，Outbox Worker 将 DB 版本单调投影到 Redis；Session 清理作为附加动作，不替代 JWT 版本校验。
+- Worker 对事件重复投递必须幂等；旧版本事件不得覆盖新版本（Redis 侧只接受 max(current, event.version) 或等价 CAS）。
+- Redis 投影失败必须保留待处理事件、重试、告警与可观测积压；Redis key 缺失必须能从 DB 权威版本重建，不能把缺失解释为版本 1 或直接放行。
+
+### 15.2 授权写入分类与事务边界
+
+不要把所有修改混成一个巨型 API。按聚合边界划分命令，但共用同一领域服务和撤权事件契约：
+
+| 命令类别 | 典型入口 | 必须在事务内完成 |
+|---|---|---|
+| 用户成员关系 | assignRoles / assignRoleUsers | 旧/新角色关系、目标用户 auth_version、Outbox、审计 |
+| 角色授权内容 | assignRoleMenus / assignRolePermissions / assignRoleDepts | 锁定角色、读取旧成员、更新授权、对受影响成员递增版本、Outbox、审计 |
+| 用户数据范围 | saveUserDataPermissions | 用户数据范围替换、该用户 auth_version、Outbox、审计 |
+| 角色数据/字段策略 | dataScope / bizScope / fieldPermissions | 角色配置更新、受影响成员版本递增、Outbox、审计 |
+| 策略与资源发布 | policy publish/rollback、resource status | 计算绑定主体影响范围、递增版本或发布可比较 revision、Outbox、审计 |
+
+角色成员变化需覆盖旧成员与新成员；角色权限内容变化需覆盖事务锁定后读取的成员集。GLOBAL 角色必须计算所有租户成员，不能以当前请求 TenantContext 缩小受影响集。
+
+### 15.3 并发、锁与集合漂移
+
+1. 先定义全仓唯一锁顺序（用户、角色、租户/资源聚合键排序），所有写入口必须遵守，避免成员分配与角色授权更新形成反向锁顺序。
+2. 锁前成员集合只能用于候选锁和预估，不能作为最终撤权对象。
+3. 获得聚合锁后重读旧成员/新成员；如果并发变更导致集合漂移，必须按既定策略重试或回滚，不能漏掉任一旧/新成员。
+4. 批量影响用户时按稳定排序锁定/更新，限制单事务批量规模；超大 GLOBAL 角色变更需先设计可持久化分批工作流，不能在一次事务中静默截断。
+5. 每个授权命令带 expectedRevision 或等价乐观锁条件；冲突返回明确版本冲突，不得覆盖并发保存。
+6. 多角色字段权限批量保存若无法保证全批次原子性，必须有批次幂等键、逐角色状态和可重放补偿；前端不得将 Promise.all 的部分成功伪装成全有或全无。
+
+### 15.4 Outbox 事件最小契约
+
+事件至少携带：event_id、aggregate_type/id、授权变更类型、受影响 subject/user 标识、tenant scope（若版本按租户隔离）、持久化 auth_version、授权 revision、trace/request id、发生时间和 schema_version。
+
+- Outbox 与业务关系/版本更新同库同事务写入。
+- Worker 采用至少一次投递；消费端按 event_id 幂等，并按版本单调更新 Redis。
+- Worker ACK 只能在投影与必要的持久化消费状态成功后执行；失败保留重试信息。
+- 死信必须可审计、可告警、可人工重放；重放仍需幂等。
+- Redis 全量丢失/恢复时，以 DB 版本批量重建并记录重建水位；重建期间 Gateway 必须采取明确的拒绝或受控降级策略，不得无版本放行。
+
+### 15.5 Gateway 与 JWT 兼容迁移
+
+- 新签发 Token 必须稳定包含 subject/userId、tenant scope（若适用）与 authVersion；签发时读取持久化权威版本。
+- Gateway 对有版本 claim 的 Token，比较 Redis 投影版本；版本不一致拒绝旧 Token。
+- Redis 缺 key 与 Redis 超时必须区分：缺 key 可按受控回源/重建流程处理；超时/不可用不能 fail-open。
+- 当前静态证据指出缺少 userId/authVersion claim 的旧 Token 存在兼容放行分支。该分支是待关闭的兼容风险：先统计存量 Token 与签发来源、建立版本覆盖率，再按明确的过渡窗口拒绝无版本 Token；不能永久保留静默放行，也不能未评估就突然全量拒绝。
+- auth_version 当前记录为 user-global。是否切换 tenant-scoped 必须先确定跨租户撤权语义、JWT claim、Redis key、登录初始化与数据迁移；禁止只改 Redis key 而不迁移全链路。
+
+### 15.6 P0 回归测试矩阵（必须可重复）
+
+| 故障/并发场景 | 必须断言 |
+|---|---|
+| 关系更新成功、Outbox insert 失败 | 整个 DB 事务回滚，旧关系/旧版本保持 |
+| DB commit 成功、Redis 暂时不可用 | Outbox 保留待重试；旧版本 Token 不得因缓存异常被静默放行 |
+| 同一事件重复投递 | Redis 版本不回退，重复消费无副作用 |
+| 旧事件晚于新事件到达 | Redis 保持较高版本 |
+| Redis key 丢失 | 从 DB 权威版本重建或明确拒绝，不回落默认值 |
+| 角色成员并发增删 | 锁后集合重读，旧/新成员均进入版本失效范围 |
+| GLOBAL 角色跨租户变更 | 所有租户受影响成员都被覆盖，Tenant 硬隔离不变 |
+| 角色权限更新中途失败 | 授权关系与版本/outbox 同回滚；不出现写入成功但撤权永久丢失 |
+| 无 authVersion 的旧 JWT | 按已批准迁移策略处理，不能无限期兼容放行 |
+| BFF Session revoke 成功但 JWT 未过期 | Gateway 仍依据 authVersion 拒绝旧 JWT |
+
+所有测试必须使用真实 PostgreSQL + Redis + Gateway/JWT 验证撤权链；mock SessionRevoker 仅作为单元级编排测试，不能作为撤权验收。
+
+### 15.7 实施拆分与完成定义
+
+- A：先补调用图和锁顺序评审，不改生产放行逻辑。
+- B：实现持久化版本递增与 Outbox 原子写入，旧写 API 委托同一领域服务。
+- C：实现 Redis 单调投影、重试/死信、key 重建与指标告警。
+- D：接入 Gateway 版本检查和无版本旧 Token 迁移策略。
+- E：用真实 PostgreSQL + Redis + Gateway 执行上述故障矩阵。
+- F：最后再统一 Admin 写入体验；UI 聚合不能替代服务端事务。
+
+完成定义：所有写入口都可追溯到同一撤权契约；授权关系、DB 版本、Outbox 原子一致；Redis 投影可重建且单调；旧 JWT 在策略规定时限内失效；并发/故障矩阵在真实依赖下通过。缺少任一项时不得标记 P0 完成。
