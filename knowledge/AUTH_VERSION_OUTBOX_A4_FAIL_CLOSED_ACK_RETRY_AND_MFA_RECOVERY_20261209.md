@@ -153,3 +153,11 @@ Run #2947（ID `48280197524`）基础三个 Job 持续 PASS；AI Dev isolation E
 - 任何 GitHub commit title/PR number 不能代替 parent SHA、tree diff、PR merged=true 的核验。
 - 对已经关闭且未合并的 PR，不能假定其 head 内容在 main；必须按文件树核验。
 - 新 PR 从最新 main 创建，尽量单个原子提交；精确 SHA workflow 及各 job 完成前一律不宣称通过。
+
+
+## PR #1583 首轮 Runner 失败与修复（2026-12-09 11:50 UTC）
+
+- 首轮精确 SHA `85639d7d6de9268929db2709a3c68a31e53bbca3` 对应 Run #9635（ID `48293884813`）。PostgreSQL Job 在 `onevue-common-database` 的 Maven `testCompile` 阶段失败，具体为 `UserServiceImplAuthVersionTest.java` 两处 `assertThat(context.get("ds"))` 编译歧义：AssertJ 同时匹配 Predicate/IntPredicate overload。Flyway empty/upgrade IT 没有执行，不能归因于 Flyway 迁移。
+- 日志还显示 `actions/upload-artifact` 因 GitHub Actions artifact storage quota hit 而失败，诊断报告没有上传；应将测试编译失败与 artifact quota 分开记录。
+- 已将两个 Context.get 断言显式 cast 为 String，修复提交 `3a73574e4af5a41f3aeca812d6b2d1c4af115784`。
+- 新 HEAD 对应 Run #9636（ID `48295207530`），event=pull_request，SHA 精确匹配；当前 PENDING，Jobs 尚未分配，Commit Status pending/0 checks。未验收完成。
