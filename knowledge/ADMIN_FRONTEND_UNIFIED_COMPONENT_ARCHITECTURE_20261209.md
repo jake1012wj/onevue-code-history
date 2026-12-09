@@ -495,3 +495,24 @@ src/pages/admin/components/
 - 本地 `onevue-mac` Self-hosted Runner
 
 PR #412 保持 Draft，不合并、不部署。后续优先级：先将旧表格能力迁入统一内核，再迁移 Permission/Menu/Office/Role 四类样板页面，最后强制全站新页面只通过统一主框架创建。
+
+
+## 15. 统一服务端数据源 Hook 补充（2026-12-09）
+
+Admin 主框架 PR #412 后续增加：
+
+- `useAdminDataSource<T, Q>`：统一查询条件、服务端分页、排序、加载、错误和刷新状态。
+- 使用请求序号丢弃过期响应，避免快速筛选/翻页时旧请求覆盖新结果。
+- 当筛选后服务端 total 缩小、当前页越界时，清空过期页数据并回到最后一个有效页重新请求。
+- 标准 `AdminDataView` 与 `AdminListPage` 要求显式提供稳定 `rowKey`，不允许隐式依赖数组下标。
+- Hook 的 `load` 回调要求由调用方通过 `useCallback` 稳定引用，避免请求 effect 因函数身份变化而重复触发。
+
+当前 Admin PR #412 最新源码：
+- branch：`feat/admin-main-framework-foundation-20261209`
+- HEAD：`f2c9b4e7f7b73e379dfa8b4e31b27fe4b1fbf1a6`
+- 新增/修改覆盖主框架、远端数据源、静态门禁和门禁单测。
+- Hosted workflow `48227333536`：三个 build/门禁 Job 为 FAILURE；两个认证 E2E 因依赖失败而 SKIPPED。
+- Job steps API 为空，日志下载为 `404 BlobNotFound`，失败根因 `UNKNOWN / NOT_VERIFIED`。
+- 本地 build、lint、门禁单测、Playwright 和 Self-hosted Runner 均为 `NOT_RUN`。
+
+这意味着门禁与数据源能力已进入源码，但尚不能宣称主框架通过 CI 或已迁移任何存量页面。后续先查明 CI 失败，再迁移 Permission/Menu/Office/Role 样板。
