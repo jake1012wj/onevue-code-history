@@ -583,3 +583,22 @@ Typecheck and build Job `148334822380` 日志已可读取，实际执行记录�
 - Authenticated AI Development Workbench isolation E2E：QUEUED
 
 因此EmployeePage目前取得TypeScript/Build和标准框架单测成功，但变更页门禁及两组认证E2E仍未执行，PR #428仍不能标记为完整验收通过。Artifact quota错误只影响诊断产物上传；对应Typecheck and build Job最终SUCCESS。
+
+## 第十七轮：Admin 自托管 Runner 排队机制证据（2026-12-09）
+
+刷新 PR #427/#428/#429/#430 和对应 Run 后，四个 PR 均仍为 Draft / OPEN，head SHA 未变化：
+- #427 `6c6df3a5c4ba38d346246b9e396983f81a76271a`
+- #428 `47ef5485d064929807a9fc51e231d4df336a1e85`
+- #429 `d8065bdfe2f36a94ed3dc6e644d4173509950d55`
+- #430 `6a80648e4097861fa939cbf76deb7d8d4254e1bf`
+
+#428 Run `48312986183` 当前汇总状态仍 queued，尽管以下Job已完成：
+- Admin page standard unit tests：SUCCESS
+- Typecheck and build：SUCCESS
+其余 Changed admin page standard、Authenticated AI Studio and video E2E、Authenticated AI Development Workbench isolation E2E 仍 QUEUED。
+
+关键配置证据：Admin main 的 `.github/workflows/frontend-ci.yml`（blob `8194164efb71fc91d4a62e06a19f35cfa6a5959a`）把 build、两组认证 E2E、Admin标准单测和变更页门禁全部配置为 `[self-hosted, macOS, ARM64, onevue-mac]`。同一Runner标签上的多个Job自然串行等待；工作流 concurrency group 是按 `github.ref` 分组，不会跨PR共享串行组。#427/#429/#430的相关Job也仍QUEUED。
+
+因此当前观察到的是单Runner标签池上的工作流Job积压，尚无证据表明Runner离线或某个Queued Job代码执行失败。没有手动重跑/取消工作流，也没有更改Runner并发或并行策略，避免未经验证地抢占/丢弃验收任务。
+
+#428已落定：框架单测SUCCESS、TypeScript/Build SUCCESS；变更页门禁和两组认证E2E仍未执行，不能整体标记PASS。
