@@ -3217,3 +3217,44 @@ Backend main：`5df7b836c9793bc510819073324b4388827a7a10`，Git Tree 未截断�
 - `PermissionRepositoty.countRoleReferencesByCode` 的 SQL 只按 `permission_code` 统计，没有 tenant_id 条件；当前是保守的全局 code 引用检查。若 GLOBAL/TENANT 允许相同 code，此行为可能造成跨作用域误拒绝；是否存在相同 code、DB唯一约束如何定义，需结合迁移和PG测试进一步确认，不能仅凭当前查询断言已发生实际冲突。
 
 因此，PERM-STATUS-001 的问题不是“确认缺少某个 session revoke 调用后就简单补一行”，而是要先确定权限目录状态变化的受影响角色/用户集合、全局权限传播范围、撤权SLA、DB Outbox 原子性及外部 Session 副作用补偿；不能直接把逐用户 HTTP revoke 塞入 PermissionService 的数据库事务。
+
+
+### 第50节：Permission Catalog 与角色授权的数据库锁图复核（静态源码，非并发结论）
+
+Backend 审计基线仍为 `5df7b836c9793bc510819073324b4388827a7a10`。本节重新读取以下精确 Blob：
+- `PermissionServiceImpl.java`：`e15a159a6090e242b16574bfb3beeae02223a7ba`
+- `PermissionRepositoty.java`：`c33e1cac6b3147f492ffc7ee527878b6a33f7d6f`
+- `RoleServiceImpl.java`：`c5834465b981d94148bfddeb8fe50ab00a3a6aa4`
+
+#### 50.1 已证实的锁获取顺序
+
+- `RoleServiceImpl.assignPermissions` 在事务内先调用 `requireManagedRoleForUpdate`，即先锁角色行；之后调用 `findVisibleForUpdateByCodes`，按权限主键排序锁定可见权限行；随后读取旧权限码、删除并重建角色权限关联。
+- `PermissionServiceImpl.save` 更新路径先按权限 id 锁定权限行；改码分支随后执行 `countRoleReferencesByCode`，最后更新权限实体。
+- 单条/批量删除同样先锁权限行，再执行角色引用计数；批量删除按 id 排序串行获取权限行锁。
+- `findVisibleForUpdateByCodes` 的查询按 id 排序并使用 `FOR UPDATE`，角色权限写入端确实持有角色行锁后再取权限行锁。
+
+#### 50.2 不能误报为已证明的死锁
+
+两条路径存在不同的锁顺序（角色→权限、权限→引用计数），但当前读取的引用计数 SQL 是普通聚合查询，不锁角色行；因此仅凭顺序差异，尚不能构造并证明必然的角色行/权限行死锁环。必须通过 PostgreSQL 双连接屏障测试确认实际锁等待、谓词重检和提交结果。静态审计结论为：锁序不统一、并发结果尚未实证；不是“已经证实死锁”。
+
+#### 50.3 状态更新与授权分配的竞争语义
+
+- `saveUpdatedPermission` 无论 code 是否变化，都会写入传入的非空 status；相同 code 的 status 更新不执行引用计数。
+- 角色分配端锁定权限行的查询条件包含 `status = 1`。因此状态更新与角色分配会在权限行锁处串行化；但数据库在等待锁后如何重检条件、最终角色关系是否符合预期，必须以真实 PostgreSQL 并发测试验证，不能用 Mock 测试代替。
+- 停用权限后，`getPermissionsByUserId` 查询通过 `p.status = 1` 排除该权限；这只证明重新计算时的过滤条件，不证明既有 JWT、Gateway 或 BFF 权限快照立即失效。
+
+#### 50.4 GLOBAL/TENANT 同编码边界仍需数据库约束证据
+
+- 角色授权查询通过 `(p.tenant_id = 0 OR p.tenant_id = :tenantId)` 与 `p.code = rp.permission_code` 解析权限。
+- 引用计数 `countRoleReferencesByCode` 仅按 `permission_code` 统计，不按 permission id 或 tenant scope 区分。
+- 这是一种按编码全局保守计数的行为；是否允许 GLOBAL 与 TENANT 同编码、唯一约束是否覆盖作用域、关联表能否无歧义解析，必须继续核对迁移与 PostgreSQL 实际约束。当前不能声称已经发生跨租户越权，也不能声称引用边界正确。
+
+#### 50.5 必须执行的 PostgreSQL 验收
+
+1. 两连接屏障：T1 锁定权限行并改 status；T2 锁角色行并尝试分配该权限；验证等待后的谓词重检和最终关联。
+2. 两连接屏障：T1 锁定权限行并改 code；T2 先锁角色行再锁权限；验证旧 code 不会在更新后被新分配。
+3. 删除与分配竞争：验证删除引用检查、角色权限插入和事务提交顺序，不出现孤儿或已删除权限的新引用。
+4. GLOBAL/TENANT 同 code：先核对迁移唯一约束，再验证授权解析只命中预期权限实体，引用计数不会漏判或误拒绝。
+5. 批量多权限与多角色交叉竞争：记录 pg_locks/pg_stat_activity、SQLSTATE、事务最终状态和完整测试 XML。
+
+以上场景均为 `NOT_RUN`。本轮仅精确读取 Backend 源码并补充评审文档；没有修改 Backend 产品代码、测试代码、数据库迁移、Gateway、V290 或运行开关；没有运行 Maven/PostgreSQL/Redis/Browser E2E/本地 Runner；PR #28/#29 继续 Draft，不授权合并、部署或启用 Worker。
