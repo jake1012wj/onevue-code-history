@@ -342,3 +342,5 @@
 - 仍未接入 MobileLoginController，旧 GET+DEL 路径仍生效；Redis key schema 迁移、login/logout/kick、客户端幂等键、密钥轮换和 Gateway E2E 仍待完成。详见 `changes/backend/2026-12-10-mobile-refresh-token-rotation-phase1.md`。
 
 - Phase 1 后续补强：Lua Commit 对新 token key 冲突 fail-closed，不覆盖已有凭证、不消费旧 token；成功提交清理 fencing key，失败释放保留 fencing 计数；Reserve/Commit 参数增加 token hash/idempotency/owner 校验。新增 collision IT。最终 SHA `094a56fea6480ab691a1cfe68c373b4e669fca3e`；前一 SHA 的 Run #9694 pending 不适用于最终 HEAD，当前本地和 CI 验收仍 NOT_RUN。
+
+- BFF PR #1598 最新精确 HEAD `797937125df9c143721cba811b32b7334fbb6dc0` 的 backend-ci Run #9691 / `48376333444` 已 workflow SUCCESS：Unit `./mvnw -B -ntp test` 2506/0/0/5；PostgreSQL 553/0/0/1；AI Dev 子集 123/0/0/1；Alert adapter smoke SUCCESS。此为 CI_SUPPLEMENTAL PASS，不是 LOCAL_ACCEPTANCE；真实 Redis+Gateway BFF/Mobile 撤权仍 NOT_RUN。
