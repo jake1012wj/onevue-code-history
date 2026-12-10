@@ -427,3 +427,28 @@ Run #9755 exact head 为 `c2a1a22b22fa35e1ba4566c969fbdb8f02a28fde`；Unit、Pos
 - 若 Nacos 或环境变量仍显式配置 batch-size 大于 1，Worker Bean 将无法创建；发布前必须核对配置并调整为 1。
 - 单条投影超过 lease-duration 时仍可能过期；Worker 续租尚未接入，因此不是完整租约修复。
 - 分支未创建 PR、未合并、未更新 main。
+
+
+## 二十、2026-12-10：Worker 投影期间续租与失效租约 fencing
+
+### 产品代码提交
+- Worker 续租提交：`e709ba806337794711c9d31aa8e9b5a350907b59`。
+- Worker 租约失效处理提交：`0d870574cdae5ee135751424a577a91d837f0763`。
+- 续租异常统一 fail-closed 提交：`a905d57f5fb40b153ecf3c2e52479e1ac8a464f3`。
+- 测试提交：`473d2ada937ee0d2497cfbb421ec03a10e4d567f`、`35d8d89afb920b4fb1e8c5fb9cc6af36c094122e`。
+
+### 实现行为
+- `AuthVersionOutboxWorker` 在 Redis 投影仍未完成时，按 lease-duration 的三分之一周期调用仓储 `renewLease(eventId, workerId, claimToken, leaseDuration)`。
+- 续租返回 false 或数据库异常时，统一转换为租约续期失败，终止当前投影处理，不执行 ACK，也不使用可能已失效的 claim token 写 RETRY/DEAD；事件交由过期租约回收流程处理。
+- ACK 返回 false 表示租约已失效，Worker 不再拿同一旧 token 尝试写 RETRY。
+- `markRetry` / `markDead` 返回 false 时不再静默当作成功，而是报租约失效。
+- Worker 对 lease-duration 增加 3 毫秒至 24 小时的边界校验。
+- 新增虚拟时间 + Sinks 闸门测试，覆盖慢投影期间续租、续租返回 false、续租数据库异常、旧租约 ACK 失败不再尝试旧 token RETRY。
+
+### 仍需验证的边界
+- GitHub Commit API 已回读提交 Diff；尚未运行 Maven、PostgreSQL/Redis IT 或本地 Runner，所有新增测试保持 `NOT_RUN`。
+- 当前续租周期基于 Reactor `Flux.interval`；必须通过本地真实 Reactor 测试验证虚拟时间、取消传播、数据库慢响应及投影取消语义。
+- Redis 投影操作若在续租失败时被取消，需确认其副作用具备幂等性；当前设计依赖版本单调推进及重复投影安全性。
+- 若续租数据库错误，Worker 会停止本轮并等待租约回收；需要监控该错误及租约回收延迟。
+- 不代表 Redis/PostgreSQL 生产环境已验证，不代表 Worker 已在生产启用。
+- 分支仍未创建 PR、未合并、未更新 main。
