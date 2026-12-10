@@ -409,3 +409,14 @@ Backend main `c2a1a22b22fa35e1ba4566c969fbdb8f02a28fde`：
 - 如果先实施 JWT 版本事件、Session revoke 持久化任务尚未完成，必须把两者状态分开并显式标记残余风险，不能宣称“所有会话均已撤销”。
 - 保持接口向后兼容；给 `updateUser`、`updateUserStatus`、用户导入新增主体路径分别补调用位置注释。
 - 先增加单测/真实 PostgreSQL IT，再实现；测试至少验证 status/auth_version/Outbox 原子回滚、状态不变不重复事件、启用/停用均递增版本、Session revoke 任务提交后可重试。
+
+
+### 13.10 Session revoke 当前只是同步 HTTP 调用，未发现持久化补偿设施
+
+本轮读取：
+- `onevue-system/.../AuthSessionRevoker.java` blob（当前 main 源码）：调用 Auth 内部 DELETE `/internal/session/user/{userId}`，3 秒 timeout，失败映射 `ADMIN-SESSION-REVOKE-FAILED`。
+- `SessionRevoker.java`：只有 `revokeAll(Long)` 抽象和 noop 测试实现。
+- 全仓 main tree 按 Session revoke/outbox/worker 相关文件名检索，只发现上述同步客户端/接口/测试，没有发现独立 Session-revoke Outbox、任务表或 worker 文件。此为路径/命名检索结论，不等价于全仓语义扫描完全证明不存在。
+- 现有 AuthVersion Outbox 负责 JWT authVersion Redis 投影，不等价于 BFF Session 逐个删除/用户级 generation fencing；不能把它当作 Session revoke 任务队列。
+
+因此，用户停用的当前语义是：同步调用 Auth，成功后再改数据库；Auth 超时/失败则阻止停用。它具有 fail-closed 特征，但有“Session 已撤销、后续 DB 更新失败”的反向不一致风险，也没有提交后失败的持久化重试能力。后续需明确区分 JWT authVersion 撤销与 BFF Session 撤销两条链路。
