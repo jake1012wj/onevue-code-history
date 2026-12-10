@@ -289,3 +289,11 @@
 ### 本轮结论
 - 已核实 AuthVersionFilter 当前测试边界与 B 场景 Redis 投影覆盖，不新增重复 mock 测试。
 - C 仍 NOT_RUN；待 A 的真实事务验收结束后，基于认证签发组件和 Gateway 安全链装配方式实现单独集成测试。
+## 十四、场景 A CI 中间状态与源码二次复核（2026-12-10）
+- PR #1606 head 仍为 `22e63c8b95cb6cf5afcbfea6ae58ed2a308d4933`，PR OPEN。
+- Run #9742 / `48485100468`：Alert adapter security smoke Job `148941912879` SUCCESS；Unit tests Job `148941913153` SUCCESS；PostgreSQL integration Job `148941913270` 当前 IN_PROGRESS，正在 Set up job，尚未进入新 IT 步骤。
+- 再次核对 `RoleServiceImpl.assignPermissions()`：先 `requireManagedRoleForUpdate`，锁定角色；验证权限码；读取旧授权；删除并逐条插入新权限；再调用 `recordRoleAuthorizationMemberChanges` 查询 `onevue_user_role` 成员并触发生产 Producer。测试已 seed 该关联。
+- `AuthVersionOutboxProducer` 的真实 SQL 为 `UPDATE onevue_user SET auth_version=auth_version+1 ... RETURNING`，随后 INSERT Outbox；测试临时表字段与该 INSERT 列集相符。
+- CI workflow PG job 提供 `ONEVUE_IT_DB_URL`、`ONEVUE_IT_DB_APP_USER`、`ONEVUE_IT_DB_APP_PASSWORD`，与测试工厂参数完全匹配；同时 DB URL 由当前 run 动态映射到 disposable `onevue_it_ci`。
+- 测试创建 PostgreSQL TEMP 表覆盖同名业务表，连接池 maxSize=1 使建表、Repository 查询、Producer 写入和断言复用同一 PostgreSQL 会话；不触碰共享业务表。
+- 现阶段仅确认源码和 CI 配置静态一致；A 仍 NOT_VERIFIED，必须等待 Job `148941913270` 完成并检查新增测试的 Surefire 结果和退出码。
