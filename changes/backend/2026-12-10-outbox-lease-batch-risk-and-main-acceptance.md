@@ -54,3 +54,20 @@
 ## 四、执行边界
 
 本轮只读 GitHub 源码、Actions Job 元数据和 Ops 配置；没有修改产品代码、没有执行本地 Maven/Redis/PostgreSQL 测试、没有访问生产主机/Nacos。Run #9755 尚未完成。
+
+## 五、Run #9755 后续状态补充（2026-12-10 07:46 UTC）
+
+本次重新读取 Run `48496768330`（精确 SHA `c2a1a22b22fa35e1ba4566c969fbdb8f02a28fde`）的最新 Jobs 与 PostgreSQL 原始日志：
+
+- Alert adapter security smoke Job `148982507539`：SUCCESS。
+- PostgreSQL integration Job `148982508148`：SUCCESS。
+- Unit tests Job `148982507965`：IN_PROGRESS；Jobs API 仅显示 Set up job 正在执行，尚无测试结果。
+- PostgreSQL 汇总：`TOTAL tests=577 failures=0 errors=0 skipped=1`。
+- AI Dev PostgreSQL 汇总：`AI_DEV_TOTAL tests=123 failures=0 errors=0 skipped=1`。
+- Outbox 相关：`AuthVersionOutboxRepositoryPostgresIT` 7/0、`AuthVersionOutboxWorkerRedisPostgresIT` 1/0、`RoleServiceAuthVersionOutboxPostgresIT` 2/0、`AuthVersionOutboxPostgresIT` 1/0、`AuthVersionFilterSignedJwtRedisIT` 5/0。
+- AI Dev 的 PatchApprovalLifecycle、WorkspaceBinding、PromotionPersistence、TestExecutionGrant、WorkerStageOutbox 等已运行的 PostgreSQL IT 汇总均无失败。
+- PostgreSQL Job 的 artifact upload 再次失败：`Artifact storage quota has been hit`；Run artifacts API 返回空列表。测试 Job SUCCESS 不等于诊断附件成功保存。
+
+因此，Run #9755 当前已有 PostgreSQL + Alert 两个 Job PASS，但 Unit tests 尚未完成，整组 Run 仍是 IN_PROGRESS，不能标记为 overall PASS。
+
+Outbox 批量预认领/顺序消费/租约续期风险仍是静态推导，尚未通过新增测试复现，也没有产品代码修复。
