@@ -687,3 +687,16 @@ PR #1604 的最新 CI Run 未从当前 SHA 的 workflow-run 列表中取得可�
 
 
 验收状态补充更正：当前 PR #1604 HEAD `1ec70048778ab2c010d61c9dfb2e47b655770176` 对应 Run #9733 / ID `48459639538`，状态 pending，Jobs API 当前为空数组，尚无 job/test 结果。此前 Run #9732 属于旧 SHA，不能继承。另刷新确认已合并 PR #1602 HEAD `e8beba001cd0a902429942391993769ecd6ec893` 的 Run #9721 / ID `48456025900` 已 completed/success，Unit tests、Alert adapter security smoke、PostgreSQL integration tests 三个 jobs 均成功，PostgreSQL job 的 Mobile Refresh Token rotation Redis IT step 29 成功。该 PASS 仅属于 #1602 SHA，不证明 #1604 或 Controller 端到端迁移。
+
+### 2026-12-10：Replay 密钥配置边界继续加固（第三轮）
+
+PR #1604 最新 HEAD：`1a7e3d7aa1a2b29fefed2d812b4e546a1adbd5b1`，OPEN / Draft / mergeable。新增 3 个启动配置测试：
+- 历史密钥为空白时拒绝启动；
+- keyId 超过 64 字符时拒绝启动；
+- 活动 keyId 含非法字符时拒绝启动。
+
+`MobileAuthPropertiesTest` 源码现有 12 个 `@Test` 方法；仅静态统计源码，未执行 Maven，不能视为测试 PASS。
+
+当前 SHA 对应 Run #9734 / ID `48460056882`，状态 pending，Jobs API 当前返回 0 个 jobs（无 job 结果可报告）。前一 SHA 的 Run #9733 不继承至本 SHA。
+
+实现边界再次确认：v2 开关保持默认关闭；Controller 尚未调用 RotationStore/Cipher；旧 Refresh key 无 user hash tag，新 Store key 使用 user hash tag，无法用跨 slot Lua 对旧 key 和新 key 做原子迁移。不得在协议、过渡窗口、迁移检查点和回滚策略未完成前启用新路径。
