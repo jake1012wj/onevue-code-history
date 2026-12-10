@@ -155,3 +155,38 @@
 - 运行时复现：NOT_RUN
 - 修复：NOT_IMPLEMENTED
 - 回归测试：NOT_ADDED
+
+
+## 独立修复分支：管理员 MFA 会话清单 fail-closed（2026-12-10）
+
+### 分支与提交
+
+- Backend 分支：`fix/admin-mfa-session-scan-fail-closed-20261210`
+- 基线：`c2a1a22b22fa35e1ba4566c969fbdb8f02a28fde`
+- 当前 compare：ahead 3 / behind 0
+- 生产代码提交：`6fe780453d2a73d697f7fe7b456db878afbc1ebf`
+- Redis Store 测试提交：`9c72a4975c6b76cdc738f376a411d18ba00a3cf6`
+- BFF 管理员流程测试提交：`cd91822a9d92cb54557118d99724c87a6c1d4a48`
+
+### 实际代码变更
+
+1. `RedisAuthSessionStore.findAll` 移除吞错的 `onErrorResume(... Flux.empty())`。SCAN、GET、JSON decode 错误现在向调用方传播，不再伪装成空会话清单。
+2. `RedisAuthSessionStoreTest` 新增三项差异测试：
+   - SCAN 失败向上传播；
+   - 单条 Session GET 失败向上传播；
+   - JSON decode 失败向上传播。
+3. `BffSessionServiceTest` 新增管理员 MFA 重置清单异常测试：注入 findAll 失败的 AuthSessionStore，断言错误向上游传播、目标 Session 保留、authVersion bump/投影和 MFA reset 均不执行。
+
+### 验收状态
+
+- GitHub 源码变更已提交：YES
+- 精确分支 compare：ahead 3 / behind 0
+- 静态变更审查：REVIEWED
+- Maven compile：NOT_RUN
+- RedisAuthSessionStoreTest：ADDED_NOT_RUN
+- BffSessionServiceTest：ADDED_NOT_RUN
+- 真实 Redis / WebSocket / Gateway：NOT_RUN
+- GitHub Actions 精确 SHA 结果：NOT_CHECKED
+- PR / merge / deploy：NOT_CREATED / NOT_MERGED / NOT_DEPLOYED
+
+注意：该修复消除 findAll 错误被吞成空清单的问题，但 Redis SCAN 不是原子快照；并发创建/删除期间的全集完整性仍需 generation/user-index 协议解决。该分支不是 Auth Session generation 的替代实现。
