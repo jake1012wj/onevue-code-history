@@ -144,3 +144,22 @@ PR #1595/#1596/#1597 当前均 closed / not merged。它们不能作为主线交
 - TypeScript/lint/build/Playwright：NOT_RUN；后端 HTTP、服务 Swagger config/JSON/assets/Try it out：NOT_VERIFIED。
 - Admin #437 正文已更新并追加技术纠偏评论 7584239600。
 - 未创建 PR、未合并、未部署。
+
+
+## 2026-12-10 再推进：加载反馈与安全协议/重载验收
+
+继续基于分支源码复核后，补充以下改动：
+- 页面删除无实际作用的 Swagger URL passthrough helper，iframe 入口直接使用已校验的 activeUrl，减少误导性抽象。
+- iframe loading 阶段增加明确提示，并说明该状态只代表文档导航，不代表 swagger-config、OpenAPI JSON 或 Try it out 成功；loaded 状态同样保留该边界。
+- E2E 新增 `javascript:` 危险协议拒绝且 iframe URL 不变的断言。
+- E2E 新增“重新加载文档”必须真正卸载旧 iframe 节点并挂载新节点的断言。
+- 复核 `package.json`：`build` 为 `tsc -b && vite build`，`lint` 为 `eslint .`，`test:e2e` 为 `playwright test`。这些命令尚未执行，不能报告 PASS。
+
+最新 Admin 分支：`fix/swagger-api-docs-atomic-switch`，相对 main ahead 11 / behind 0。
+最新 commit：`1bedc7a66fe3b722626c16ef200fce849a6ff313`。
+- `src/pages/admin/ApiDocsPage.tsx` blob SHA：`4a95c08746430eb4de7c2385e2b99194ffda5894`。
+- `e2e/api-docs-atomic-switch.spec.ts` blob SHA：`852e6e9d376b62a3fc16814a47dec2df05bed84a`。
+- exact HEAD push workflow 查询为 0 runs。
+- TypeScript / lint / build / Playwright：NOT_RUN。
+- Gateway/八服务 Swagger UI、swagger-config、JSON、静态资源与 Try it out：NOT_VERIFIED。
+- 无 PR、无 merge、无 deploy。
