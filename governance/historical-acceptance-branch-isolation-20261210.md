@@ -162,3 +162,35 @@
 - ahead>0 且接近当前主干：核实是否仍是活跃功能分支；
 - 只包含历史验收文档/脚本：提取有效经验后归档候选；
 - 产品代码和测试混合：分别审查产品差异和测试场景，按当前功能文档重建。
+
+
+## 11. 第二轮跨仓库 compare 结果（2026-12-10）
+
+本轮补充复核 Admin 与 Ops 的代表性验收分支。所有数字均为远程 GitHub compare，基准为对应仓库当前 main；不代表本机工作区状态。
+
+### onevue-admin
+
+| 分支 | ahead | behind | 独有文件 | 处置 |
+|---|---:|---:|---:|---|
+| `docs/ai-acceptance-refresh-20261203` | 1 | 869 | 1（仅验收文档） | EXTRACT_ONLY；仅提取仍有效的验收知识 |
+| `fix/ai-dev-proposal-race-acceptance-20261201` | 3 | 1111 | 3（E2E、API、页面） | EXTRACT_ONLY；按当前框架文档重写，不 cherry-pick |
+| `fix/ai-studio-version-race-acceptance-20261201` | 4 | 1111 | 4（E2E、版本页、工作流页、快照工具） | EXTRACT_ONLY；按当前框架文档重写 |
+| `test/ai-dev-real-scroll-acceptance-20261206` | 0 | 313 | 0 | ARCHIVE_CANDIDATE；无独有提交 |
+
+### onevue-ops
+
+| 分支 | ahead | behind | 独有文件 | 处置 |
+|---|---:|---:|---:|---|
+| `feat/dsh-local-acceptance-dispatch-20261130` | 27 | 1396 | 13 | EXTRACT_ONLY；只拆取仍有效的 Runner/Dispatcher/Scanner 能力 |
+| `fix/acceptance-dispatch-profile-validation-20261206` | 0 | 314 | 0 | ARCHIVE_CANDIDATE |
+| `fix/local-acceptance-runner-isolation-20261206` | 0 | 318 | 0 | ARCHIVE_CANDIDATE |
+| `docs/acceptance-i18n-rbac-20261208` | 0 | 65 | 0 | ARCHIVE_CANDIDATE |
+
+### 本轮治理结论与约束
+
+1. Admin 的历史 race 分支仍含独有产品代码和 E2E，但落后当前 main 超过 1100 个提交；不能把旧分支当作当前实现，必须从当前功能契约抽取竞态场景，再在新基线上复建。
+2. Ops 两个较新的 Runner 修复分支均无独有提交，说明相关内容已被主干吸收或替代；后续以当前 Ops main 的 Runner、Dispatcher、Scanner 和验收证据规则为准。
+3. DSH Dispatcher 历史分支虽然有 27 个独有提交、13 个差异文件，但落后 1396 个提交；仅作为源码考古材料，不允许整体合并。
+4. Admin/ Ops 的验收分支搜索结果分别为 22 / 43 条匹配；本节只完成代表性 compare，尚未完成逐条 compare。不得将匹配数写成“已归档数量”。
+5. 对已确认 ahead=0 的分支，仅标记 ARCHIVE_CANDIDATE；未执行远程删除或 archive 操作。清理 refs 需要逐条确认无 PR、无未保存证据，并保留可追溯 tag 或审计记录。
+6. 当前开发继续从最新 main 创建短生命周期功能分支，并在开工前读取 `knowledge/function-catalog.md`、对应 `features/<module>/<feature-key>.md`、架构规则和接口契约。历史分支只作为证据来源。
