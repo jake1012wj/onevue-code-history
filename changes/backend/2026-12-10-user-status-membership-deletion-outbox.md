@@ -165,3 +165,23 @@ Backend #1559 新增复核评论：`7581189874`。
 修复要求：user-level generation/fencing 作为权威撤权版本；refresh 携带读取时 generation，由存储层原子校验后写入；区分新建 Session 与基于旧 Session 的更新，所有五处 save 写入路径均需纳入。不能复用现有 session-local version 充当 user generation。Redis Cluster 同槽约束仍需满足。
 
 Backend #1559 新评论：`7581233782`。结论来自源码顺序推导，未通过真实 Redis 并发测试证明运行时发生；BFF 生产开关与 Redis mode 仍 NOT_VERIFIED。本轮未改产品代码、未运行测试。
+
+
+## 五处 BffSessionService.save() 精确分类与存储接口契约
+
+按 main 的五处 `sessionStore.save(...)` 调用上下文逐一分类：
+
+1. `confirmMfaEnrollmentRotate()`：`withSessionId(generate())`，新 Session ID。
+2. `verifyMfaRotate()`：`withSessionId(generate())`，新 Session ID。
+3. `verifyMfaSession()`：原 Session ID 更新。
+4. `refresh()`：原 Session ID 更新。
+5. `upgradeSession()`：原 Session ID 更新。
+
+写入协议不能一概而论：
+- 两个 MFA rotate 应采用 CREATE-if-absent，并校验当前 user generation。它们虽然写新 ID，仍可能与全用户撤权并发，不能绕过撤权 fencing。
+- 两个 rotate 当前先保存新 ID、再删除旧 ID；旧 ID 删除失败可能导致新旧并存。需要明确失败补偿/幂等清理，并保证全用户撤权能覆盖并发创建的新 Session。
+- 三个原 ID 更新应使用 CAS：读取时捕获 user generation 与 session-local version，写入时原子验证；成功更新时 session-local version 单调递增。
+- user-level generation 与 session-local version 必须分离。应用层“先读 generation、再普通 SET”仍存在 TOCTOU。
+- 当前 `AuthSessionStore` 只有 `save/find/delete/deleteAllByUserId/findAll`，未区分 create、CAS update、generation-fenced revoke；接口契约需先补齐。
+
+Backend #1559 评论 `7581278330` 记录了以上五条路径与要求。该轮为源码静态分析，未修改产品代码、未执行测试；生产 Redis topology/BFF 配置仍 NOT_VERIFIED。
