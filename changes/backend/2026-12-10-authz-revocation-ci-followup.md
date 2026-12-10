@@ -185,3 +185,23 @@
 4. Outbox Worker 运行配置与 BFF Session revoke 条件耦合仍待真实 Nacos/部署态证据；本轮没有读取真实运行配置。
 
 本节记录 GitHub PR merge 与 CI 队列状态；未声称本地执行测试。
+## 十一、2026-12-10：跨仓库复核 onevue-ops，纠正 Outbox Worker 配置判断
+
+上一轮仅在 Backend 仓库内搜索 enabled 配置，得出“仓库未配置 Worker enabled”的判断不完整。本轮读取 `jake1012wj/onevue-ops` main `b899cf845478ff2c47280825d5509ed0087c43ff` 后，补齐部署仓库证据：
+
+- `deploy/docker-compose.yml` 的 auth 服务显式配置 `ONEVUE_AUTH_VERSION_OUTBOX_WORKER_ENABLED: "true"`、`ONEVUE_AUTH_BFF_ENABLED: "true"`；gateway 服务显式配置 `ONEVUE_AUTH_BFF_ENABLED: "true"`。
+- `deploy/docker-compose.prod.yml` 的 auth 服务也显式配置 `ONEVUE_AUTH_VERSION_OUTBOX_WORKER_ENABLED: "true"`。生产部署 Runbook 使用基础 compose + prod override；基础 compose 的 auth/gateway BFF 环境变量在 Compose 合并语义下应保留，但本轮没有在真实宿主机执行 `docker compose config` 验证最终展开配置。
+- `deploy/PRODUCTION-PARAMETERS.md` §4 要求生产 auth 与 gateway 两侧 `ONEVUE_AUTH_BFF_ENABLED` 均为 true。
+- 更正结论：当前可见的本地 Compose 与生产 override 模板均明确启用 Auth Version Outbox Worker；不能继续说部署仓库未设置 enabled。真实宿主机文件版本、`.env.prod`、Nacos 实际值、最终容器环境和活跃 Worker 仍 NOT_VERIFIED。仓库模板是配置意图，不是生产运行态证明。
+
+### Outbox 监控与 DEAD 重放缺口
+
+- `AuthVersionOutboxWorker` 处理 PENDING/RETRY、CLAIMED、DELIVERED/DEAD，回收过期租约并按错误退避；数据库迁移约束允许 DEAD → RETRY 状态迁移。
+- `AuthVersionOutboxRepository` 提供 `markDead`、`markRetry` 等内部方法，但本次源码/仓库搜索未发现供运维使用的受控 DEAD 重放 API/命令；不能把 DB 状态迁移能力等同于已具备运维重放工具。
+- `InternalMetricsController` 将 `PrometheusMeterRegistry` 暴露在受内部令牌保护的 `/internal/metrics`；但 `AuthMetrics` 当前仅定义登录、短信、SSO、Passwordless、第三方 MFA 指标，未发现 Outbox pending/retry/claimed/dead、最老事件年龄、最后成功投影、最后轮询时间等指标。
+- `onevue-ops/deploy/monitoring/prometheus-auth-alerts.yml` 当前只有 SSO 重放、无条件登录、第三方 MFA 绕过、登录失败、移动端失败、短信发送失败规则，没有 Outbox backlog/DEAD 告警。
+- 建议后续增加低开销聚合 gauges/计数器：各状态队列数、最老待处理事件年龄、最近成功投影时间、Worker 最近轮询时间/耗时/失败数；对 DEAD 和超过 SLA 的积压告警。若增加 DEAD 重放入口，必须受内部强认证保护，记录审计人/原因/事件范围，支持幂等和批量上限；不建议直接人工 UPDATE 状态。
+
+已在 Backend Issue #1559 评论 `7578910011` 记录本轮跨仓库配置证据与监控缺口。
+
+本节只读 Backend 与 Ops GitHub 源码/部署文件；未运行真实 Compose 合并、未访问宿主机/Nacos/容器、未修改产品代码、未执行本地测试。
