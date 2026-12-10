@@ -234,3 +234,12 @@
 - AI Studio Job `148618780109`：Picker 可见，但选择 `Local Ollama · qwen3.5:latest` 选项等待 120 秒超时；测试源码有三个 API mock，但本次日志无 route-hit 诊断，暂不能确定具体 mock 未命中还是 UI state 未更新。视频 failed-segment retry 1 passed（2.6 秒），其它步骤因前置失败跳过。
 - 证据保存根因需区分：Run #2982 AI Dev traces 已生成且上传步骤发现 30 文件，随后明确被 GitHub Actions Artifact storage quota 拒绝；PR #436 / Run #2986 则有共享默认 outputDir 被后续 Playwright invocation 清理的独立问题。
 - 已把精确日志结论和修复顺序补充到 Code History `knowledge/e2e-acceptance-failure-catalog.md`。本轮未修改产品代码、未执行本地测试；以上是 GitHub Actions 真实日志分析。
+
+
+## 十七、2026-12-10 13:48：Run #2986 AI Dev 第一批已失败，需求分析批次开始
+
+- 最新 Jobs/steps 刷新：AI Dev Job `148904829523` 的 `Run AI Dev navigation, configuration and MCP grant E2E` 已 `completed / failure`；`Run AI Dev requirement analysis review E2E` 已从 pending 转为 `in_progress`；`Run AI Dev proposal/request race E2E` 仍 `pending`。
+- 本轮 logs API 对 AI Dev Job 仍返回空内容，暂时没有第一批测试的失败断言、计数或 trace 可分析。不能把 Admin main Run #2982 的失败用例或 PR #436 的结果直接继承到当前 PR head SHA `3b4cee781c28c63e3d44fc4c29fc2abb36dc4f7a`。
+- Run #2986 三个基础 Job 仍 SUCCESS；AI Studio/video Job `148904829580` FAILURE；AI Dev Job整体 IN_PROGRESS；Run artifacts 仍为空。
+- 当前第一批状态 `FAILURE / NOT_VERIFIED`（Job failure 已确定，具体测试根因因日志不可用而 NOT_VERIFIED）；第二批 `IN_PROGRESS`；第三批 `PENDING`。
+- Admin main Run #2982 的详细失败归因已单独归档到 `knowledge/e2e-acceptance-failure-catalog.md`，不可混淆不同 SHA、不同 run。
