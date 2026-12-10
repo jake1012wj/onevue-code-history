@@ -520,3 +520,23 @@ Backend 独立分支：`feat/bff-session-generation-fencing-20261210`，从 Back
 5. 修复后补充调用位置注释：登录入口、外部登录、MFA 完成/恢复、刷新与 session save 的真实调用链。不得臆测调用方。
 
 当前分支虽已具备 generation 字段、Lua save/find/revoke、Redis Cluster hash-tag 和 eviction 处理，但本节发现的 in-flight login gap 是进入验收前必须解决的 P0；本地 Runner、真实 Redis standalone/Cluster 测试仍按准确 SHA 记录，未执行不得标 PASS。
+
+
+### 13.17 generation capture 必须前移到身份认证之前，不能在 BFF 登录服务中事后补读（P0）
+
+进一步核查 feature 分支 `BffSessionService`：
+- `login(LoginRequest,...)` 当前调用链为 `guardLogin → doLogin → authService.authenticate(username,password,tenantId) → authVersionStore.set → MFA → generateToken → sessionStore.save`。
+- `doLogin` 只有在 `authService.authenticate` 成功返回 `AuthContext` 后才获得 `userId`。若此时才调用 generation capture，密码校验/MFA前置认证已经发生，不能判断这次认证是否在 revoke 之前开始。
+- `loginExternal(AuthContext,...)` 接收的是“已完成外部身份校验”的上下文；若在该方法内才 capture，也不能覆盖外部 IdP 认证已经开始、但尚未回调 BFF 的时间窗口。
+
+因此 13.16 中“认证开始前 capture generation”必须明确为跨层协议，而不是在 `doLogin` 中简单插入 Redis 读取：
+
+1. 增加服务端内部的 LoginAttemptFence（不可由客户端自行指定 userId/generation），在凭据校验前通过用户名+租户的只读身份解析，或外部 IdP subject→本地 userId 映射，取得稳定 userId；再原子 capture 当前 generation。外部响应仍统一返回泛化认证失败，不能通过错误码泄露账号存在性。
+2. Fence 必须绑定登录尝试、用户、认证渠道、签发时间/短 TTL 和 expectedGeneration；认证成功后只能由服务端把同一 Fence 传到最终 SAVE，不能重新 capture 或自动升级到新 generation。
+3. revoke 与认证并发的线性化语义必须明确：capture 在 revoke 前则最终 SAVE 拒绝；capture 在 revoke 后且重新完成认证才允许 SAVE。不得仅以“认证完成时间”或 SAVE 执行时间代替登录开始时的栅栏。
+4. 外部登录要把 Fence 建立在发起 IdP 跳转/开始验证之前，并与一次性 state/nonce 绑定；回调时验证 state、用户映射与 Fence，禁止回调时重新 capture。
+5. MFA Pending→Full、恢复码恢复等“同一次认证的阶段转换”沿用原 Fence；只有明确完成新的独立身份验证并满足策略的流程才允许获取新 Fence。逐一核对 `confirmMfaEnrollmentRotate`、`verifyMfaRotate`、`verifyMfaSession`、`recoverMfa` 和 admin reset，不得用 `-1` sentinel 隐式绕过。
+6. owner mapping 当前在 SAVE Lua 前通过普通 SET 写入。需采用不覆盖既有 owner 的条件写（如 SET NX 后校验同 user），并在 SAVE 被拒绝时以 compare-and-delete 清理本次新建映射；同 sessionId 跨 userId 必须拒绝。由于 Redis Cluster key 不同槽，不能假设 owner key 与 user session key 可由同一 Lua 原子操作。
+7. 新增可控并发测试：在身份解析/Fence capture、密码校验、MFA、token生成、SAVE 各阶段注入闸门；分别在每个阶段触发 revoke，验证旧尝试都不能在新 generation 创建会话。外部 IdP state/nonce、MFA rotation 也必须覆盖。
+
+本轮仅完成调用链静态复核和契约补充，尚未修改 Backend 产品代码；测试 `NOT_RUN`，真实并发行为 `NOT_VERIFIED`。不要把在 `doLogin` 认证后 capture 的实现当成修复。
