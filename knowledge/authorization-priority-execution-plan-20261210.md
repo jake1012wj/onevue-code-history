@@ -540,3 +540,15 @@ Backend 独立分支：`feat/bff-session-generation-fencing-20261210`，从 Back
 7. 新增可控并发测试：在身份解析/Fence capture、密码校验、MFA、token生成、SAVE 各阶段注入闸门；分别在每个阶段触发 revoke，验证旧尝试都不能在新 generation 创建会话。外部 IdP state/nonce、MFA rotation 也必须覆盖。
 
 本轮仅完成调用链静态复核和契约补充，尚未修改 Backend 产品代码；测试 `NOT_RUN`，真实并发行为 `NOT_VERIFIED`。不要把在 `doLogin` 认证后 capture 的实现当成修复。
+
+
+#### 13.17.1 已核实的登录调用位置（Backend feature 分支静态调用链）
+
+以下是当前源码真实调用点，后续接口 JavaDoc/Swagger 注释必须写在方法注释或注解上方，注明这些调用位置；如重构调用链，需同步更新：
+
+- 密码 BFF 登录：`BffSessionController.login`（`POST /auth/session/login`）→ `BffSessionService.login` → `doLogin` → `AuthService.authenticate` → `AuthSessionStore.save`。
+- 微信 OAuth：`WeChatOAuthController.authorize`（`GET /auth/wechat/authorize`）创建 state/跳转；`WeChatOAuthController.callback`（`GET /auth/wechat/callback`）通过 `WeChatBindingRepository.findUserId` 映射本地 userId，再 `AuthService.authenticateExternal` → `BffSessionService.loginExternal`。Fence 应在 authorize/state 创建阶段绑定外部登录尝试；callback 只验证并消费原 Fence。
+- 支付宝 OAuth：`AlipayOAuthController.authorize`（`GET /auth/oauth2/alipay/authorize`）发起授权；`AlipayOAuthController.callback`（`GET /auth/oauth2/alipay/callback`）映射 provider userId → local userId，再 authenticateExternal → loginExternal。Fence 应绑定 authorize 阶段 state，callback 不得重 capture。
+- CAS：`CasLoginController.login`（`GET /auth/cas/login`）生成 state 并跳转；`CasLoginController.callback`（`GET /auth/cas/callback`）校验 state/ticket、通过 `UserService.findByUsername` 取得本地 userId，再 authenticateExternal → loginExternal。Fence 应在 login 发起阶段创建并与 state cookie 绑定；callback 只验证原 Fence。
+- 旧 Bearer 登录：`AuthController.login`（`POST /auth/login`）是过渡端点，认证成功后直接签发 JWT，不走 BFF SessionStore；其撤权由 JWT authVersion 链路保障，不能将 BFF sessionGeneration 当作替代。
+- OAuth callback 当前先交换外部 code/ticket，再做本地账号映射；若 authorize 时还不能得到本地 userId，需要使用服务端一次性待决 fence/state：回调拿到 provider subject 并映射 userId 后，在调用本地 authenticateExternal 之前 capture generation，并将 capture 与 state 的创建时刻/撤销策略明确关联。此方案无法简单保证“撤销前已发起 OAuth 授权”的旧流程被撤销，必须定义该场景的安全语义（例如 authorize 记录全局登录发起序号/待决attempt，并在回调时对用户撤权事件进行判定）；不能假称 callback 后 capture 等同 authorize 前 capture。
