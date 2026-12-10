@@ -1,0 +1,129 @@
+# OneVue 权限模块优先推进计划（2026-12-10）
+
+- 计划编号：AUTHZ-PRIORITY-2026-12-10
+- 主优先级：P0 权限与授权安全
+- 次优先级：Swagger API 文档修复（有合适窗口继续，不阻塞权限主线）
+- 当前状态：PLAN_REFRESHED / Phase 0 IN_PROGRESS
+- 仓库：onevue-webflux、onevue-admin、onevue-ops、onevue-code-history
+
+## 1. 本轮精确基线
+
+| 仓库 | 分支 | HEAD |
+|---|---|---|
+| onevue-webflux | main | c2a1a22b22fa35e1ba4566c969fbdb8f02a28fde |
+| onevue-admin | main | b48bb799e09e4ba4f8a2633bb5197e1ea0057d77 |
+| onevue-ops | main | d70d0cc91cdbaff38d3b872c9a673e93627a369a |
+
+本轮仅做 GitHub 源码静态复核。Maven/JUnit、PostgreSQL、Redis、Gateway、API、Playwright 和可信本地 Runner 均未执行；状态保持 NOT_RUN / NOT_VERIFIED。
+
+## 2. 已复核现状与纠偏
+
+### 2.1 资源树 GET 已存在，不重复造接口
+
+Backend AuthorizationResourceTreeService blob：4f03f4a854a8114b3214a7f87bc38d35e00d95e。
+- loadCatalog() 一次聚合当前租户菜单、未映射权限、机构目录和菜单策略摘要。
+- load(roleId) 一次聚合角色菜单选择、按钮/权限码选择、未映射权限、机构授权和角色范围快照。
+- scopeLevels 明确：菜单是 RESOURCE；按钮是 MENU_CHILD_WITH_ROLE_PERMISSION；dataScope/bizScope/fieldPermissions/officeCodes 仍为 ROLE；userDataScope 不包含；menuDataPolicy 是 MENU_CONFIGURATION_ONLY_NOT_ENFORCED。
+
+Admin：
+- MenuPage.tsx blob 0669aa68732ef1a0aae965286f24a7d60d1af19f：MenuManagement 已使用 fetchAuthorizationResourceCatalog() 单次读取；根页面仍以 Tabs 分开菜单管理和 PermissionPage。
+- admin.ts blob e31f1e3689f84690596a8c826c1eae66aa153ff9：已有管理端 catalog GET 和 role snapshot GET 客户端封装。
+- RolePage.tsx blob c135ff1a6c6dfc3484ecc44424e29decc2f33bde：同一角色授权树 GET 已有缓存和并发请求合并；菜单、权限码、机构授权仍由独立弹窗和独立写入命令处理。
+
+纠偏：不再把“MenuPage 重复拉取菜单 API”列为当前缺陷；不重复开发角色授权树 GET。当前差距是目录管理体验、孤儿权限兼容、数据策略语义、授权写入原子性/revision、当前用户有效授权快照和领域执行覆盖。
+
+### 2.2 配置资源树不等于数据授权已经执行
+
+menuDataPolicy 目前是配置摘要，状态 MENU_CONFIGURATION_ONLY_NOT_ENFORCED。角色 dataScope/bizScope/fieldPermissions 与 userDataScope 仍属不同旧模型。前端树只管理配置，不构成 API 鉴权或数据隔离。列表、详情、写入、统计、导出、下载、批量和后台任务仍须服务端执行授权。
+
+### 2.3 租户上下文与 authVersion 是 P0 安全门禁
+
+Backend TenantContextWebFilter blob：d0b05ba4508b8ebb7e3eefcb4a25491698720684。
+- JWT tenantId 为默认上下文；普通用户携带 X-Tenant-Id 被拒绝。
+- platformAdmin 仅在目标租户启用后可切换；File 路径禁止该头切换。
+- JWT tenantId 缺失时过滤器继续下游链；必须追踪 TenantContext.requireTenantId() 覆盖面，不能仅凭过滤器断言全域 fail-closed。
+
+Gateway AuthVersionFilter blob：f87061b4f0855650e3e42a9ed6105c17d353f9f8。
+- 普通 API JWT 必须包含 userId/authVersion。
+- Redis 缺失版本拒绝放行；Redis 故障返回 503。
+- 无认证上下文或非 OnevueAuthenticationToken 时保留下游认证链行为；须核对全部 SecurityWebFilterChain 顺序与内部服务身份边界。
+
+## 3. 主执行队列
+
+### P0-A：Phase 0 全量盘点（当前最高优先级）
+
+1. RBAC 核心表、全部 Flyway、约束/索引/tenant scope/软删除字段矩阵。
+2. 每张授权表的 Repository 读写入口、事务边界、Controller→Service→Repository 调用图。
+3. 所有 Spring Security、方法权限注解、权限码检查、platformAdmin 判断、Gateway 过滤器与内部服务身份边界。
+4. dataScope/bizScope/fieldPermissions/role_dept/user_data_scope/menuDataPolicy 的所有读写和消费点。
+5. 列表、详情、创建/更新/删除、统计、导出、下载、批量、异步和后台任务的授权覆盖矩阵。
+6. Subject/Resource/Action/Environment 属性字典：类型、可信来源、租户范围、可空规则、刷新时效；客户端属性不得覆盖服务端可信属性。
+7. authVersion：递增事件、DB Outbox、Worker 投影 Redis、Gateway 拒绝旧 JWT、缓存刷新、BFF Session 撤销失败补偿闭环。
+8. 目标数据库 Flyway schema history/checksum；无数据库证据则 NOT_VERIFIED。
+9. 首个低风险真实业务试点候选评估，不预设订单模块。
+10. 威胁模型、可重放攻击矩阵和独立安全评审。
+
+退出门禁：关键表、调用链、消费点均有源码证据；未知项明确标记；安全评审完成。本阶段不改变生产授权行为。
+
+### P0-B：RBAC 兼容语义契约（并行）
+
+关联 Backend #1557。固化多角色 dataScope 组合、CUSTOM 机构集合、bizScope 空值、fieldPermissions 空值、user_data_scope 多维 AND、menuDataPolicy 附加谓词和 Tenant 硬约束。明确 as-is/to-be；不得擅自把历史 unrestricted 空值改成 DENY。建立不含真实个人数据的 replay fixtures，覆盖角色排列、重复/禁用角色、GLOBAL/TENANT 混合、空集合、跨租户、缺失/伪造属性。
+
+### P0-C：租户边界与撤权闭环（并行）
+
+关联 Backend #1558/#1559。证明角色/权限/用户/租户成员变更的 DB authVersion 与 Outbox 原子性；证明 Worker Redis 投影可重试、幂等、可重建；证明 Gateway 对旧 JWT 实际拒绝。单独验证授权事务提交后 BFF Session revoke 失败的补偿、告警和重试。覆盖 GLOBAL/TENANT 成员范围、平台管理员切租户和 File 禁止跨租户切换。跨层验收需真实 PostgreSQL + Redis + Gateway，不能用纯 mock 替代。
+
+### P1-D：授权资源目录与 Admin 交互（Backend #1464 / Admin #386）
+
+Backend：
+1. 保留既有 catalog GET 和 role snapshot GET，不重复造接口。
+2. 明确 Resource Catalog 与 Role Grants Snapshot 的 API scope/DTO revision。
+3. 定义菜单、按钮子资源、DATA_POLICY schema/绑定；机构目录不因 UI 形态强行挂入菜单。
+4. 定义版本化授权命令，校验租户、父子归属、权限码、资源状态和 expectedRevision。
+5. 经事务边界审查后实现单次原子 PUT；任一校验/写入失败整体回滚。旧命令保留并委托同一领域服务，具备幂等、审计和冲突响应。
+6. DATA_POLICY 首期仅管理 schema/绑定，不宣称已执行；领域 PEP 单独推进。
+
+Admin：
+1. 整合 MenuPage 资源管理体验，逐步收敛菜单 Tab 与 PermissionPage；孤儿权限 CRUD 保留兼容，直到迁移完成。
+2. RolePage 复用现有资源树 GET/cache；将分散弹窗改为统一授权快照编辑工作流，使用版本化原子命令保存。
+3. 区分管理员资源目录、角色 grants snapshot、当前用户有效授权快照。
+4. 用户级 onevue_user_data_scope 不混入角色授权命令；客户端不执行数据范围过滤。
+5. E2E 覆盖 ADMIN/普通/只读/无权限、GLOBAL/TENANT、多角色、revision 冲突和失败回滚。
+
+### P0-E：ABAC PDP 最小内核（Phase 1，Phase 0 评审通过后）
+
+定义 Subject/Resource/Action/Environment/AuthorizationRequest/Decision。纯逻辑 PDP 输出 ALLOW/DENY/INDETERMINATE；默认拒绝、DENY 优先、租户硬边界、异常 fail-closed。使用受限 DSL AST + 类型检查 + 属性/运算符白名单，禁止 SpEL、脚本、任意 Java/SQL。覆盖属性伪造、缺失、类型错误、策略冲突和资源耗尽。本阶段不接生产 PEP。
+
+### P0-F：RBAC Adapter + Shadow Decision（Phase 2）
+
+将旧 RBAC 输入映射为标准授权请求；同时计算 RBAC 与 ABAC 结果，只记录差异，不改变真实放行/拒绝。差异按租户、角色、资源、动作、缺失属性和策略版本分类并可重放。代表性场景覆盖、无未解释安全放宽、独立安全评审通过后，才允许试点生产 PEP。
+
+### P1-G：生产 PEP 灰度
+
+按真实试点资源域接入 API/Service PEP；未迁移域继续旧 RBAC。再逐步做行级谓词、字段脱敏、环境与行为策略。任一租户越界、INDETERMINATE 放行或无法解释的权限扩大，立即停止并回滚。
+
+## 4. 不允许的捷径
+
+- 不把登录、OAuth、BFF、MFA、核心 Session 或 Gateway 认证协议重写混入 RBAC 改造。
+- 不删除 onevue_permission、onevue_role_permission、role_menu、role_dept、user_role 或角色范围字段。
+- 不修改已发布 Flyway；新迁移必须追加，并验证空库安装和现网升级。
+- 不把隐藏菜单、按钮显隐或前端过滤当作后端安全。
+- 不信任客户端 tenantId/roles/department/MFA/deviceTrust。
+- 不把 user/tenant/role/menu 级策略混成一层。
+- 高风险授权安全验收必须由独立角色审查，不由实现者自签。
+
+## 5. 验收证据门禁
+
+每条证据绑定仓库、分支、40 位 SHA、命令、退出码、测试数、失败摘要、日志路径。PASS 只代表可信本地 Runner 对精确 SHA 实际执行且证据完整；FAIL 为真实失败；NOT_RUN 为未执行；NOT_VERIFIED 为证据不足。Hosted CI、静态阅读和提交记录不等于本地 PASS。E2E 使用独立 BrowserContext 和测试账号，不刷新/接管用户当前浏览器。按 core-impact diff gate 选择 suite。
+
+## 6. Swagger 次优先级
+
+Swagger 原子状态修复分支和 E2E 测试代码保留；不占用权限 P0 主线资源。权限主线没有关键阻塞或有独立并行能力时再继续真实运行验收。Swagger 测试及八服务真实联调保持 NOT_RUN / NOT_VERIFIED。
+
+## 7. 当前状态与追踪
+
+- Phase 0：IN_PROGRESS；全量调用图、查询消费点、真实 Flyway history、跨层撤权验收和独立安全评审未完成。
+- 资源树：catalog GET / role snapshot GET 已存在；MenuPage 仍有两个 Tabs；RolePage 仍有分散授权弹窗和多个写命令。
+- ABAC：只有计划基线，未接生产 PDP/PEP。
+- 本轮 Maven/JUnit、PostgreSQL、Redis、Gateway、API、Playwright 均 NOT_RUN。
+- Backend #1555 总控；#1556 Phase 0；#1557 兼容语义；#1558 租户/撤权；#1559 撤权传播；#1464 资源树；#1466 聚合保存契约（需复核 PR #1465 merged 后当前实现）；Admin #386；Ops #114。
