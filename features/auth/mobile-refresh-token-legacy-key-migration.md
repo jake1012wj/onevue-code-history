@@ -700,3 +700,13 @@ PR #1604 最新 HEAD：`1a7e3d7aa1a2b29fefed2d812b4e546a1adbd5b1`，OPEN / Draft
 当前 SHA 对应 Run #9734 / ID `48460056882`，状态 pending，Jobs API 当前返回 0 个 jobs（无 job 结果可报告）。前一 SHA 的 Run #9733 不继承至本 SHA。
 
 实现边界再次确认：v2 开关保持默认关闭；Controller 尚未调用 RotationStore/Cipher；旧 Refresh key 无 user hash tag，新 Store key 使用 user hash tag，无法用跨 slot Lua 对旧 key 和新 key 做原子迁移。不得在协议、过渡窗口、迁移检查点和回滚策略未完成前启用新路径。
+
+### 2026-12-10：Replay v2 密文解析与完整性测试加固（第四轮）
+
+PR #1604 最新 HEAD：`cb0e932eb713e0dbf3954d1e888d14f76219570b`。在 `MobileRefreshReplayCipherTest` 新增 4 项测试：v2 密文缺少 keyId 分隔符、非法 Base64 载荷、短于 nonce + GCM tag 的载荷、密文有效载荷被篡改后 GCM 完整性校验失败。
+
+Cipher 测试类当前 12 个 `@Test` 方法（源码静态计数，未执行 Maven）。篡改测试修改 payload 中间的有效 Base64 字符，避免只改变末尾 Base64 padding bits 而解码结果不变的伪测试。
+
+当前 SHA 对应 Run #9736 / ID `48460439321`，状态 pending；Jobs API 暂无 jobs，未取得执行结果。之前 SHA 的 Run #9734/#9733 不继承到当前 SHA。PR 保持 OPEN / Draft。
+
+本轮仍未接入 Controller；不代表 Refresh HTTP 全链路或旧 Redis schema 迁移已完成。继续保持 v2 默认关闭，等待迁移协议、Controller 接线、Redis/HTTP 集成验收。
