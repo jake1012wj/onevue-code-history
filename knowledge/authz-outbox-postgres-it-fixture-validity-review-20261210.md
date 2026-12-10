@@ -25,7 +25,7 @@ Backend 分支：`fix/user-status-auth-version-outbox-20261210`
 
 `AuthVersionOutboxProducer` 构造函数使用 `@Qualifier("transactionManager") ReactiveTransactionManager` 创建 `TransactionalOperator`。
 
-本轮 Backend 提交 `9fad375ec0457cc5e93ac414d6076a22c443b6de` 已将 `AdminServiceImpl.assignRoles` 改为显式指定同名 `transactionManager`。但调用链中的 `RoleServiceImpl.assignRoles` 目前仍标注无 qualifier 的 `@Transactional`；应继续检查其实际事务管理器解析是否与 Producer 一致，并考虑显式统一，而不是只修改 AdminService 一侧。
+本轮 Backend 提交 `9fad375ec0457cc5e93ac414d6076a22c443b6de` 已将 `AdminServiceImpl.assignRoles` 改为显式指定同名 `transactionManager`。`AdminServiceImpl.assignRoles` 本身直接执行角色关联 SQL，并已在本轮显式指定同名事务管理器；`RoleServiceImpl` 不存在该 `assignRoles` 方法。其他调用 AuthVersion Outbox 的 RoleService 入口仍应逐一检查事务注解与 Producer 的事务管理器是否一致，不能把某一个入口的修复外推为所有入口均已证明。
 
 ## 正确的下一阶段验收夹具
 
