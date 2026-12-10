@@ -362,3 +362,23 @@ Commit 不再只比较 reservation 字符串，还从 reservation 中解析 fenc
 7. 客户端必须在安全存储中保留幂等键直到拿到确定响应；不得把每次 HTTP retry 当作新的 Refresh 操作。
 
 **当前状态**：以上是接入前置契约，不代表客户端或 Controller 已实现。Controller DTO、客户端 SDK/调用方、响应加密组件、RotationStore 编排和端到端测试需作为同一交付链评审，不能只改服务端一个方法。
+
+
+### 2026-12-10：复核响应加密器现状并修正接入审计
+
+复核基线：`onevue-webflux@eacf626b933d2ed5bf382423f3197ff23c72f0d6`。
+
+此前审计中“尚无响应加密组件”的表述需要更正：该精确 SHA 已包含以下组件与测试源码：
+
+- `MobileRefreshReplayCipher`：使用 AES/GCM/NoPadding、12 字节随机 nonce、128-bit GCM tag；将关联数据作为 AAD；密文带 `v1.` 前缀。
+- `MobileAuthProperties.rotationReplayEncryptionKey`：从部署配置读取 Base64 密钥；运行时要求解码后为 32 字节；缺失或非法时加解密调用失败，不存在明文回退。
+- `MobileRefreshReplayCipherTest`：覆盖同 AAD 加解密、AAD 篡改拒绝、缺少密钥拒绝、密钥长度错误拒绝。
+
+但以下接入与运维缺口仍然成立：
+
+1. `MobileLoginController` 构造器没有注入 `MobileRefreshTokenRotationStore` 或 `MobileRefreshReplayCipher`；RefreshRequest 仍只有 refreshToken/deviceId，refresh 仍执行旧 GET→DEL→重新认证→issue 流程。
+2. `MobileRefreshReplayCipher` 当前只使用单一配置密钥，版本前缀固定为 `v1.`，没有 key ID、历史密钥环或按密文版本选择解密密钥的实现。密钥轮换可能使 replay TTL 窗口内的旧密文无法解密。
+3. `MobileAuthProperties` 目前只是普通配置属性；从已审阅源码未见启动阶段对 replay 密钥存在性/长度的 fail-fast 校验。当前是调用 encrypt/decrypt 时才检查，不能证明部署启动时已拒绝不完整配置。
+4. 加密器的单元测试不证明 Controller 已调用加密器，也不证明 Commit 原子保存密文、Replay 解密后返回原始 HTTP 响应，或响应丢失恢复链路成立。
+
+因此准确状态应记录为：**AES-GCM 加密原语与单元测试已存在；Controller 编排、客户端幂等键、密钥轮换/启动校验、真实 Redis 响应重放及端到端恢复仍未接通/未验收。** 不得继续写成“加密组件不存在”，也不得将现有 Cipher 单测计为完整 Refresh DoD 通过。
