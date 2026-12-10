@@ -308,3 +308,15 @@
 - Run #9742 / ID `48485100468` 尚为 IN_PROGRESS；Alert adapter security smoke 和 Unit tests 已 SUCCESS；PostgreSQL integration Job `148941913270` 仍 IN_PROGRESS，最近观测步骤为 `File object staging and cleanup IT`。
 - 重要：PR 合并不等于新增测试 PASS。RoleService 新增 PG IT 仍 NOT_VERIFIED，需等待整段 PostgreSQL Job 完成后读取日志、Surefire 测试数、exit code 和失败详情。
 - 已向 Backend Issue #1559 更新，评论 ID `7577230973`。
+## 十七、场景 A 真实 PostgreSQL 验收正式 PASS（2026-12-10）
+- PR #1606 head SHA `22e63c8b95cb6cf5afcbfea6ae58ed2a308d4933`，已合并；merge commit 与 Backend main SHA 均为 `3a58f3c6b3462f0b88500bba59cc398ef5cbffbd`。
+- Run #9742 / ID `48485100468` 最终 SUCCESS，三个 Jobs 全部 SUCCESS。
+- Unit tests Job `148941913153`：TOTAL 2530 tests，0 failures，0 errors，5 skipped。
+- PostgreSQL integration Job `148941913270`：TOTAL 572 tests，0 failures，0 errors，1 skipped。
+- 新增 `RoleServiceAuthVersionOutboxPostgresIT`：2 tests，0 failures，0 errors，0 skipped；日志中明确列出该类的 2 项测试全部通过。
+- 命令：`./mvnw -B -ntp -pl onevue-common/onevue-common-database -am -Dtest=RoleServiceAuthVersionOutboxPostgresIT -Dsurefire.excludedGroups= -Dsurefire.failIfNoSpecifiedTests=false test`。
+- 环境为本次 run-scoped disposable PostgreSQL，DB `onevue_it_ci`，Compose project `onevue-ci-48485100468-1`；未连接开发/生产数据库。
+- 通过验证真实 RoleServiceImpl、R2DBC Repository、AuthVersionOutboxProducer 和同一 R2dbcTransactionManager：成功事务三项一起提交；Outbox CHECK constraint 故障后角色授权/auth_version 回滚且无事件残留。
+- Artifact upload 因 Actions storage quota hit 失败；测试 Job 和 workflow 均 SUCCESS，未将 artifact 限制误报为产品测试失败。
+- 该项从 NOT_VERIFIED 更新为 PASS；常规验收不重复执行，只有相关事务/SQL/Producer 语义变化时复测。
+- Backend Issue #1559 已更新，评论 ID `7577279965`。
