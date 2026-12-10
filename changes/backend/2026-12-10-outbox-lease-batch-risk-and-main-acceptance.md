@@ -470,3 +470,25 @@ Run #9755 exact head 为 `c2a1a22b22fa35e1ba4566c969fbdb8f02a28fde`；Unit、Pos
 - Maven、PostgreSQL/Redis IT、本地 Runner 均未执行，测试保持 `NOT_RUN`。
 - 仍需真实验证 `takeUntilOther` 取消传播、Reactor 虚拟时间调度顺序、Redis 投影被取消后的幂等行为。
 - 另一个尚未解决的设计风险：`claimBatch` 在认领时递增 `attempt_count`，而 `releaseExpiredLeases` 在租约过期且达到 maxAttempts 时直接进入 DEAD；Worker 多次崩溃/续租故障可能在投影未执行成功时消耗认领次数。需要区分认领次数与实际投递失败次数或设计单独的 crash-recovery 计数，不应直接宣称已解决。
+
+
+## 二十二、2026-12-10：拆分 Outbox 认领、投影失败与租约过期计数
+
+### 源码复核结论
+- `V290` 的 `attempt_count` 在 `CLAIM_SQL` 每次认领时递增；`RELEASE_EXPIRED_SQL` 原先又用该值决定过期租约是否进入 `DEAD`。这会把 Worker 崩溃/失联消耗的认领次数混入 Redis 投影失败的最大重试次数。
+- `V290` 触发器明确约束 `attempt_count` 只能在新认领时递增，因此不直接改变旧字段语义，采用向前兼容的 `V292` 新增独立计数。
+
+### 本轮代码修改
+- `V292__auth_version_outbox_failure_counters.sql`（提交 `af6036d579455769d84f6df6a91f3d9753a1ec81`）：新增 `failure_count`（投影/ACK 失败次数）和 `lease_expiration_count`（租约过期次数），均为非空、默认 0、非负约束，并添加中文数据库注释。
+- `ClaimedAuthVersionEvent` 新增 `failureCount`；Repository 认领时读取该字段。
+- `markRetry` / `markDead` 仅在当前有效 worker/token 条件匹配时递增 `failure_count`。
+- 过期租约回收仅递增 `lease_expiration_count`，以独立计数决定是否 DEAD，不再消耗投影失败次数。
+- Worker `recordFailure` 改为依据 `failureCount + 1` 判断投影/ACK 失败上限，并按失败次数计算退避；认领次数仍保留审计意义。
+- 增加 PostgreSQL IT：验证租约过期不会增加 `failure_count`、会增加 `lease_expiration_count`；验证真实投递失败会递增 `failure_count`。
+- 增加 V292 Migration 单测。
+
+### 验收边界
+- 已回读 Repository、Worker、DTO、V292、MigrationTest、RepositoryPostgresIT 的当前分支内容与提交 Diff。
+- Maven / PostgreSQL / Redis 集成测试仍未执行，所有新增测试为 `NOT_RUN`；迁移在真实数据库的 Flyway 执行结果 `NOT_VERIFIED`。
+- 当前 Worker 将同一 `maxAttempts` 数值同时作为投影失败上限与租约过期上限，但底层计数已经分离；后续可按运维指标和配置需求再拆分独立配置项。
+- Worker 仍默认关闭，生产环境是否启用及 V292 是否已部署均 `NOT_VERIFIED`。
