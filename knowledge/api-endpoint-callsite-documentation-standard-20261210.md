@@ -78,3 +78,7 @@ public Mono<SessionList> getSessions() { ... }
 ## 当前状态
 
 本次先确立规范并登记验收要求；没有声称已完成所有历史 Endpoint 的调用位置回填。历史接口覆盖率需逐服务扫描并持续更新。
+
+## Ops 验收门禁同步
+
+已将本规范同步到 Ops 权威验收政策第 13 节：`docs/acceptance/ACCEPTANCE_EVIDENCE_POLICY.md`，提交 `90a1def0c9f8311a8431a104282fc3dff03c2dbf`。该门禁要求新增/修改 API 同步维护调用位置，历史接口按服务分批扫描，并将调用位置统计和未标注清单纳入本地 Runner 证据；没有实际扫描和证据时不得标记全量 PASS。
