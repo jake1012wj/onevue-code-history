@@ -238,3 +238,34 @@ Outbox 批量预认领/顺序消费/租约续期风险仍是静态推导，尚�
 5. 对 authVersion 投影延迟和 Session revoke 队列分别建立指标、告警与 SLA。
 
 执行边界：本节为 GitHub main 源码与现有测试静态审查；未修改产品代码、未新增或运行测试、未访问生产 Redis/容器。自动补偿缺口是静态审查结论，生产运行态仍为 NOT_VERIFIED。
+
+## 十二、2026-12-10：密码、停用与租户成员关系写入口的 Bearer JWT 撤权缺口
+
+### 精确基线
+- Backend main：c2a1a22b22fa35e1ba4566c969fbdb8f02a28fde。
+- 本节只记录已读取源码的方法体；未运行测试或访问生产环境。
+
+### 新增静态发现
+1. AdminServiceImpl.resetPassword：先执行 SessionRevoker，再保存新密码与密码历史；读取的方法体未见 PASSWORD_CHANGE Outbox 或 DB auth_version bump。
+2. AdminServiceImpl.changeOwnPassword：先执行 SessionRevoker，再保存新密码；读取的方法体未见 authVersion Outbox。
+3. PasswordResetService.reset：密保自助重置直接更新 onevue_user.password、写密码历史，再调用 AuthSessionStore.deleteAllByUserId；该服务未注入 AuthVersionOutboxProducer，未见 DB auth_version bump 或 Outbox，也未将密码更新、历史、Session revoke 包在同一事务。
+4. AdminServiceImpl.updateUser：status=0 时先 revoke Session，再更新 onevue_user.status；读取的方法体未见 USER_STATUS Outbox。
+5. AdminServiceImpl.deleteUser：先 revoke Session，再删除当前租户 onevue_user_tenant 成员关系；仅当该用户不再属于任何租户时才删除全局用户。读取的方法体未见 TENANT_MEMBERSHIP 或 USER_DELETION Outbox。
+6. AuthVersionOutboxProducer 的 EVENT_TYPES 已允许 USER_STATUS、TENANT_MEMBERSHIP、PASSWORD_CHANGE、USER_DELETION、MFA_RESET；但白名单允许不代表写入口已调用。
+7. UserServiceImpl.bumpAuthVersion 当前将调用写为 MFA_RESET 事件，不能作为所有密码、停用、成员关系变更的通用版本更新证明。
+8. Gateway AuthVersionFilter 的 fail-closed 比较只有在 DB auth_version 经 Outbox 投影推进后，才会使旧 Bearer JWT 因版本不匹配被拒绝；删除 BFF Session 不能替代 Bearer JWT 撤销。
+
+### 影响与边界
+- 上述写入口的 Session revoke 成功只证明 BFF Session 清理尝试完成，不证明已签发 Bearer JWT 已撤销。
+- 用户只移除一个租户成员但保留其他租户成员时，user-global authVersion 应如何反映 tenantId 范围的授权变化，需要结合各下游服务的租户成员过滤逐一验收。
+- 当前结论是静态审查发现；没有复现生产安全事件，也没有声称所有其他写入口均不存在 Outbox。
+
+### 下一批修复与测试
+1. 将 PASSWORD_CHANGE Outbox 接入管理员重置密码、本人改密、密保自助重置；密码、DB auth_version、Outbox 共用主库事务。
+2. 将 USER_STATUS Outbox 接入用户状态真实变化路径；状态改变应按明确策略递增版本。
+3. 将 TENANT_MEMBERSHIP Outbox 接入成员关系删除/状态变更；明确 user-global 版本与 tenantId 语义。
+4. 全局用户最终删除写 USER_DELETION，并设计 Outbox 保留/外键策略，避免先删用户导致事件无法提交。
+5. 增加 stale Bearer JWT 测试覆盖三种密码变更、用户停用、租户成员移除、全局用户删除；Cookie-only Session 独立验收。
+6. 所有写入口使用统一事务、用户行锁、幂等重试；不可只在 Session revoke 前后添加非事务 Outbox。
+
+执行边界：只读 main 源码静态审查；未修改产品代码、未新增或运行测试、未访问生产环境。
