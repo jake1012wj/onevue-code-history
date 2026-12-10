@@ -70,3 +70,21 @@ ACTIVE
 - Unit Job `148560095508`：`./mvnw -B -ntp test`，2504 tests / 0 failures / 0 errors / 5 skipped。
 - PostgreSQL Job `148560096154`：SUCCESS；汇总 553 tests / 0 failures / 0 errors / 1 skipped；AI Dev 子集 123 tests / 0 failures / 0 errors / 1 skipped。包括 Flyway empty/upgrade、RBAC 用户/机构/菜单策略、AuthVersion Outbox 状态机和仓储并发、Auth Redis 多实例、AI Studio/AI Dev 多个生命周期/Outbox suites。
 - 以上 CI 不包含新建 Mobile Controller 专项测试，也不等于 Mobile Refresh Token 两阶段轮换已实现或通过真实 Redis 多实例验收。
+
+
+## 2026-12-10 实现复核补充：AES-GCM 原语已存在，接线仍未完成
+
+基于 `onevue-webflux@eacf626b933d2ed5bf382423f3197ff23c72f0d6` 的源码复核，修正本设计文档“加密组件待实现”的状态描述：
+
+- 已有 `MobileRefreshReplayCipher`，实现 AES/GCM/NoPadding、随机 12 字节 nonce、128-bit GCM tag、AAD 绑定和 `v1.` 密文前缀。
+- 已有 `MobileAuthProperties.rotationReplayEncryptionKey`，运行时要求 Base64 解码为 32 字节；缺失/非法时 encrypt/decrypt 抛错，不做明文回退。
+- 已有 `MobileRefreshReplayCipherTest`，覆盖正确 AAD 往返、AAD 篡改、缺失密钥、错误密钥长度。
+
+但以下仍是未完成项，不得从“原语存在”推断为 Phase 2 已交付：
+
+1. `MobileLoginController` 没有注入或调用 Cipher/RotationStore，RefreshRequest 仍没有客户端幂等键，旧 GET→DEL 流程仍在。
+2. Cipher 的 `v1.` 是固定版本，当前只读取单一配置密钥；未发现 key ID、多密钥解密环或历史密钥轮换机制。
+3. 未发现应用启动阶段对密钥存在性/长度执行 fail-fast 校验；当前校验发生在 encrypt/decrypt 调用时。
+4. 尚无 Controller 集成测试证明密文经 Commit 原子保存、Replay 解密并恢复原始响应，也无响应丢失故障注入证据。
+
+因此当前准确状态：**AES-GCM 加密原语与单元测试源码存在；Controller/客户端幂等契约、密钥轮换和启动校验、Redis 实际响应重放及端到端恢复仍未接入/未验收。** 旧设计章节中的密钥轮换与启动校验要求继续保留为 DoD。
