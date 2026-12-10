@@ -121,4 +121,5 @@
 - `knowledge/authz-self-password-change-outbox-and-v290-delete-review-20261210.md`：纠正本人主动改密入口状态为已定位（先撤销 BFF Session、后改密码，但缺 auth_version/Outbox/事务）；读取 V290 证实 outbox.user_id 无用户外键和级联删除，补充删除前事务内事件及 Worker 用户行不存在处理的验证要求，并刷新三条 P0 分支 compare。
 - `knowledge/user-status-auth-version-outbox-implementation-20261210.md`：AdminServiceImpl.updateUser 增加事务化 USER_STATUS auth_version + Outbox；TENANT_MEMBERSHIP、提交后 Session 补偿及真实 PG IT 仍未完成。
 - `knowledge/user-tenant-membership-role-outbox-implementation-20261210.md`：补充 updateUser 中 member_role 差异更新与 TENANT_MEMBERSHIP Outbox；真实 PostgreSQL 提交/回滚、其他成员写入口和提交后 Session 补偿仍待验收。
+- `knowledge/user-tenant-membership-deletion-outbox-implementation-20261210.md`：补充 deleteUser 中租户成员移除 TENANT_MEMBERSHIP、最后一个租户关系删除前 USER_DELETION 事件；Worker tombstone 消费、真实 PG 回滚及提交后 Session 补偿仍待验收。
 - `knowledge/self-password-change-auth-version-outbox-implementation-20261210.md`：新增独立 Backend 分支，将本人主动改密纳入 PostgreSQL 事务并写入 PASSWORD_CHANGE authVersion Outbox；明确远程 Session 撤销仍在事务内、现有 IT mock producer、真实 PG 验收与提交后补偿尚未完成。 后续增加 IT 对 Producer 调用契约断言，并清理 mock 历史交互；真实 PG 写入/回滚仍未验证。
