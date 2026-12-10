@@ -584,3 +584,26 @@ Run #9755 exact head 为 `c2a1a22b22fa35e1ba4566c969fbdb8f02a28fde`；Unit、Pos
 5. Admin #435 按已归档的诊断契约推进，但不触碰关闭的 PR #436；保留已通过的基础 Job 和 video retry，不重复运行。
 
 本节只记录本轮 GitHub 元数据与源码静态读取；未执行任何 Maven、Flyway、PostgreSQL、Redis、Playwright 或本地 Runner 命令。
+## 二十七、2026-12-10：Backend main 授权写路径与密码撤权入口复核
+
+### 已接入 Outbox 的授权路径（修正旧 Issue 描述）
+- Backend main `c2a1a22b22fa35e1ba4566c969fbdb8f02a28fde`，`AdminServiceImpl.java` blob `29a64b6fa72987fd4ca611b3b08226b681b1476b`。
+- `assignRoles()` 使用 `replaceRolesAndRecord()`；仅当角色集合真实变化时，替换 `onevue_user_role` 后调用 Producer 写 `USER_ROLE_ASSIGNMENT`。
+- `saveUserDataPermissions()` 有 `@Transactional(transactionManager="transactionManager")`；仅当数据范围集合真实变化时，替换 `onevue_user_data_scope` 后写 `USER_DATA_SCOPE`。
+- `RoleServiceImpl.java` blob `359b87de56f66cf471202054466d5901ddcdc04f`：`assignPermissions()` 对角色权限集合真实变化写 `ROLE_PERMISSION`；`assignDataDepts()` 写 `ROLE_DATA_SCOPE`；`assignUsers()` 对角色成员差异集合写 `ROLE_MEMBERSHIP`。
+- `recordRoleAuthorizationMemberChanges()` 区分 GLOBAL 角色全局成员与 TENANT 角色租户成员；`recordRoleMemberChanges()` 按租户收集角色成员。
+- `AuthVersionOutboxProducer.java` blob `26a3c87c4d3db0090d472eba979ad958bafc563c` 的事件白名单包含 `USER_ROLE_ASSIGNMENT`、`USER_DATA_SCOPE`、`ROLE_PERMISSION`、`ROLE_MEMBERSHIP`、`ROLE_DATA_SCOPE` 等；Producer 使用 `transactionManager` 的 TransactionalOperator。
+
+### 仍存在的高优先级缺口
+- `AdminServiceImpl.updateUser()`（main 文件约第 1331 行起）在停用时先 `sessionRevoker.revokeAll(id)`，随后更新 `onevue_user`、员工档案、成员角色与 Profile；本方法未见 `@Transactional`，未见 `USER_STATUS` Outbox 调用。Bearer JWT 的 auth_version 失效链因此仍未由该入口证明。
+- `resetPassword()`：先撤销 Session，再更新密码并写密码历史；当前方法未见 `@Transactional`，未见 `PASSWORD_CHANGE` Outbox。会话撤销成功不等于已签发 Bearer JWT 失效；密码更新与历史写入也未证明同事务。
+- `changeOwnPassword()`：与管理员重置密码类似，先撤销 Session，再保存密码和历史；当前方法未见 `@Transactional` 或 `PASSWORD_CHANGE` Outbox。
+- `deleteUser()`：先撤销 Session，再删除员工、租户成员关系；若最后一个租户成员则删除密码历史和用户记录。当前方法未见 `@Transactional` 或 `TENANT_MEMBERSHIP` / `USER_DELETION` Outbox。最终用户删除事件必须在删除 onevue_user 前同事务写入，因为 Producer 的 incrementVersion 依赖 UPDATE onevue_user RETURNING auth_version。
+- `PasswordResetService.reset()` blob `50ca38b0a810a5276a30545c5333f72fe1382f2b`：更新密码、写密码历史后调用 `sessionStore.deleteAllByUserId()`；当前类未见事务操作或 Outbox Producer 接线，仍需补同事务密码变更事件和 Cookie Session 持久化补偿设计。
+- `assignRolePermissions()` 在 AdminService 中先调用已事务化的 `RoleServiceImpl.assignPermissions()`（该事务内已有 `ROLE_PERMISSION` Outbox），再串行调用 `sessionRevoker.revokeAll`。因此 JWT 版本事件与 BFF Cookie Session 撤销是两个不同副作用；Session revoke 失败可能发生在角色权限事务已提交之后，仍需独立 durable retry/outbox，不能把 JWT Outbox 当作 Cookie Session 补偿。
+
+### 实施门禁
+- 不在未核实同一 R2DBC ConnectionFactory / transactionManager 的情况下声称跨 Repository 与 DatabaseClient 已原子。
+- 对 reset/change-own-password/updateUser status=0/deleteUser，先设计并实现业务写入、密码历史/成员关系写入、DB auth_version bump、Outbox 插入同一 Reactive transaction；用户最终删除必须先写 USER_DELETION 事件再删用户。
+- Cookie Session 撤销另建持久化补偿语义，覆盖部分删除、Auth 端超时/响应丢失、幂等重试、Pub/Sub 丢失与最终收敛指标。
+- 本节只做 main 精确 SHA 源码静态读取；没有修改产品代码或运行测试。上述路径的事务原子性、JWT 失效效果、Cookie Session 最终收敛仍需真实 PostgreSQL/Redis/API 验证。
