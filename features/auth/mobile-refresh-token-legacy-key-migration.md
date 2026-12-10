@@ -490,3 +490,16 @@ Commit 不再只比较 reservation 字符串，还从 reservation 中解析 fenc
 迁移实施约束：先定义版本化请求契约（幂等键由客户端生成并在同一逻辑重试中复用），再统一 Login/Refresh/Logout/Kick/Devices 所有写路径；采用冻结旧 writers、排空在途请求、按批次带账本迁移并核验的方案。迁移过程需支持恢复点，不允许懒迁移造成已消费 token 复活。回滚前必须停止新 schema 写入并确认反向迁移安全，否则要求重新登录而非回滚到不识别新 schema 的旧服务。
 
 本节是源码审计和实施约束，不代表 Controller 已完成改造或新增了 HTTP 测试。
+
+
+### 2026-12-10：补齐 replay 加密密钥环境变量映射
+
+源码审计发现 `MobileAuthProperties.rotationReplayEncryptionKey` 已支持配置绑定，但 `onevue-auth/src/main/resources/application.yml` 没有把部署环境变量映射到该属性。已在移动端配置段增加：
+
+```yaml
+rotation-replay-encryption-key: ${ONEVUE_AUTH_MOBILE_ROTATION_REPLAY_ENCRYPTION_KEY:}
+```
+
+生产部署应注入 Base64 编码的 32 字节 AES 密钥；空值不会启用明文降级，Cipher 仍会在 encrypt/decrypt 时 fail-closed。该改动仅修复环境变量入口，不实现 key-id/keyring、历史密钥轮换或启动 fail-fast，也不表示 Controller 已接入 Cipher。
+
+Backend 分支提交：`e8beba001cd0a902429942391993769ecd6ec893`。提交后 PR HEAD 已更新为该 SHA；对应 workflow run 在刷新时尚未返回，验收标记为 NOT_RUN / NOT_VERIFIED，等待 GitHub Actions 触发。
