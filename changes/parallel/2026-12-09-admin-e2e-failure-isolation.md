@@ -329,3 +329,18 @@ https://github.com/jake1012wj/onevue-admin/issues/435
 - Run #2985 的 Authenticated AI Development Workbench isolation E2E Job `148888379057`：IN_PROGRESS，已进入 Runner 执行（当前 checkout 步骤 IN_PROGRESS）。
 - Run #2985 的 Authenticated AI Studio and video E2E Job `148888378892`：QUEUED。
 - 这些测试结果属于 observer 修复 SHA `a70c1ecaed42968e1534538aa0a9f11fe17d3b3c`，不属于 workflow 修复 SHA #2986。Run #2986 尚未产生 Job 结果，不能继承。
+
+
+## 2026-12-10：继续刷新 Run #2985 / #2986
+
+### Run #2985（旧 SHA `a70c1ecaed42968e1534538aa0a9f11fe17d3b3c`）
+- 基础三 Job 均 SUCCESS：
+  - `148887933596` Admin page standard unit tests
+  - `148887933782` Typecheck and build
+  - `148887933889` Changed admin page standard
+- AI Dev Job `148888379057` 仍 IN_PROGRESS；当前第 9 步 `Run AI Dev navigation, configuration and MCP grant E2E` IN_PROGRESS。需求分析和 proposal race 尚未开始。
+- AI Studio/video Job `148888378892` 仍 QUEUED。
+- Job logs API 对 AI Dev Job 返回 BlobNotFound（404），没有可读取日志；不能报告测试断言结果。
+### Run #2986（workflow 修复 SHA `3b4cee781c28c63e3d44fc4c29fc2abb36dc4f7a`）
+- Run ID `48469179527` 仍 PENDING，Jobs 尚未生成；等待同 ref 当前 Run #2985 完成。
+- PR concurrency 修复当前尚未 exact-head 执行，NOT_RUN / NOT_VERIFIED。
