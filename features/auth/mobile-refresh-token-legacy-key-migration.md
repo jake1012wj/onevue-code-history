@@ -684,3 +684,6 @@ Issue #1600 仍 OPEN。PR #1602 合并仅交付 Store 防护/Redis IT，不代�
 5. HTTP/Redis IT 覆盖真实旧数据、迁移中断、并发刷新、提交结果未知、响应丢失、logout/kick 与 refresh 竞争。
 
 PR #1604 的最新 CI Run 未从当前 SHA 的 workflow-run 列表中取得可确认记录；不把旧 Run #9732 的 queued 误归属到新 SHA。当前 SHA `1ec70048778ab2c010d61c9dfb2e47b655770176` 测试状态记为 NOT_VERIFIED，等待关联 CI。
+
+
+验收状态补充更正：当前 PR #1604 HEAD `1ec70048778ab2c010d61c9dfb2e47b655770176` 对应 Run #9733 / ID `48459639538`，状态 pending，Jobs API 当前为空数组，尚无 job/test 结果。此前 Run #9732 属于旧 SHA，不能继承。另刷新确认已合并 PR #1602 HEAD `e8beba001cd0a902429942391993769ecd6ec893` 的 Run #9721 / ID `48456025900` 已 completed/success，Unit tests、Alert adapter security smoke、PostgreSQL integration tests 三个 jobs 均成功，PostgreSQL job 的 Mobile Refresh Token rotation Redis IT step 29 成功。该 PASS 仅属于 #1602 SHA，不证明 #1604 或 Controller 端到端迁移。
