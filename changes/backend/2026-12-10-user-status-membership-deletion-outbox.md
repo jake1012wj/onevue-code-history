@@ -123,3 +123,24 @@ Backend #1559 新评论：`7581111337`。本轮仅静态追踪，没有修改产
 实施前必须核验运行环境/Nacos 的 `onevue.redis.mode` 与 `onevue.auth.bff.enabled`。若生产是 cluster，需设计兼容的 per-user fencing/数据布局迁移，或有租约续期与 fencing token 的协调协议；单纯 SET NX + TTL 锁不能保证租约过期后互斥。
 
 Backend #1559 补充评论：`7581134130`。本轮仅静态读取框架配置，不代表已读取运行时 Nacos/生产环境值；未修改产品代码，未运行 Redis IT。
+
+
+## 本轮复核：五处 Session save 写入点与 Outbox IT 静态审查
+
+2026-12-10 再次刷新 Backend 分支与验收：
+- `fix/password-reset-auth-version-outbox` HEAD 仍为 `a2a6912959d34c4757c328e61ead9609eaa77af3`，相对 main ahead 8 / behind 0。
+- Backend #1559、Admin #435 仍 OPEN。
+- 当前 HEAD 的 push workflow 查询为空；旧 SHA 的历史 Run #9755 不能作为当前分支验收。
+- 本轮未运行 Maven、PostgreSQL、Redis 或 Playwright。
+
+main 的 `BffSessionService.java` 当前共有 5 处 `sessionStore.save(...)`，位于源码行 252、280、310、443、696。后续 generation/fencing 改造必须覆盖全部写入点，不能只保护普通 refresh；MFA 新旧 Session rotate 也必须遵守同一用户撤权状态。
+
+再次静态审查 `AuthVersionOutboxProducerPostgresIT` 的五个测试方法：
+1. 外层事务冲突回滚；
+2. Producer 独立提交版本与事件；
+3. 同一用户并发版本分配；
+4. 多用户批量中途失败回滚；
+5. 用户行删除后 USER_DELETION 事件保留。
+测试使用相同 ConnectionFactory 构造事务管理器以验证事务参与关系，但未实际执行，所有场景仍 NOT_RUN。
+
+Backend #1559 新增复核评论：`7581189874`。
