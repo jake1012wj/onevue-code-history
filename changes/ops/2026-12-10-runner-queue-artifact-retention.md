@@ -74,3 +74,11 @@ PR #1608 尚未验收，等待精确 head SHA `f31fd23011c8d47870169ec5faf674dc7
 
 - Ops Issue #132：Runner 队列与 Artifact 配额调查。
 - Backend Issue #1559：Gateway 认证版本验收；PR #1607 已关闭且未合并。
+
+## 7. 队列状态二次刷新（2026-12-10 14:47 +0800）
+- Backend main Run #9750 / ID `48488693608`：Unit Job `148953915301` 已完成，16 steps；PostgreSQL integration Job `148953915648` 曾观测为 IN_PROGRESS，53 steps；Alert smoke Job `148953915818` QUEUED。
+- Backend PR #1607 Run #9749 / ID `48488690873`：Unit Job `148955025004` 已完成，16 steps；Alert Job `148955025393` 已完成，9 steps；PostgreSQL Job `148955025395` QUEUED。PR #1607 仍 CLOSED / NOT MERGED。
+- Artifact policy PR #1608 Run #9752 / ID `48489777741`：三个 Job 仍 QUEUED、无 steps，最新 SHA 验收 NOT_VERIFIED。
+- 因已有 Job 确实获得步骤并完成/执行，不能把此前短暂的无 steps 状态外推为 Runner 离线。多个后续/PG Job 仍排队，有限并发槽位或调度等待是可能原因，但无 runner_id/runner_name 和管理员 Runner 状态，具体原因仍 NOT_VERIFIED。
+- Run #9750 PG Job 的日志下载接口返回 BlobNotFound；该情况不能否定已有 53 steps，也不能当作源码测试失败。
+- Ops Issue #132 更新评论 ID `7577793246`。
