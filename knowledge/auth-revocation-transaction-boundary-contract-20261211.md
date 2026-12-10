@@ -1,10 +1,10 @@
 # 认证撤权与 PostgreSQL 事务边界契约（2026-12-11）
 
-## 1. 文档目的与适用范围
+## 1. 文档目的与审查基线
 
-本文记录当前后端主线中用户状态、用户删除、密码变更相关的认证撤权边界，作为后续实现、代码审查和验收的功能契约。本文不是实现完成证明，也不授权提前移除现有同步撤权。
+本文记录用户状态、用户删除、密码变更相关的认证撤权边界，作为实现、审查和验收契约。本文不是实现完成证明，也不授权提前移除现有同步撤权。
 
-审查基线：`jake1012wj/onevue-webflux` 的 `main`，提交 `844e13ed4baf6c1477b8fb32cfa054f13209ed6d`。
+后端审查基线已更新为 `jake1012wj/onevue-webflux` 的 `main`，提交 `766cd7b14119d68fab149f460d3afcd6536e0809`。该提交合入了 PR #1614 的改密事务与 Outbox 变更。
 
 已核对实现文件：`onevue-system/src/main/java/com/onevue/system/admin/service/impl/AdminServiceImpl.java`。
 
@@ -15,9 +15,9 @@
 | `updateUser(Long, UserSaveRequest)` | 使用主 PostgreSQL `transactionManager`；状态变化写 `USER_STATUS` Outbox；流程中调用 `sessionRevoker.revokeAll` | 远程撤权位于数据库事务响应链内，外部副作用不能随数据库回滚 |
 | `deleteUser(Long)` | 使用主 PostgreSQL `transactionManager`；删除租户成员关系/用户主体并写 `TENANT_MEMBERSHIP` 或 `USER_DELETION` Outbox；流程中调用 `sessionRevoker.revokeAll` | 远程撤权位于数据库事务响应链内；数据库回滚无法恢复已撤销的远程会话 |
 | `resetPassword(Long, String)` | 校验新密码策略后同步撤权，再保存密码和密码历史 | 当前方法未见主 PostgreSQL 事务及 `PASSWORD_CHANGE` Outbox 原子提交 |
-| `changeOwnPassword(String, String)` | 校验旧密码和新密码策略后同步撤权，再保存密码和密码历史 | 当前方法未见主 PostgreSQL 事务及 `PASSWORD_CHANGE` Outbox 原子提交 |
+| `changeOwnPassword(String, String)` | PR #1614 已合入当前 main：主 PostgreSQL `@Transactional(transactionManager = "transactionManager")`，密码、密码历史与 `PASSWORD_CHANGE` Outbox 同事务提交 | **远程 `sessionRevoker.revokeAll` 仍位于该事务响应链内**；事务提交失败无法恢复已撤销的远程会话。仍需拆分编排与事务职责 |
 
-注意：以上为指定基线的代码审查事实，不等同于运行时验证结果。
+以上为指定 SHA 的静态代码审查事实，不等同于运行时验证结果。特别注意：PR #1614 已合入并补齐改密 Outbox，但没有解决远程撤权位于数据库事务内的问题。
 
 ## 3. 必须保持的架构不变量
 
@@ -30,11 +30,11 @@
 
 ## 4. 推荐的职责拆分
 
-实现时应将“远程撤权编排”和“数据库原子写入”拆成明确职责，禁止通过在现有复合方法上简单添加 `@Transactional` 来掩盖边界问题。
+禁止通过在仍调用远程撤权的复合方法上简单添加 `@Transactional` 来掩盖边界问题。
 
 ### 4.1 数据库事务服务
 
-单独的事务服务负责：
+独立事务服务负责：
 - 重新读取并锁定目标用户/租户成员关系，校验变更前置条件；
 - 写入用户状态、密码、密码历史或成员关系变更；
 - 在同一事务中递增 `auth_version`；
@@ -44,14 +44,14 @@
 ### 4.2 事务外编排服务
 
 编排服务负责：
-- 执行必要的身份、租户、目标用户和密码策略校验；
-- 根据业务安全策略安排同步撤权与数据库事务的先后；
+- 执行身份、租户、目标用户和密码策略校验；
+- 根据每种业务的安全策略安排同步撤权与数据库事务的先后；
 - 调用独立事务服务完成原子提交；
 - 处理“远程撤权已成功但数据库事务失败”的补偿/重试语义；
 - 不得因数据库失败而恢复可能已失效的旧会话；
 - 保留可审计的操作结果和幂等键。
 
-**重要决策点**：不能简单规定“先撤权”或“先提交”适用于所有操作。密码修改、用户停用、租户成员移除、全局用户删除需逐一评估可接受的失败窗口。方案必须证明不会在旧权限仍可用时误报操作成功，也不能把远程撤权失败隐藏在数据库成功之后。
+**重要决策点**：不能简单规定“先撤权”或“先提交”适用于所有操作。密码修改、用户停用、租户成员移除、全局用户删除需逐一评估失败窗口。方案必须证明不会在旧权限仍可用时误报操作成功，也不能把远程撤权失败隐藏在数据库成功之后。
 
 ## 5. 必须补齐的测试矩阵
 
@@ -71,17 +71,11 @@
 
 ## 6. 验收证据要求
 
-每个实现 PR 必须分别报告：
-
-- Local Runner：精确 repo、branch、40 位 SHA、命令、exit code、测试数/失败数、日志路径；未执行为 `NOT_RUN`。
-- Online CI：workflow/run ID、event、40 位 head SHA、每个 job 状态和 URL；queued 不得写 PASS。
-- Independent Review：审查人/审查提交及未解决意见；未执行为 `PENDING`。
-- Environment/Integration：真实 PostgreSQL、Redis、BFF session 验证步骤和结果；未执行为 `NOT_RUN`。
-- 任何旧 SHA、旧基线或历史验收分支的结果不得转记到新 head。
+每个实现 PR 必须分别报告 Local Runner、Online CI、Independent Review、Environment/Integration。必须记录精确 repo/branch/40 位 SHA、命令/exit code/测试数/失败数/日志路径，以及 workflow/run ID/event/jobs/URL。未执行分别记为 `NOT_RUN` 或 `PENDING`；queued 不得写 PASS；旧 SHA 结果不得转记到新 head。
 
 ## 7. 当前状态
 
-- 本文是基于指定 main SHA 的架构契约和审查记录。
-- 上述四个方法的生产代码重构尚未在本文对应提交中实施。
+- 本文是基于后端 main `766cd7b14119d68fab149f460d3afcd6536e0809` 的架构契约和静态审查记录。
+- PR #1614 已补齐 `changeOwnPassword` 的事务与 `PASSWORD_CHANGE` Outbox；其事务内远程撤权问题仍存在。
+- `updateUser`、`deleteUser` 的远程撤权事务边界仍需重构；`resetPassword` 仍需补齐事务与 Outbox。
 - 不得据本文将任何测试标记为 PASS。
-- 后续实现应优先覆盖四个入口，避免只修复 `changeOwnPassword` 而留下 `updateUser`、`deleteUser`、`resetPassword` 的同类事务边界问题。
