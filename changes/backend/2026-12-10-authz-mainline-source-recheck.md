@@ -88,3 +88,42 @@ Admin #435 仍 OPEN。没有创建 PR、没有合并、没有部署。历史 Run
 另需验证 Redis 部分删除失败时 PostgreSQL 事务回滚的行为，以及“Redis 删除成功但 DB commit 失败”时的安全性与可观测性。后者会造成额外登出，但不应恢复旧授权。
 
 Issue #1559 评论 `7583618049` 已记录上述静态发现与下一步。
+
+## 追加复核：RedisAuthSessionStore 并发索引竞态（2026-12-10）
+
+本节基于 Backend main 的精确文件 SHA：
+- `RedisAuthSessionStore.java`：`9004e30efbe4b8a19a6dfc7fc9915fc1a62a472f`
+- `AuthSessionStore.java`：`8ab6b5c91eb809c83315dc9604c13634ccaa0e6d`
+- `AuthSession.java`：`07eec90e9db6f078fa7f77c41a738de0fb0b73e5`
+
+### 已确认代码顺序
+
+`save`：Redis `SET sessionKey` → `SADD userSessionsKey` → `EXPIRE userSessionsKey`，是多个独立命令。
+
+`deleteAllByUserId`：`SMEMBERS userSessionsKey` → 对已读成员逐个 `DEL sessionKey` + tombstone/PUBLISH → `DEL userSessionsKey`。
+
+因此存在一个由源码顺序直接推导的竞态：撤销方读取完 `SMEMBERS` 后，新登录执行 `SET` 并在撤销方最终删除索引前完成 `SADD`；撤销方随后删除用户索引，新 Session key 留存但已脱离用户索引。后续按 userId 撤销无法再通过索引发现它。该竞态目前是静态证明，尚未在 Redis 实例中运行时复现。
+
+### Generation 缺失
+
+- `AuthSession` 没有 user generation/epoch 字段。
+- `AuthSession.version` 是会话自身版本；`touch`、`withInternalJwt`、`withSessionId` 都保留它，不能代表用户级撤权 generation。
+- `AuthSessionStore` 没有 generation-fenced create、CAS refresh 或 advance-generation API。
+- `find` 只检查解码和过期时间，不检查用户级 generation。
+- `AuthServiceImpl.authenticate` 在后续 BFF Session 创建前完成认证上下文准备；仅在密码重置读取用户时加行锁，不足以阻止已在途登录在撤销后创建 Session。
+
+### Redis Cluster 注意事项
+
+现有 key 分别为 `onevue:auth:session:<id>`、`onevue:auth:session-pending:<id>`、`onevue:auth:user:sessions:<userId>`，没有共同 hash tag。当前实现没有多 key Lua；后续若引入 Lua 原子操作，必须先确认 standalone/sentinel/cluster 拓扑并设计 hash slot，避免 CROSSSLOT。实际生产拓扑仍为 `NOT_VERIFIED`。
+
+### 必须落实的修复协议
+
+1. Session 持久化 user generation。
+2. 创建 Session 原子校验 generation，并原子写 Session 与用户索引。
+3. refresh/upgrade 用 generation + Session version CAS，拒绝旧请求复活。
+4. 撤权先原子推进 generation，物理清理旧 Session 可以异步进行。
+5. find 比较当前 generation；缺失、读取失败或不匹配均 fail-closed。
+6. 持久化撤权意图、worker lease、重试、幂等和告警，跨进程重启恢复。
+7. 覆盖 SET/SADD 中断、SMEMBERS 后并发创建、索引删除竞态、refresh/revoke 并发、worker 重启与 Redis 故障。
+
+Issue #1559 已追加评论 `7583679258`。本轮没有 Redis/Maven 执行，均保持 `NOT_RUN`；没有 PR、合并或部署。
