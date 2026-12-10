@@ -297,3 +297,23 @@ https://github.com/jake1012wj/onevue-admin/issues/435
 - Job logs endpoint 对 AI Dev Job 返回 BlobNotFound（404），因此当前没有 Playwright trace/log 可定位具体中断断言；不将 CANCELLED 归因为产品代码失败。
 - 结合 workflow 顶层 `concurrency.group=frontend-ci-${{ github.ref }}` + `cancel-in-progress: true`，以及新 SHA Run #2985 入队、旧 Run #2984 长任务被取消的时间关系，强烈提示是新 Run 替换旧 Run 的并发取消策略所致；GitHub 未返回 cancellation reason 字段，故记录为高可信调度归因而非日志直接证明。
 - Run #2985 当前只执行基础 build/guard Job，E2E Jobs 尚未入队；继续等待 build 完成后刷新，不对新 SHA 提前判 PASS。
+
+
+## 2026-12-10：PR E2E 并发取消策略已修复并触发新提交
+
+### 根因与实现
+- 已复核 Admin workflow 原配置：顶层 `concurrency.group=frontend-ci-${{ github.ref }}` 且 `cancel-in-progress: true`；同一 PR ref 新 Run 会取消仍在执行的旧 Run。
+- Run #2984 AI Dev 45 分钟 Job 在新 Run #2985 触发后结束为 CANCELLED；其需求分析步骤未完成，proposal race 未开始。Job logs API 返回 BlobNotFound，GitHub 未提供 cancellation reason 字段；结合时间线和配置，判定为高可信并发取消问题。
+- 已在 PR #436 分支修改 `.github/workflows/frontend-ci.yml`：PR 事件使用 `cancel-in-progress: false`，其他事件仍保持可取消旧 Run。中文注释说明原因。
+- 修复提交：`3b4cee781c28c63e3d44fc4c29fc2abb36dc4f7a`；新 workflow 文件 blob：`8d9095a8c98d1b90e24050b0d409afe95b10650e`。已重新读取文件，确认配置内容准确。
+- 该策略让正在执行的 PR E2E 完成；同一 ref 后续新 Run 排队，避免中断长任务。仍遵守 GitHub concurrency 同组最多一个 running + 一个 pending 的限制。
+
+### Run #2985（原 AI Chat observer 修复 SHA）
+- Run #2985 / `48468293849`：基础 Jobs 当前进展：
+  - Admin page standard unit tests `148887933596`：SUCCESS。
+  - Typecheck and build `148887933782`：SUCCESS。
+  - Changed admin page standard `148887933889`：IN_PROGRESS。
+  - Authenticated AI Studio/video E2E `148888378892`：QUEUED。
+  - Authenticated AI Dev isolation E2E `148888379057`：QUEUED。
+- 以上结果属于 SHA `a70c1ecaed42968e1534538aa0a9f11fe17d3b3c`；workflow 修复提交 `3b4cee781c28c63e3d44fc4c29fc2abb36dc4f7a` 的新 SHA 尚未取得关联 Run，不得继承 Run #2985 的结果。
+- 本次 workflow 修改本身尚未通过 exact-head CI 验证；后续新 Run 需验证表达式语法和并发行为。
