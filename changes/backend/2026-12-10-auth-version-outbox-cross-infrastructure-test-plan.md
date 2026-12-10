@@ -222,3 +222,27 @@
 - 最新静态核对确认 IntegrationTestEnvironment 的 Redis/PG 环境变量方法存在；V290 对 user_id 是正数 CHECK（无用户外键），USER_STATUS 在事件类型约束白名单中；新测试使用的环境变量和事件类型契约有效。
 - 新增测试仍 NOT_VERIFIED。待 PostgreSQL integration job 执行后检查实际 test report、测试数、失败/错误数、退出码和日志；不因 PR mergeable 或 Unit Job 开始启动而报告 PASS。
 - 已在 PR #1605 新增评论 `7576447289`，归档最新 head、静态检查和 CI 队列状态。
+## 十一、2026-12-10：场景 B 真实 PostgreSQL + Redis ACK 故障恢复验收 PASS
+
+### 精确版本与合并信息
+- PR：`jake1012wj/onevue-webflux#1605`，已合并。
+- PR head：`263d7259ebc568ee5d3912bb16c7edc9d19a2251`。
+- merge commit：`76a339f31c63412578197e6c862e652ea65b3496`，已成为 Backend main。
+- Backend main 已刷新确认等于 `76a339f31c63412578197e6c862e652ea65b3496`。
+- Workflow Run #9740 / ID `48481132981`，head SHA 与 PR head 精确一致，结论 SUCCESS。
+
+### 三个 CI Job
+- Unit tests：Job `148931127455` SUCCESS；日志汇总 `tests=2530 failures=0 errors=0 skipped=5`。
+- Alert adapter security smoke：Job `148931127751` SUCCESS。
+- PostgreSQL integration tests：Job `148931127825` SUCCESS。
+- PostgreSQL integration 汇总：`TOTAL: tests=570 failures=0 errors=0 skipped=1`；AI_DEV_TOTAL 123/0/0/1。
+- 新增 `AuthVersionOutboxWorkerRedisPostgresIT` 实际执行：`Tests run: 1, Failures: 0, Errors: 0, Skipped: 0`；汇总文件同样记录 `tests=1 failures=0 errors=0 skipped=0`。
+- 测试日志：`[INFO] Running com.onevue.auth.outbox.AuthVersionOutboxWorkerRedisPostgresIT`，随后 `Tests run: 1 ...`。测试步骤命令为 `./mvnw -B -ntp -pl onevue-auth -am -Dtest=AuthVersionOutboxWorkerRedisPostgresIT -Dsurefire.excludedGroups= -Dsurefire.failIfNoSpecifiedTests=false test`。Job 成功结束，workflow 总结 SUCCESS（exit 0）。
+- PG job 使用本次 run 独立 disposable PostgreSQL + Redis：Compose project `onevue-ci-48481132981-1`，数据库 `onevue_it_ci`，Redis 与 PG 均由本次 runner 动态端口映射。没有连接 dev/prod 服务。
+
+### 结论和边界
+- 场景 B：真实 PostgreSQL + Redis ACK 故障恢复集成验收 PASS（1/1，0 failures/errors/skips）。
+- 已证明该测试在真实 PG/Redis、真实 Worker 和投影 Store 条件下执行；不再重复执行相同测试作为常规验收。
+- Job 结束时 artifact upload 因 GitHub Actions storage quota hit 失败，但该步骤属于诊断工件上传，Job 和整个 workflow 仍 SUCCESS；测试报告的汇总输出已在 job log 中保留。不得把 artifact 上传告警误判为产品测试失败，也不得隐藏此限制。
+- PR 已合并，未进行额外重开/重复 PR 操作。后续只在 Worker 生产代码/测试语义发生变化时重跑该测试。
+- 本场景 PASS 不代表场景 A（RoleService 真实事务原子性）或场景 C（JWT + Redis + Gateway 旧令牌拒绝）完成；A/C 继续分别推进。
