@@ -482,3 +482,18 @@ Backend 独立分支：`feat/bff-session-generation-fencing-20261210`，从 Back
 **风险/部署影响**：旧版本 Redis Session 没有 generation metadata，部署此实现后会按 fail-closed 失效，用户需要重新登录；上线前必须公告并验证登录恢复。Generation TTL 9 天，Session TTL 上限当前 7 天，后续若调整 Session TTL 必须同步修改该约束。Redis Lua 多 key 原子性要求部署 Redis 拓扑支持这些 key 同脚本执行；若使用 Redis Cluster，必须补 hash-tag 同槽设计或证明当前 Redis 非 Cluster。
 
 **当前证据状态**：以上为分支源码静态实现；Maven 单测/真实 Redis 双实例 IT 均 `NOT_RUN`，Lua 实际执行、Redis Cluster 兼容性、并发测试结果均 `NOT_VERIFIED`。分支未创建 PR、未合并、未部署。必须先执行本地 Runner 并修复结果，再决定是否进入验收。
+
+
+### 13.15 Redis Cluster 同槽实现与 generation key 丢失防复活修正
+
+在静态复核框架 Redis 配置后确认：ReactiveRedisConfiguration 明确支持 standalone、sentinel、cluster 三种模式。因此不能让 generation Lua 脚本默认跨 slot。Backend feature 分支已进一步调整：
+
+- Session、Session metadata、user generation、user index key 均使用相同的 userId hash tag（例如 `{42}`），SAVE/FIND Lua 的显式 KEYS 同槽。
+- REVOKE Lua 只接收 user index 和 user generation 两个显式同槽 KEYS；原子推进 generation、读取/删除旧索引并发布 Pub/Sub，返回旧 Session IDs。之后由 Java 对每个 Session key、metadata、owner mapping、tombstone 做单 key命令，避免 Lua 从 ARGV 动态构造 Redis Cluster key。
+- Session owner mapping（sessionId→userId）与 WebSocket tombstone 是独立单 key 命令，不进入跨槽 Lua。
+- WsTicketService 的一次性票据 Lua 现在只访问 ticket key；消费后再独立校验 user-tagged Session key、session generation、user generation。ReactiveWsHandler 在连接注册前后以及周期对账时同样校验 generation。
+- generation key 丢失时不能默认回退为 0：FIND/WS 检查一律 fail-closed；新登录在 user generation key 缺失时用新的正随机 epoch 初始化，避免旧 Session generation 0 在 key 被 eviction 后复活。连续存续期间 revoke 使用 INCR；epoch key 缺失时旧 Session 全部失效，后续新登录建立新 epoch。
+
+新增 IT：模拟删除 user generation key 后新登录必须建立不同 epoch，旧 Session 不得复活；新增单测检查同用户 Lua keys 均包含相同 hash tag。
+
+**当前状态**：以上仅为源码和测试静态修改。真实 Redis Cluster Lua 执行、集群节点 SCAN/findAll、故障/eviction 实测仍 `NOT_RUN/NOT_VERIFIED`；本地 Maven 与 standalone Redis IT 也未执行。不能把“静态同槽设计”写成 Cluster 运行验收 PASS。
