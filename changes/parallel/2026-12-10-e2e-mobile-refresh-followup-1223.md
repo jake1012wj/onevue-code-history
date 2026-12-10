@@ -225,3 +225,12 @@
 ### 运行状态声明
 - 本轮未执行本地 Maven、Playwright、PostgreSQL 或 Redis 测试。
 - 没有新增产品代码提交；仅更新 Code History 与 Issue 证据说明。
+
+
+## 十六、2026-12-10 13:42：Admin main Run #2982 深入失败日志与 PR #436 分支问题区分
+
+- Admin main 精确 SHA `b48bb799e09e4ba4f8a2633bb5197e1ea0057d77` 的 Push Run #2982 / `48383335470` 已完成，基础 Typecheck/build、Changed admin page standard、Admin page standard unit tests 三个 Job SUCCESS；AI Dev 和 AI Studio E2E Job FAILURE。
+- AI Dev Job `148618779991`：navigation/config/MCP 命令运行 26 个用例，日志失败清单 17 项；失败主要落在授权管理按钮缺失、初始任务/项目 fixture 不可见、workspace-binding GET 未观察到、表格数据 0 行等前置装载问题。Requirement analysis 单用例 365 秒后失败，明确 `dispatched=[]` 且 `requestFailed=[]`，应先查前端是否触发请求，不应归因于模型推理慢。Proposal race 批次 16 项中 15 失败、1 跳过；15 个失败全部在 `task.title` / proposal title fixture 初始可见性断言，race 行为没有真正执行，不能统计成 15 个并发逻辑缺陷。
+- AI Studio Job `148618780109`：Picker 可见，但选择 `Local Ollama · qwen3.5:latest` 选项等待 120 秒超时；测试源码有三个 API mock，但本次日志无 route-hit 诊断，暂不能确定具体 mock 未命中还是 UI state 未更新。视频 failed-segment retry 1 passed（2.6 秒），其它步骤因前置失败跳过。
+- 证据保存根因需区分：Run #2982 AI Dev traces 已生成且上传步骤发现 30 文件，随后明确被 GitHub Actions Artifact storage quota 拒绝；PR #436 / Run #2986 则有共享默认 outputDir 被后续 Playwright invocation 清理的独立问题。
+- 已把精确日志结论和修复顺序补充到 Code History `knowledge/e2e-acceptance-failure-catalog.md`。本轮未修改产品代码、未执行本地测试；以上是 GitHub Actions 真实日志分析。
