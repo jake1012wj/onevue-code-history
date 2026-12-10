@@ -448,3 +448,6 @@
 - 根因：当前 Spring Data Redis API 返回 `Duration`，不是秒数 `long`；测试中混用 Duration 与 long 也会导致 AssertJ 比较重载编译失败。
 - 规范：TTL 变量统一使用 `java.time.Duration`；时长比较使用 `Duration.minusSeconds(...)`、`Duration.ofSeconds(...)`，不得将 Duration 直接赋值给 long。
 - 精确证据：PR #1602 前一 HEAD `b6f02a88825662df057dbeb3c9402e6b42aa60c4`，Run `48389423081`；Unit Job `148609905128` 与 PostgreSQL Job `148609905019` 在 testCompile 报第 195、202 行 `Duration cannot be converted to long`。修复提交 `920beae921f4adec409568778bf86cd56e5578b6`，新 SHA 验收待执行。
+
+
+- Refresh Rotation 的 Commit 与 Release 必须对 Reservation owner/fencing token 使用同一套边界校验（非空、长度、分隔符、纯数字），不能只在 Reserve/Release 入口验证，因为 Reservation record 也可能由内部错误或未来调用方构造。
