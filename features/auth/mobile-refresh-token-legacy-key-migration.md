@@ -382,3 +382,15 @@ Commit 不再只比较 reservation 字符串，还从 reservation 中解析 fenc
 4. 加密器的单元测试不证明 Controller 已调用加密器，也不证明 Commit 原子保存密文、Replay 解密后返回原始 HTTP 响应，或响应丢失恢复链路成立。
 
 因此准确状态应记录为：**AES-GCM 加密原语与单元测试已存在；Controller 编排、客户端幂等键、密钥轮换/启动校验、真实 Redis 响应重放及端到端恢复仍未接通/未验收。** 不得继续写成“加密组件不存在”，也不得将现有 Cipher 单测计为完整 Refresh DoD 通过。
+
+
+### 2026-12-10：客户端调用方与测试覆盖面复核
+
+基于 Backend `eacf626b933d2ed5bf382423f3197ff23c72f0d6` 与 Admin `main` 树复核：
+
+- Backend 当前可见的移动端认证相关测试只有 `MobileRefreshReplayCipherTest` 与 `MobileRefreshTokenRotationStoreIT`；未发现 `MobileLoginController` 专项集成测试。Store IT 覆盖 Redis 脚本状态，不覆盖 Controller Reserve→fresh AuthContext→签发→Commit/Release 编排。
+- Admin 的 `src/api/mobile.ts` 是移动 APP 版本/反馈管理 API，路径为 `/bpm/mobile/app-versions`、`/bpm/mobile/app-feedback`，不是移动端登录/Refresh SDK，不能作为幂等键客户端已接入的证据。
+- Admin `e2e/session-refresh-resilience.spec.ts` 验证的是 BFF `/api/auth/session/me` 会话探测重试与 401 登出，不是 `/auth/mobile/refresh`，不得重复计入 Mobile Refresh E2E。
+- 当前已审阅仓库范围内，尚未定位到移动端 APP 实际调用 `/auth/mobile/refresh` 的客户端工程/代码路径。此项标记为 `NOT_LOCATED`，不是断言整个组织没有客户端仓库。服务端 API 改造前必须定位真实调用方并做兼容评估；若客户端不在当前两个仓库，需纳入对应仓库/版本的联动验收。
+
+验收隔离：Store IT 的源码存在不代表当前精确 SHA 已执行；当前精确 SHA 的 CI Run 仍以 Actions 状态为准。BFF 会话 E2E 与移动 Refresh E2E 分开记账。
