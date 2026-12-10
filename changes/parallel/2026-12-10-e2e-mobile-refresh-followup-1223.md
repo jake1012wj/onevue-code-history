@@ -135,3 +135,31 @@
 - Run artifacts 仍为空：AI Dev upload 因 GitHub Actions artifact storage quota hit；AI Studio upload 因路径无文件，trace 无可下载产物。
 - Run #2986 ID 48469179527 仍 QUEUED，head 3b4cee781c28c63e3d44fc4c29fc2abb36dc4f7a；未生成 Jobs。PR #436 closed / not merged，不擅自 reopen。
 - 结论：Run #2985 workflow FAILURE。不能将三个基础 Job PASS 覆盖 E2E 失败，也不能将 video retry 独立 PASS 解释成 AI Studio/video E2E PASS。
+
+
+## 十、2026-12-10 12:43：Run #2986 已实际启动部分 Job；Outbox 测试覆盖再校正
+
+### Admin Run #2986
+
+- Run ID 48469179527，修复 HEAD 3b4cee781c28c63e3d44fc4c29fc2abb36dc4f7a。
+- Run API 的状态字段仍显示 QUEUED（updated_at 04:42:21Z），但 Jobs API 已出现 5 个 Job：三个基础 Job 148902729302 / 148902729504 / 148902729539 全 SUCCESS；AI Studio Job 148904829580 已 IN_PROGRESS；AI Dev Job 148904829523 仍 QUEUED。判断运行进度以 Jobs/steps 为准，Run API status 与 Job 状态存在短暂不一致。
+- AI Studio Job 已完成 checkout、Node、凭据校验、依赖安装、Chromium、PR frontend 启动、FFmpeg 检查和登录页 preflight；当前唯一运行步骤仍为 AI Chat per-conversation model picker E2E。后续视频/AI Studio 用例尚未执行。
+- 当前没有可用 Job logs 输出，尚未取得新的 picker 结果；不把持续 IN_PROGRESS 误报为失败或通过。
+- Run artifacts 目前仍为空；AI Dev Job 尚未启动。
+- PR #436 仍 CLOSED / NOT MERGED。此轮 exact-head workflow 自动运行不等于授权 reopen PR 或合并。
+
+### Backend Outbox 覆盖更精确的边界
+
+此前将 ACK 失败测试描述为完全缺失，需要更正：
+- `AuthVersionOutboxWorkerTest.acknowledgementFailureAfterSuccessfulProjectionMustScheduleRetry` 已存在，使用 mock Repository/ProjectionStore 验证 Redis projection success 后 PostgreSQL ACK 抛错时 Worker 会尝试 markRetry。
+- `AuthVersionOutboxWorkerTest.projectionFailureMustScheduleRetryWithoutAcknowledgingEvent`、`emptyProjectionResultMustScheduleRetryWithoutAcknowledgingEvent`、`finalAttemptMustMoveFailedEventToDeadLetter` 也已覆盖 Worker 单元逻辑。
+- `AuthVersionFilterTest` 已覆盖缺少 authVersion、缺少 Redis 当前版本、版本匹配、Redis unavailable 返回服务不可用等 Filter 单测。
+- `AuthVersionOutboxRepositoryPostgresIT` 已覆盖真实 PG claim / retry / fencing / lease / transaction rollback。
+- `AuthVersionOutboxProducerTest` 是输入校验和空用户列表等 mock 单测；仍未替代真实 PG 业务授权 Service + Producer 原子事务故障注入。
+
+因此不再把“ACK 失败后 Worker 是否调用 retry”或“Gateway Filter Redis fail-closed 单测”列为缺失。真正剩余的是**跨基础设施真实集成**：
+1. 真实 PostgreSQL Repository + 真实 Redis ProjectionStore + Worker 的组合 IT：先投影成功，再注入一次 PG ACK 失败，确认事件留在可重试状态；第二轮重领重复投影后最终 Delivered，且 Redis 版本单调不降。
+2. 真实业务 Service/RoleService + Producer + PostgreSQL：关系变更、auth_version 增量、Outbox 插入同一事务提交；Producer/insert 故障时关系与 auth_version 一并回滚。
+3. Gateway 端到端：真实签发旧 JWT，授权版本变化由 Worker 投影 Redis，旧 JWT 被 Gateway 拒绝；Redis 不可用时 API fail-closed。已有 Filter 单测不替代跨服务验证。
+
+本节修正历史描述，避免重复建设已有 mock 单测。
