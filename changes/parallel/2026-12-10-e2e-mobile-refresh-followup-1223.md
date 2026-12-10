@@ -182,3 +182,19 @@
 - AI Studio/video Job 148904829580 已 COMPLETED / FAILURE。AI Chat picker 单项 1 failed，120s 等待 `GET /ai/v1/chat/providers/chat-local/models` 无 response；视频片段 retry 单独 1 passed / 2.2s；其余后续步骤 skipped。Job cleanup 完成，Preserve evidence step 执行但找不到 playwright-report/test-results 文件，artifacts API 为空。此前发现的同 outputDir 多次 invocation 清理 trace 是此次无证据文件的根因。
 - AI Dev Job 148904829523 仍 IN_PROGRESS；navigation/config/MCP grant 批次仍在执行，requirement/race 两批尚未开始。
 - Run #2986 整体 IN_PROGRESS；三个基础 Job SUCCESS。不能因 AI Studio 已失败就把 AI Dev 尚未执行的步骤提前判失败。
+
+
+## 十三、2026-12-10 13:05：AI Chat Provider 模型目录等待超时的证据边界补充
+
+### 最新日志可确认的事实
+- Run #2986 AI Studio Job 148904829580 的失败栈明确停在 E2E spec 第 114 行创建的 `page.waitForResponse(providerModelsResponse)`，120 秒内没有观察到匹配的响应；不是在模型目录响应体断言处失败，也不是在模型选项渲染断言处失败。
+- PR head spec SHA `ba9458339607c6e7a12a8d2c77a01b6b41a8f802` 在登录前已注册 page.route mocks，并创建 Provider list 与 model catalog 的 waitForResponse；模型目录路由 pattern 为 `**/ai/v1/chat/providers/*/models`。失败点是匹配响应未出现。
+- Admin HTTP 客户端默认 baseURL 为 `/api`，Vite 将 `/api` rewrite 后转发网关；因此不能只凭 path pattern 文字就断言 route glob 不匹配，也不能推断后端接口一定 404。
+- AI Assistant 页面 provider 加载 effect 会先调用 `fetchAiChatProviders`，再对返回 providers 调用 `fetchAiChatProviderModels(providerKey)`。失败意味着 E2E 没观察到对应模型目录响应；目前缺少 request/route handler/console 级证据，尚不能区分“请求未发出、route handler 未命中、请求中途失败或响应被取消”。
+- Backend main 的 `AiChatProviderCatalogController` 明确声明 `GET /ai/v1/chat/providers/{providerKey}/models` 且要求 fully authenticated；`DynamicModelCatalogService` 对上游模型目录请求有 8 秒 timeout，错误会映射为 502。对应 Controller contract test 与 DynamicModelCatalogServiceTest 已存在；它们不是此次 E2E 的运行证据。
+
+### 当前判断
+- **已证实**：120 秒没有匹配的浏览器 response；spec 失败发生在响应等待阶段。
+- **未证实**：实际模型目录请求是否发出、是否命中 Playwright route、是否抵达网关/AI Dev Controller、是否遭遇浏览器请求取消。
+- 暂不修改后端 Provider Controller 或放宽 8 秒上游超时。下一次可执行验收应在同一测试中记录 `page.on('request')`、`requestfailed`、`response`，并在 route handler 中写入命中标记；waitForResponse 采用有限等待后输出这些诊断，避免再次只有 120 秒 timeout。
+- AI Dev Job 148904829523 当前仍在第一个 navigation/config/MCP grant batch；requirement/race 尚 pending。没有新的 step/log 断言证据，继续记 IN_PROGRESS。
