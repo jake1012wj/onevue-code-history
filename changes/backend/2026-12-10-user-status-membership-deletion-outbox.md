@@ -72,3 +72,22 @@
 - 静态复核：测试文件 223 行、5 个 `@Test`，新增两项用例存在；commit diff 仅增加测试代码。
 - Maven 编译、PostgreSQL IT、本地 Runner 仍 NOT_RUN；对应 Push workflow 查询为空，不能将测试源代码视为 PASS。
 - 未创建 PR、未合并、未修改 Backend main；Admin PR #436 仍 CLOSED / NOT MERGED，不重开、不创建替代 PR。
+
+
+## Cookie Session 撤权新增并发登录竞态风险（待验证，非已确认线上故障）
+
+基于 main 源码再次核对 `RedisAuthSessionStore`：
+
+- `save(AuthSession)` 依次写 Session key、加入用户 Session Set、刷新索引 TTL。
+- `deleteAllByUserId(userId)` 读取用户 Set，逐个删除 Session 并发布 tombstone/PubSub，最后删除 user index。
+- 当前所读实现没有展示 save 与全量撤权之间的用户级 generation/epoch 栅栏或原子协调协议。
+
+由此识别出需验证的并发窗口：新 Session 若在撤权扫描/遍历期间完成保存，可能不在本轮撤权快照内。此处仅是代码级风险假设，必须继续追踪所有 Session save 调用点，并以 Redis 并发集成测试证实，不能写成已发生故障。
+
+后续 durable revoke 设计约束：
+1. 先持久化撤权意图，带稳定 operation ID、状态、重试、租约/claim token、完成时间。
+2. Session save 与 revoke 必须通过用户级 generation/auth epoch 或 Redis 原子脚本/栅栏协调；不能仅依赖 Set 遍历。
+3. 覆盖 Redis 部分失败、Pub/Sub 丢失、worker 崩溃、重复投递、租约过期、登录与撤权并发。
+4. 明确 JWT auth_version 与 Cookie Session generation 的一致性策略，不能假设 DB 与 Redis 原子提交。
+
+记录到 Backend #1559 评论：`7581043927`。本轮只做源码静态风险识别与问题记录，没有修改产品代码，也没有运行 Redis/PostgreSQL/并发测试。
