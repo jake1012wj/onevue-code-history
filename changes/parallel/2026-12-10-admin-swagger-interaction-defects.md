@@ -78,3 +78,50 @@ PR #1595/#1596/#1597 当前均 closed / not merged。它们不能作为主线交
 - TypeScript/build/unit/Playwright：NOT_RUN。
 - Backend 服务启动、网关 HTTP、Swagger config/JSON/静态资源与 Try it out：NOT_VERIFIED。
 - 未部署，未修改鉴权语义。
+
+
+## 2026-12-10 再推进：Springdoc 查询参数安全边界与 E2E 覆盖
+
+### 关键技术纠偏
+
+此前实现尝试给 Swagger UI iframe 追加 `?url=<openapi-json>&queryConfigEnabled=true`，以覆盖 Swagger UI 的 OpenAPI 定义。进一步核对官方文档后确认：
+
+- Swagger UI 的查询参数覆盖能力由 `queryConfigEnabled` 控制，默认值为 `false`。
+- springdoc-openapi 文档明确标记该参数已禁用（安全原因），不应为了前端方便而启用旧式查询参数覆盖。
+- 官方文档还说明 `url` 参数会受 `urls` 或 `spec` 配置优先级影响；只观察 iframe URL 含有 `url` 不等于 UI 真正加载了目标 JSON。
+
+因此已撤销前一提交中启用 `queryConfigEnabled=true` 和依赖 query url 的实现。当前前端策略：
+1. iframe 只加载目标服务的 Swagger UI 页面，OpenAPI 定义继续由该服务端 `swagger-config` 决定。
+2. OpenAPI JSON 输入用于单独查看原始定义，不宣称它能覆盖内嵌 Swagger UI。
+3. 若要替换内嵌定义，必须通过受控服务端配置（如 `springdoc.swagger-ui.url`）或单独的受控 Swagger UI 配置页实现；不能打开不安全的查询参数覆盖。
+4. 页面明确解释两者关系，避免用户误以为 JSON 外链与 iframe 内定义自动同步。
+
+参考官方文档：
+- Swagger UI configuration：`queryConfigEnabled` 默认 false，启用后允许通过 URL search params 覆盖配置。
+- springdoc-openapi UI properties：`springdoc.swagger-ui.queryConfigEnabled` 默认 false，旧式 query override 已禁用并提示安全 advisory；`springdoc.swagger-ui.url` 是服务端配置自定义 OpenAPI 文件的正式属性。
+
+### 新增自动化验收代码
+
+新增 `e2e/api-docs-atomic-switch.spec.ts`，blob SHA `d16db9b014916132be8626a977c88559086e3b83`。覆盖：
+- 认证登录后导航到 apiDocs。
+- 默认 System Swagger UI 入口和 OpenAPI JSON 链接。
+- OpenAPI JSON 地址为空时，不能部分提交 Swagger UI 地址。
+- Boot 4 实验服务缺少地址时，保留 System 选择与 iframe。
+- 合法自定义 Swagger UI / OpenAPI JSON 地址提交后，分别更新 UI iframe 和 JSON 外链。
+- 自定义服务选项状态显示为“自定义地址”。
+- iframe 不附加 `url` 或 `queryConfigEnabled` 查询参数。
+- 页面明确提示 Swagger UI 的定义由服务端 swagger-config 决定。
+
+### 当前产品代码与验收状态
+
+- Admin 分支：`fix/swagger-api-docs-atomic-switch`。
+- 最新 Admin HEAD：`ef7ade88449193d1c3237566886d7321bbe750a6`（本次最后一次读取前，compare 统计 ahead 8；该 HEAD 之后新增提交应再刷新 compare）。
+- 修改文件：`src/pages/admin/ApiDocsPage.tsx` 与新增 `e2e/api-docs-atomic-switch.spec.ts`。
+- 代码已提交，但 TypeScript / lint / build / Playwright 仍 NOT_RUN。
+- 当前 exact HEAD push workflow 未查询到 runs。
+- Backend 服务启动、Gateway HTTP、swagger-config / JSON / 静态资源和 Try it out 仍 NOT_VERIFIED。
+- 未创建 PR、未合并、未部署；没有修改任何鉴权或 CORS 策略。
+
+### 仍需解决的产品能力缺口
+
+页面自定义 OpenAPI JSON 地址目前只是独立查看链接，不会改变内嵌 Swagger UI 的 API 定义。这是有意避免 queryConfigEnabled 安全降级后的明确边界。后续若产品要求“自定义 JSON 必须驱动内嵌 Try it out”，应新增一个受控方案：由服务端生成/托管显式 swagger-config（严格限制可访问的 OpenAPI 地址、避免 SSRF/任意远端资源加载），或在前端使用自托管 Swagger UI bundle 并以代码初始化 `SwaggerUIBundle({ url })`；在依赖、CSP、跨域凭据和资源供应链设计完成前，不应伪装成已支持。
