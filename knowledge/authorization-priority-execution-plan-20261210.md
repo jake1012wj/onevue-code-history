@@ -441,3 +441,24 @@ Backend main 上的 `doc/nacos/onevue-auth-dev.yaml` 已新增：
 提交：`6603c346ba8dd3b1f282d8a2dcff3d309d06327f`。
 
 这是仓库配置静态修正，不代表 Nacos 服务器已发布/刷新，也不代表 Auth 实例 Bean 已注册或 Worker 正在运行。部署与运行态仍为 `NOT_VERIFIED`。环境变量显式设置为 false 时仍可关闭。
+
+
+### 13.13 BFF Session 全量撤销存在并发创建窗口，必须先做 generation fencing
+
+本轮静态读取当前 main：
+- `RedisAuthSessionStore.save`：依次执行 Session key `SET`、用户索引 `SADD`、索引 `EXPIRE`，不是单条原子操作。
+- `deleteAllByUserId`：先读取用户索引 `members`，逐个删除 Session key 并发布撤销 tombstone/PubSub，最后删除用户索引 key。
+- `AuthSession` record 的 `version` 是 Session 自身版本；没有独立 user-level auth/session generation 字段。
+- `AuthSessionStore` 接口没有 fenced create、generation compare-and-set 或 refresh CAS 契约。
+
+由上述读写顺序可构造并发窗口：撤销操作读取完 members 后，新的 Session 执行 SET/SADD；撤销操作随后删除用户索引 key。新 Session key 可能仍存在但已脱离 user index，后续全量撤销无法从该索引发现它。该结论是源码并发顺序推导，尚未通过并发集成测试复现。
+
+因此，仅增加 Session-revoke Outbox/Worker 并调用现有 `deleteAllByUserId` 仍不足以证明强撤销。必须同时实现 user-level generation fencing：
+1. 每个用户维护单调递增的 session generation（权威源及 Redis 投影策略必须明确）。
+2. Session 创建/刷新必须原子验证提交时 generation；generation 已变化则拒绝写入。
+3. 撤销先推进 generation，再清理旧 generation Session；清理可重试，安全性不依赖一次性扫描完整。
+4. Session 读取也必须校验 Session generation 与当前用户 generation 一致。
+5. generation 更新与用户状态/auth_version 事务之间要定义一致性和恢复机制，不能把 session.version 当成 user generation。
+6. PG+Redis 双实例并发 IT：覆盖 revoke 与 save 交错、索引过期/丢失、worker 重启、Redis 超时、旧 generation refresh。
+
+**修正此前的实施优先级**：先确定 generation fencing 契约和可测试实现，再加 Session-revoke worker；不能先上线一个仅重放现有 deleteAll 的队列并宣称强撤权。
