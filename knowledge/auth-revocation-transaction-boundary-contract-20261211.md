@@ -4,7 +4,7 @@
 
 本文记录用户状态、用户删除、密码变更相关的认证撤权边界，作为实现、审查和验收契约。本文不是实现完成证明，也不授权提前移除现有同步撤权。
 
-后端审查基线已更新为 `jake1012wj/onevue-webflux` 的 `main`，提交 `766cd7b14119d68fab149f460d3afcd6536e0809`。该提交合入了 PR #1614 的改密事务与 Outbox 变更。
+后端审查基线已更新为 `jake1012wj/onevue-webflux` 的 `main`，提交 `e18dc165bc878e44c133d079a037d8b65d4ab272`。该主线已包含 PR #1614 的改密事务与 Outbox，以及 PR #1615 的角色权限 Outbox 回归测试。
 
 已核对实现文件：`onevue-system/src/main/java/com/onevue/system/admin/service/impl/AdminServiceImpl.java`。
 
@@ -75,7 +75,10 @@
 
 ## 7. 当前状态
 
-- 本文是基于后端 main `766cd7b14119d68fab149f460d3afcd6536e0809` 的架构契约和静态审查记录。
+- 本文审查基线更新为后端 main `e18dc165bc878e44c133d079a037d8b65d4ab272`；本文仍是架构契约与静态审查记录，不代表实现已合入或测试已通过。
 - PR #1614 已补齐 `changeOwnPassword` 的事务与 `PASSWORD_CHANGE` Outbox；其事务内远程撤权问题仍存在。
-- `updateUser`、`deleteUser` 的远程撤权事务边界仍需重构；`resetPassword` 仍需补齐事务与 Outbox。
+- PR #1615 的角色权限 Outbox 回归测试已进入后端 main。
+- **PR #1619（待验收，Draft）**：基于 main `e18dc165bc878e44c133d079a037d8b65d4ab272`，head `c6ff5874eaba06aac70827328b2093beff2c8888`，ahead=7 / behind=0。该候选将 `resetPassword` 的远程 BFF 撤权移到事务外，并新增 `PasswordResetPersistenceService`，在主 PostgreSQL 事务中保存密码、密码历史、auth_version 与 `PASSWORD_CHANGE` Outbox；事务内重新校验目标用户仍属于当前租户，并新增两项事务代理测试。
+- PR #1619 验收：Local Runner `NOT_RUN`；Online CI Run `48618831215` pending（jobs API 暂无 job 记录；旧 head 的 Run `48617762138` 不转记）；Independent Review `PENDING`；真实 PostgreSQL/Redis `NOT_RUN`。PR 保持 Draft，未执行测试不得标 PASS。
+- `updateUser`、`deleteUser` 和 `changeOwnPassword` 的远程撤权事务边界仍需重构；本次 PR #1619 只解决 `resetPassword` 一个入口。
 - 不得据本文将任何测试标记为 PASS。
