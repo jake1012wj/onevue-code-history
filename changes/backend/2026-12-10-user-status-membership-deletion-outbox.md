@@ -144,3 +144,24 @@ main 的 `BffSessionService.java` 当前共有 5 处 `sessionStore.save(...)`，
 测试使用相同 ConnectionFactory 构造事务管理器以验证事务参与关系，但未实际执行，所有场景仍 NOT_RUN。
 
 Backend #1559 新增复核评论：`7581189874`。
+
+
+## 进一步确认：refresh 无版本 CAS，撤权竞态可能留下 orphan Session
+
+精读 main 的 `BffSessionService.refresh()`、`AuthSession`、`RedisAuthSessionStore` 后确认：
+
+- refresh 先 `find(sessionId)`，生成内部 JWT 后对同一 sessionId 调用 `save(refreshed)`，没有携带读时版本，也没有存储层 compare-and-set。
+- `AuthSession.withInternalJwt()` 和 `touch()` 都保留 session-local `version`。现有字段不是 user-level revoke generation，不能阻止旧 refresh 写入。
+- save 命令顺序为 SET Session → SADD user index → EXPIRE user index。
+- deleteAll 命令顺序为 SMEMBERS user index → 遍历 DEL Session/tombstone/PubSub → DEL user index。
+
+源码顺序推导出的风险（尚未通过真实 Redis 并发测试复现）：
+1. refresh 在 deleteAll 读取 members 后写回同一 sessionId，可能在删除步骤完成后重新创建 Session。
+2. refresh 在 deleteAll 删除 Session 后、删除 user index 前执行 SET/SADD，最后的 DEL user index 可能移除新索引而留下仍存在的 Session key（orphan Session）。
+3. refresh 在 index DEL 后执行，则 Session 与新索引均可能重新出现。
+
+验收不能只检查一次 find 为空；必须同时核对 Session key、用户索引成员、generation、tombstone 与 Pub/Sub 通知，并覆盖交错顺序。
+
+修复要求：user-level generation/fencing 作为权威撤权版本；refresh 携带读取时 generation，由存储层原子校验后写入；区分新建 Session 与基于旧 Session 的更新，所有五处 save 写入路径均需纳入。不能复用现有 session-local version 充当 user generation。Redis Cluster 同槽约束仍需满足。
+
+Backend #1559 新评论：`7581233782`。结论来自源码顺序推导，未通过真实 Redis 并发测试证明运行时发生；BFF 生产开关与 Redis mode 仍 NOT_VERIFIED。本轮未改产品代码、未运行测试。
