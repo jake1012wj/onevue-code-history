@@ -3,12 +3,14 @@
 ## 一、Admin PR #436 / E2E
 
 - PR：`jake1012wj/onevue-admin#436`，OPEN / Draft，head `3b4cee781c28c63e3d44fc4c29fc2abb36dc4f7a`。
-- Run #2985：ID `48468293849`，触发 SHA `a70c1ecaed42968e1534538aa0a9f11fe17d3b3c`。
+- Run #2985：ID `48468293849`，测试 SHA `a70c1ecaed42968e1534538aa0a9f11fe17d3b3c`。
   - 基础 Job SUCCESS：Admin page standard unit tests `148887933596`；Typecheck and build `148887933782`；Changed admin page standard `148887933889`。
-  - AI Dev E2E `148888379057`：刷新时仍 IN_PROGRESS；第 9 步导航/配置/MCP grant 正在运行；第 10 步需求分析、第 11 步 Proposal/Request race 均 PENDING。
-  - AI Studio/video E2E `148888378892`：QUEUED。
-  - Job logs 再次返回 Azure BlobNotFound 404，RequestId `a7cdf9ba-d01e-000f-1d5e-8828eb000000`，时间 `2026-12-10T04:23:07Z`；Run artifacts 返回空数组。无可用 Playwright 断言日志/trace，测试计数 NOT_VERIFIED。
+  - AI Dev E2E `148888379057`：12:23 刷新时第 9 步仍运行；12:25 刷新时第 9 步 `Run AI Dev navigation, configuration and MCP grant E2E` 已 completed / FAILURE；第 10 步需求分析 Review E2E 仍 IN_PROGRESS；第 11 步 Proposal/Request race 仍 PENDING。
+  - 第 9 步精确执行 6 个 spec：`ai-dev-workbench-menu.spec.ts`、`ai-dev-configuration-center.spec.ts`、`ai-dev-mcp-tool-grants.spec.ts`、`ai-dev-task-plan-pause-cancel-contract.spec.ts`、`ai-dev-test-design-review.spec.ts`、`ai-dev-workbench-api-flow.spec.ts`；单 Worker，global timeout 25 分钟，trace retain-on-failure。
+  - Job logs 两次仍返回 Azure BlobNotFound 404；最新 RequestId `0d5e1a28-401e-00da-765e-88faa5000000`，时间 `2026-12-10T04:25:09Z`。Run artifacts API 仍为空，暂无断言级日志/trace；失败用例数、失败 spec 与根因均 NOT_VERIFIED。
+  - AI Studio/video E2E `148888378892` 仍 QUEUED。
 - Run #2986：ID `48469179527`，head SHA `3b4cee781c28c63e3d44fc4c29fc2abb36dc4f7a`，状态 PENDING，Jobs 仍为空；PR concurrency 修复尚未 exact-head 验收。
+- 已在 Admin Issue #435 追加中文评论，评论 ID `7574979374`，记录第 9 步失败、第 10 步运行及日志 BlobNotFound。
 - PR #436 继续保持 Draft；不合并、不部署。不要在 Run #2985 长任务结束前频繁 push 新提交。
 
 ## 二、Backend #1600 / Mobile Refresh Token
@@ -34,10 +36,12 @@
   - 仓库 tree 中没有显式命名的 mobile auth/token 模块；GitHub code search 对 `auth/mobile/refresh` 仍无结果。该证据只证明当前可见 UniApp 工程尚未发现接入，不能证明其他仓库、未提交分支或外部分发客户端不存在。
 - 当前结论：真实客户端尚未定位，幂等键生成及失败重试复用契约未定义；旧 Redis schema 与新 hash-tag schema 不兼容，不能局部切换 Refresh writer、在线懒迁移或双写。需要继续扩大客户端仓库/分支范围并取得迁移窗口决策。
 - Backend Run #9738（ID `48461631244`）对应 main SHA 的 CI SUCCESS；它不代表真实 Redis 多实例轮换协议验收通过。
+- 已在 Backend Issue #1600 追加中文评论，评论 ID `7574967229`，记录 Controller 真实调用链缺口及 UniApp 现有入口证据。
 
 ## 三、本轮执行边界
 
 - 本轮执行 GitHub 源码、分支、Issue、Actions 状态读取；未执行本地 Maven/Redis/Playwright 命令。
 - 无新增产品代码提交；无本地测试退出码/测试计数。
-- Admin Run #2985 E2E：IN_PROGRESS / NOT_VERIFIED；AI Studio/video：QUEUED / NOT_RUN；Run #2986：PENDING / NOT_RUN。
+- Admin Run #2985：AI Dev 第 9 步 FAILURE，第 10 步 IN_PROGRESS，第 11 步 PENDING；失败用例计数与根因 NOT_VERIFIED。AI Studio/video QUEUED。
+- Admin Run #2986：PENDING / NOT_RUN。
 - Backend #1600 端到端轮换：NOT_IMPLEMENTED / NOT_VERIFIED；真实移动端调用方及 Idempotency-Key 契约：NOT_LOCATED。
