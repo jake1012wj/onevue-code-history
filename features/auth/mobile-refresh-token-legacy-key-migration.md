@@ -276,3 +276,20 @@ Commit 不再只比较 reservation 字符串，还从 reservation 中解析 fenc
 - 本次失败发生在测试编译阶段，新增 Redis 测试用例没有运行，不可记为 Redis 行为失败或 PASS。
 
 - 后续参数边界加固：提交 `eacf626b933d2ed5bf382423f3197ff23c72f0d6` 对 Commit 的 Reservation owner/fencing token 增加与 Release 一致的非空、长度、分隔符和数字格式校验，避免不可信 Reservation 记录通过字符串拼接进入 Lua 状态比较。该改动仍待精确 SHA 验收。
+
+
+### 2026-12-10：Controller 全链路切换前置审计（禁止局部接入）
+
+审计基线：Backend PR #1602 最新提交 `eacf626b933d2ed5bf382423f3197ff23c72f0d6`。该提交的 workflow Run `48452601332` 当前 pending，尚无可读取 Job 结果。
+
+已读取该 SHA 的 `MobileLoginController`，确认当前业务入口仍采用旧协议：
+
+- `login -> issue`：先签发 Access Token，再分别 SET 旧格式 Refresh Token、HSET 旧设备 Hash、EXPIRE 设备 Hash；不是原子写入。
+- `refresh`：GET 旧 Token 后先 DEL，再调用 `authenticateExternal` 和 `issue`；认证、签名或写入失败时旧凭证可能已经丢失；无幂等键重放契约。
+- `logout`：GET 后无条件 DEL Token，再 HDEL 设备索引；与并发 Refresh 交错可能误删新状态。
+- `kick`：从旧设备 Hash 取出 tokenKey 后 DEL，再 HDEL；同样是分步操作，缺少版本/指纹 CAS。
+- `devices` 依赖旧 value schema。新 RotationStore 的 token/device key 使用 `auth:mobile:{userId}:...`，旧 key 不含 hash tag；两套协议不能假设在 Redis Cluster 中跨 slot 原子化。
+
+**切换门禁**：必须先定义并验证 Login/Refresh/Logout/Kick/Devices 的统一 schema、单用户 hash tag、设备记录与 Token 的关联方式、同幂等键响应重放、Logout/Kick 与 Refresh 的 CAS/fencing 语义、旧 key 冻结/排空/迁移账本/恢复步骤，以及回滚策略。部署顺序必须保证旧 writer 停止并排空后再迁移/启用新 writer；新服务签发新 schema 后，旧版本不能直接回滚接管。未完成这些门禁前，不得只替换 Refresh Controller，也不得将 RotationStore 的单测/IT 视为端到端完成。
+
+本审计为代码读取结论，不代表 Controller 已修改或完成验收；Login/Refresh/Logout/Kick 的真实并发与 Redis Cluster E2E 仍 NOT_RUN。
