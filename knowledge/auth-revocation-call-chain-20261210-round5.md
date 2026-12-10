@@ -130,3 +130,19 @@
 - PasswordResetService PASSWORD_CHANGE 事务 Outbox：`NOT_IMPLEMENTED_IN_THIS_PATH`
 - recoverMfa 旧 sessionId 重写：`CONFIRMED_BY_CODE_ORDER_AND_TEST`
 - Session generation fencing：`NOT_IMPLEMENTED`
+
+
+## 第六轮补充：Ops 生产 Compose 已显式启用 Outbox Worker
+
+本轮读取 Ops main 的 `deploy/docker-compose.prod.yml`：
+- blob SHA：`a3f3ff86a19e8276db9b1f6cd6a5f07a3acee033`
+- `services.auth.environment` 明确配置 `ONEVUE_AUTH_VERSION_OUTBOX_WORKER_ENABLED: "true"`，并注释“认证版本撤权 Outbox Worker 必须运行”。
+- Spring Boot relaxed binding 对应 `onevue.auth.version.outbox.worker.enabled=true`，与 Worker 的 `@ConditionalOnProperty` 匹配。
+
+因此前文“生产配置未见启用”的结论需要细化：
+- 仓库生产 Compose 声明：`CONFIGURED_ENABLED`。
+- 真实部署当前容器是否使用最新 Compose、是否已重建/重启、Worker 是否成功注册并持续消费：`RUNTIME_NOT_VERIFIED`。
+- Auth 本地 application.yml 没有开关，不代表生产 Compose 没有覆盖。
+- Nacos 外部配置也可能参与覆盖，需在真实环境检查最终 Spring Environment/Actuator 安全诊断或 Worker 运行指标，避免暴露敏感配置。
+
+本轮未执行 Compose 部署、未读取生产容器、未连接真实 Nacos/Redis/PostgreSQL；没有生产运行状态 PASS 证据。
