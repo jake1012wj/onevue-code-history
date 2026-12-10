@@ -293,3 +293,14 @@ Commit 不再只比较 reservation 字符串，还从 reservation 中解析 fenc
 **切换门禁**：必须先定义并验证 Login/Refresh/Logout/Kick/Devices 的统一 schema、单用户 hash tag、设备记录与 Token 的关联方式、同幂等键响应重放、Logout/Kick 与 Refresh 的 CAS/fencing 语义、旧 key 冻结/排空/迁移账本/恢复步骤，以及回滚策略。部署顺序必须保证旧 writer 停止并排空后再迁移/启用新 writer；新服务签发新 schema 后，旧版本不能直接回滚接管。未完成这些门禁前，不得只替换 Refresh Controller，也不得将 RotationStore 的单测/IT 视为端到端完成。
 
 本审计为代码读取结论，不代表 Controller 已修改或完成验收；Login/Refresh/Logout/Kick 的真实并发与 Redis Cluster E2E 仍 NOT_RUN。
+
+
+### 2026-12-10：Controller 全链路切换前置审计
+
+审计基线：Backend PR #1602 提交 `eacf626b933d2ed5bf382423f3197ff23c72f0d6`。workflow Run `48452601332` 当前 pending。
+
+代码读取确认 Controller 仍使用旧协议：Login/issue 分步写 Refresh Token 与设备 Hash；Refresh 先删除旧 Token 再重新认证和签发；Logout 读取后分步删除 Token 与设备索引；Kick 读取设备记录后分步删除 Token 与 Hash 字段；Devices 仍依赖旧 value 格式。上述路径没有与 RotationStore 的新 schema 统一。
+
+切换前必须完成 Login、Refresh、Logout、Kick、Devices 的统一 schema；Refresh 幂等键重放；Logout/Kick 对 Token 版本或指纹的比较删除；Redis Cluster 同用户 hash tag；旧 writer 冻结、在途请求排空、迁移账本、断点恢复和回滚边界。旧 key 不含 user hash tag，新 key 含 `{userId}`，不得假设跨 slot Lua 原子化。未完成这些门禁前不允许只切换 Refresh Controller。
+
+本审计是代码读取结论，不代表 Controller 已修改或 E2E 已通过。真实 Redis IT、并发 Refresh/Logout/Kick 与 Redis Cluster E2E 仍 NOT_RUN。
