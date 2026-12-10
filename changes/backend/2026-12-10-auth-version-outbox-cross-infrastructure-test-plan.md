@@ -216,3 +216,9 @@
 - 场景 A 的真实调用链、事务管理器名称、变更顺序和现有测试边界已定位到具体源码/方法。
 - 尚未新增场景 A 测试代码或执行真实 PostgreSQL 验收；状态仍 NOT_RUN。
 - PR #1605 的 B 场景最新 SHA `263d7259ebc568ee5d3912bb16c7edc9d19a2251` 对应 Run #9740 / `48481132981` 仍 PENDING，未合并、未部署。
+### PR #1605 最新 CI 状态复核（2026-12-10 13:48）
+- 最新 head 仍为 `263d7259ebc568ee5d3912bb16c7edc9d19a2251`，PR #1605 OPEN，GitHub mergeable=true；mergeable 只代表合并冲突状态，不代表验收通过。
+- Run #9740 / 48481132981 当前 QUEUED；Unit tests Job 148931127455 已 IN_PROGRESS，但仍停留在 Set up job；Alert adapter security smoke 与 PostgreSQL integration tests 均 QUEUED。当前没有测试执行结果。
+- 最新静态核对确认 IntegrationTestEnvironment 的 Redis/PG 环境变量方法存在；V290 对 user_id 是正数 CHECK（无用户外键），USER_STATUS 在事件类型约束白名单中；新测试使用的环境变量和事件类型契约有效。
+- 新增测试仍 NOT_VERIFIED。待 PostgreSQL integration job 执行后检查实际 test report、测试数、失败/错误数、退出码和日志；不因 PR mergeable 或 Unit Job 开始启动而报告 PASS。
+- 已在 PR #1605 新增评论 `7576447289`，归档最新 head、静态检查和 CI 队列状态。
