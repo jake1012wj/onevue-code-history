@@ -125,3 +125,34 @@
 ### 当前运行条件
 - 当前对话没有可验证的专用 PostgreSQL/Redis 测试端点及隔离凭据，也没有执行 Maven/Failsafe 的本地 runner 结果。因此 A/B/C 均保持 NOT_RUN；不得尝试访问共享开发/生产环境，不得通过缺失变量跳过测试后误报 PASS。
 - 本节是源码/测试基础设施静态核验，不代表新增测试已编写或执行。
+
+## 八、2026-12-10：确认现有 CI 已提供真实 PostgreSQL + Redis 隔离环境
+
+本轮重新读取 Backend main Run 48461631244（SHA 608899c194e80187daccdfd7dbf3546e803937c5）的 PostgreSQL integration Job 148872538483 完整日志。此前“当前没有本地专用 PG/Redis 端点，因此 A/B/C NOT_RUN”的结论只适用于当前交互会话的本地环境；不应延伸为 CI 缺少真实集成环境。
+
+### 真实 CI 运行证据
+- PostgreSQL integration job 已启动 CI dependencies，导出动态端口，并初始化 run-scoped disposable database onevue_it_ci。
+- 日志明确设置 ONEVUE_TEST_REDIS_ENABLED=true，ONEVUE_TEST_REDIS_HOST=127.0.0.1，ONEVUE_TEST_REDIS_PORT=52495（该端口属于已结束的 runner，不能复用或尝试连接）。
+- 同一 job 汇总 TOTAL tests=569 failures=0 errors=0 skipped=1；AI_DEV_TOTAL tests=123 failures=0 errors=0 skipped=1。
+- AuthVersionOutboxRepositoryPostgresIT：7 tests / 0 failures / 0 errors / 0 skipped。
+- AuthVersionOutboxPostgresIT：1 / 0 / 0 / 0。
+- MobileRefreshTokenRotationStoreIT：16 / 0 / 0 / 0。
+- RedisAuthSessionStoreIT：5 / 0 / 0 / 0；RedisAuthAttemptLimiterIT：7 / 0 / 0 / 0。
+- RBAC User scope、Office scope、MenuDataPolicy repository、PermissionRepository locking 等 PostgreSQL IT 也均成功。
+- 三个 Backend workflow jobs 均 SUCCESS；本节以 PostgreSQL integration Job 的 XML 汇总为测试数量依据。
+
+### 对 A/B/C 的影响
+- 场景 B（真实 PG Repository + Redis ProjectionStore + Worker ACK 故障恢复）：不再等待人工提供本地端点，应直接在现有 PostgreSQL integration workflow 的 CI dependencies 生命周期内新增 integration-tag 测试，使用 run-scoped DB/Redis。测试只能操作自己生成的唯一 event_id 和隔离 key。
+- 场景 A（真实 RoleService + Producer + DB 同事务）：同样可在隔离 PG 环境加载实际事务管理器与最小真实依赖，注入 Producer/Repository 故障并断言授权变更、auth_version 与 Outbox 同时提交/回滚。
+- 场景 C（真实 JWT + Gateway filter chain + Redis projection）：CI 已能启动 Redis，但需确认当前 workflow 的 Gateway 模块/测试依赖可在同一测试进程内装配；若可复用实际 Gateway filter chain，则纳入同一隔离服务生命周期，否则拆为独立 CI job 并启动相同 run-scoped dependencies。
+- 不可复用已结束 Run 的动态端口，也不可连接开发/生产 Redis；新测试必须由新的 CI run 创建自己的 DB/Redis。
+
+### 既有覆盖与新增覆盖边界
+- 已有 Outbox Repository 状态机、PostgreSQL 并发、Redis session、Redis limiter、Mobile refresh Store 集成 PASS 不重复实现或反复运行。
+- AuthVersionOutboxRepositoryPostgresIT 通过不代表 Worker ACK 故障恢复已覆盖；AuthVersionOutboxPostgresIT 通过不代表实际 RoleService 业务事务与 Producer 已被注入同一个真实事务；Filter mock 测试不代表 Gateway 跨层撤权。
+- 因此新增场景严格聚焦 Worker ACK transient failure/reclaim/idempotent projection/terminal delivery、真实 RoleService transaction rollback、真实 Gateway old-token rejection。
+
+### 状态纠正
+- 当前本地对话环境仍没有可验证的专用 PG/Redis endpoint，不在本轮执行本地 Maven 集成测试。
+- CI 真实依赖环境已被精确日志证实；下一步是修改测试源码与 workflow 编排，把新场景纳入该 CI，而不是把 A/B/C 长期留作等待外部凭据的 NOT_RUN。
+- 本节只归档已完成 Run 的日志证据，没有修改测试代码或重新执行 CI。
