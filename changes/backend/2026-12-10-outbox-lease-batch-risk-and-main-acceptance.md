@@ -454,3 +454,19 @@ Run #9755 exact head 为 `c2a1a22b22fa35e1ba4566c969fbdb8f02a28fde`；Unit、Pos
 - 分支仍未创建 PR、未合并、未更新 main。
 
 - 后续补充提交 `34c212b0c5de2be28d18580c6af8507dbce47074`：每次续租调用增加不超过续租周期的响应超时，避免数据库续租请求长期悬挂导致心跳排队并错过租约窗口。该行为同样尚未执行测试验证。
+
+
+## 二十一、2026-12-10：修复续租成功误触发投影取消的控制流缺陷
+
+### 缺陷与修复
+- 复核 `AuthVersionOutboxWorker` 发现：`takeUntilOther(leaseRenewalGuard(event))` 会在 guard 发出任意元素时终止上游；原续租 guard 在 `renewLease()` 返回 true 时仍发出 interval 心跳值，导致第一次成功续租就可能取消尚未完成的 Redis 投影。
+- 修复提交 `434bdcd8575faa7b5935e7c549e77589f63f27f2`：续租成功值经 `filter(renewed -> !renewed)` 丢弃，只在 false 或异常时通过 guard 发出错误终止信号。
+- 后续签名修正提交 `2074c2659baa1c9d2b73e863cf57837fe6ba3c4f`：使用 Reactor `handle((value, sink) -> ...)` 的双参数签名产生失败信号。
+- 测试提交 `52512efa6ec94976bad036f4abcde6f54b8414b1`：慢投影虚拟时间推进 25 秒并验证成功续租两次后仍可完成投影及 ACK。
+- 测试提交 `357291e1aa3fca5f11539639628c1020af6f618f`：覆盖第一次续租成功、第二次续租失败时中止，以及续租请求永久不返回时超时中止。
+
+### 验收状态与风险
+- 已回读 Worker 和测试文件内容；Push Actions 对应提交未发现运行记录。
+- Maven、PostgreSQL/Redis IT、本地 Runner 均未执行，测试保持 `NOT_RUN`。
+- 仍需真实验证 `takeUntilOther` 取消传播、Reactor 虚拟时间调度顺序、Redis 投影被取消后的幂等行为。
+- 另一个尚未解决的设计风险：`claimBatch` 在认领时递增 `attempt_count`，而 `releaseExpiredLeases` 在租约过期且达到 maxAttempts 时直接进入 DEAD；Worker 多次崩溃/续租故障可能在投影未执行成功时消耗认领次数。需要区分认领次数与实际投递失败次数或设计单独的 crash-recovery 计数，不应直接宣称已解决。
