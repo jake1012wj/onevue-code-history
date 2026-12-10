@@ -118,3 +118,4 @@
 - `knowledge/authz-session-mainline-entrypoint-recheck-20261210.md`：补充认证入口 authVersion 校验、UserServiceImpl.bumpAuthVersion 的 MFA_RESET 固定语义、默认分支自助改密仍缺 Outbox，以及 Redis Session Store fail-open/并发索引缺口的源码 blob 级复核。
 - `knowledge/admin-user-status-membership-deletion-revocation-gaps-20261210.md`：核实 AdminServiceImpl.updateUser 的用户状态/租户 member_role 更新与 deleteUser 的成员移除/用户删除缺少 AuthVersion Outbox 和事务边界，并记录删除 tombstone、外部 Session 撤销补偿及 PostgreSQL IT 要求。
 - `knowledge/auth-version-outbox-deletion-and-password-entry-review-20261210.md`：核实 Outbox producer 依赖用户行 UPDATE 后再写事件，明确用户删除需 tombstone/FK/消费者专项设计；补充默认分支密保自助重置缺 PASSWORD_CHANGE Outbox，并将本人主动改密入口标为 NOT_VERIFIED。
+- `knowledge/authz-self-password-change-outbox-and-v290-delete-review-20261210.md`：纠正本人主动改密入口状态为已定位（先撤销 BFF Session、后改密码，但缺 auth_version/Outbox/事务）；读取 V290 证实 outbox.user_id 无用户外键和级联删除，补充删除前事务内事件及 Worker 用户行不存在处理的验证要求，并刷新三条 P0 分支 compare。
