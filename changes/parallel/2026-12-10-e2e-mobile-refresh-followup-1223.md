@@ -384,3 +384,25 @@ Run #48383335470 / Job 148618779991 的日志再次确认：
 4. Admin #435：更新本节纠偏与执行数据，避免 Issue 继续引用旧 PR 队列状态。
 5. Backend：继续优先真实 PG+Redis Worker ACK 恢复、业务事务回滚和 Gateway 跨层验证；当前环境不足时保持 NOT_RUN。
 6. 本轮只执行 GitHub 日志/源码读取和文档归档，没有本地 checkout、Playwright、Maven、PG 或 Redis 执行；没有产品代码提交。
+
+## 二十二、2026-12-10：Admin 最新 PR head 与 Backend CI 真实基础设施证据
+
+### Admin 最新运行（Run #2986）
+- PR #436 仍 CLOSED / NOT MERGED；head SHA 3b4cee781c28c63e3d44fc4c29fc2abb36dc4f7a；对应 Run 48469179527，整体 FAILURE。该分支不重开、不合并、不创建替代 PR 绕过关闭决定。
+- 三个基础 Job 全部 SUCCESS：Admin page standard unit tests、Changed admin page standard、Typecheck and build。Typecheck/build 还通过 BFF session expiry response contract 测试。
+- AI Dev Job 148904829523：导航/配置/MCP、需求分析、proposal/request race 三个步骤均 FAILURE。最新 proposal/request race 仍为 15 failed、1 skipped，失败均在 proposal/task/session fixture 文本初始不可见，未进入 race 业务断言；artifact upload 仍因 Actions storage quota hit 失败。
+- AI Studio Job 148904829580：per-conversation model picker 在等待 /ai/v1/chat/providers/chat-local/models response 120 秒后失败；视频 failed-segment retry 子测试 1 passed（2.2s）；其他步骤跳过。此轮日志没有 request/route-hit 标记，不能断言请求没发出或 mock glob 未命中。
+- 当前 fix/e2e-ai-chat-provider-model-picker-readiness 分支 head 仍精确指向 3b4cee...；没有新的产品修复提交。Admin main 仍 b48bb799...。
+
+### Backend CI 真实 PG/Redis 证据（Run #9738）
+- Backend main SHA 608899c194e80187daccdfd7dbf3546e803937c5，Run 48461631244 COMPLETED / SUCCESS；Unit tests、PostgreSQL integration tests、Alert adapter security smoke 三 Job 全部 SUCCESS。
+- PostgreSQL integration job 148872538483 的真实 CI 依赖环境已启用 Redis：ONEVUE_TEST_REDIS_ENABLED=true，host 127.0.0.1，动态端口 52495（仅记录端口事实，不可在本轮后续尝试连接该已销毁 CI 环境）。
+- 日志汇总：TOTAL tests=569 failures=0 errors=0 skipped=1；AI_DEV_TOTAL tests=123 failures=0 errors=0 skipped=1。
+- 已 PASS 的关键集成类包括 AuthVersionOutboxRepositoryPostgresIT 7/7、AuthVersionOutboxPostgresIT 1/1、MobileRefreshTokenRotationStoreIT 16/16、RedisAuthSessionStoreIT 5/5、RedisAuthAttemptLimiterIT 7/7，以及 RBAC User/Office scope、MenuDataPolicyRepository、PermissionRepository locking 等 PostgreSQL IT。
+- 这些证据证明 CI 已具备一次性隔离 PostgreSQL + Redis 服务编排，且相关 repository/store 集成套件真实执行成功。它不证明 Outbox Worker ACK 失败恢复、RoleService 业务事务 + Producer 原子性、Gateway 旧 JWT 撤权跨层链路已覆盖；这些仍是待新增场景。
+- 因 CI 有真实隔离依赖，后续不再把“本地缺少端点/凭据”描述成“项目没有可用真实集成环境”。应将新增 B/A/C 测试接入既有 PostgreSQL integration job，复用其 run-scoped disposable DB/Redis 与 XML 汇总门禁。
+
+### 下一步收敛
+1. Admin #435：fixture setup 与页面初始装载为第一优先；模型目录需要 request/route-hit/response 三类证据；不得重跑基础三个成功 Job。
+2. Backend #1559：优先新增 Worker + Repository + Redis ProjectionStore 的 ACK transient failure/reclaim/idempotent projection/terminal delivery 集成场景；在同一 CI disposable services 中执行。之后补真实 RoleService 事务回滚与 Gateway filter chain。
+3. 本节只使用已完成 GitHub Actions logs/branch/ref 元数据；没有重跑测试、连接已销毁 CI Redis 或修改产品代码。
