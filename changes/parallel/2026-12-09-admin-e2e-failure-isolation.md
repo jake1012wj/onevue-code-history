@@ -234,3 +234,11 @@ https://github.com/jake1012wj/onevue-admin/issues/435
 ### Backend 独立验收
 - Backend main `608899c194e80187daccdfd7dbf3546e803937c5` 的 Run #9738 / ID `48461631244` 已确认 `completed / success`。
 - 该 run 的 PostgreSQL integration Job 与 Mobile Refresh Token rotation Redis IT 步骤 SUCCESS，但 Controller 两阶段协议仍未接线，Issue #1600 继续 OPEN。Backend 精确 SHA 结果已归档于 `changes/backend/2026-12-10-mobile-refresh-token-rotation-protocol.md`，Code History commit `03401e6e8ae8bade072caac2cb1e2233eb210999`。
+
+
+## 2026-12-10：PR #436 新 exact-head Run #2984 已创建
+
+- PR #436 新 head：`bd13c283e3e0d5356a3b28e95f960d09f6aa0d05`。
+- 新 pull_request workflow：Run #2984 / ID `48466817092`，名称 `frontend-ci`，当前 `pending`；尚无可用 Job 结果。
+- 因此新 SHA 的 TypeScript/build、页面规范、单测、AI Dev/AI Studio E2E 均等待该 run 的逐 Job 结果；不得继承旧 SHA Run #2983 的结果。
+- 旧 Run #2983 的 AI Dev E2E 主步骤此前 IN_PROGRESS、AI Studio Job QUEUED；这些只保留为旧 SHA 历史，不代表新 SHA 状态。
