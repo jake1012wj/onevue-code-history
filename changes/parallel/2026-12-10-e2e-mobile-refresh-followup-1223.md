@@ -335,3 +335,52 @@
 - Backend #1600：真实移动端调用方与 Idempotency-Key 客户端重试协议仍未定位；不局部切换 Refresh writer、不在线懒迁移、不双写。
 - 本轮没有本地 checkout/Runner 执行环境，也没有执行 Playwright、Maven、PostgreSQL 或 Redis；没有产品代码提交。静态源码结论不作为运行验收 PASS。
 
+
+## 二十一、2026-12-10：AdminListPage 全量盘点与 ConfigPage 验收状态纠偏
+
+### 最新主干与精确执行证据
+
+- Admin main：b48bb799e09e4ba4f8a2633bb5197e1ea0057d77。
+- 当前 Admin 无 OPEN PR；PR #426 已 MERGED，PR #429 CLOSED / NOT MERGED；不得把 #429 当作当前待合并修复。
+- PR #429 精确 head：d8065bdfe2f36a94ed3dc6e644d4173509950d55，Run #48313339679。
+- Run #48313339679 的三个基础 Job 均 COMPLETED / SUCCESS：
+  - Admin page standard unit tests：18/18 PASS，0 failed，0 skipped。
+  - Changed admin page standard：SUCCESS。
+  - Typecheck and build：SUCCESS，步骤包含 TypeScript project references、full repository lint audit、changed quick-sampler ESLint、guard syntax/unit tests、changed-page enforcement、Vite build。
+- 同一 Run 的 AI Dev isolation E2E 和 AI Studio E2E 均 FAILURE；AI Studio failed-segment retry 子测试 1 passed（2.6s），Picker 仍失败。Run artifacts API 为空；AI Dev 日志明确上传因 Actions storage quota hit 失败。
+- Admin main Run #2982（48383335470，SHA b48bb799e09e4ba4f8a2633bb5197e1ea0057d77）的 Typecheck/build、Changed page standard、Admin page standard unit tests 三个 Job 也全部 SUCCESS；AI Dev 与 AI Studio E2E 两个 Job FAILURE。不可把 E2E 失败归因于 TypeScript/build，也不可把基础 Job SUCCESS 推广成整个 Run PASS。
+
+### ConfigPage 迁移纠偏
+
+- PR #426 已 MERGED，ConfigPage 已进入 main 并使用 AdminListPage。
+- PR #429 关闭且未合并；其修复与 main 已存在的语法结构等价，不能继续称其为待合并修复。
+- Admin main 精确 SHA b48bb799e09e4ba4f8a2633bb5197e1ea0057d77 的 ConfigPage blob 1ae984fd8643c4dd8a1675d98fe3c5ca47b366a9 已读取，末尾函数返回表达式和函数体闭合结构完整。
+- 因此 ConfigPage 的 TypeScript/build 已被后续 main Run 的基础 Job 覆盖为 PASS；但 ConfigPage 专项 E2E 未在上述 Run 中执行，保持 NOT_RUN。不要再引用 PR #426 最初的旧队列状态或旧 TS1005 记录当作当前状态。
+
+### AdminListPage 全量盘点的真实结果
+
+Run #48313339679 / Job 148336042419 执行命令：node tools/check-admin-page-standard.mjs --all。
+- 结果日志：候选页面 89、识别列表页 61、标准入口 5、特殊例外 1。
+- 同 Job 的 guard 单测：18 tests，18 pass，0 fail，0 skipped。
+- --all 步骤标记为 non-blocking migration report；它列出未迁移候选，但不会因存量迁移不完整使该 Job 失败。因此这不是 61 个列表页已全部迁移，也不是全量门禁 PASS。
+- 当前 main Git tree 统计 src/pages/admin 下直接 TSX 页面文件 89 个（排除 components 子目录）；这是文件数，不等于列表页数量。
+- 报告列出的未迁移候选包括 AdminLevelPage、AiConfigurationPage、AiDevDeliveryPage、AiDevWorkbenchPage、AiStudioEnginesPage、AiStudioExecutionsPage、AiStudioModelCenterPage、AiStudioModelProfilesPage、AiStudioOllamaPage、AiStudioWorkflowsPage、AreaPage、AuditPage、Bpm 系列、CacheMonitorPage、DataMonitorPage、DataSourcePage、DbTablePage、DictPage、FilePage、I18nPage、JobPage、McpToolGrantPanel、MenuPage、RolePage、UserPage 等。该输出需逐页分类，不能把每个组件文件机械视为 CRUD 页面。
+- 下一步应先取得 --all 完整清单并分类为普通 CRUD 列表、复杂业务列表、非列表/面板组件；对真实 CRUD 页面按业务域迁移，复杂页面先补齐框架扩展点或给出具体中文 special 理由。不得为了过门禁滥加例外。
+
+### AI Dev E2E 的可复用失败归因补充
+
+Run #48383335470 / Job 148618779991 的日志再次确认：
+- 导航/配置/MCP 批次：17 failed、2 skipped、7 passed（18.2m）。具体失败包含 TEST_DESIGN 下拉中找不到项目、workspace-binding GET 等待 120 秒未观察到、trusted workspace 元数据不可见、403 页面 locator 不存在、分页项目行数为 0，以及多个授权入口点击超时。
+- Requirement analysis：等待 365 秒，dispatched=[]、requestFailed=[]；优先定位 UI handler/事件和权限，不延长等待。
+- Proposal/request race：15 failed、1 skipped，失败主要是 task title 初始 fixture 不可见（包括多个 proposal race test）；race 行为没有进入断言阶段，不能把 15 项写成 15 个并发业务 bug。
+- Preserve evidence 结束，但 artifact upload 因 GitHub Actions storage quota hit 失败。
+- 这些日志来自 main Run #2982 SHA；PR #436 / Run #2986 的同类失败应保留各自精确 SHA 证据，不混为同一次执行。
+
+### 下一步
+
+1. AdminListPage：先分类 61 个列表页，按标准 CRUD 优先，复杂页后置；全量门禁仍 NOT_VERIFIED。
+2. AI Dev：在获授权的新分支增加 route-hit/request/response 诊断，先修 fixture setup，再运行 proposal race 核心断言。
+3. AI Studio：补 Provider/model catalog request 与 route-hit 诊断；保留视频 retry 的既有 PASS，不重复基础成功测试。
+4. Admin #435：更新本节纠偏与执行数据，避免 Issue 继续引用旧 PR 队列状态。
+5. Backend：继续优先真实 PG+Redis Worker ACK 恢复、业务事务回滚和 Gateway 跨层验证；当前环境不足时保持 NOT_RUN。
+6. 本轮只执行 GitHub 日志/源码读取和文档归档，没有本地 checkout、Playwright、Maven、PG 或 Redis 执行；没有产品代码提交。
