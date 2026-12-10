@@ -97,3 +97,91 @@ TenantContext 使用 Reactor Context 保存 tenantId、userId、platformAdmin、
 6. 完成试点候选评估、威胁模型和可重放攻击测试矩阵。
 7. Phase 0 退出评审通过前，不接入生产 PDP/PEP，不更改现有放行/拒绝行为。
 
+
+## 2026-12-10 后续复核：撤权 Outbox 接线纠偏（Backend main 静态源码）
+
+本轮重新读取 Backend main 的 `AdminServiceImpl.java`，文件 blob SHA：`29a64b6fa72987fd4ca611b3b08226b681b1476b`。Backend 当前可见最近提交：`6ef2bd518de82695bd8471ea3f045cd0ae78089c`。
+
+### 已确认不应再沿用的旧结论
+1. `saveUserDataPermissions` 当前已有 `@Transactional(transactionManager = "transactionManager")`，先锁定用户行、读取并比较现有范围，只有实际变更才执行 DELETE + OFFICE/COMPANY/USER/ROLE 插入，随后调用 `authVersionOutboxProducer.recordUserChanges(..., "USER_DATA_SCOPE", ...)`。因此 2026-12-08 旧评论“未见 authVersion bump/Outbox”已过期。
+2. `assignRoles` 当前通过 `replaceRolesAndRecord` 锁定用户行、比较角色集合，真实变化后执行关系替换，再调用 `recordUserChanges(..., "USER_ROLE_ASSIGNMENT", ...)`。因此旧评论“未见版本递增/Outbox”已过期。
+3. `assignRolePermissions` 当前仍是先调用 `roleService.assignPermissions`，再逐用户 `concatMap(sessionRevoker::revokeAll)`。本轮源码尚未证明权限关系写入、用户版本事件与撤销传播在同一可靠事务/Outbox 闭环中；仍保留为重点审查项，不得把 BFF Session revoke 等同于普通 JWT 撤权。
+4. 上述均为源码静态证据，不是 PostgreSQL、Redis Worker、Gateway 或 E2E 运行验收；Outbox 消费端投影、失败重试、Redis 重建、旧 JWT 实际拒绝仍需独立套件。
+
+### 本轮验收去重与剩余差距
+- 不重复设计/重复实现用户角色分配和用户数据范围变更的基础 Outbox producer 接线；下一步只核查事务代理、producer SQL、Outbox worker 与 Gateway 投影的跨层闭环。
+- 优先补 `assignRolePermissions` 的授权关系 + 持久化撤权事件一致性，覆盖角色权限码变化、多用户、部分失败、并发和重复请求。
+- 目标 PostgreSQL `flyway_schema_history` / checksum 仍 NOT_VERIFIED；本轮未运行 Maven、PostgreSQL、Redis、Gateway、API 或 E2E。
+
+
+
+## 2026-12-10 13:00 JST 后续纠偏：角色权限码变更已在 RoleService 内接入 Outbox
+
+本节**覆盖并修正**上文 2026-12-10 早先“assignRolePermissions 尚未证明权限关系与 Outbox 同事务”的判断。早先只检查了 AdminServiceImpl 调用方，没有继续追踪被调用的 RoleService 实现，证据链不完整。
+
+### 精确源码证据
+- Backend main HEAD：`608899c194e80187daccdfd7dbf3546e803937c5`。
+- `RoleServiceImpl.java` blob：`359b87de56f66cf471202054466d5901ddcdc04f`。
+- `AdminServiceImpl.java` blob：`29a64b6fa72987fd4ca611b3b08226b681b1476b`。
+- `AuthVersionOutboxProducer.java` 本轮已读取源码：`recordUserChanges` 对用户去重，逐用户执行 DB `auth_version = auth_version + 1` 并插入 Outbox；整个序列通过主 PostgreSQL `transactionManager` 的 `TransactionalOperator` 包装。
+
+### 正确调用链
+1. `AdminServiceImpl.assignRolePermissions` 先读取角色成员，再调用注入的 `RoleService.assignPermissions`。
+2. `RoleServiceImpl.assignPermissions` 带 `@Transactional(transactionManager = "transactionManager")`，锁定/校验角色、校验权限码，比较旧权限集合；只有集合真实变化时才替换 `onevue_role_permission`。
+3. 替换完成后调用 `recordRoleAuthorizationMemberChanges`，按 GLOBAL/TENANT 作用域查询受影响用户，再调用 `AuthVersionOutboxProducer.recordUserChanges(..., "ROLE_PERMISSION", "role:" + roleId)`。
+4. 因而角色权限关系变更和 DB auth_version + Outbox 写入已具备同一 RoleService 响应式事务边界的源码接线；不应再把它列为“缺少 Outbox 接线”。
+5. AdminServiceImpl 随后执行的 `concatMap(sessionRevoker::revokeAll)` 是额外的 BFF Session 撤销动作，位于 RoleService 方法完成之后；它不是 JWT Outbox 本身，也不应与 Outbox 混为一谈。其失败语义（授权已提交但 BFF Session 撤销失败）需要独立定义、重试与告警，不可通过删除这一步来掩盖。
+
+### 当前真正剩余的验收缺口
+- **源码已接线，运行未验收**：尚未用 PostgreSQL 故障注入证明权限关系写入、auth_version 递增、Outbox 插入同成同败。
+- **Worker/Gateway 未验收**：尚未证明 Outbox 投影 Redis 后旧 JWT 被 Gateway 拒绝；Redis 成功但 PostgreSQL ACK 失败时重领幂等恢复也未在本轮运行。
+- **BFF Session 撤销补偿未验收**：若 `revokeAll` 在 RoleService 事务提交后失败，需要确认可重试/可观测，不得误报整个授权变更回滚。
+- **数据边界未验收**：GLOBAL 角色成员跨租户、TENANT 角色成员仅当前租户；需验证成员集合查询和 tenant_id 写入语义。
+
+### 验收去重
+不重复新增普通 Outbox producer 单元测试或 RoleService mock 测试。只新增/执行真实 PostgreSQL 授权事务 + Outbox 原子性，以及 Redis Worker + Gateway 旧 JWT 拒绝的跨层验证；已有单层覆盖引用历史即可。
+
+本轮为 GitHub 源码静态读取；没有执行 Maven、PostgreSQL、Redis、Worker、Gateway 或 E2E。状态保持 NOT_RUN/NOT_VERIFIED，不标 PASS。
+
+
+## 2026-12-10：统一资源树 API 当前实现边界复核（Backend main）
+
+本轮重新读取：
+- Backend main HEAD：`608899c194e80187daccdfd7dbf3546e803937c5`
+- `AuthorizationResourceTreeService.java` blob：`4f03f4a854a8114b3214a7f87bc38d35e00d95e3`
+- `AuthorizationResourceTree.java` blob：`4b3646b164741311628f05746a8f7b7843c8a541`
+
+确认现有 `AuthorizationResourceTreeService.load(roleId)` 已将当前租户菜单、权限目录、角色 permission codes、机构授权和角色范围配置聚合为单次角色授权读取。Admin #386 应复用既有 `GET /system/authorization/resource-tree/{roleId}`，不另造重复读取 API。
+
+但不能将其描述为“菜单级数据权限已完成”：
+- `dataScope`、`bizScope`、`fieldPermissions`、`officeCodes` 作用域仍为 ROLE；
+- `menuDataPolicy` 为 `MENU_CONFIGURATION_ONLY_NOT_ENFORCED`；
+- `userDataScope` 未包含在该树中；
+- catalog 虽汇总 menu policy summaries，但没有建立虚构的菜单级 dataScope 关系。
+因此当前是管理端只读资源聚合，不是已完成的 ABAC PDP/PEP 或菜单级行权限。
+
+Admin #386 下一批准确工作：
+1. 复用角色树 GET 与既有缓存；
+2. 管理员全量目录与角色授权快照分 scope 使用，不能混为一个授权视图；
+3. 修复 MenuPage 重复拉取菜单数据，兼容尚未映射到菜单节点的权限目录 CRUD；
+4. 定义菜单级数据策略注册表、角色绑定模型及真实领域 PEP 执行边界；
+5. 不删除旧 permission 表、不改变旧鉴权行为、不把机构授权硬塞为菜单子节点。
+
+本轮仅静态源码读取；未运行 PostgreSQL、API、前端构建或 Playwright。
+
+## 2026-12-10：Admin MenuPage 读取状态再次纠偏（Admin main）
+
+本轮按 Admin main HEAD `b48bb799e09e4ba4f8a2633bb5197e1ea0057d77` 复核：
+- `src/pages/admin/MenuPage.tsx` blob `0669aa68732ef1a0aae965286f24a7d60d1af19f`
+- `src/api/admin.ts` blob `e31f1e3689f84690596a8c826c1eae66aa153ff9`
+- `src/pages/admin/menuResourceCatalog.mjs` blob `a4e2e43fd862e0b86d49acbe4ea75cec7c19d6fb`
+
+更正本文件前文“修复 MenuPage 重复拉取菜单数据”的待办：**当前 MenuManagement 已只调用 `fetchAuthorizationResourceCatalog()` 一次**，并从同一响应读取 menus 与 menuDataPolicySummaries；根节点分页和完整子树由 `filterAndPageMenuRoots` 处理。不得继续把旧版 `fetchAllMenusPage + fetchAllMenus` 双请求列为当前缺陷。
+
+仍未完成：
+1. MenuPage 根组件仍用 Tabs 分开菜单管理与 PermissionPage；独立权限目录 CRUD 尚未迁移。
+2. 未映射权限仍需要兼容；不能删除旧 permission 入口或历史授权数据。
+3. RolePage 角色授权读取复用 `fetchRoleAuthorizationTree(roleId)` 并缓存/合并并发请求；但菜单、权限码、机构授权写入仍是多个独立命令。
+4. DATA_SCOPE 资源节点、revision + 原子授权写入、领域 PEP 执行、当前用户有效授权快照仍是不同后续工作。
+
+Admin main Push Run #2982 / `48383335470`：Typecheck/build、Admin page standard unit tests、Changed admin page standard 三项 SUCCESS；两组认证 E2E FAILED。具体证据见 `changes/parallel/2026-12-09-admin-e2e-failure-isolation.md` 的 2026-12-10 记录。

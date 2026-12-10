@@ -521,3 +521,110 @@
 - 证据：Frontend main 的 `playwright.config.ts` 与 #331 E2E spec；修复提交 `4caecaba0e15aaf13df15fdfd9a0baf4e2de4fa6`。
 - 状态：配置修复已提交到 Frontend PR #352；TypeScript、Playwright --list、完整 E2E 均 NOT_RUN，尚未验收通过。
 - 注意：该配置冲突与 C1-C4 Provider/任务快照环境问题是不同根因。若接口返回 409/503/500，应按 C1-C4 修复，不得通过继续放大 timeout 掩盖。
+
+
+## 2026-12-10：Admin main Run #2982 认证 E2E 失败的分类记录
+
+精确提交：Admin main `b48bb799e09e4ba4f8a2633bb5197e1ea0057d77`。
+Run #2982：`48383335470`。
+
+### AI Dev Job（`148618779991`）
+- MCP Tool Grant 三个用例无法找到“授权管理”入口：先查认证权限集合、MCP Server/Manifest 数据与列表渲染，不先调整 locator。
+- Task plan/pause/cancel、Proposal race 多个 fixture title 不可见；先检查 route handler 命中、项目/会话/任务响应及 UI 上下文状态。
+- TEST_DESIGN 找不到 project option；检查任务卡片项目选择器数据源。
+- API flow 等待 workspace-binding GET 未观察到；检查创建项目后刷新/绑定查询触发链。
+- 分页断言得到 0 行；检查 mock rows 是否进入正确 Table 和分页状态。
+- 需求分析用例等待模型阶段响应 365 秒，明确 `dispatched=[]`、`requestFailed=[]`；浏览器没有发出/观察到预期请求。此类问题应先查 UI 触发、权限和请求分发，不得误判 provider 网络慢。
+- Proposal race fixture title 不可见，具体见 Admin #435。
+
+### AI Chat / AI Studio Job（`148618780109`）
+- 首个失败步骤为 AI Chat per-conversation model picker：下拉选项缺少 `Local Ollama · qwen3.5:latest`。
+- 当前 UI 选项生成链路：`fetchAiChatProviders` → `fetchAiChatProviderModels(providerKey)` → `displayName · modelId`。
+- 需核对 providers/catalog 两个 mock 路由是否命中、option state 是否为空、picker 是否仍处于 loading/disabled。
+- 后续视频和 Studio 步骤因前置步骤失败被跳过，不能判定结果。
+- 独立的“失败片段重试且执行仍 RUNNING”步骤实际 SUCCESS；不得重复归入失败项。
+
+### 不可重复验收规则
+- 同一 SHA 的基础 typecheck/build、Admin page standard unit tests、changed-page standard 已 SUCCESS；没有受影响时不重复执行。
+- 已通过的视频片段重试 E2E 保留精确 SHA/Run 证据，除非其依赖代码改变，不重复执行。
+- 每个 mock 驱动 E2E 应记录关键 endpoint hit count、返回数据和 UI 结果；模型 E2E 先确认浏览器 request dispatch，再检查 provider。
+- 修复必须产生新 exact-head commit 并运行受影响用例；当前没有本地 Runner exact-head PASS 证据，全部保持 NOT_VERIFIED。
+- 追踪 Issue：https://github.com/jake1012wj/onevue-admin/issues/435。
+
+
+## 2026-12-10：Admin main Run #2982 深入日志复核（失败根因分层与历史纠偏）
+
+精确 source：`jake1012wj/onevue-admin@b48bb799e09e4ba4f8a2633bb5197e1ea0057d77`；Push Run #2982 / ID `48383335470`。
+
+### AI Dev navigation/config/MCP 批次（Job `148618779991`）
+- 运行 26 个用例，日志失败清单列出 17 个失败用例。
+- MCP grant 3 个用例均在 `getByRole('button', { name: '授权管理' })` 等待 120 秒失败；尚未证明是 locator 文案错误，需核对配置页是否实际加载、授权数据和权限状态。
+- Task plan/pause/cancel 多个用例在初始 `task.title` 可见性断言失败；TEST_DESIGN 在项目下拉列表找不到 fixture 项目；分页断言表格行为 0 行；这些不是各自的并发/分页业务断言已经失败，而是上游 fixture/数据装载未建立。
+- API flow 在创建项目后等待 GET `/api/ai-dev/v1/projects/{id}/workspace-binding`，120 秒未观察到响应；需核对请求是否触发及 endpoint/路由。
+- 直接 AI Dev 路由 403 用例没有出现 `.ant-result-403`；需先核实路由守卫/权限返回的实际页面状态。
+
+### AI Dev requirement analysis 批次（同 Job）
+- 只有 1 个真实模型流程用例，等待 365 秒后失败。
+- 失败诊断明确 `dispatched=[] (request was not observed)`、`requestFailed=[] (no browser transport failure event observed)`。
+- 这不是“模型推理慢”的证据。预期 `/ai-dev/v1/tasks/{id}/requirements/analyze` 请求没有被浏览器观察到；优先检查按钮/权限/任务上下文/前端事件分发，再检查 provider 网络。
+
+### AI Dev proposal/request race 批次（同 Job）
+- 16 个用例中日志列出 15 个失败、1 个跳过。
+- **重要纠偏：15 个失败全部在进入被测 race 行为前，首先等待 fixture task/proposal title 可见时失败**（如 `Proposal detail race fixture`、`Old project planning task`、`Parallel pause task one`），不是 15 个独立的 stale-response/race 实现缺陷。
+- 因此该批次只能判定 fixture/data-loading prerequisite FAILURE；race 行为本身未被有效执行，不能将其作为 15 项产品并发逻辑回归结论。
+- 需先证明 `page.route` handler 命中并返回数据、projects/sessions/tasks 请求真实发生、组件在 `aiDevPlans` section 发起加载，再重跑受影响用例。
+
+### AI Studio / AI Chat（Job `148618780109`）
+- 模型选择器可见，但测试点击 `Local Ollama · qwen3.5:latest` 选项时 120 秒超时。
+- 测试源码已 mock `/ai/v1/models`、`/ai/v1/chat/providers` 和 `/ai/v1/chat/providers/*/models`，但该次日志没有记录 route handler hit/request/response，因此目前不能断言哪条 mock 没命中。
+- 前端代码对 catalog 请求失败会 fallback 到 provider.defaultModel；若 catalog 不成功，默认 llama 模型可能仍可显示，但 qwen3.5 不会出现。这是待验证的分支解释，不是已证实的网络根因。
+- 后续视频 failed-segment retry 1 passed（2.6s）；其它视频/Studio用例被前置 picker 失败跳过。
+
+### Evidence upload：与 PR #436 trace 清理问题分开
+- Run #2982 AI Dev 的 trace/error-context 确实已生成，上传步骤发现 30 个文件，但 `actions/upload-artifact` 返回 `Artifact storage quota has been hit`。
+- 因此 Run #2982 的证据缺失是 Actions storage quota，不是 trace 没生成。
+- PR #436 / Run #2986 另有多个 Playwright invocation 共用默认 `test-results` 导致后续 invocation 清理前序 trace 的问题。两者必须分开记录，不能把 quota 和 outputDir 清理混成一个根因。
+
+### 修复和重验顺序
+1. 为 mock 驱动 E2E 增加 route-hit/request/response 计数与缺失 fixture 的诊断；先验证 projects/sessions/tasks fixtures 被真实请求并展示。
+2. MCP 配置页检查授权管理入口、用户权限与页面加载，不先改 locator。
+3. 对 requirement analysis 先验证按钮是否触发 POST，再验证 Provider 网络；不得通过延长 timeout 掩盖 `dispatched=[]`。
+4. 对 AI Chat 增加 providers/catalog 两个请求与 route hit 诊断，确认 qwen option state 后再修。
+5. 修复后仅重跑受影响 spec，记录精确 SHA、测试数量、失败与 trace 路径；已通过基础 build/unit 不重复跑。
+
+
+## 2026-12-10：Admin PR #436 / Run #2986 完整 E2E 终态（精确 SHA 3b4cee78）
+
+来源：`jake1012wj/onevue-admin` PR #436 head `3b4cee781c28c63e3d44fc4c29fc2abb36dc4f7a`，Run #2986 / ID `48469179527`。Run 已 `completed / failure`，两个 E2E Job 全部终态；Artifacts API 为空。
+
+### AI Dev Job `148904829523`
+1. **导航/配置/MCP 批次**：26 tests，`17 failed / 7 passed / 2 skipped`，耗时 18.2m。
+   - MCP Tool Grant 3/3 测试都卡在 `getByRole('button', { name: '授权管理' }).click()`，120 秒超时；页面配置入口标题已被 `openConfiguration` 断言通过，但目标工具行的授权按钮未出现。测试源码在工具清单页先 mock MCP servers 和 tools，再从每个 manifest row 渲染 `McpToolGrantPanel`；按钮由组件渲染。当前证据是“目标按钮不存在/不可见”，还不能断言具体是 server/tools mock 未命中、工具行为空、或权限条件未满足。需加请求与 mock route hit、mcpServers/mcpTools 行数、权限值诊断。
+   - Task plan/pause/cancel 相关多项失败在 `Planning transition race task` 初始可见性；TEST_DESIGN 用例等待控件 click 120 秒；API flow 等待 workspace-binding GET 120 秒无响应；workspace binding 用例找不到 `trusted-workspace-01`；无权限用例未找到 `.ant-result-403`；Remote Git metadata fixture 不可见；分页表格预期行数为 0。不能把这些分别计作底层业务 race、API 版本或分页逻辑缺陷，先验证每个 fixture/request。
+   - 该批次 7 个通过项保留为通过，不重复运行；17 failed 是当前 SHA 的真实 E2E 失败数，不可与 main Run #2982 结果混算。
+2. **需求分析批次**：1 test，`1 failed`，6.1m。点击需求分析后等待模型阶段响应 365004ms；失败诊断 `dispatched=[] (request was not observed)` 且 `requestFailed=[]`。证据证明浏览器未观察到预期 POST，不证明容器到 Provider 网络已发起请求；优先检查按钮 click、task row/权限、前端 handler 是否执行和 request listener 安装时机，再查容器/provider HTTP。
+3. **Proposal/request race 批次**：16 tests，`15 failed / 1 skipped`。15 个失败全部在 `task.title` fixture 可见性断言（例如 `Proposal detail race fixture`、`Old project planning task`、`Parallel pause task one`）处退出，没有执行 stale response / mutation race 核心断言。只能判定 fixture 初始化未通过，不能判定 15 个产品 race bug。
+4. **证据保存**：每个失败 trace/error-context 已在 Playwright 日志中生成，上传步骤明确检测到 30 个文件，但 GitHub Actions 返回 `Artifact storage quota has been hit`。因此本次失败证据并非未生成，而是上传被配额拒绝；Artifacts API 最终为空。需要降低报告/视频/trace保留体积、短期 retention 或单独上传失败 trace；不得无授权删除已有 artifact。
+
+### AI Studio/video Job `148904829580`
+- Picker `1 failed`：`e2e/ai-chat-per-conversation-model-picker.spec.ts:114` 等待 `providerModelsResponse` 120000ms timeout；未执行后续 Studio/video 主流程。
+- 独立 failed-segment retry：`1 passed (2.2s)`；last-frame continuation、Studio、Configuration、historical restore、T2I/I2I、image editor、Wan、segment refresh 等均 skipped。
+- evidence upload step 运行但没有文件；与 AI Dev 30 个文件因 quota 上传失败是不同表现。
+
+### Run 最终判定
+- 三个基础 Job（Admin page standard unit tests、Changed admin page standard、Typecheck and build）SUCCESS。
+- AI Dev Job FAILURE；AI Studio/video Job FAILURE；Run #2986 overall `completed / failure`。
+- 不得将 7 个 AI Dev pass 或 1 个 video retry pass 扩大解释为 E2E Job/Run 通过。
+- PR #436 已由用户关闭，不 reopen、不合并、不部署、不创建替代 PR 绕过。上述分析只归档，不修改关闭分支。
+
+
+### 补充：MCP 授权按钮缺失的源码判定边界（PR #436 head）
+- `McpToolGrantPanel` 的“授权管理”按钮在组件中始终渲染，只有 `disabled={!canRead}`；因此仅仅缺少 grant-read 权限不会让 `getByRole('button', { name: '授权管理' })` 找不到按钮。
+- `AiConfigurationPage` 的工具表格只有在 `mcpTools` 有 manifest 行且能通过 `serverId` 找到 `mcpServers` 对应 server 时才渲染 `McpToolGrantPanel`；否则显示“Server 不可用”或空表。
+- 因而 3 个 MCP E2E 找不到按钮的源码优先排查方向应收敛为：工具 manifest 行未加载/未渲染、server 列表与 manifest `serverId` 关联失败、工具清单请求/mock 未命中、或测试实际页面不是预期 section。权限不足可能导致按钮 disabled，但不能单独解释 locator 不存在。
+- 这是基于当前 PR head 组件渲染结构的源码推断，不是浏览器 route-hit 证据；仍需在测试中记录 MCP servers/tools 请求、mock handler hit、响应数据行数、`mcpTools` 行数和 `mcpServers.find(serverId)` 结果后才能定根因。
+
+### 补充：AI Chat Provider catalog 的 URL 合约核对（PR #436 head）
+- 前端 API 使用 `/ai/v1/chat/providers/${encodeURIComponent(providerKey)}/models`；测试注册 `**/ai/v1/chat/providers/*/models`，并等待 URL 包含 `/ai/v1/chat/providers/chat-local/models`。`chat-local` 不含需编码字符，静态路径看不出明确的 endpoint 拼写不一致。
+- 测试同时等待 Provider list 与 catalog response，但最终失败只明确指出 catalog waiter 120 秒超时；日志没有单独证明 Provider list waiter 是否先成功，也没有 route-hit 计数。
+- 因此不能宣称 glob 一定匹配失败，也不能宣称模型目录请求根本未发送；应把两个 response waiter 拆开诊断，并记录 provider list body、每个 providerKey 的 catalog request、route hit、requestfailed、response status 和 catalog UI option count。

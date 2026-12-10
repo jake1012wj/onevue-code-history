@@ -347,3 +347,117 @@
 
 - 2026-12-10 mainline 变化：BFF PR #1598 merge SHA `e793900ce0f106f43f6562072d5c0ad58ac6742b`；Mobile AuthVersion PR #1599 merge SHA `7359985b5d2d56bf6f7fde34616582385937a346`。当前 Backend main `089909201d761bbf919d099198adee1112a2114c` 已包含两项。BFF 精确 SHA CI #9691 SUCCESS（Unit 2506/0/0/5、PostgreSQL 553/0/0/1、AI Dev 123/0/0/1、Alert smoke SUCCESS），为 CI_SUPPLEMENTAL，非 LOCAL_ACCEPTANCE。
 - Mobile Refresh PR #1601 已切换 base 到最新 main；HEAD `094a56fea6480ab691a1cfe68c373b4e669fca3e`，base `089909201d761bbf919d099198adee1112a2114c`，compare 9 ahead / 15 behind，diff 仍 5 个文件且 GitHub mergeability clean。精确 HEAD Run #9696 / `48380036320` pending、无 jobs；本地/Redis 验收 NOT_RUN。
+
+- Refresh Rotation 第二轮：PR #1601 HEAD `669e5527e8b79f761c847b0e95e4df9dd1e82624`。Reserve 拒绝无 TTL/已过期 Refresh Token；reservation TTL=min(请求租约, token 剩余 TTL)；fencing counter TTL 绑定 token 剩余 TTL，避免永久键泄漏。新增真实 Redis IT 源码。最终 SHA 无匹配 CI；前一 SHA Run #9698 PENDING 不可沿用；本地 Maven/Redis NOT_RUN。Controller 尚未接入，旧 GET+DEL 仍生效。
+
+- Admin PR #434 最终状态刷新：已合并，merge SHA `c25184964625851e4fa1bc157b0e2149bee8a32f`；frontend-ci Run #2980 / `48373662737` 仍 QUEUED，无终态/日志/测试计数，不得记 CI PASS。跨角色后端原子事务和 Playwright 部分成功 E2E 仍未验证。
+- Backend Refresh Rotation PR #1601 最新 HEAD `669e5527e8b79f761c847b0e95e4df9dd1e82624` 已触发 Run #9699 / `48382066393`，当前 PENDING 且 jobs=[]；最终 SHA CI_SUPPLEMENTAL NOT_RUN。Controller 旧 GET+DEL 仍生效，PR 保持 Draft。
+
+
+### 2026-12-10 精确 HEAD 状态刷新（继续推进）
+
+- Backend PR #1601：仓库 `jake1012wj/onevue-webflux`，分支 `feat/mobile-refresh-atomic-rotation-phase1`，精确 HEAD `669e5527e8b79f761c847b0e95e4df9dd1e82624`，base `089909201d761bbf919d099198adee1112a2114c`。Run #9699 / ID `48382066393` 为 `pending`，Jobs API 返回空数组；该精确 SHA 的 CI 测试尚无执行证据。Maven/JUnit、真实 Redis IT、Redis+Gateway E2E 均 `NOT_RUN`。
+- PR #1601 当前仍 Draft；Controller 仍走旧 GET+DEL。Phase 1 的 Lua 状态机和 AES-GCM 组件尚未接入生产 refresh 流程；不得将其描述为已修复移动端刷新故障。
+- Admin PR #434：已合并，merge SHA `c25184964625851e4fa1bc157b0e2149bee8a32f`。精确分支 HEAD `aad8a067fbecd35dd0437789e43a4eadca8456e6` 的 Run #2980 / ID `48373662737` 仍 `queued`；Jobs API 显示 Typecheck/build、Changed admin page standard、Admin page standard unit tests 三项均 `queued`，没有测试计数或终态。不得记为 CI PASS。Playwright 部分成功 E2E 与服务端跨角色原子事务仍 `NOT_RUN/NOT_VERIFIED`。
+- 文档治理：全流程开发手册补充了浏览器请求/授权、菜单到数据权限映射、AuthVersion 撤权、需求到发布状态机和 Refresh Token 目标协议图；这些图属于架构导航，不代替源码或运行验收。
+
+
+### 2026-12-10 Backend main 精确 SHA 验收刷新与源码审计
+
+- Backend main 当前审计 SHA：`280221b5028750d5d10e6114b2bf4f68e3eb4130`。
+- 该 SHA 的 push workflow Run ID `48384316283`（backend-ci）状态 `pending`；Jobs API 返回 3 项且均 `queued`：Alert adapter security smoke、Unit tests、PostgreSQL integration tests。当前没有 job 终态、退出码、测试计数或日志，不能记 PASS。
+- 本轮完成 Mobile Refresh Token 主线静态源码审计：旧 key/value/设备 Hash 格式及 Login/Refresh/Logout/Devices/Kick 调用点已逐项登记到 `features/auth/mobile-refresh-token-legacy-key-migration.md`。
+- 重要纠正：main 中已有 RotationStore、ReplayCipher 和 Redis IT 源码；但 `MobileLoginController` 仍旧 GET+DEL，且 login/logout/kick 设备索引非原子。不能把基础组件存在等同于功能接入完成。
+- 本轮未执行本地 Maven/JUnit、真实 Redis IT、Redis Cluster 故障注入；均 NOT_RUN。
+- 下一阶段：先迁移 dry-run/批次账本/断点恢复，再接入 Controller 与 Login/Logout/Kick；在真实 Redis Cluster 与 Gateway 多实例验证前不关闭 P0 Issue #1600。
+
+
+### 2026-12-10 PR #1602：Refresh RotationStore Redis key 类型前置校验
+
+- 仓库：`jake1012wj/onevue-webflux`
+- PR：[#1602](https://github.com/jake1012wj/onevue-webflux/pull/1602)，Draft，未合并
+- Branch：`fix/mobile-refresh-commit-preflight`
+- Base：`main@280221b5028750d5d10e6114b2bf4f68e3eb4130`
+- 精确 HEAD：`12c0c0b9329e89d1f2204f877c63fce7428452a4`
+- CI Run #9702 / ID `48386039603`：当前查询仍 queued；三个 jobs（PostgreSQL integration、Alert adapter security smoke、Unit tests）均无终态和测试计数。
+- 代码变化：Reserve/Commit Lua 在读写前校验相关 Redis key 类型，新增 `KEY_TYPE_INVALID`；真实 Redis IT 源码覆盖设备索引 key 错误为 String 时 Commit 不得产生任何 token/replay 部分写入。
+- 本地 Maven/JUnit、真实 Redis IT、Redis Cluster E2E：NOT_RUN。
+- 不得把 Draft PR、queued CI 或测试源码存在记为 PASS；Controller 仍未接入 RotationStore。
+- 历史重复问题提示：Redis Lua 脚本原子隔离不等于运行时错误回滚。修改 Lua 写入顺序时，必须审查所有后续命令可能出现的 WRONGTYPE 和参数错误，并优先在任何写操作前做 key 类型/状态预检。
+
+
+### 2026-12-10 最新验收复查（再次刷新）
+
+#### Backend main
+- SHA：`280221b5028750d5d10e6114b2bf4f68e3eb4130`
+- Run ID：`48384316283`
+- Alert adapter security smoke：SUCCESS。
+- Unit tests：SUCCESS（本轮只取得 job 终态；未从本次查询读取到测试报告计数，因此不补写数量）。
+- PostgreSQL integration tests：仍 QUEUED。
+- 整体 workflow 未完成，不能标记 Backend main 全量 PASS。
+
+#### PR #1602
+- 当前 HEAD：`cd23ff50e40f0467629a9ffdf7c4edc5e9523550`
+- Run ID：`48386714672`，状态 PENDING，Jobs API 暂无 job 项。
+- PR 保持 OPEN + DRAFT，merged=false，mergeable=true；base 精确 SHA 与当前 main 一致。
+- 新增 fencing counter 与 reservation 一致性校验及对应真实 Redis IT 源码；测试仍 NOT_RUN。
+- 任何先前 HEAD 的 CI 状态均不可移作当前 HEAD 的验收结论。
+
+### PR #1602 再次加固：Reserve key 类型预检回归
+
+- HEAD：`1f80d2656ea099688df6045ded89e24f4487fc49`
+- 新增真实 Redis IT 验证 reservation key 为 Hash 时，Reserve 在任何状态变更前返回 KEY_TYPE_INVALID。
+- 精确 SHA 尚无 PR workflow run；本地/真实 Redis验收 NOT_RUN。
+- 测试源码不可记为 PASS；继续等待 CI 并安排本地真实 Redis 验证。
+
+### 2026-12-10：多设备索引 TTL 共享生命周期回归
+
+- PR #1602 HEAD：`06d93d3755b31ee0a24b647a3acf160a34a9645c`
+- devices Hash 是用户级共享索引，不能在每次单设备轮换时无条件重设为该设备 token TTL，否则可能缩短其他设备仍有效的索引窗口。
+- 新增“不能缩短既有较长 TTL”和“新 token TTL 更长时延长 Hash TTL”两项真实 Redis IT 源码。
+- 当前精确 SHA 无 workflow run；测试未运行，状态 NOT_RUN，不计 PASS。
+
+### 2026-12-10：Refresh Release WRONGTYPE 防护
+
+- PR #1602 HEAD：`c266030a317d6b77ae33c7b133104a9eedcdf07f`。
+- Release 之前直接 GET reservation key，类型被污染为 Hash 时会触发 Redis WRONGTYPE。现增加 TYPE 预检并拒绝删除异常类型 Key。
+- Release 参数校验覆盖 hash、owner、数字 fencing token 与幂等键长度。
+- 新增真实 Redis IT 源码 `releaseRejectsWrongReservationKeyTypeWithoutDeletingIt`。
+- 当前 SHA 未取得 workflow run；测试 NOT_RUN，不得计 PASS。
+
+### 2026-12-10：Fencing Counter 非整数异常
+
+- PR #1602 HEAD：`5c1355f3f10f86a10c68e5357718f74a2071c05b`。
+- Redis TYPE=string 不能保证 fencing counter 可执行 INCR。非数字字符串或整数溢出会导致 Lua 执行异常。
+- Reserve 对 INCR 使用 pcall，失败返回 FENCING_INVALID；新增真实 Redis IT 源码验证旧 Token/counter 不变且不创建 reservation。
+- 最新 SHA 无 workflow 结果；本地 Maven/JUnit、真实 Redis IT NOT_RUN，不计 PASS。
+
+### 2026-12-10：Replay 读取 WRONGTYPE 防护
+
+- PR #1602 HEAD：`4c9391dfbdc8e298a6684402768b79a9ec375fba`。
+- Replay 读取由直接 GET 改为 Lua TYPE 预检后读取，错误类型返回 KEY_TYPE_INVALID；不存在返回 NOT_FOUND。
+- 新增真实 Redis IT 源码验证错误类型 key 不被修改且调用返回明确异常。
+- 本地/真实 Redis 测试 NOT_RUN；精确 SHA 无 workflow run，不计 PASS。
+
+- 测试清理补充：HEAD `b6f02a88825662df057dbeb3c9402e6b42aa60c4` 已将 Replay 错误类型测试 key 加入 AfterEach 清理；测试仍 NOT_RUN。
+
+
+## 35. Redis TTL API 类型必须按 Spring Data 实际返回类型断言
+
+- 现象：移动端 Refresh Rotation Redis IT 的 `getExpire(key).block()` 结果被赋值给 `long`，编译失败。
+- 根因：当前 Spring Data Redis API 返回 `Duration`，不是秒数 `long`；测试中混用 Duration 与 long 也会导致 AssertJ 比较重载编译失败。
+- 规范：TTL 变量统一使用 `java.time.Duration`；时长比较使用 `Duration.minusSeconds(...)`、`Duration.ofSeconds(...)`，不得将 Duration 直接赋值给 long。
+- 精确证据：PR #1602 前一 HEAD `b6f02a88825662df057dbeb3c9402e6b42aa60c4`，Run `48389423081`；Unit Job `148609905128` 与 PostgreSQL Job `148609905019` 在 testCompile 报第 195、202 行 `Duration cannot be converted to long`。修复提交 `920beae921f4adec409568778bf86cd56e5578b6`，新 SHA 验收待执行。
+
+
+- Refresh Rotation 的 Commit 与 Release 必须对 Reservation owner/fencing token 使用同一套边界校验（非空、长度、分隔符、纯数字），不能只在 Reserve/Release 入口验证，因为 Reservation record 也可能由内部错误或未来调用方构造。
+
+
+## 36. 移动端 Refresh Token 全链路迁移门禁
+
+- Login/Issue、Refresh、Logout、Kick、Devices 共用 Token 与设备索引关系，必须整体迁移，不能只切换 Refresh。
+- 旧 Token key 与设备 Hash 不含用户 hash tag，新 RotationStore key 含 `{userId}`；Redis Cluster 下不得假设跨 slot Lua 原子操作。
+- Logout/Kick 需要基于 Token 版本或指纹做比较删除，避免先读后无条件删除造成并发 Refresh 后误删新 Token。
+- Refresh 应先 Reserve、重新认证并更新 AuthContext/AuthVersion、签发候选 Token、最后 Commit；失败时安全 Release，不能提前消费旧 Token。
+- 上线前冻结旧写入方、排空请求、迁移需有批次账本和断点恢复，并明确新 schema 签发后的回滚边界。
+- 代码审计基线：PR #1602 SHA `eacf626b933d2ed5bf382423f3197ff23c72f0d6`；仅代码审计，不是端到端验收 PASS。

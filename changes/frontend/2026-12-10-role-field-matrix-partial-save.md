@@ -67,3 +67,11 @@
 - Workflow：`frontend-ci` Run #2980 / ID `48373662737`，event=`pull_request`，head=`aad8a067fbecd35dd0437789e43a4eadca8456e6`。
 - 三个 Jobs：`Typecheck and build`（148552434398）、`Admin page standard unit tests`（148552435124）、`Changed admin page standard`（148552435054），均 QUEUED。
 - 每个 Job 当前 `runner_id=0`、无 runner_name、`steps=[]`；不能算本地执行或远端执行 PASS，也没有失败证据。
+
+
+## 最终合并状态刷新（2026-12-10）
+
+- PR #434 已合并，merge commit：`c25184964625851e4fa1bc157b0e2149bee8a32f`。
+- 合并 PR head：`aad8a067fbecd35dd0437789e43a4eadca8456e6`；base：`fcc557386d2684c035f3e0ce97d64e392881d99d`。
+- frontend-ci Run #2980 / ID `48373662737` 仍 QUEUED，尚无终态、命令日志或测试计数；不能记 CI PASS。合并事实与验收状态分开记录。
+- 该 PR 未提供跨角色后端事务，也没有本轮确认的 Playwright 部分成功 E2E；对应 suite 仍 NOT_RUN / NOT_VERIFIED。

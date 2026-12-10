@@ -70,3 +70,22 @@
 - PR #1601 已从已合并的 stacked base 切换到 `main`；当前 HEAD `094a56fea6480ab691a1cfe68c373b4e669fca3e`，base `089909201d761bbf919d099198adee1112a2114c`。GitHub compare 显示 9 ahead / 15 behind、共同祖先 `189c0022c9c7d687e273badc5b7d5b1c22281df1`，diff 仍仅 5 个预期文件，mergeability clean；没有重写历史。
 - 最终 HEAD workflow Run #9696 / ID `48380036320` 当前 PENDING、尚无 jobs。Run #9693/#9694/#9695 对应更早 SHA，分别 queued/cancelled，不可作为当前 HEAD 验收。
 - 本地 Maven/JUnit、真实 Redis IT、Redis+Gateway E2E 仍 NOT_RUN；PR #1601 保持 Draft。
+
+
+### 轮换租约与 fencing 生命周期补强（第二轮）
+
+- Backend PR #1601 分支最新 HEAD：`669e5527e8b79f761c847b0e95e4df9dd1e82624`；相对 main compare 11 ahead / 15 behind，变更仍限制在原 5 个文件。
+- Reserve Lua 现在检查旧 Refresh Token 必须具有正的剩余 TTL；无 TTL 或已到期直接返回 `TOKEN_TTL_INVALID`，防止永久 Token 进入轮换。
+- Reservation TTL 取请求租约和旧 Token 剩余 TTL 的较小值；fencing counter 的 TTL 绑定旧 Token 剩余 TTL，避免失败/释放路径留下永久 fencing key。
+- 新增真实 Redis IT：无 TTL token fail-closed；有 TTL 时 reservation/fencing 均不超过 token TTL；释放 reservation 后 fencing 仍保留到旧 Token 生命周期结束。
+- 当前最终 HEAD `669e5527e8b79f761c847b0e95e4df9dd1e82624` 没有匹配 CI run；Run #9698 / `48382020791` 只对应前一 SHA `da08dc314730b318188651fb5ec2acf580a765a1`，状态 PENDING，不能替代最终 SHA。Maven/Redis 实测仍 NOT_RUN。
+- PR #1601 仍 Draft；Controller 仍未接入，旧 GET+DEL 仍生效；Phase 2 迁移与控制器接线未完成。
+
+
+### 2026-12-10 第三轮状态刷新
+
+- 最新 PR HEAD：`669e5527e8b79f761c847b0e95e4df9dd1e82624`；base main：`089909201d761bbf919d099198adee1112a2114c`；PR #1601 仍 Draft。
+- 精确 HEAD 对应 backend-ci Run #9699 / ID `48382066393`：`pending`，Jobs API 返回空数组；没有当前 SHA 的测试执行记录。旧 SHA 的 Run #9698/#9696 等不能替代。
+- 当前仍未执行：本地 Maven/JUnit、真实 Redis IT、Redis+Gateway 多实例 E2E。均标记 `NOT_RUN`。
+- 当前仍未实现：Controller 编排接入、旧 Redis key 安全迁移、Login/Logout/Kick 原子设备索引、客户端幂等键 API 契约、AAD/payload 规范化、密钥轮换与启动校验。
+- 继续保持 Draft。先完成迁移协议与旧/新写入者隔离设计，再进入 Controller 接入；不得以简单双读/懒迁移代替并发安全迁移。
