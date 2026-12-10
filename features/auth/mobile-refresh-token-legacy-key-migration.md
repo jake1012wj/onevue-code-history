@@ -432,3 +432,21 @@ Commit 不再只比较 reservation 字符串，还从 reservation 中解析 fenc
 - 当前可访问仓库范围内仍未定位真实 APP 调用方。后端不能贸然把 `idempotencyKey` 改为必填而不做旧客户端兼容策略。建议先确认实际 App repo/package 与发布版本；如暂时无法定位，服务端需采用显式协议版本/灰度兼容窗口，拒绝对旧协议做危险的静默懒迁移。
 
 本次是仓库清单扩展后的证据补充，不代表已经覆盖所有可能的外部/未授权私有仓库。
+
+
+### 2026-12-10：Store IT 并发覆盖复核与最新 CI 进度
+
+对 Backend 分支 `fd58b551797715a6b0e3dfb78c5a14cea8b39f8e` 的 `MobileRefreshTokenRotationStoreIT` 逐项复核：
+
+- 已有不同幂等键 16 路并发 Reserve 测试，断言恰好 1 个 RESERVED、其余 15 个 CONFLICT。
+- 已有同一幂等键顺序重试测试（活动 reservation 返回 IN_PROGRESS）和 Commit 后顺序重放测试（REPLAY 返回同一加密响应）。
+- 尚未看到同一幂等键 16 路同时并发的竞态测试。建议增加该测试，断言恰好 1 个 RESERVED、其余 15 个 IN_PROGRESS、无 CONFLICT；这是对同一逻辑请求的并发重试语义覆盖，不等于 Controller/HTTP 层重放验收。
+- Cipher 测试目前覆盖同密钥往返、AAD 篡改、缺失密钥、错误密钥长度；尚无 key-id/历史密钥环轮换测试。
+
+最新精确 SHA 的 CI Run #9719 / ID `48454142759`：
+- Alert adapter security smoke job 已 SUCCESS。
+- Unit tests job 正在执行；Run 总体仍 queued。
+- PostgreSQL integration job queued，Mobile Refresh Redis IT 步骤尚未运行。
+- 当前没有 artifacts，尚无 Surefire 测试计数。
+
+本记录是覆盖审计，不将未运行的测试标记为通过。Controller 仍未调用 RotationStore/Cipher，移动端真实调用方仍 NOT_LOCATED。
