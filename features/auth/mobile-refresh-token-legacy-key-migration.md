@@ -450,3 +450,13 @@ Commit 不再只比较 reservation 字符串，还从 reservation 中解析 fenc
 - 当前没有 artifacts，尚无 Surefire 测试计数。
 
 本记录是覆盖审计，不将未运行的测试标记为通过。Controller 仍未调用 RotationStore/Cipher，移动端真实调用方仍 NOT_LOCATED。
+
+
+### 2026-12-10：补齐同一幂等键并发 Reserve 测试
+
+在 Backend 分支 `fix/mobile-refresh-commit-preflight` 新增 `concurrentSameIdempotencyKeyProducesOneReservationAndOnlyInProgressFollowers`：对同一 user、old token hash 和同一逻辑幂等键同时发起 16 个 Reserve，断言恰好 1 个 RESERVED、15 个 IN_PROGRESS、0 个 CONFLICT，并确认旧 Refresh Token 未被消费。该测试使用真实 Redis IT 基础设施（不是 Mock Redis），但其执行结果必须以新 SHA 的 CI 日志为准。
+
+提交：`5b97b0e28bb8953a32921d22cfa635567bfddc82`。
+该 SHA 新触发 Run ID `48455298379`；刚触发时 run pending，Jobs API 尚未生成结果。旧 SHA `fd58b551797715a6b0e3dfb78c5a14cea8b39f8e` 的 Unit tests SUCCESS、Alert smoke SUCCESS 属于旧 SHA，不转移为新 SHA 的验收结论。
+
+本次仍未解决 Controller 尚未接入 RotationStore/Cipher、单密钥 v1 replay key rotation、真实移动端 APP 调用方 NOT_LOCATED 等系统级缺口。
