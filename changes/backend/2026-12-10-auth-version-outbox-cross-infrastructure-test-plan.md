@@ -272,3 +272,20 @@
 ### 场景 B 已正式验收
 - PR #1605 的真实 PG + Redis Worker ACK 故障恢复已 PASS，见第十一节；本轮在 Issue #1559 和 PR #1605 留下正式验收评论。
 - B 的 PASS 不替代 A；A 只在 Run #9742 精确 head 的 PostgreSQL integration test 实际执行并核对日志后才可判定。
+## 十三、场景 C：Gateway 认证版本过滤器真实跨组件验收缺口定位
+
+### 已有覆盖（不重复运行）
+- `onevue-gateway/src/test/java/com/onevue/gateway/filter/AuthVersionFilterTest.java` 是 Mock Redis 的单元测试，覆盖缺少 userId/authVersion、Redis 无当前版本、Redis 版本匹配、Redis 不可用返回 503，以及下游链恰好执行一次。
+- `onevue-auth/src/main/java/com/onevue/auth/outbox/AuthVersionProjectionStore.java` 使用 Lua 单调投影；场景 B 的 `AuthVersionOutboxWorkerRedisPostgresIT` 已真实验证 Worker + PG + Redis 投影和 ACK 重试幂等。
+- 因上述基础测试已经覆盖，不应重复执行或将其计作完整 JWT/Gateway 跨组件验收。
+
+### 仍缺少的端到端证明
+1. 通过真实认证签发流程生成携带 `userId`、`authVersion` 的签名 JWT，并验证签名解析后的 Claim 类型/值。
+2. 使用真实 Redis 将数据库权威版本投影到 `onevue:auth:user:auth-version:<userId>`。
+3. 授权变更完成后将新 auth_version 投影至 Redis，再把旧签名 JWT 送入真实 Gateway WebFilter 链；断言在下游 Controller/Route 执行前拒绝。
+4. 用新版本签发的 JWT 通过同一 Gateway 链；Redis 连接故障必须 fail closed 并返回 503，而不能放行。
+5. 测试使用 run-scoped disposable Redis，不得连接开发/生产 Redis；仅清理本测试独占 userId 对应 key。
+
+### 本轮结论
+- 已核实 AuthVersionFilter 当前测试边界与 B 场景 Redis 投影覆盖，不新增重复 mock 测试。
+- C 仍 NOT_RUN；待 A 的真实事务验收结束后，基于认证签发组件和 Gateway 安全链装配方式实现单独集成测试。
