@@ -119,3 +119,14 @@
 - PR #1620：最新 head `1d29233a12cdff4d5de2d83e3e735f17dd3157b3`，Run `48620003717` queued；三个 job `149415358092`、`149415358288`、`149415358567` 均 queued；Local Runner `NOT_RUN`，Independent Review `PENDING`。
 - Ops main 最新提交仍为 `3b5a4eb34c3151fb7a656dbc43cd89242d3bf0fb`。已知 Run `48595849642` 四项失败（Python 编译、Bash 回归、JSON Schema、Python 单测），job steps/logs 不可用，根因仍为 `NOT_VERIFIED`；不以盲目重跑替代日志定位。
 - 下一后端实现候选应以当前 main 为基线，优先整体处理 `updateUser` 与 `deleteUser/deleteUsers` 的事务外编排和批量原子写入；在确认调用路径、仓储锁能力和事务代理行为前，不直接移除同步撤权或拆散批量事务。
+
+
+## 9. 本轮基线纠偏与合入状态复核
+
+- 后端 PR #1619 已于 2026-12-10 18:51:43Z 合入，合入提交为 `031ca35ca46d3b15ea6ff4557484a990f5115f2e`。当前后端 `main` 已包含 `PasswordResetPersistenceService`，`resetPassword` 已委托独立事务写入器。
+- PR #1619 最终合入提交未查到对应 workflow run。旧 head `c6ff5874eaba06aac70827328b2093beff2c8888` 的 Run `48618831215` 当时 pending，不能转记为最终合入 SHA 的 CI PASS。Local Runner、真实 PostgreSQL/Redis 仍为 `NOT_RUN`，需补做合入后验收审计。
+- PR #1620 仍开放 Draft，head `1d29233a12cdff4d5de2d83e3e735f17dd3157b3` 相对 #1619 合入提交 `031ca35ca46d3b15ea6ff4557484a990f5115f2e` compare 为 diverged、ahead=5 / behind=9。Run `48620003717` 仍 queued，3 个 Job 均 queued。该 PR 不可直接合入，必须先 rebase/重建到包含 #1619 的最新 main，并处理两个事务写入器依赖与直接构造 `AdminServiceImpl` 的测试，再对新 head 重新验收。
+- 当前主线静态读取确认：`resetPassword` 已拆分事务；`changeOwnPassword` 仍在 `AdminServiceImpl` 的 `@Transactional` 响应链内调用 `sessionRevoker.revokeAll`；`updateUser` 停用用户和 `deleteUser` 删除用户也仍在数据库事务链内调用远程撤权。
+- `deleteUsers` 仍通过 `Flux.fromIterable(ids).concatMap(this::deleteUser).then()` 保持批次事务。重构必须先对整个目标集合做事务外预检/撤权，再由单一批量事务重新锁定、校验并原子写入，不得拆成多个逐用户事务。
+- 当前主线 `AdminService.updateUser`、`deleteUser` 接口注释尚未明确真实调用位置；实现类 `updateUser` 注释也未写调用链。后续必须从实际 Controller 路由确认后补齐，不能猜测 Controller 类名或路径。
+- 本轮可确认的后端比较基线是 #1619 合入提交 `031ca35ca46d3b15ea6ff4557484a990f5115f2e`。文件读取返回的 SHA 是文件 blob SHA，不得误记为 main commit SHA。
