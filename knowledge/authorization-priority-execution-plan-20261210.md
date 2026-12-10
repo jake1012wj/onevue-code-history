@@ -420,3 +420,24 @@ Backend main `c2a1a22b22fa35e1ba4566c969fbdb8f02a28fde`：
 - 现有 AuthVersion Outbox 负责 JWT authVersion Redis 投影，不等价于 BFF Session 逐个删除/用户级 generation fencing；不能把它当作 Session revoke 任务队列。
 
 因此，用户停用的当前语义是：同步调用 Auth，成功后再改数据库；Auth 超时/失败则阻止停用。它具有 fail-closed 特征，但有“Session 已撤销、后续 DB 更新失败”的反向不一致风险，也没有提交后失败的持久化重试能力。后续需明确区分 JWT authVersion 撤销与 BFF Session 撤销两条链路。
+
+
+### 13.11 响应式事务管理器与现有 Producer 可复用性已核实
+
+当前 Backend main `c2a1a22b22fa35e1ba4566c969fbdb8f02a28fde`：
+- `R2dbcMultiDataSourceConfig` blob `785e80ff839d775dc88546524eb87b928c488253` 注册主 `ReactiveTransactionManager` Bean：`transactionManager -> R2dbcTransactionManager(routingConnectionFactory)`；`DatabaseClient` 也基于同一 `routingConnectionFactory`。
+- `AuthVersionOutboxProducer` blob `26a3c87c4d3db0090d472eba979ad958bafc563c` 通过 `@Qualifier("transactionManager")` 注入同一响应式事务管理器，并使用 `TransactionalOperator`。
+- Producer 的事件类型白名单已包含 `USER_STATUS`；它会逐用户 DB 原子递增 auth_version 并插入 V290 Outbox。
+- 因此新增状态变更事务服务应显式使用同一响应式 `transactionManager`，在事务 publisher 内完成 status UPDATE 后调用现有 Producer；相同管理器的 REQUIRED 事务传播应参与同一事务。必须用 PostgreSQL IT 验证实际回滚，不可仅凭代码推定 PASS。
+- `AdminServiceImpl.updateUser` 当前没有方法级事务注解；类级没有注解。该类其他方法上的注解不能推导到 updateUser。
+- 不要将同步 `AuthSessionRevoker` 包在事务 publisher 内。事务应只写入持久化 Session revoke intent；事务完成后由 worker 执行 HTTP 调用。
+
+### 13.12 Auth 开发 Nacos 配置缺省已修正（静态提交）
+
+Backend main 上的 `doc/nacos/onevue-auth-dev.yaml` 已新增：
+- `onevue.auth.bff.enabled: ${ONEVUE_AUTH_BFF_ENABLED:true}`，与 Gateway dev Nacos 相同环境变量/默认值。
+- `onevue.auth.version.outbox.worker.enabled: ${ONEVUE_AUTH_VERSION_OUTBOX_WORKER_ENABLED:true}`，明确开发环境启用认证版本 Outbox Worker。
+
+提交：`6603c346ba8dd3b1f282d8a2dcff3d309d06327f`。
+
+这是仓库配置静态修正，不代表 Nacos 服务器已发布/刷新，也不代表 Auth 实例 Bean 已注册或 Worker 正在运行。部署与运行态仍为 `NOT_VERIFIED`。环境变量显式设置为 false 时仍可关闭。
