@@ -190,3 +190,27 @@ https://github.com/jake1012wj/onevue-admin/issues/435
 - 目标 Playwright 用例：NOT_RUN。
 - 该变更仅为测试时序修复候选，不改变生产代码；不能将其表述为根因已最终确认或 E2E 已 PASS。
 - PR 保持 Draft，必须等待 exact-head 运行结果；若模型目录请求没有发生，需进一步查路由/权限/页面生命周期，不能以超时增长替代诊断。
+
+
+
+## 2026-12-10：PR #436 Run #2983 认证 E2E 持续执行记录
+
+### Exact SHA 与基础验收
+- Admin PR #436 仍为 OPEN / Draft，未合并；head SHA：`105fa2861cbd9c03afc007f386ab6a3f67001595`，base SHA：`b48bb799e09e4ba4f8a2633bb5197e1ea0057d77`。
+- Run #2983 / ID `48465592233` 的 Jobs API 当前显示：Changed admin page standard SUCCESS、Typecheck and build SUCCESS、Admin page standard unit tests SUCCESS。
+- Workflow run summary endpoint 的顶层 status 仍返回 QUEUED，和 Jobs API 中存在运行中的 Job 不一致；状态判断以逐 Job/步骤 API 为准，不将顶层状态误读为全部排队。
+
+### 认证 E2E 步骤级状态
+- AI Dev Job ID `148877300643`：凭据检查、依赖安装、Chromium 安装、PR 前端启动、登录页预检均 SUCCESS；`Run AI Dev navigation, configuration and MCP grant E2E` 当前 IN_PROGRESS。后续需求分析与 proposal/request race 步骤仍 PENDING。
+- AI Studio/video Job ID `148877300860`：Jobs API 当前 QUEUED，尚无可读取的步骤；AI Chat model picker 目标步骤尚未执行。
+- 因此 PR #436 的目标模型选择 E2E 仍 NOT_RUN / NOT_VERIFIED；AI Dev 当前运行步骤也尚未给出最终结果。不可提前宣布通过或失败。
+- 尝试读取 AI Dev Job 日志时，日志下载端点返回 BlobNotFound；没有可用日志证据，不据此推断测试失败。后续优先读取 Job steps、artifacts 和最终结论。
+
+### Backend 独立验收状态
+- Backend main 当前 SHA：`608899c194e80187daccdfd7dbf3546e803937c5`。
+- main push Run #9738 / ID `48461631244` 仍为 QUEUED；尚无可继承的 PASS 证据。
+- Mobile Refresh P0 的 Controller 旧 schema 与 RotationStore 未接线问题仍未解决；本轮未运行 Maven、Redis Cluster、HTTP 或移动端测试。
+
+### 本轮执行边界
+- 本轮刷新 PR、Workflow、Jobs、Steps 和 Code History 文件；没有改产品代码、没有重跑 CI、没有合并或部署。
+- 后续应等待当前认证 E2E 得出结果，按真实失败步骤修复；不得重复已 SUCCESS 的三个基础 Job，除非后续改动影响其覆盖范围。
