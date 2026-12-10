@@ -285,3 +285,15 @@ https://github.com/jake1012wj/onevue-admin/issues/435
 - PR #436 第三轮修复 SHA：`a70c1ecaed42968e1534538aa0a9f11fe17d3b3c`。
 - Run #2985：PENDING / Jobs 空数组；新 SHA 验收 NOT_RUN / NOT_VERIFIED。
 - Run #2984 AI Dev Job：IN_PROGRESS；前置导航/MCP 步骤 CANCELLED，需求分析 review IN_PROGRESS，proposal race PENDING。
+
+
+## 2026-12-10：Run #2985 已进入 Runner，Run #2984 AI Dev 被取消
+
+- 再次刷新 Run #2985 / ID `48468293849`：状态由 PENDING 推进到 QUEUED，Jobs API 已生成三个 Job。
+- Typecheck and build Job `148887933782`：IN_PROGRESS，当前执行 Full repository lint audit。
+- Admin page standard unit tests Job `148887933596`：QUEUED。
+- Changed admin page standard Job `148887933889`：QUEUED。
+- Run #2984 的 AI Dev Job `148883623523`：已从 IN_PROGRESS 变为 COMPLETED / CANCELLED。导航/配置/MCP grant 步骤结论 CANCELLED；需求分析 review 步骤在取消时仍 IN_PROGRESS；proposal/request race 未开始。
+- Job logs endpoint 对 AI Dev Job 返回 BlobNotFound（404），因此当前没有 Playwright trace/log 可定位具体中断断言；不将 CANCELLED 归因为产品代码失败。
+- 结合 workflow 顶层 `concurrency.group=frontend-ci-${{ github.ref }}` + `cancel-in-progress: true`，以及新 SHA Run #2985 入队、旧 Run #2984 长任务被取消的时间关系，强烈提示是新 Run 替换旧 Run 的并发取消策略所致；GitHub 未返回 cancellation reason 字段，故记录为高可信调度归因而非日志直接证明。
+- Run #2985 当前只执行基础 build/guard Job，E2E Jobs 尚未入队；继续等待 build 完成后刷新，不对新 SHA 提前判 PASS。
