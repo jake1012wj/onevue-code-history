@@ -99,5 +99,6 @@
 - [授权撤权写入入口与事务边界审计（2026-12-09）](knowledge/AUTHZ_REVOCATION_WRITE_ENTRYPOINT_AUDIT_20261209.md)：列出用户授权、角色成员、角色权限、角色机构范围、用户停用和密码变更的已确认写入链及撤权事务契约。
 - [授权撤权运行时实施契约与分批落地清单（2026-12-09）](knowledge/AUTHZ_REVOCATION_RUNTIME_IMPLEMENTATION_CONTRACT_20261209.md)：细化 Outbox 幂等键、事务/并发协议、Worker 租约、Redis CAS、Gateway Token 分类和分批验收矩阵。
 - [assignRoles 撤权事务与统一锁序审查（2026-12-09）](knowledge/AUTHZ_ASSIGN_ROLES_LOCK_ORDER_REVIEW_20261209.md)：核实 V1/V26/V290 表结构、事务管理器与角色变更并发方向；明确反向锁序死锁风险和 PostgreSQL IT 验收矩阵。
+- [授权撤权主线源码复核（2026-12-10）](changes/backend/2026-12-10-authz-mainline-source-recheck.md)：基于当前 Backend main 修正 JWT authVersion Outbox 覆盖状态，区分 Cookie Session 与 Bearer JWT 撤权，并记录事务传播、持久化补偿和部署配置待验收项。
 
 - `features/auth/mobile-refresh-token-legacy-key-migration.md`：移动端 Refresh Token 旧 Redis key 安全迁移、冻结排空、分批搬迁、回滚与验收方案（设计态，未实现）。
