@@ -200,3 +200,35 @@
 - `get_commit_combined_status`：statuses 空列表。
 - 本地 Maven/测试 runner：当前对话没有可执行仓库工作区，未执行；不得将空 CI 记录解释为 PASS。
 - 最终验收仍为：STATIC_REVIEWED；MAVEN_NOT_RUN；RedisAuthSessionStoreTest NOT_RUN；BffSessionServiceTest NOT_RUN；Redis/WebSocket/Gateway NOT_RUN。
+
+
+## 2026-12-10 再复核：管理员 MFA fail-closed 测试静态一致性
+
+### 精确分支状态
+
+- Backend main：`c2a1a22b22fa35e1ba4566c969fbdb8f02a28fde`
+- 修复分支：`fix/admin-mfa-session-scan-fail-closed-20261210`
+- HEAD：`cd91822a9d92cb54557118d99724c87a6c1d4a48`
+- 当前 main compare：ahead 3 / behind 0；merge base 与 main HEAD 相同，未发现主干漂移。
+
+### 测试代码二次静态审查
+
+重新读取分支上的 `BffSessionServiceTest.java`、`AuthSessionStore.java`、`BffSessionService.java` 和 `UserService.java`：
+
+1. 新增的失败 Store 替身实现了接口当前全部五个方法（save/find/delete/deleteAllByUserId/findAll），`findAll` 明确返回指定异常。
+2. 管理员 MFA 流程测试通过 `ReflectionTestUtils` 注入 mock `AuthVersionStore`；目标用户存在性查询有 mock 返回值，测试不会因前置租户/用户检查而提前失败。
+3. 断言清单异常原样传播、`UserService.bumpAuthVersion` 从未调用、`AuthVersionStore.set` 从未调用、`MfaService.reset` 从未调用，且目标 Session 仍存在。
+4. 测试覆盖的是 findAll 失败后的流程中止，不代表 Redis SCAN 的并发快照完整性已经解决。
+
+### 验收边界刷新
+
+- 静态测试一致性审查：REVIEWED
+- Java 编译：NOT_RUN
+- `RedisAuthSessionStoreTest`：NOT_RUN
+- `BffSessionServiceTest`：NOT_RUN
+- Redis/WebSocket/Gateway 联调：NOT_RUN
+- 精确 HEAD push workflow：空列表，无运行记录
+- 精确 HEAD combined status：空列表
+- PR / 合并 / 部署：NOT_CREATED / NOT_MERGED / NOT_DEPLOYED
+
+本次复核未获得可执行仓库工作树或本地 Runner，因此不宣称编译或测试通过。下一步仍应先取得可信 Runner 的 targeted compile/test 证据，再继续 Session generation 协议实现；不得用静态审查替代运行时验收。
