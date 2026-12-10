@@ -198,3 +198,10 @@
 - **未证实**：实际模型目录请求是否发出、是否命中 Playwright route、是否抵达网关/AI Dev Controller、是否遭遇浏览器请求取消。
 - 暂不修改后端 Provider Controller 或放宽 8 秒上游超时。下一次可执行验收应在同一测试中记录 `page.on('request')`、`requestfailed`、`response`，并在 route handler 中写入命中标记；waitForResponse 采用有限等待后输出这些诊断，避免再次只有 120 秒 timeout。
 - AI Dev Job 148904829523 当前仍在第一个 navigation/config/MCP grant batch；requirement/race 尚 pending。没有新的 step/log 断言证据，继续记 IN_PROGRESS。
+
+
+## 十四、2026-12-10 13:08：UniApp 分支范围核验
+
+- 重新读取 GitHub branches API：`jake1012wj/uniapp-master` 当前仅有 `main` 分支，HEAD `ee35b924b5fe4a81a657618eb195369614233787`。因此此前对 UniApp 默认分支的 Refresh 调用方检查已覆盖该仓库当前全部远端分支，不存在尚未检查的同仓库功能分支。
+- 这仍不排除外部仓库、其他组织、未公开/未连接仓库或已分发客户端；真实移动端调用方与 Idempotency-Key 重试复用契约继续 NOT_LOCATED。
+- 不因“当前仓库只有 main”而把客户端不存在作为事实，也不放宽 Refresh writer 安全门禁。
