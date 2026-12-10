@@ -460,3 +460,16 @@ Commit 不再只比较 reservation 字符串，还从 reservation 中解析 fenc
 该 SHA 新触发 Run ID `48455298379`；刚触发时 run pending，Jobs API 尚未生成结果。旧 SHA `fd58b551797715a6b0e3dfb78c5a14cea8b39f8e` 的 Unit tests SUCCESS、Alert smoke SUCCESS 属于旧 SHA，不转移为新 SHA 的验收结论。
 
 本次仍未解决 Controller 尚未接入 RotationStore/Cipher、单密钥 v1 replay key rotation、真实移动端 APP 调用方 NOT_LOCATED 等系统级缺口。
+
+
+### 2026-12-10：旧 SHA 的 Mobile Refresh Redis IT 首次完成执行
+
+对旧代码 SHA `fd58b551797715a6b0e3dfb78c5a14cea8b39f8e`，Run ID `48454142759` 的最新 Jobs API 已显示：
+- Unit tests job：SUCCESS；
+- Alert adapter security smoke：SUCCESS；
+- PostgreSQL integration job：仍 IN_PROGRESS；
+- 其中独立步骤 `Mobile Refresh Token rotation Redis IT`（step 29）已 COMPLETED / SUCCESS。
+
+重要限定：该步骤执行的是旧 SHA（未包含同一幂等键 16 路并发新测试）的源码。GitHub Job Logs 下载接口返回 404，Run artifacts 列表为空，因此当前只能确认该步骤结论 SUCCESS，无法从可取回的日志核实 Surefire 测试计数。PostgreSQL job 尚未结束，不能将整个 Run 标记为 SUCCESS。
+
+新增同幂等键并发测试的最新 SHA 为 `5b97b0e28bb8953a32921d22cfa635567bfddc82`，Run ID `48455298379` 刚触发时 pending，Jobs API 暂无结果；必须等待该 SHA 自己的 CI 执行结果。
