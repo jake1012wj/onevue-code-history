@@ -119,3 +119,16 @@
 - PR #1620：最新 head `1d29233a12cdff4d5de2d83e3e735f17dd3157b3`，Run `48620003717` queued；三个 job `149415358092`、`149415358288`、`149415358567` 均 queued；Local Runner `NOT_RUN`，Independent Review `PENDING`。
 - Ops main 最新提交仍为 `3b5a4eb34c3151fb7a656dbc43cd89242d3bf0fb`。已知 Run `48595849642` 四项失败（Python 编译、Bash 回归、JSON Schema、Python 单测），job steps/logs 不可用，根因仍为 `NOT_VERIFIED`；不以盲目重跑替代日志定位。
 - 下一后端实现候选应以当前 main 为基线，优先整体处理 `updateUser` 与 `deleteUser/deleteUsers` 的事务外编排和批量原子写入；在确认调用路径、仓储锁能力和事务代理行为前，不直接移除同步撤权或拆散批量事务。
+
+
+## 9. 本轮基线纠偏与合入状态复核
+
+本轮重新查询 PR 状态后，纠正上一版状态记录：
+
+- 后端 PR #1619 已于 2026-12-10 18:51:43Z 合入（PR 页面状态 closed、merged=true），合入提交为 `031ca35ca46d3b15ea6ff4557484a990f5115f2e`。当前后端 `main` 已能读取新增的 `PasswordResetPersistenceService`，且 `resetPassword` 已委托该独立事务写入器。
+- PR #1619 不再是待合入 PR；但其原记录的 Run `48618831215` 对应较早 head `c6ff5874eaba06aac70827328b2093beff2c8888`，当时 pending 且 jobs API 为空。对最终合入提交 `031ca35ca46d3b15ea6ff4557484a990f5115f2e` 查询未返回 workflow run。因此，**合入状态已确认，CI PASS 仍未得到证据**；Local Runner、真实 PostgreSQL/Redis 仍为 `NOT_RUN`，需补做合入后验收审计。
+- PR #1620 仍开放 Draft，head `1d29233a12cdff4d5de2d83e3e735f17dd3157b3`。相对 PR #1619 的合入提交 `031ca35ca46d3b15ea6ff4557484a990f5115f2e`，compare 为 diverged、ahead=5 / behind=9。其 CI Run `48620003717` 仍 queued，3 个 Job 均 queued；该 PR 已不是最新 main 基线，**不得直接合入，必须先 rebase/重建到包含 #1619 的最新 main，再对新 head 重新验收**。
+- 当前主线静态读取确认：`resetPassword` 已拆分事务；`changeOwnPassword` 仍保留在 `AdminServiceImpl` 的 `@Transactional` 响应链中执行 `sessionRevoker.revokeAll`，PR #1620 的事务外撤权修复尚未进入 main。
+- 当前主线 `updateUser` 仍标注主 PostgreSQL `@Transactional`，并在事务链中调用 `sessionRevoker.revokeAll`；`deleteUser` 同样在事务链中调用远程撤权；`deleteUsers` 仍通过 `Flux.fromIterable(ids).concatMap(this::deleteUser).then()` 保持批次事务。上述静态事实未改变。
+- 当前主线 `AdminService.updateUser`、`deleteUser` 接口注释尚未明确真实调用位置；实现类 `updateUser` 注释也未写调用链。后续必须从实际 Controller 路由确认后补齐，不能猜测 Controller 类名或路径。
+- 当前后端主线最新已核实的代码内容包含 #1619 合入结果；GitHub 文件读取给出的文件 blob SHA 不是 commit SHA，不得误记为 main commit SHA。当前可用于本轮比较的明确提交基线是 #1619 合入提交 `031ca35ca46d3b15ea6ff4557484a990f5115f2e`，而非此前的 `e18dc165bc878e44c133d079a037d8b65d4ab272`。
