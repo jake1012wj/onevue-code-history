@@ -406,3 +406,17 @@ Commit 不再只比较 reservation 字符串，还从 reservation 中解析 fenc
 - 必须新增独立、可审计的 Mobile Refresh Redis IT workflow step，运行 `./mvnw -B -ntp -pl onevue-auth -am -Dtest=MobileRefreshTokenRotationStoreIT -Dsurefire.excludedGroups= -Dsurefire.failIfNoSpecifiedTests=false test`，保存 Surefire XML、命令、退出码和日志；待 Controller 集成后再增加 Controller/多实例故障注入套件。
 
 当前精确 SHA 的 Run `48452601332` 正在执行其他 PostgreSQL/Redis suites；不应将它们计为 Mobile Refresh Store IT。此项是 CI 覆盖缺口，不是当前代码测试失败。
+
+
+### 2026-12-10：将 Mobile Refresh Redis IT 加入 Backend CI
+
+发现 `backend-ci.yml` 未显式运行 `MobileRefreshTokenRotationStoreIT` 后，已在 Backend PR #1602 分支补充独立步骤：
+
+- 文件：`.github/workflows/backend-ci.yml`
+- 新步骤：`Mobile Refresh Token rotation Redis IT`
+- 命令：`./mvnw -B -ntp -pl onevue-auth -am -Dtest=MobileRefreshTokenRotationStoreIT -Dsurefire.excludedGroups= -Dsurefire.failIfNoSpecifiedTests=false test`
+- 该步骤复用 integration job 已启动的真实 Redis 服务与测试环境变量，不用 Mock Redis。
+- 工作流文件提交：`fd58b551797715a6b0e3dfb78c5a14cea8b39f8e`。
+- 新精确 HEAD `fd58b551797715a6b0e3dfb78c5a14cea8b39f8e` 对应 Run #9719 / `48454142759`，刷新时为 `pending`，尚无终态与测试计数；不得把旧 HEAD Run #9718 结果继承到新 SHA。
+
+此提交只补齐现有 Store IT 的 CI 调度，不代表该测试已通过，也不代表 Controller/客户端流程已完成。等待 Run #9719 的独立步骤结果及 Surefire XML。
