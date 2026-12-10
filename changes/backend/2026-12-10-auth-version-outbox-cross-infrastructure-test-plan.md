@@ -246,3 +246,29 @@
 - Job 结束时 artifact upload 因 GitHub Actions storage quota hit 失败，但该步骤属于诊断工件上传，Job 和整个 workflow 仍 SUCCESS；测试报告的汇总输出已在 job log 中保留。不得把 artifact 上传告警误判为产品测试失败，也不得隐藏此限制。
 - PR 已合并，未进行额外重开/重复 PR 操作。后续只在 Worker 生产代码/测试语义发生变化时重跑该测试。
 - 本场景 PASS 不代表场景 A（RoleService 真实事务原子性）或场景 C（JWT + Redis + Gateway 旧令牌拒绝）完成；A/C 继续分别推进。
+## 十二、场景 A：RoleService 真实 PostgreSQL 事务集成测试已提交，等待 CI
+
+### PR 与精确版本
+- PR：`jake1012wj/onevue-webflux#1606`，https://github.com/jake1012wj/onevue-webflux/pull/1606
+- 分支：`test/auth-version-role-service-transaction-pg-it`。
+- 当前 head：`22e63c8b95cb6cf5afcbfea6ae58ed2a308d4933`。
+- 基线：Backend main `76a339f31c63412578197e6c862e652ea65b3496`。
+- CI Run #9742 / ID `48485100468`，head SHA 精确匹配，当前 QUEUED；Alert adapter security smoke IN_PROGRESS，Unit tests 和 PostgreSQL integration tests QUEUED。尚未执行新 IT，状态 NOT_VERIFIED。
+
+### 新增真实集成测试
+- 文件：`onevue-common/onevue-common-database/src/test/java/com/onevue/database/service/impl/RoleServiceAuthVersionOutboxPostgresIT.java`。
+- 新测试复用现有 CI run-scoped disposable PostgreSQL；使用真实 Spring Data R2DBC `RoleRepositoty` 和 `PermissionRepositoty`、真实 `RoleServiceImpl.assignPermissions()`、真实 `AuthVersionOutboxProducer`。
+- Service 的 TransactionInterceptor 和 Producer 使用同一个 `R2dbcTransactionManager` 实例；连接池 maxSize=1，确保测试临时表与服务事务在同一物理连接会话内可见。
+- 成功场景：旧角色权限替换为新权限，用户 auth_version 从 9 增至 10，插入一条 `ROLE_PERMISSION` / `role:51` / `PENDING` 事件，验证三者共同提交。
+- 故障场景：对测试角色 `role:52` 的 Outbox insert 施加专属 CHECK 约束，断言错误根因命中 `ck_test_outbox_failure`，并验证旧角色权限保留、用户 auth_version 13 不变、无 Outbox 残留事件。
+- `OnevueMenuRepository` 在 assignPermissions 路径不使用，故只 mock 该无关依赖；授权关系、版本更新、Outbox insert 均为真实 PG 操作。
+- workflow 在既有 RBAC PG IT 附近增加独立测试步骤：`./mvnw -B -ntp -pl onevue-common/onevue-common-database -am -Dtest=RoleServiceAuthVersionOutboxPostgresIT -Dsurefire.excludedGroups= -Dsurefire.failIfNoSpecifiedTests=false test`。
+
+### 静态审查注意
+- 故障断言不仅检查任意错误，而是检查最深层异常消息包含测试专属 CHECK 名称，避免在事务执行前的无关失败造成假阳性。
+- 由于临时表绑定 PostgreSQL 会话，连接池限制为 1，且创建/准备/执行/断言/清理均复用同一连接池；CI 实际运行是最终依据。
+- 尚未本地运行 Maven，也未把提交或静态检查标为测试通过。
+
+### 场景 B 已正式验收
+- PR #1605 的真实 PG + Redis Worker ACK 故障恢复已 PASS，见第十一节；本轮在 Issue #1559 和 PR #1605 留下正式验收评论。
+- B 的 PASS 不替代 A；A 只在 Run #9742 精确 head 的 PostgreSQL integration test 实际执行并核对日志后才可判定。
