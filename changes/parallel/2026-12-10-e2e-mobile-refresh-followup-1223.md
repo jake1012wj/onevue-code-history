@@ -270,3 +270,68 @@
 - AI Dev 失败 trace/error-context 已生成，上传 step 识别 30 文件，但 GitHub Actions Artifact storage quota 拒绝上传；这是配额导致证据不可下载，不是 trace 未生成。
 - AI Studio：picker 1 failed（120s waitForResponse），video failed-segment retry 1 passed（2.2s），其他 Studio/video 步骤 skipped。
 - 完整失败分层、证据限制、修复顺序已归档 `knowledge/e2e-acceptance-failure-catalog.md`。PR #436 保持用户关闭状态。
+
+
+
+## 二十、2026-12-10 继续推进：精确 SHA 前端装载链静态复核与可执行诊断要求
+
+### 基线与当前仓库状态
+
+- Admin PR #436 head：`3b4cee781c28c63e3d44fc4c29fc2abb36dc4f7a`，PR CLOSED / NOT MERGED；Run #2986（`48469179527`）COMPLETED / FAILURE。
+- Admin main：`b48bb799e09e4ba4f8a2633bb5197e1ea0057d77`；当前没有 OPEN PR。Admin Issue #435 仍 OPEN，承接 E2E 根因修复。
+- Backend main：`608899c194e80187daccdfd7dbf3546e803937c5`。Backend 最新提交仍是此前已验收的 Refresh Replay v2 startup guard；本轮未发现新的产品代码提交。
+- Code History main 在本轮开始前已包含 Run #2986 最终失败归档（提交 `70d7d42ea4361f61d8481d51c2494bb6d404b7f3`）及 MCP/模型目录诊断边界（`e6dd76b2d19f6a32d55f9c205f7016b3460eaeb8`）。
+
+### Admin 精确 SHA 源码复核
+
+本轮通过 GitHub raw 源码读取以下精确 SHA 文件（只读静态检查，没有执行浏览器测试）：
+
+- `src/api/aiDevWorkbench.ts`
+- `src/pages/admin/AiDevWorkbenchPage.tsx`
+- `src/pages/admin/AiAssistantPage.tsx`
+
+确认的前端请求链：
+
+1. AI Dev 项目列表由 `fetchAiDevProjects()` 请求 `GET /ai-dev/v1/projects`。
+2. 项目变更后，`refreshSessions(projectId)` 先清空 sessions/tasks/sessionId，再请求 `GET /ai-dev/v1/projects/{projectId}/sessions`；成功后才选择 session。
+3. session 变化后，`refreshTasks(projectId, sessionId)` 清空 tasks，再请求 `GET /ai-dev/v1/projects/{projectId}/sessions/{sessionId}/tasks`。
+4. 任务需求分析 API wrapper 是 `POST /ai-dev/v1/tasks/{taskId}/requirements/analyze`，使用 `AI_DEV_MODEL_REQUEST_TIMEOUT_MS`；wrapper 的存在不证明 UI handler 已触发。
+5. AI Assistant 的 Provider effect 先请求 `fetchAiChatProviders()`，然后对每个 provider 并行调用 `fetchAiChatProviderModels(providerKey)`；模型 options 只有在目录 Promise 完成后才写入 state。单个目录请求失败时仅回退到 provider.defaultModel（若存在），Provider list 整体失败则 options 置空。
+
+### 对 Run #2986 失败的严格解释
+
+- 任务/提案 fixture 标题不可见与上述分层装载链一致：若项目列表、会话列表或任务列表任一 mock 未命中、返回 envelope 不符或响应为空，下游状态会被清空，最终 title locator 不可见。但本轮静态源码不能证明哪一个 API mock 实际未命中，不能据此宣称已找到根因。
+- 需求分析日志的 `dispatched=[]`、`requestFailed=[]` 表明浏览器监听器未观察到预期请求；下一步必须先证明点击/handler 被执行，再检查请求发出。不能只改 API timeout。
+- MCP 授权入口失败必须先分别记录页面加载完成、当前用户权限码、MCP server/manifest 查询结果、工具表格行数及授权按钮是否渲染；不能仅改 locator 名称或放宽权限。
+- Provider 模型目录超时目前只证明 120 秒没有观察到匹配 response。必须同步采集 request、requestfailed、response、route handler hit、Provider list 响应 providerKey、模型目录 URL/status 和最终 options 数量，才能区分请求未发出、mock 未命中、请求失败/取消与 UI state 未更新。
+- 由于 #436 已关闭，本轮没有向该分支推送代码，也没有新建替代 PR 绕过关闭决定。上述诊断要求应由后续获授权的新工作分支在 Admin Issue #435 下实施。
+
+### 下一轮 E2E 修复的最小证据契约
+
+每个关键 route mock 必须有独立计数和响应摘要（不得记录 token/secret）：
+
+| 链路 | 必须记录的事件 | 失败时最少诊断 |
+|---|---|---|
+| AI Dev projects | request + route hit + response | HTTP status、envelope 成功标志、项目数量 |
+| AI Dev sessions | request + route hit + response | projectId、HTTP status、会话数量 |
+| AI Dev tasks | request + route hit + response | projectId/sessionId、HTTP status、任务数量 |
+| Workspace binding | 项目创建 POST + binding GET | 创建返回 projectId、GET 是否发出、status |
+| Requirement analysis | 点击动作 + handler 标记 + POST request/response | taskId、是否派发、status；不得记录凭据 |
+| MCP grant | server/manifest 请求 + 权限快照 + DOM 行数 | 当前权限码、manifest 数、按钮可见性 |
+| Provider catalog | providers request/response + 每个 models route hit/request/response | providerKey、status、模型数、最终 option 数 |
+
+- Playwright listener 必须在触发页面动作/挂载请求前注册；route handler 应显式写入命中标记。
+- 等待使用有限 timeout；超时错误必须附带上述诊断摘要，禁止再次只输出长时间 waitForResponse timeout。
+- 每个独立 Playwright invocation 使用唯一 `--output` 目录，避免后续 invocation 清理前序 trace；上传范围与保留周期需结合 Actions storage quota 处理。
+- fixture 恢复后才运行 proposal/request race 核心断言；若 fixture 未建立，该用例应以清晰的 setup failure 结束，不能统计为 race 逻辑失败。
+- 不重复 Run #2986 三个基础 Job 的既有 PASS；修复后的 exact-head 定向 E2E 和受影响共享检查才需要重新执行。
+
+### 并行任务与状态
+
+- Admin #435：保持 OPEN；当前修复优先级为 fixture 请求链 → MCP 权限/manifest → requirement dispatch → Provider catalog diagnostics；各项按独立证据修复。
+- Admin #425：AdminListPage 全量迁移率仍 NOT_VERIFIED；ConfigPage PR #426 的 typecheck/lint/build/E2E 不能因 PR 存在而视为 PASS。应先刷新该 PR exact-head workflow，再按候选页批次迁移。
+- Admin #386 / Backend #1464：继续复用 RolePage 已存在的统一授权树 GET；当前主要差距仍是 MenuPage 资源树整合、角色授权聚合写入/revision 和真实数据权限 PEP，不能重复实现已存在的 RolePage snapshot GET。
+- Backend #1559：真实 PostgreSQL + Redis Worker ACK 故障恢复优先；A/B/C 跨基础设施场景仍 NOT_RUN，缺少隔离测试端点与凭据，不访问共享/生产环境。
+- Backend #1600：真实移动端调用方与 Idempotency-Key 客户端重试协议仍未定位；不局部切换 Refresh writer、不在线懒迁移、不双写。
+- 本轮没有本地 checkout/Runner 执行环境，也没有执行 Playwright、Maven、PostgreSQL 或 Redis；没有产品代码提交。静态源码结论不作为运行验收 PASS。
+
