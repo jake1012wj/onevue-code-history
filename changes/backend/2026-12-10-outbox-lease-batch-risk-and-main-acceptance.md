@@ -71,3 +71,16 @@
 因此，Run #9755 当前已有 PostgreSQL + Alert 两个 Job PASS，但 Unit tests 尚未完成，整组 Run 仍是 IN_PROGRESS，不能标记为 overall PASS。
 
 Outbox 批量预认领/顺序消费/租约续期风险仍是静态推导，尚未通过新增测试复现，也没有产品代码修复。
+
+
+## 六、Unit Job 持续执行状态复核（2026-12-10 07:47 UTC）
+
+再次读取 Run #9755（`48496768330`）后，状态没有变化：
+- Alert adapter security smoke：completed / success。
+- PostgreSQL integration：completed / success。
+- Unit tests Job `148982507965`：仍 in_progress，conclusion=null。
+- Unit Job 最后可见的测试步骤 `OneVue model Agent tests`、`WAL retention regression`、`Publish unit test summaries`、`Preserve unit diagnostics` 仍为 pending；因此当前不能推断单测已开始执行或已经失败。
+- Unit Job 日志存储读取接口本次返回 BlobNotFound/404，属于当前日志可读性限制，不是测试失败证据。
+- Run API 仍报告 overall in_progress / conclusion=null。
+
+本轮没有重跑已经 PASS 的 PostgreSQL 或 Alert Job，也没有重复发起新的 CI。下一次状态检查应优先确认 Unit Job 是否启动 OneVue model Agent tests / WAL retention regression；如果持续停留在 runner setup，应转查 runner/队列/Job 生命周期，而不是修改产品代码或延长测试超时。
