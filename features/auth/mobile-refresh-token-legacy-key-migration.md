@@ -503,3 +503,16 @@ rotation-replay-encryption-key: ${ONEVUE_AUTH_MOBILE_ROTATION_REPLAY_ENCRYPTION_
 生产部署应注入 Base64 编码的 32 字节 AES 密钥；空值不会启用明文降级，Cipher 仍会在 encrypt/decrypt 时 fail-closed。该改动仅修复环境变量入口，不实现 key-id/keyring、历史密钥轮换或启动 fail-fast，也不表示 Controller 已接入 Cipher。
 
 Backend 分支提交：`e8beba001cd0a902429942391993769ecd6ec893`。提交后 PR HEAD 已更新为该 SHA；对应 workflow run 在刷新时尚未返回，验收标记为 NOT_RUN / NOT_VERIFIED，等待 GitHub Actions 触发。
+
+
+### 2026-12-10：Run #9719 终态刷新更正
+
+再次刷新后，旧 SHA `fd58b551797715a6b0e3dfb78c5a14cea8b39f8e` 对应 Run ID `48454142759` 已从 IN_PROGRESS 转为 `completed / success`。该 Run 的三个 jobs（Unit tests、Alert adapter security smoke、PostgreSQL integration tests）均 completed / success；PostgreSQL job 内 `Mobile Refresh Token rotation Redis IT` 步骤也 completed / success。
+
+仍需保留的限制：GitHub Job Logs 下载返回 404 BlobNotFound，Run artifacts 列表为空，无法确认该 Redis IT 的 Surefire 测试数；且该 SHA 不含随后新增的同幂等键 16 路并发测试。
+
+后续 SHA 状态：
+- `5b97b0e28bb8953a32921d22cfa635567bfddc82` / Run `48455298379`：queued；PostgreSQL job 已 in_progress，Unit 与 Alert jobs queued。
+- `e8beba001cd0a902429942391993769ecd6ec893` / Run `48456025900`：pending，Jobs API 尚无 job。
+
+不得把 Run #9719 的整体 SUCCESS 或 Redis IT SUCCESS 外推到以上两个新 SHA。
