@@ -600,3 +600,12 @@ Backend 分支提交：`e8beba001cd0a902429942391993769ecd6ec893`。提交后 PR
 PR #1603 Run #9722 / ID `48457512765`（旧 SHA `98ed70619c989d9940ac2ba6a2078e3a1807df24`）当时为 queued，Unit/Alert/PostgreSQL jobs 均 queued。随后测试强化产生新 HEAD `bb3a154470e8043b1ed18dc5180781146ef714ca`，旧 SHA 的 Run 不可作为新 HEAD 的验收证据；需重新查询该精确 SHA 的 workflow。
 
 安全边界：当前 PR 仍未实现启动 fail-fast、运维密钥装载/轮换自动化、密钥保留期强制校验，也未接入 Controller/RotationStore。配置必须提供有效 active keyId 和完整 keyring；历史 key 至少保留 Replay TTL + 部署传播/回滚缓冲期。PR 为 Draft，不合并、不部署。
+
+
+### 2026-12-10：PR #1603 最终测试源码修正与 CI 重新触发
+
+- 对密钥轮换测试辅助方法进行源码回读时发现，第一次补入不同密钥材料的测试代码包含字面量换行转义，可能导致 Java 编译失败。已修正为真实换行并重新读取文件确认格式正常。
+- 修正提交后 PR #1603 当前 HEAD 更新为 `083ed94213f1690a052336001a35c8e02aa84784`；变更仍为 3 个文件，base 仍为 PR #1602 分支，mergeable=true。
+- 当前精确 HEAD 对应 Run #9725 / ID `48457787928` 为 pending，Jobs API 暂无 jobs；当前 SHA 测试 NOT_RUN。此前 #9722/#9724 都是更早 SHA，不可继承。
+- PR #1602 的 Run #9721 / ID `48456025900` 仍在执行：Alert security smoke completed/success；PostgreSQL job in_progress，其中 `Mobile Refresh Token rotation Redis IT` step 29 completed/success；Unit tests queued。Redis IT 的这个 SUCCESS 仅属于 PR #1602 SHA `e8beba001cd0a902429942391993769ecd6ec893`，不能外推到 PR #1603。
+- 当前未获取 Surefire 测试计数或完整日志，故不报告测试数量；PR #1603 尚未本地 Maven 验证。
