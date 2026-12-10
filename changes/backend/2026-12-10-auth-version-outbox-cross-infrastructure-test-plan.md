@@ -353,3 +353,14 @@
 - `TOTAL: tests=420 failures=0 errors=0 skipped=0` 仅表示 Gateway testCompile 前的上游模块测试通过，不能代表 Unit Job PASS。
 - 该结果证明测试源码存在编译缺陷，不证明生产 AuthVersionFilter 运行时行为失败。PR 已关闭，按用户决定不修改关闭分支、不 reopen、不创建替代 PR、不合并、不部署；修复建议等待明确授权。
 - Backend Issue #1559 更新评论 ID `7577847375`。
+## 十九、Gateway 签名 JWT + Redis 集成测试主线验收与 OAuth BFF 路由白名单二次审计（2026-12-10）
+- Backend main SHA `1e88afce2bf2a07de9635efe1ac30df1092af968`，主线提交标题 `test(gateway): auth version public routes with signed JWT and Redis (#1607)`。
+- Run #9750 / ID `48488693608`：Unit tests Job `148953915301` SUCCESS，TOTAL 420 tests，0 failures，0 errors，0 skipped；PostgreSQL integration Job `148953915648` SUCCESS，TOTAL 576 tests，0 failures，0 errors，1 skipped；Alert adapter security smoke Job `148953915818` 当时 QUEUED，故整条 workflow 不记录为最终 SUCCESS。
+- PostgreSQL integration 日志明确：`AuthVersionFilterSignedJwtRedisIT` 4 tests，0 failures，0 errors，0 skipped；执行命令 `./mvnw -B -ntp -pl onevue-gateway -am -Dtest=AuthVersionFilterSignedJwtRedisIT -Dsurefire.excludedGroups= -Dsurefire.failIfNoSpecifiedTests=false test`。
+- Redis 是 run-scoped disposable 环境，`ONEVUE_TEST_REDIS_ENABLED=true`，host `127.0.0.1`，临时端口 `63234`，Compose project `onevue-ci-48488693608-1`；测试只清理随机 userId 专属 key。
+- 早期 head `be6f695a230951d8e70a7d944dbec8ac386239ed` 的 Unit Job 曾出现 3 处测试编译错误（MockServerHttpRequest Cookie 参数类型、AssertJ 两处重载歧义）；主线后续提交 `1e88afce2bf2a07de9635efe1ac30df1092af968` 已修正，4 项真实集成测试通过。保留旧失败记录，不将旧 SHA 结果覆盖为 PASS。
+- 真实 Controller 二次审计发现 `/auth/oauth2/authorize` 和 `/auth/oauth2/consent` 明确要求 BFF Session（`sessionService.me(sessionId)`），不是公开入口。主线 `PUBLIC_AUTH_PATHS` 曾将二者列入白名单，携带旧 Bearer JWT 时会跳过 authVersion 检查。
+- 已建立 Draft PR #1609 `https://github.com/jake1012wj/onevue-webflux/pull/1609`，分支 `fix/gateway-auth-version-oauth-session-routes`，head SHA `672963e4cbbdc5aa4d2cf0ea058644b344249d04`，base main `1e88afce2bf2a07de9635efe1ac30df1092af968`。移除上述两条白名单并新增旧 JWT + Redis 下游前拒绝测试；Cookie-only BFF Session 原有测试保留。
+- PR #1609 Run #9753 / ID `48491248464` 对应精确 head SHA `672963e4cbbdc5aa4d2cf0ea058644b344249d04`，状态 QUEUED，新增测试 NOT_VERIFIED。
+- 仍需补充完整 Gateway SecurityWebFilterChain/ApplicationContext 路由级 E2E。现有 4 项 PASS 只证明真实签名 JWT decoder + AuthVersionFilter + Redis 集成，不等于完整 Gateway 路由 E2E。
+- Backend Issue #1559 已追加证据，评论 ID `7577964683`。
