@@ -344,3 +344,26 @@ https://github.com/jake1012wj/onevue-admin/issues/435
 ### Run #2986（workflow 修复 SHA `3b4cee781c28c63e3d44fc4c29fc2abb36dc4f7a`）
 - Run ID `48469179527` 仍 PENDING，Jobs 尚未生成；等待同 ref 当前 Run #2985 完成。
 - PR concurrency 修复当前尚未 exact-head 执行，NOT_RUN / NOT_VERIFIED。
+
+
+## 2026-12-10 13:10 后续复核：Run #2985 长任务仍未产出可读验收证据
+
+再次读取 GitHub Actions Jobs API：
+
+- Run #2985 / ID `48468293849`（observer 修复 SHA `a70c1ecaed42968e1534538aa0a9f11fe17d3b3c`）三个基础 Job 均 `completed / success`：
+  - Admin page standard unit tests：Job `148887933596`。
+  - Typecheck and build：Job `148887933782`，包括 typecheck、Full repository lint audit、Vite build 均 SUCCESS。
+  - Changed admin page standard：Job `148887933889`。
+- AI Dev isolation E2E：Job `148888379057` 仍 `in_progress`；第 9 步 `Run AI Dev navigation, configuration and MCP grant E2E` 仍 `in_progress`。其前置登录页、依赖安装、Chromium 安装、PR frontend 启动及登录页 preflight 均 SUCCESS；当前步骤没有 conclusion，不能统计测试通过数。
+- AI Studio/video E2E：Job `148888378892` 仍 `queued`。
+- 再次请求 AI Dev Job logs（`148888379057`）仍返回 GitHub Azure BlobNotFound 404；Run artifacts API 返回空数组。没有可供断言级诊断的 trace/log。
+
+### Run #2986 并发修复
+- Run #2986 / ID `48469179527`（workflow 修复 SHA `3b4cee781c28c63e3d44fc4c29fc2abb36dc4f7a`）Jobs API 仍为空；状态保持 PENDING / NOT_RUN / NOT_VERIFIED。
+- 不能把 Run #2985 三个基础 Job 的 SUCCESS 继承给 Run #2986；也不能把尚在运行的 AI Dev 或排队中的 AI Studio 算 PASS。
+
+### Backend P0 交叉刷新
+- Backend main SHA 仍为 `608899c194e80187daccdfd7dbf3546e803937c5`；其 Push Run #9738 / ID `48461631244` 为 `completed / success`。
+- Issue #1600 仍 OPEN。Replay v2 keyring 启动门禁已具备但默认关闭；MobileLoginController/RefreshRequest/客户端幂等协议尚未由该提交接线。不得宣称移动端端到端轮换完成。
+
+本次只刷新 Jobs、Artifacts、Job logs 与 Issue 状态，没有运行本地命令、没有新增测试、没有新产品代码提交。PR #436 继续 Draft，不合并。
