@@ -156,3 +156,30 @@
 - 当前本地对话环境仍没有可验证的专用 PG/Redis endpoint，不在本轮执行本地 Maven 集成测试。
 - CI 真实依赖环境已被精确日志证实；下一步是修改测试源码与 workflow 编排，把新场景纳入该 CI，而不是把 A/B/C 长期留作等待外部凭据的 NOT_RUN。
 - 本节只归档已完成 Run 的日志证据，没有修改测试代码或重新执行 CI。
+## 九、2026-12-10：新增 Worker ACK 故障恢复真实 PG + Redis 集成测试
+
+### 代码交付
+- Backend PR #1605：https://github.com/jake1012wj/onevue-webflux/pull/1605
+- 分支：test/auth-version-outbox-worker-pg-redis-it
+- Head SHA：a978cd40a5a0649f8d9efd60bcd045c72cc10135
+- 新增文件：onevue-auth/src/test/java/com/onevue/auth/outbox/AuthVersionOutboxWorkerRedisPostgresIT.java
+- 修改文件：.github/workflows/backend-ci.yml，在既有真实 PG/Redis integration job 中新增专用测试步骤。
+- 新增测试使用真实 R2DBC PostgreSQL Repository、真实 ReactiveStringRedisTemplate、真实 Lua AuthVersionProjectionStore 与 AuthVersionOutboxWorker.runOnce()；不 mock PG/Redis。
+- 测试仅在 Repository markDelivered ACK 边界注入一次性瞬态故障，断言首轮 Redis 投影成功、PG 事件转 RETRY、错误码 OUTBOX_ACK_FAILED；第二轮立即重领同一事件，Redis 相同版本幂等，PG 最终 DELIVERED，attempt_count=2。
+- 为避免真实退避等待，仅在测试专用 Repository 子类把 retryAt 压到当前时间之前；生产 Worker 的退避策略不变。
+- 只精确清理本测试创建的 event_id 与 user auth-version Redis key。
+
+### CI 状态
+- PR 创建后触发 Backend workflow Run #9739，Run ID 48480967466，初始状态 QUEUED。
+- 当前没有 Run #9739 的最终 Job 结果；新测试状态为 IN_PROGRESS / NOT_VERIFIED，不得报告 PASS。
+- PR #1605 未合并、未部署。下一步等待该精确 SHA 的 PostgreSQL integration job，核验新增测试实际执行、测试数量、失败日志与退出码。
+
+### 代码审查关注点
+1. CI 是否确实给 onevue-auth 测试提供 ONEVUE_IT_DB_* 与 ONEVUE_TEST_REDIS_* 环境变量。
+2. `@Tag(integration)` 是否通过 workflow 的 `-Dsurefire.excludedGroups=` 明确启用。
+3. 一次性 ACK 故障必须只影响本测试实例，不能修改生产 repository 或共享状态。
+4. 两轮 Worker 执行之间 retryAt 必须已到期，且同一个 event_id、userId 与 Redis key 被复用。
+5. 失败后 event 必须保持 RETRY 而非误 ACK；成功后必须 DELIVERED；Redis 投影值保持单调。
+6. 如果 CI 失败，按真实编译/环境/断言错误修复，不通过扩大 skip、忽略失败或缩减断言规避。
+
+本轮完成新增测试代码、CI 接线、PR #1605 与 Issue #1559 评论；没有在本地执行 Maven/PG/Redis。
