@@ -123,4 +123,5 @@
 - `knowledge/user-tenant-membership-role-outbox-implementation-20261210.md`：补充 updateUser 中 member_role 差异更新与 TENANT_MEMBERSHIP Outbox；真实 PostgreSQL 提交/回滚、其他成员写入口和提交后 Session 补偿仍待验收。
 - `knowledge/user-tenant-membership-deletion-outbox-implementation-20261210.md`：补充 deleteUser 中租户成员移除 TENANT_MEMBERSHIP、最后一个租户关系删除前 USER_DELETION 事件；Worker tombstone 消费、真实 PG 回滚及提交后 Session 补偿仍待验收。
 - `knowledge/user-deletion-outbox-worker-tombstone-test-20261210.md`：静态确认 Worker 不依赖用户行，并新增用户行不存在时 USER_DELETION 的 PG+Redis IT；测试尚未执行，业务删除事务和 Gateway 全链路仍待验证。 本轮再补充旧删除事件不得回退较新 Redis auth_version 的单调性用例（仍未执行）。
+- `knowledge/authz-permission-entrypoint-outbox-static-review-20261210.md`：静态复核用户角色分配、用户数据范围、角色权限/菜单/数据范围的 Outbox 接入，并记录事务代理和 BFF Session 清理的剩余风险；未执行测试。
 - `knowledge/self-password-change-auth-version-outbox-implementation-20261210.md`：新增独立 Backend 分支，将本人主动改密纳入 PostgreSQL 事务并写入 PASSWORD_CHANGE authVersion Outbox；明确远程 Session 撤销仍在事务内、现有 IT mock producer、真实 PG 验收与提交后补偿尚未完成。 后续增加 IT 对 Producer 调用契约断言，并清理 mock 历史交互；真实 PG 写入/回滚仍未验证。
