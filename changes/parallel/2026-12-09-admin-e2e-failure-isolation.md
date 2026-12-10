@@ -214,3 +214,23 @@ https://github.com/jake1012wj/onevue-admin/issues/435
 ### 本轮执行边界
 - 本轮刷新 PR、Workflow、Jobs、Steps 和 Code History 文件；没有改产品代码、没有重跑 CI、没有合并或部署。
 - 后续应等待当前认证 E2E 得出结果，按真实失败步骤修复；不得重复已 SUCCESS 的三个基础 Job，除非后续改动影响其覆盖范围。
+
+
+## 2026-12-10：PR #436 第二轮加固与 exact-head 状态纠偏
+
+### 新提交与代码检查
+- PR #436 仍 OPEN / Draft，未合并；分支 `fix/e2e-ai-chat-provider-model-picker-readiness`。
+- 新 exact head：`bd13c283e3e0d5356a3b28e95f960d09f6aa0d05`（两提交，单文件 E2E 测试）。
+- 在原有 Provider list / `chat-local` model catalog 两个 GET response waiter 及 `qwen3.5:latest` 检查上，新增响应契约断言：Provider list 必须包含 `providerKey=chat-local`、`displayName=Local Ollama`；catalog 响应的 `providerKey` 必须匹配 `chat-local`，并包含 `qwen3.5:latest`。这样能区分“请求有响应”与“响应内容确实属于预期 Provider”。
+- 新 commit：`bd13c283e3e0d5356a3b28e95f960d09f6aa0d05`；文件 blob：`0ca78851ccf84e6a36b5a9bf6e135741bdbefbbd`。
+
+### Exact-head 验收边界
+- 旧 Run #2983 / ID `48465592233` 关联原 head `105fa2861cbd9c03afc007f386ab6a3f67001595`，不能作为新 head `bd13c283e3e0d5356a3b28e95f960d09f6aa0d05` 的验收证据。
+- 旧 Run #2983 的基础三个 Job SUCCESS 仍是旧 SHA 的有效证据；AI Dev Job `148877300643` 在最后一次读取时主步骤仍 IN_PROGRESS，后续步骤 PENDING；AI Studio Job `148877300860` QUEUED。旧 run 的这些结果不得继承到新 head。
+- 新 head 的 `pull_request` workflow 查询暂未返回关联 run；因此新 head CI / 目标 AI Chat Playwright 均暂记 NOT_RUN / NOT_VERIFIED，等待新 SHA 的专属 run。
+- 读取旧 AI Dev Job 日志再次返回 BlobNotFound；不将其解释为测试失败。
+- 本次没有本地 Playwright、TypeScript 或 Vite 构建结果；未合并、未部署。
+
+### Backend 独立验收
+- Backend main `608899c194e80187daccdfd7dbf3546e803937c5` 的 Run #9738 / ID `48461631244` 已确认 `completed / success`。
+- 该 run 的 PostgreSQL integration Job 与 Mobile Refresh Token rotation Redis IT 步骤 SUCCESS，但 Controller 两阶段协议仍未接线，Issue #1600 继续 OPEN。Backend 精确 SHA 结果已归档于 `changes/backend/2026-12-10-mobile-refresh-token-rotation-protocol.md`，Code History commit `03401e6e8ae8bade072caac2cb1e2233eb210999`。
