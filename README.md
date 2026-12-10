@@ -123,6 +123,7 @@
 - `knowledge/user-tenant-membership-role-outbox-implementation-20261210.md`：补充 updateUser 中 member_role 差异更新与 TENANT_MEMBERSHIP Outbox；真实 PostgreSQL 提交/回滚、其他成员写入口和提交后 Session 补偿仍待验收。
 - `knowledge/user-tenant-membership-deletion-outbox-implementation-20261210.md`：补充 deleteUser 中租户成员移除 TENANT_MEMBERSHIP、最后一个租户关系删除前 USER_DELETION 事件；Worker tombstone 消费、真实 PG 回滚及提交后 Session 补偿仍待验收。
 - `knowledge/user-deletion-outbox-worker-tombstone-test-20261210.md`：静态确认 Worker 不依赖用户行，并新增用户行不存在时 USER_DELETION 的 PG+Redis IT；测试尚未执行，业务删除事务和 Gateway 全链路仍待验证。 本轮再补充旧删除事件不得回退较新 Redis auth_version 的单调性用例（仍未执行）。
+- `knowledge/auth-version-outbox-event-constraint-and-real-postgres-it-20261210.md`：记录 Producer 事件白名单与 V290 CHECK 约束漏项，补充 V291 迁移，并将 AdminServiceRoleIsolationIT 改为真实 Producer，增加成功提交和 Outbox INSERT 失败时角色关系/auth_version/事件整体回滚断言；测试仍 ADDED_NOT_RUN。
 - `knowledge/authz-outbox-postgres-it-fixture-validity-review-20261210.md`：复核 AdminServiceRoleIsolationIT 的 TestConfig 对 RoleService/Producer 使用 Mockito mock，明确现有 PG IT 不能证明真实 AuthVersion Outbox 与业务写入共用连接事务，并列出独立真实 R2DBC IT 的成功/失败断言。
 - `knowledge/authz-revocation-transaction-boundary-review-20261210.md`：补充用户角色分配显式指定主 PostgreSQL `transactionManager` 的修复，以及角色权限更新后 BFF Session 清理、用户删除前远程撤权的事务时序风险和后续验收门禁；测试仍 NOT_RUN。
 - `knowledge/authz-permission-entrypoint-outbox-static-review-20261210.md`：静态复核用户角色分配、用户数据范围、角色权限/菜单/数据范围的 Outbox 接入，并记录事务代理和 BFF Session 清理的剩余风险；未执行测试。 本轮新增 RoleService 响应式事务代理测试：模拟菜单关系已修改但 Outbox 写入失败，断言事务回滚；尚未执行。 本轮追加 GLOBAL 角色跨租户撤权用户集合修复（Backend `17d520f`）及回归测试（`46053b5`），测试未执行。
