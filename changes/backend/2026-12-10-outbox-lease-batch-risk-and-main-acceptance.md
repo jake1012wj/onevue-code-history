@@ -135,3 +135,37 @@ Outbox 批量预认领/顺序消费/租约续期风险仍是静态推导，尚�
 - `markDelivered` 返回 false 会进入 LEASE_LOST 路径；后续 `recordFailure` 仍受有效 token 与未过期租约约束，不能修改其他 Worker 的新租约。
 
 结论：fencing 与常规重试已有测试；缺口集中在“批量预认领 + 顺序慢投影 + 租约自然过期 + 尝试次数预算”的多事件时序。风险仍为静态审计发现，不是已复现故障。本节未修改产品代码、未执行新增测试、未访问生产环境。
+
+
+## 九、P0 授权撤权主链复核：修正历史缺口描述（2026-12-10）
+
+本轮沿 main 当前源码继续追踪 Issue #1559，发现此前 2026-12-08 基线中的两条“未见版本递增”描述已被后续实现推进，必须以当前 main 为准：
+
+### 已接入事务化 Outbox 的授权入口
+- `AdminServiceImpl.saveUserDataPermissions`：用户数据范围真实变化后，在当前事务链调用 `authVersionOutboxProducer.recordUserChanges(..., "USER_DATA_SCOPE", ...)`。
+- `AdminServiceImpl.assignRoles`：经 `replaceRolesAndRecord` 比较旧/新角色集合，仅实际变化时替换关系并调用 `recordUserChanges(..., "USER_ROLE_ASSIGNMENT", ...)`。
+- `RoleServiceImpl.assignPermissions`：权限码变化后调用 `recordRoleAuthorizationMemberChanges(..., "ROLE_PERMISSION")`。
+- `RoleServiceImpl.assignMenus`：菜单关系变化后写入角色成员授权变更事件。
+- `RoleServiceImpl.assignDataDepts`：角色自定义机构范围变化后写入 `ROLE_DATA_SCOPE`。
+- `RoleServiceImpl.assignUsers`：仅对角色成员集合差异用户写入 `ROLE_MEMBERSHIP`。
+- `RoleServiceImpl.update`：角色编码、状态、数据范围、业务范围、字段权限等授权属性发生变化后，按角色作用域收集受影响用户并写 `ROLE_PERMISSION`。
+
+### 生产端关键事务语义
+`AuthVersionOutboxProducer` 使用主 PostgreSQL 的 `transactionManager`，对每个受影响用户执行 `UPDATE onevue_user SET auth_version = auth_version + 1 ... RETURNING auth_version`，随后插入 Outbox；事件写入行数不为 1 或版本更新失败会报错。其意图是让调用方授权变更、DB 权威版本递增和 Outbox 插入在事务中一起提交/回滚。Redis 投影由异步 Worker 完成，不能把 DB 事务提交等同于 Redis 投影已即时完成。
+
+### 仍需审查的边界
+- `AdminServiceImpl.assignRolePermissions` 在 `roleService.assignPermissions` 事务完成后，再逐用户执行 `sessionRevoker.revokeAll`。角色权限变更现已由 RoleService 的 DB Outbox 保障 authVersion 投影可重试；但 BFF Session 清理仍是后续独立步骤，必须确认失败时的重试/补偿、会话认证链是否同时检查 authVersion，以及该操作是否会造成旧 BFF Session 在 Redis 投影前继续可用。
+- DB auth_version / Redis authVersion key 仍是 user-global（`onevue:auth:user:auth-version:<userId>`）；事件携带 tenantId 不等于 Redis key 已 tenant-scoped。需要明确跨租户权限变更时全局撤权是否为预期语义，并量化影响。
+- 必须继续核对所有授权写入口、用户停用/删除/密码/MFA、全局角色成员、角色删除、租户成员关系等是否全部进入同一可靠 Outbox 机制；不能仅凭以上入口已接入就宣称全仓闭环。
+- `AuthVersionFilter` 对 OneVue JWT 缺少 userId/authVersion 或 Redis key 缺失均 fail-closed；Redis 访问异常返回 503。仍需验证每种 Token 签发链都携带 claim、公开路径白名单无受保护端点误放行、BFF Session 和 Bearer JWT 两种链路行为一致。
+- 当前 Outbox worker 的批量租约时序风险仍独立存在；本轮发现的授权入口 Outbox 接入不能替代前一节慢投影/多事件租约测试。
+
+### 更正
+此前历史记录中“assignRoles 与 saveUserDataPermissions 当前方法未见 authVersion bump/outbox”的表述属于旧基线观察；在当前 main 上已不再准确。请以本节源码 blob 为准：
+- AdminServiceImpl：`29a64b6fa72987fd4ca611b3b08226b681b1476b`
+- AuthVersionOutboxProducer：`26a3c87c4d3db0090d472eba979ad958bafc563c`
+- RoleServiceImpl：`359b87de56f66cf471202054466d5901ddcdc04f`
+- AuthVersionStore：`f509fc5efd25c61bbfb0914bc24f88be583548c0`
+- AuthVersionFilter：`f87061b4f0855650e3e42a9ed6105c17d353f9f8`
+
+执行边界：本节为 main 源码静态审查；未修改产品代码，未执行新增测试，未验证生产 Redis/Worker/BFF Session 实际运行态。
