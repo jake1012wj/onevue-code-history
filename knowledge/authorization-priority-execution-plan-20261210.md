@@ -573,3 +573,27 @@ Backend 独立分支：`feat/bff-session-generation-fencing-20261210`，从 Back
 - Redis Cluster 测试需使用实际 Cluster 测试环境，不能用 standalone 测试替代。
 
 本节为静态源码/测试审阅；未运行测试，未修改 Backend 产品代码。
+
+
+### 13.19 BffSessionService 与 AuthSession 默认构造器确认 -1 是真实业务路径（P0）
+
+继续读取 Backend feature branch `feat/bff-session-generation-fencing-20261210`：
+
+- `AuthSession` 的兼容构造器（22参数）明确把 `sessionGeneration` 设为 `-1L`，注释写明“新建会话使用 -1 表示由 Redis 原子分配 generation”。
+- `BffSessionService.newSession` 使用该构造器；`doLogin` 与 `loginExternal` 最终都调用 `sessionStore.save(session)`，没有 expectedGeneration 参数。
+- 密码登录顺序为 `AuthService.authenticate` → `AuthVersionStore.set`（仅 JWT authVersion Redis 单调投影）→ MFA state → JWT签发 → newSession → save。authVersionStore 不是 BFF sessionGeneration 捕获，不能代替 LoginAttemptFence。
+- 外部登录 `loginExternal(AuthContext,...)` 接收已经完成外部身份校验的上下文；其中再读取 generation 不能代表 OAuth authorize 发起时的 generation。
+- MFA Pending→Full 的 verify/confirm/rotate 路径先校验当前 Session，再做 MFA 校验、刷新授权快照、签发 JWT，最后 save 新 Session；其 generation 应从原 Session 的已验证 generation 派生，不能变成 -1 或重新自动绑定当前值。
+- `recoverMfa` 消耗恢复码后执行 `deleteAllByUserId`，再调用 `session.forNewSessionGeneration()` 创建恢复态 Session。该路径是明确的“撤销后重新建立当前恢复会话”业务例外，但仍需把恢复码消费、generation推进和新会话创建设计成不可被并发撤销绕过的有序协议；不能将通用 -1 作为其替代。
+- `refresh` 从 `sessionStore.find` 读取现有 Session，再将同一 Session 保存；必须保留原 expectedGeneration。
+- 当前 `AuthSessionStore.save(AuthSession)` 接口无法表达“本次登录开始时捕获的 generation”与“已存在 Session 的原 generation”两种不同授权来源。
+
+实施约束：
+1. 移除默认构造器对 -1 的语义授权；不能保留兼容构造器静默生成未栅栏 Session。
+2. 引入不可由客户端构造的服务端 LoginAttemptFence/SessionGenerationFence，至少包含 userId、generation、attemptId、channel、issuedAt/expiry，并在服务端校验来源与单次/生命周期。
+3. 密码登录需在密码校验前完成 username+tenant 的服务端身份解析并 capture generation；认证错误仍统一返回，不能泄露账号是否存在。
+4. OAuth authorize 阶段需使用待决 state fence；callback映射本地 userId 后按明确定义的跨阶段撤权策略消费原 fence，不可在 callback 重捕获后宣称覆盖整个授权流程。
+5. MFA验证/升级/刷新沿用现有 Session generation；恢复码流程单独定义原子/幂等恢复协议。
+6. 所有 save 调用必须显式携带 expectedGeneration/fence；普通登录、外部登录、MFA、恢复、refresh 分别覆盖测试。
+
+本节为源码静态读取，未执行测试，未修改 Backend 产品代码。
