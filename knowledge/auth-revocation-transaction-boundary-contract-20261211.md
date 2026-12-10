@@ -80,5 +80,7 @@
 - PR #1615 的角色权限 Outbox 回归测试已进入后端 main。
 - **PR #1619（待验收，Draft）**：基于 main `e18dc165bc878e44c133d079a037d8b65d4ab272`，head `c6ff5874eaba06aac70827328b2093beff2c8888`，ahead=7 / behind=0。该候选将 `resetPassword` 的远程 BFF 撤权移到事务外，并新增 `PasswordResetPersistenceService`，在主 PostgreSQL 事务中保存密码、密码历史、auth_version 与 `PASSWORD_CHANGE` Outbox；事务内重新校验目标用户仍属于当前租户，并新增两项事务代理测试。
 - PR #1619 验收：Local Runner `NOT_RUN`；Online CI Run `48618831215` pending（jobs API 暂无 job 记录；旧 head 的 Run `48617762138` 不转记）；Independent Review `PENDING`；真实 PostgreSQL/Redis `NOT_RUN`。PR 保持 Draft，未执行测试不得标 PASS。
-- `updateUser`、`deleteUser` 和 `changeOwnPassword` 的远程撤权事务边界仍需重构；本次 PR #1619 只解决 `resetPassword` 一个入口。
+- **PR #1620（待验收，Draft）**：基于后端 main `e18dc165bc878e44c133d079a037d8b65d4ab272`，head `1d29233a12cdff4d5de2d83e3e735f17dd3157b3`，ahead=5 / behind=0。该候选将 `changeOwnPassword` 的远程撤权移到事务外；事务写入器以旧密码哈希作条件更新栅栏，防止远程撤权期间并发改密覆盖，并在主 PostgreSQL 事务内写密码历史、auth_version 与 `PASSWORD_CHANGE` Outbox。
+- PR #1620 验收：Local Runner `NOT_RUN`；Online CI Run `48620003717` queued（jobs `149415358092`、`149415358288`、`149415358567` 均 queued）；Independent Review `PENDING`；真实 PostgreSQL/Redis `NOT_RUN`。PR 保持 Draft。
+- `updateUser` 和 `deleteUser` 的远程撤权事务边界仍需重构；PR #1619 处理 `resetPassword`，PR #1620 处理 `changeOwnPassword`，两项候选均尚未合入。
 - 不得据本文将任何测试标记为 PASS。
