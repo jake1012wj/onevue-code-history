@@ -265,3 +265,12 @@ Commit 不再只比较 reservation 字符串，还从 reservation 中解析 fenc
 - 本轮代码/测试已提交；本地 Maven/JUnit、真实 Redis IT NOT_RUN；该 SHA 当前无 workflow run，不计 PASS。
 
 - 后续测试卫生修正：最新 Backend HEAD `b6f02a88825662df057dbeb3c9402e6b42aa60c4`，将新增 Replay 错误类型用例的动态 Redis key 纳入 AfterEach 清理，避免集成测试污染共享 Redis。
+
+
+### 2026-12-10 PR #1602：精确 HEAD 编译失败与修复
+
+- 前一精确 HEAD：`b6f02a88825662df057dbeb3c9402e6b42aa60c4`；workflow Run `48389423081` 已完成，整体 FAILURE。
+- Unit Job `148609905128` 与 PostgreSQL integration Job `148609905019` 均在 `onevue-auth` testCompile 阶段失败，日志定位 `MobileRefreshTokenRotationStoreIT.java` 第 195、202 行：Redis `getExpire` 返回的 `Duration` 被赋给 `long`，导致类型不匹配。Alert adapter security smoke Job `148609905202` SUCCESS。
+- 已在分支 `fix/mobile-refresh-commit-preflight` 修正两个 TTL 变量为 `Duration`，并将 TTL 保持断言改为 `ttlBefore.minusSeconds(2)`；修复提交：`920beae921f4adec409568778bf86cd56e5578b6`。
+- 修复后的新 SHA 必须重新执行精确 SHA CI；前一 SHA 的失败状态不能代表新 SHA 结果。当前本地 Maven/JUnit 与真实 Redis IT 未执行，仍 NOT_RUN。
+- 本次失败发生在测试编译阶段，新增 Redis 测试用例没有运行，不可记为 Redis 行为失败或 PASS。
