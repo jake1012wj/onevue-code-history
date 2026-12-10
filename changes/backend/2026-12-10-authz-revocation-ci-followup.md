@@ -96,3 +96,10 @@
 ### 对历史记录的状态纠正
 
 本文第二节记录的 Run #9753 中 Unit `IN_PROGRESS`、PostgreSQL `QUEUED`，以及第三节记录的 PostgreSQL Job `IN_PROGRESS`，均为当时中间态；以本节最终状态为准，三个 Job 均已 SUCCESS。
+## 五、2026-12-10：Gateway 完整 SecurityWebFilterChain 覆盖边界
+
+- exact-head `AuthVersionFilter` 是 `@Component @Order(0)` 全局 WebFilter；Gateway `SecurityConfig` 对 `/auth/**` 使用 `permitAll`，同时对 `/auth/mfa/admin/**` 单独要求管理员角色。
+- PR #1609 新增用例直接调用 `AuthVersionFilter.filter(...)`，使用 `ReactiveSecurityContextHolder.withAuthentication(...)` 注入已认证 JWT。该测试包含真实 Nimbus 签名 JWT 与 run-scoped Redis，但没有启动完整 `SecurityWebFilterChain`、Resource Server Bearer Token 提取或 Gateway route-forwarding。
+- 因此已证明 Filter 在给定旧 JWT 认证上下文时拦截 `/auth/oauth2/authorize` 与 `/auth/oauth2/consent`，不能夸大为完整网关中的 Bearer JWT 提取、SecurityContext 建立、Filter 排序和 OAuth Controller 响应均已通过。
+- 后续完整链路集成覆盖建议：旧 Bearer JWT 请求两个 BFF OAuth 路径在 Controller 前拒绝；无 Bearer JWT 的有效 BFF Cookie 路径保持可用；`/auth/mfa/admin/**` 同时验证角色和 authVersion；普通公开登录入口保持可用。
+- 该覆盖缺口不影响 Run #9753 当前三个 Job 的 SUCCESS，也不要求重复执行已经通过的 Filter + Redis 集成测试。已在 PR #1609 评论记录（评论 ID `7578445760`）。
