@@ -178,3 +178,16 @@ Backend main：c2a1a22b22fa35e1ba4566c969fbdb8f02a28fde。
 - Redis Cluster 拓扑：NOT_VERIFIED。
 - Maven/Redis/PostgreSQL/Gateway 联动：NOT_RUN。
 - 未创建 PR、未合并、未部署。
+
+
+## 9. 历史验收分支与当前权限开发基线隔离（2026-12-10）
+
+权限模块后续开发不得从历史验收分支、旧轮次文档分支或旧 PR head 继承功能实现。当前入口固定为：
+
+1. 先读取本仓库 `README.md`、`knowledge/function-catalog.md`、`knowledge/menu-inventory.md`、`knowledge/system-menu-seed-inventory.md`、`knowledge/engineering-rules.md`。
+2. 再读取 `features/system/permission-management.md`、`features/system/role-management.md`、`features/system/menu-management.md` 本轮更新后的功能契约。
+3. 以 Backend/Admin 最新 main 的精确 SHA 和真实源码为实现事实；新分支从当前 main 创建，并记录 feature_key、base SHA、接口契约、调用位置和验收 suite。
+4. 历史验收分支统一按 `governance/historical-acceptance-branch-isolation-20261210.md` 分类。旧代码只允许 EXTRACT_ONLY，必须按方法/文件重新审查，在当前基线重建；旧 PASS 不可沿用。
+5. 权限开发和历史分支治理并行执行。分支清点未完成不阻塞权限 Phase 0/1；任何一个旧分支都不得成为权限主线的隐式依赖。
+
+本轮已将权限、角色、菜单三个功能契约补充当前架构边界、开发顺序、验收矩阵和未验证状态；Ops 权威验收规则新增历史分支隔离条款。当前仍未执行本地 Runner、Maven/JUnit、PostgreSQL、Redis、Gateway 或 Playwright，状态继续为 NOT_RUN / NOT_VERIFIED。
