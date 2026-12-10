@@ -550,3 +550,44 @@ Run #2982：`48383335470`。
 - 每个 mock 驱动 E2E 应记录关键 endpoint hit count、返回数据和 UI 结果；模型 E2E 先确认浏览器 request dispatch，再检查 provider。
 - 修复必须产生新 exact-head commit 并运行受影响用例；当前没有本地 Runner exact-head PASS 证据，全部保持 NOT_VERIFIED。
 - 追踪 Issue：https://github.com/jake1012wj/onevue-admin/issues/435。
+
+
+## 2026-12-10：Admin main Run #2982 深入日志复核（失败根因分层与历史纠偏）
+
+精确 source：`jake1012wj/onevue-admin@b48bb799e09e4ba4f8a2633bb5197e1ea0057d77`；Push Run #2982 / ID `48383335470`。
+
+### AI Dev navigation/config/MCP 批次（Job `148618779991`）
+- 运行 26 个用例，日志失败清单列出 17 个失败用例。
+- MCP grant 3 个用例均在 `getByRole('button', { name: '授权管理' })` 等待 120 秒失败；尚未证明是 locator 文案错误，需核对配置页是否实际加载、授权数据和权限状态。
+- Task plan/pause/cancel 多个用例在初始 `task.title` 可见性断言失败；TEST_DESIGN 在项目下拉列表找不到 fixture 项目；分页断言表格行为 0 行；这些不是各自的并发/分页业务断言已经失败，而是上游 fixture/数据装载未建立。
+- API flow 在创建项目后等待 GET `/api/ai-dev/v1/projects/{id}/workspace-binding`，120 秒未观察到响应；需核对请求是否触发及 endpoint/路由。
+- 直接 AI Dev 路由 403 用例没有出现 `.ant-result-403`；需先核实路由守卫/权限返回的实际页面状态。
+
+### AI Dev requirement analysis 批次（同 Job）
+- 只有 1 个真实模型流程用例，等待 365 秒后失败。
+- 失败诊断明确 `dispatched=[] (request was not observed)`、`requestFailed=[] (no browser transport failure event observed)`。
+- 这不是“模型推理慢”的证据。预期 `/ai-dev/v1/tasks/{id}/requirements/analyze` 请求没有被浏览器观察到；优先检查按钮/权限/任务上下文/前端事件分发，再检查 provider 网络。
+
+### AI Dev proposal/request race 批次（同 Job）
+- 16 个用例中日志列出 15 个失败、1 个跳过。
+- **重要纠偏：15 个失败全部在进入被测 race 行为前，首先等待 fixture task/proposal title 可见时失败**（如 `Proposal detail race fixture`、`Old project planning task`、`Parallel pause task one`），不是 15 个独立的 stale-response/race 实现缺陷。
+- 因此该批次只能判定 fixture/data-loading prerequisite FAILURE；race 行为本身未被有效执行，不能将其作为 15 项产品并发逻辑回归结论。
+- 需先证明 `page.route` handler 命中并返回数据、projects/sessions/tasks 请求真实发生、组件在 `aiDevPlans` section 发起加载，再重跑受影响用例。
+
+### AI Studio / AI Chat（Job `148618780109`）
+- 模型选择器可见，但测试点击 `Local Ollama · qwen3.5:latest` 选项时 120 秒超时。
+- 测试源码已 mock `/ai/v1/models`、`/ai/v1/chat/providers` 和 `/ai/v1/chat/providers/*/models`，但该次日志没有记录 route handler hit/request/response，因此目前不能断言哪条 mock 没命中。
+- 前端代码对 catalog 请求失败会 fallback 到 provider.defaultModel；若 catalog 不成功，默认 llama 模型可能仍可显示，但 qwen3.5 不会出现。这是待验证的分支解释，不是已证实的网络根因。
+- 后续视频 failed-segment retry 1 passed（2.6s）；其它视频/Studio用例被前置 picker 失败跳过。
+
+### Evidence upload：与 PR #436 trace 清理问题分开
+- Run #2982 AI Dev 的 trace/error-context 确实已生成，上传步骤发现 30 个文件，但 `actions/upload-artifact` 返回 `Artifact storage quota has been hit`。
+- 因此 Run #2982 的证据缺失是 Actions storage quota，不是 trace 没生成。
+- PR #436 / Run #2986 另有多个 Playwright invocation 共用默认 `test-results` 导致后续 invocation 清理前序 trace 的问题。两者必须分开记录，不能把 quota 和 outputDir 清理混成一个根因。
+
+### 修复和重验顺序
+1. 为 mock 驱动 E2E 增加 route-hit/request/response 计数与缺失 fixture 的诊断；先验证 projects/sessions/tasks fixtures 被真实请求并展示。
+2. MCP 配置页检查授权管理入口、用户权限与页面加载，不先改 locator。
+3. 对 requirement analysis 先验证按钮是否触发 POST，再验证 Provider 网络；不得通过延长 timeout 掩盖 `dispatched=[]`。
+4. 对 AI Chat 增加 providers/catalog 两个请求与 route hit 诊断，确认 qwen option state 后再修。
+5. 修复后仅重跑受影响 spec，记录精确 SHA、测试数量、失败与 trace 路径；已通过基础 build/unit 不重复跑。
