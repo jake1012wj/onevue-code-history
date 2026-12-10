@@ -190,3 +190,13 @@
 - PR / merge / deploy：NOT_CREATED / NOT_MERGED / NOT_DEPLOYED
 
 注意：该修复消除 findAll 错误被吞成空清单的问题，但 Redis SCAN 不是原子快照；并发创建/删除期间的全集完整性仍需 generation/user-index 协议解决。该分支不是 Auth Session generation 的替代实现。
+
+
+### 分支验收状态刷新（精确 SHA）
+
+- 最新分支 HEAD：`cd91822a9d92cb54557118d99724c87a6c1d4a48`
+- compare：main `c2a1a22b22fa35e1ba4566c969fbdb8f02a28fde` → branch，ahead 3 / behind 0。
+- `fetch_commit_workflow_runs(event=push)`：空列表（未发现该 SHA 的 push workflow run）。
+- `get_commit_combined_status`：statuses 空列表。
+- 本地 Maven/测试 runner：当前对话没有可执行仓库工作区，未执行；不得将空 CI 记录解释为 PASS。
+- 最终验收仍为：STATIC_REVIEWED；MAVEN_NOT_RUN；RedisAuthSessionStoreTest NOT_RUN；BffSessionServiceTest NOT_RUN；Redis/WebSocket/Gateway NOT_RUN。
