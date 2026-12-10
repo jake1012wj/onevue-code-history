@@ -104,3 +104,24 @@
 3. 评审通过后建立独立 Auth generation 分支，一次性接入所有写入/读取/撤销入口及 codec/测试替身。
 4. 对精确 SHA 执行 targeted/full suites：backend.compile-unit、backend.reactive-runtime、backend.postgres-transaction、cross.local-stack-smoke；真实 Redis Cluster 未可用时明确不支持/未验证，不得用 standalone 测试代替。
 5. 更新 #1559、Code History、功能历史和每日流水；不创建 PR、不合并、不部署，除非获得明确授权。
+
+
+## 补充：测试替身、JSON Codec 与 BFF 开关核对
+
+追加读取的 Backend main 文件：
+
+| 文件 | Blob SHA | 本轮确认 |
+|---|---|---|
+| `onevue-auth/src/main/java/com/onevue/auth/session/InMemoryAuthSessionStore.java` | `ed856dc867a29d89c6723b12810cc5aafb5b3e35` | BFF 关闭时注册；save/find/deleteAll 同样没有 generation 语义，必须与 Redis 实现同步升级，不能只修生产实现 |
+| `onevue-auth/src/main/java/com/onevue/auth/session/AuthSessionCodec.java` | `2ca2cac12c2571448d343c5a59351bb7e33eb529` | 直接 Jackson 序列化/反序列化 AuthSession；新增 generation 字段后必须定义旧 JSON 缺字段行为，禁止无条件把旧会话赋成当前 generation |
+| `onevue-auth/src/test/java/com/onevue/auth/session/RedisAuthSessionStoreTest.java` | `e893f277f5b6c6b8f06f54faee024540d045a5da` | 当前测试验证 SET/SADD/EXPIRE 分步行为和 deleteAll 快照清理；没有原子脚本、并发交错或 Cluster slot 测试 |
+| `onevue-auth/src/test/java/com/onevue/auth/session/AuthSessionCodecTest.java` | `7037728664b7cf8b028efd53eca5eac7852300b6` | 当前只验证普通 round-trip、空/非法 JSON；没有旧版 Session JSON 迁移用例 |
+| `onevue-auth/src/test/java/com/onevue/auth/bff/BffSessionServiceTest.java` | `3a36a4b2127ee765b501e4bdbaa3fe3f97b0a525` | 使用 InMemory store；generation 改造必须扩展此类对所有 BFF 写入路径的验证 |
+| `onevue-auth/src/main/resources/application.yml` | `1b713006e48d98357eb84217499831bae464b809` | `onevue.auth.bff.enabled` 默认 false；Redis Store 与 InMemory Store 由该开关选择。实际生产/Nacos/环境变量开关值仍需部署配置证据，不能从默认值推断运行状态 |
+
+### 新增迁移门禁
+
+- AuthSession record 增加 generation 后，Jackson 对历史 JSON 的缺字段反序列化行为必须显式测试。
+- 迁移策略只能选择明确的 fail-closed 失效/重新登录，或有界且可审计的双读迁移；不得缺字段默认为当前 generation。
+- Redis Store 与 InMemory Store 必须共享同一接口契约和并发语义；测试替身不能弱化 generation fencing。
+- BFF 默认关闭只是 application.yml 默认值；生产实际开关与 Nacos 覆盖尚未核验，标记 RUNTIME_NOT_VERIFIED。
