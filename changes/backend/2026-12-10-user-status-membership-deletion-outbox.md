@@ -91,3 +91,25 @@
 4. 明确 JWT auth_version 与 Cookie Session generation 的一致性策略，不能假设 DB 与 Redis 原子提交。
 
 记录到 Backend #1559 评论：`7581043927`。本轮只做源码静态风险识别与问题记录，没有修改产品代码，也没有运行 Redis/PostgreSQL/并发测试。
+
+
+## Session 撤权竞态追踪补充：refresh 可能复活已撤销的 sessionId
+
+本轮沿 main 的 BFF 调用链追踪，确认需要优先防护的不是只有“新登录与撤权并发”，还包括旧 Session refresh：
+
+- `BffSessionService.doLogin()` 和 `loginExternal()` 创建新会话后调用 `sessionStore.save()`。
+- `refresh()` 先 `find(sessionId)`，刷新授权快照/内部 JWT，随后对同一个 sessionId 调用 `sessionStore.save(refreshed)`。
+- MFA enrollment/verify rotate 路径也有保存新会话、删除旧会话或原 sessionId 升级写回。
+- `logoutAll()` 调用 `deleteAllByUserId()`。
+
+因此存在需由并发 IT 验证的旧凭证复活竞态：refresh 先读取旧 Session，撤权随后删除它，而 refresh 最后可能再次 SET 同一 sessionId。修复必须以用户级 generation/version fencing 拒绝陈旧 refresh 写入；Java 层先读版本再 SET 不足以避免 TOCTOU，generation 校验与写 Session 必须原子完成。
+
+Redis 当前 save 命令顺序为 SET Session → SADD 用户索引 → EXPIRE；deleteAll 为 SMEMBERS → 逐个 DEL Session/写 tombstone/PUBLISH → DEL 用户索引。两者没有同一用户维度的原子条件写入。
+
+额外边界：
+- 仓库 application.yml 中 `onevue.auth.bff.enabled` 默认 `false`；实际 Nacos/环境覆盖值未核验，不能声称 BFF 已在生产启用。
+- `PENDING_PREFIX` 是 MFA Pending Session key 前缀，不是 durable revoke marker。
+- `RevocationStatusStore` 当前用于管理员 MFA reset/WebSocket 两阶段状态，不能直接当作通用撤权重试队列。
+- 在选 Lua/CAS/锁协议前，必须核实 Redis standalone/sentinel/cluster 拓扑与 key hash-tag 约束，避免跨 slot 脚本和租约过期问题。
+
+Backend #1559 新评论：`7581111337`。本轮仅静态追踪，没有修改产品代码，也没有运行 Redis IT。
