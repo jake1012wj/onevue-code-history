@@ -169,3 +169,24 @@ https://github.com/jake1012wj/onevue-admin/issues/435
 标题：`[P1][E2E] 修复 Run #2982 中 AI Dev 与 AI Chat 认证用例失败`
 
 本轮仅读取 GitHub Actions 实际 Job/日志及源码，并创建追踪 Issue；没有修改产品代码、没有运行本地 Playwright。
+
+## 2026-12-10：AI Chat 动态模型选择 E2E 异步就绪修复候选
+
+### 源码证据
+- Admin main：`b48bb799e09e4ba4f8a2633bb5197e1ea0057d77`
+- 测试文件原 blob：`87e25a3455ebf27c427c64ad15269393e5e103f3`
+- `AiAssistantPage` 的动态选项通过异步 `fetchAiChatProviders()` 后再并发请求 Provider model catalog 构造；页面可见不等于动态选项已就绪。
+- 原 E2E 在 `aiAssistant` 页面可见后立即打开 Select 并查找动态 option，没有等待两个 API 响应，存在异步竞态。
+
+### 已提交候选
+- Draft PR：https://github.com/jake1012wj/onevue-admin/pull/436
+- Branch：`fix/e2e-ai-chat-provider-model-picker-readiness`
+- Exact head：`105fa2861cbd9c03afc007f386ab6a3f67001595`
+- 改动：先注册 Provider list 与 `chat-local` model catalog response waiter；导航后等待两个 GET 成功，断言模型目录包含 `qwen3.5:latest`；再断言动态选项可见后点击。
+- Admin Issue #435 已关联该 PR，评论 ID `7574092922`。
+
+### 验收状态
+- PR #436 Run #2983 / ID `48465592233`：本次记录时 QUEUED，未有 Jobs 结果。
+- 目标 Playwright 用例：NOT_RUN。
+- 该变更仅为测试时序修复候选，不改变生产代码；不能将其表述为根因已最终确认或 E2E 已 PASS。
+- PR 保持 Draft，必须等待 exact-head 运行结果；若模型目录请求没有发生，需进一步查路由/权限/页面生命周期，不能以超时增长替代诊断。
