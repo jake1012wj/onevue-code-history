@@ -163,3 +163,16 @@ PR #1595/#1596/#1597 当前均 closed / not merged。它们不能作为主线交
 - TypeScript / lint / build / Playwright：NOT_RUN。
 - Gateway/八服务 Swagger UI、swagger-config、JSON、静态资源与 Try it out：NOT_VERIFIED。
 - 无 PR、无 merge、无 deploy。
+
+
+## 2026-12-10 服务目录联动 E2E 补充
+
+E2E 再补一项真实页面交互断言：从默认 System 切换到 AI Chat 时，iframe 入口与 OpenAPI JSON 外链分别更新到 `/ai/swagger-ui.html` 和 `/ai/v3/api-docs`；随后切回 System，继续执行双地址失败、自定义地址、安全协议与 iframe reload 场景。
+
+最新 Admin 分支 `fix/swagger-api-docs-atomic-switch`：ahead 12 / behind 0。
+最新提交 `eb142a90d970e64c950dfed39adbfcc94a5ce191`。
+- 页面 blob：`4a95c08746430eb4de7c2385e2b99194ffda5894`。
+- E2E blob：`f2af64dcab7d173d28a1d9391db38656136ed28f`。
+- exact HEAD Push workflow：0 runs。
+- TypeScript/lint/build/Playwright：NOT_RUN；八服务真实 HTTP 和 Try it out：NOT_VERIFIED。
+- 不创建 PR、不合并、不部署。
