@@ -6,6 +6,7 @@
 
 - `knowledge/auth-version-outbox-branch-convergence-20261210.md`：AuthVersion Outbox 28 个分支的 SHA 级收敛、Worker 安全分支谱系、跨分支集成冲突面及 UserController 调用位置统计纠正。
 - `knowledge/auth-version-outbox-flyway-v294-v295-hardening-20261210.md`：AuthVersion Outbox 的重复 V291 Flyway 版本冲突、V294 事件白名单统一及 V295 失败预算状态转换补强。
+- `knowledge/rbac-api-call-chain-inventory-20261210.md`：权限模块用户、角色、权限目录、统一授权资源与菜单 Controller 的 69 个接口调用位置追踪及待核实清单。
 
 - `knowledge/onevue-framework-development-lifecycle.md`：**OneVue 框架全流程开发手册**；覆盖架构边界、登录与请求链路、授权与租户、数据迁移、前后端开发、AI 子系统、Swagger、测试验收、发布运维和文档治理。
 
