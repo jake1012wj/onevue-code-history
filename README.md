@@ -103,3 +103,5 @@
 - [授权撤权主线源码复核（2026-12-10）](changes/backend/2026-12-10-authz-mainline-source-recheck.md)：基于当前 Backend main 修正 JWT authVersion Outbox 覆盖状态，区分 Cookie Session 与 Bearer JWT 撤权，并记录事务传播、持久化补偿和部署配置待验收项。
 
 - `features/auth/mobile-refresh-token-legacy-key-migration.md`：移动端 Refresh Token 旧 Redis key 安全迁移、冻结排空、分批搬迁、回滚与验收方案（设计态，未实现）。
+
+- `knowledge/swagger-unmerged-pr-root-cause-20261210.md`：**Swagger 三轮后端 PR 未合并根因分析**；核对 #1595/#1596/#1597 的真实关闭/合并状态、最新 main 分叉差异、旧 CI 覆盖边界，以及 Backend #1610 / Admin #437 的单分支收敛方案。
