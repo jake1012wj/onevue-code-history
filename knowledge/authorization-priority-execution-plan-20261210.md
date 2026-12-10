@@ -231,3 +231,36 @@ Backend main：c2a1a22b22fa35e1ba4566c969fbdb8f02a28fde。
 - E. 在本地 Runner/真实 Redis/PostgreSQL 环境补差异化竞态测试；未执行继续 NOT_RUN。
 
 当前本轮仍未执行 Maven/JUnit、PostgreSQL、Redis、Gateway、Playwright 或本地 Runner；未创建 PR、未合并、未部署。Phase 0 继续 IN_PROGRESS，生产 ABAC PDP/PEP 仍未接入。
+
+
+## 11. 2026-12-10 第四轮：Worker 与 Gateway 当前实现边界
+
+当前 Backend main 仍为 `c2a1a22b22fa35e1ba4566c969fbdb8f02a28fde`。本轮继续读取：
+
+| 文件 | blob SHA | 已确认事实 |
+|---|---|---|
+| `onevue-auth/src/main/java/com/onevue/auth/outbox/AuthVersionOutboxWorker.java` | `86d6452bed4feba0cfe16527cccf631d4440c3b3` | Worker 使用 claim lease、Redis advance 成功后 ACK、失败进入 retry/dead；Bean 仅在 `onevue.auth.version.outbox.worker.enabled=true` 时启用 |
+| `onevue-gateway/src/main/java/com/onevue/gateway/filter/AuthVersionFilter.java` | `f87061b4f0855650e3e42a9ed6105c17d353f9f8` | 普通 API JWT 缺 userId/authVersion 时拒绝；Redis key 缺失拒绝；Redis 故障返回 503；公开路径采用明确白名单 |
+| `onevue-auth/src/main/java/com/onevue/auth/session/AuthSession.java` | `07eec90e9db6f078fa7f77c41a738de0fb0b73e5` | Session 有自身 version，但无用户级 generation/epoch |
+| `onevue-auth/src/main/java/com/onevue/auth/session/RedisAuthSessionStore.java` | `9004e30efbe4b8a19a6dfc7fc9915fc1a62a472f` | BFF Redis Session 存储仅在 `onevue.auth.bff.enabled=true` 时注册 |
+
+### 11.1 风险判断修正
+
+- Gateway 当前 filter 的 claim 缺失、Redis key 缺失、Redis 故障路径已有 fail-closed 行为；不能继续笼统描述为“Gateway 缺少 fail-closed”。
+- Outbox Worker 代码具备租约、投影后 ACK、失败重试/Dead 机制；真正未知的是目标环境开关、Worker 实际运行、DB 事件生产覆盖、Redis 投影收敛和运维告警。
+- Worker 的默认属性为关闭（只有显式 true 才注册）；必须核实部署配置和运行态，不能由源码 Bean 条件推断生产启用。
+- BFF Session Store 同样默认受显式配置控制；是否构成生产风险取决于目标环境是否启用。即使未启用，代码仍应保留明确的安全协议和未来启用门禁。
+- 普通 JWT 的 authVersion 与 BFF Session 的 version 是不同版本域；不能用 Session.version 替代 JWT authVersion，也不能据 Gateway filter 已 fail-closed 就推断 BFF Session 已 generation-fenced。
+
+### 11.2 当前证据状态
+
+- Gateway 静态 fail-closed：SOURCE_CONFIRMED。
+- Worker 代码具备 lease/retry/dead：SOURCE_CONFIRMED。
+- Worker 在目标环境实际启用：NOT_VERIFIED。
+- Outbox 生产端覆盖所有权限/角色/数据范围变更：NOT_VERIFIED。
+- PostgreSQL Outbox → Redis Worker → Gateway 端到端撤权：NOT_RUN。
+- BFF Session 在目标环境启用：NOT_VERIFIED。
+- Session generation fencing：NOT_IMPLEMENTED。
+- Redis Cluster 兼容：NOT_VERIFIED。
+
+后续工作先补齐目标环境配置与生产端调用图，再决定是补生产者缺口还是只完善 BFF Session 协议；不重复实现已有 Gateway fail-closed 和 Worker retry/lease 能力。
