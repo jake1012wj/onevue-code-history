@@ -420,3 +420,15 @@ Commit 不再只比较 reservation 字符串，还从 reservation 中解析 fenc
 - 新精确 HEAD `fd58b551797715a6b0e3dfb78c5a14cea8b39f8e` 对应 Run #9719 / `48454142759`，刷新时为 `pending`，尚无终态与测试计数；不得把旧 HEAD Run #9718 结果继承到新 SHA。
 
 此提交只补齐现有 Store IT 的 CI 调度，不代表该测试已通过，也不代表 Controller/客户端流程已完成。等待 Run #9719 的独立步骤结果及 Surefire XML。
+
+### 2026-12-10：扩大移动端客户端仓库范围核对
+
+检查当前 GitHub 连接可访问的 `jake1012wj` 仓库清单，除 Backend/Admin/Code History/Ops 外，发现 `uniapp-master`，因此进一步核对其移动端请求层：
+
+- `src/common/http.interceptor.ts` 中 token 是空字符串示例值；没有真实 Token 持久化、Refresh 请求、401 刷新协调或刷新重试逻辑。
+- `src/common/request.ts` 是通用 uni.request 封装，包含请求并发跟踪/取消功能，但没有移动 Refresh 协议。
+- 在该仓库树中仅发现模板登录页面和通用请求文件；未定位到 `/auth/mobile/refresh` 调用。
+- 因此 `uniapp-master` 当前只能判为通用 UniApp 模板/请求底座，不能认定为本项目实际移动客户端，也不能据此设计强制升级或直接改造调用方。
+- 当前可访问仓库范围内仍未定位真实 APP 调用方。后端不能贸然把 `idempotencyKey` 改为必填而不做旧客户端兼容策略。建议先确认实际 App repo/package 与发布版本；如暂时无法定位，服务端需采用显式协议版本/灰度兼容窗口，拒绝对旧协议做危险的静默懒迁移。
+
+本次是仓库清单扩展后的证据补充，不代表已经覆盖所有可能的外部/未授权私有仓库。
