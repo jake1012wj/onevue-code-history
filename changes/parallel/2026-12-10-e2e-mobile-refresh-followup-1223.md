@@ -110,3 +110,17 @@
 - 本轮读取 GitHub Actions 日志和现有源码/测试文件；未执行本地 Playwright、Maven、PostgreSQL、Redis 或 Gateway。
 - 没有新增产品代码提交；测试计数来自 GitHub Actions 真实 Job logs，不是本地执行结果。
 - AI Dev 具体失败类别和数量已确认；AI Studio 仍 IN_PROGRESS；PR #436 不 reopen、不合并、不部署。
+
+
+## 八、2026-12-10 12:38：AI Studio / AI Chat E2E 已结束
+
+- Run #2985 AI Studio/video Job 148888378892 最终状态需以最终 Job refresh 为准；最新 steps 已显示：
+  - AI Chat per-conversation model picker：FAILURE，单测 1 failed。
+  - 失败点：e2e/ai-chat-per-conversation-model-picker.spec.ts 第 114 行等待 GET /ai/v1/chat/providers/chat-local/models，120 秒无 response。
+  - 视频 last-frame、AI Studio/video、AI Configuration、历史工作流、T2I/I2I、image editor、Wan scheduler、video live refresh 等后续步骤因前序失败而 SKIPPED，不计 PASS。
+  - 独立 video failed-segment retry：SUCCESS，1 passed / 2.4s；保留此既有成功证据，不重复验收。
+  - 日志中 PR frontend 启动、登录页 preflight、main.tsx HTTP 200 均成功；登录 preflight 的 /api/auth/session/me 返回 401 属于未登录状态预检，不是最终登录失败。
+  - AI Chat 测试已在登录前注册 providers 与 provider-models response observers；页面挂载后 .ai-assistant-page 可见，但 models response waiter 仍超时。当前不能仅以“listener 注册太晚”解释本次失败；需核对 provider list 实际响应内容、models 请求是否真正发出/被 route 捕获、请求 URL/query、请求是否 pending。由于本次 artifact upload 报告没有找到 playwright-report/test-results 文件，暂无 trace 可用。
+- AI Studio Job logs 在 04:36:41Z 可读取；日志 RequestId 6f12011c-701e-0068-7260-8805d4000000 是后续 BlobNotFound 尝试的外部日志服务问题，但步骤详情与 Job log 本身可用。
+- Run #2985 当前整体 E2E 尚需刷新 Job final conclusion；AI Dev 已 FAILURE；AI Studio picker 已 FAILURE；video retry 单独 SUCCESS。
+- Run #2986 仍 queued / pending，head SHA 3b4cee781c28c63e3d44fc4c29fc2abb36dc4f7a；PR #436 closed / not merged，不能宣称并发修复通过。
