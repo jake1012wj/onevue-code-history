@@ -440,3 +440,11 @@
 - 本地/真实 Redis 测试 NOT_RUN；精确 SHA 无 workflow run，不计 PASS。
 
 - 测试清理补充：HEAD `b6f02a88825662df057dbeb3c9402e6b42aa60c4` 已将 Replay 错误类型测试 key 加入 AfterEach 清理；测试仍 NOT_RUN。
+
+
+## 35. Redis TTL API 类型必须按 Spring Data 实际返回类型断言
+
+- 现象：移动端 Refresh Rotation Redis IT 的 `getExpire(key).block()` 结果被赋值给 `long`，编译失败。
+- 根因：当前 Spring Data Redis API 返回 `Duration`，不是秒数 `long`；测试中混用 Duration 与 long 也会导致 AssertJ 比较重载编译失败。
+- 规范：TTL 变量统一使用 `java.time.Duration`；时长比较使用 `Duration.minusSeconds(...)`、`Duration.ofSeconds(...)`，不得将 Duration 直接赋值给 long。
+- 精确证据：PR #1602 前一 HEAD `b6f02a88825662df057dbeb3c9402e6b42aa60c4`，Run `48389423081`；Unit Job `148609905128` 与 PostgreSQL Job `148609905019` 在 testCompile 报第 195、202 行 `Duration cannot be converted to long`。修复提交 `920beae921f4adec409568778bf86cd56e5578b6`，新 SHA 验收待执行。
