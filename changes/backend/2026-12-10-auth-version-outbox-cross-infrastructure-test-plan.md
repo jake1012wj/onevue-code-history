@@ -345,3 +345,11 @@
 - 严格尊重关闭决定：不 reopen、不创建替代 PR 绕过、不合并、不部署。分支代码只作为未合并候选，不视为 Backend main 已修复。
 - Run #9749 / ID `48488690873` 仍 PENDING 且无 Jobs；关闭状态不是测试 PASS，也不是测试 FAIL，当前验收仍 NOT_VERIFIED。
 - Backend Issue #1559 已更新，评论 ID `7577616151`。后续恢复该产品代码变更需等待明确授权。
+## 二十一、PR #1607 最终可用 CI 日志揭示测试编译错误（2026-12-10）
+- PR #1607 已由用户主动关闭，CLOSED / NOT MERGED；精确 head SHA `be6f695a230951d8e70a7d944dbec8ac386239ed`。
+- Unit Job `148955025004` FAILURE，Maven exit code 1；前置模块执行 420 tests，0 failures、0 errors、0 skipped，但在 `onevue-gateway:testCompile` 失败，新增 IT 尚未执行。
+- 编译错误：`AuthVersionFilterSignedJwtRedisIT.java:154` 的 MockServerHttpRequest.cookie API 要求 `HttpCookie...`，代码传入 String,String；第 243-244 行 `decoded.getClaim(...)` 泛型返回导致 AssertJ overload ambiguous。
+- Alert security smoke Job `148955025393` SUCCESS；PostgreSQL integration Job `148955025395` 仍 QUEUED，新增真实 Redis IT 未执行。
+- `TOTAL: tests=420 failures=0 errors=0 skipped=0` 仅表示 Gateway testCompile 前的上游模块测试通过，不能代表 Unit Job PASS。
+- 该结果证明测试源码存在编译缺陷，不证明生产 AuthVersionFilter 运行时行为失败。PR 已关闭，按用户决定不修改关闭分支、不 reopen、不创建替代 PR、不合并、不部署；修复建议等待明确授权。
+- Backend Issue #1559 更新评论 ID `7577847375`。
