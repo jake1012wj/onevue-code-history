@@ -304,3 +304,44 @@ Commit 不再只比较 reservation 字符串，还从 reservation 中解析 fenc
 切换前必须完成 Login、Refresh、Logout、Kick、Devices 的统一 schema；Refresh 幂等键重放；Logout/Kick 对 Token 版本或指纹的比较删除；Redis Cluster 同用户 hash tag；旧 writer 冻结、在途请求排空、迁移账本、断点恢复和回滚边界。旧 key 不含 user hash tag，新 key 含 `{userId}`，不得假设跨 slot Lua 原子化。未完成这些门禁前不允许只切换 Refresh Controller。
 
 本审计是代码读取结论，不代表 Controller 已修改或 E2E 已通过。真实 Redis IT、并发 Refresh/Logout/Kick 与 Redis Cluster E2E 仍 NOT_RUN。
+
+
+### 2026-12-10：全链路统一协议的实施拆分（设计基线，尚未实现）
+
+#### Redis Key 约束
+
+所有同一用户生命周期状态必须带相同 hash tag：
+
+- Refresh Token：`auth:mobile:{userId}:rt:<tokenHash>`
+- 设备索引：`auth:mobile:{userId}:devices`
+- Rotation reservation/fencing/replay：继续使用 RotationStore 已定义的同用户 hash tag。
+- 生命周期写入不得引用旧的无 hash-tag key 进入 Lua KEYS；旧 key 只允许由迁移工具在冻结窗口中单独读取/校验。
+
+#### 设备记录约束
+
+设备 Hash 的 field 为 deviceId，value 应采用有版本的结构化格式，至少包含：schemaVersion、tokenHash、deviceName、lastActiveAt、tokenIssuedAt。不能继续依赖 `deviceName|lastActiveAt|refreshKey` 的隐式位置解析。写入与删除都要验证 schemaVersion；未知版本 fail-closed，不得猜测 token key。
+
+#### 原子生命周期操作
+
+1. Login：先完成身份认证/MFA/AuthVersion 检查并生成候选凭证；单用户 Lua 一次性写入 Refresh Token 与设备记录。发生冲突/写入失败时不返回凭证。
+2. Refresh：保留现有 Reserve → fresh authenticateExternal → fresh AuthContext/AuthVersion → 候选签发 → Commit。Commit 一次性消费旧 Token、写新 Token、更新设备索引、保存加密响应。相同旧 Token + 相同幂等键重放原响应；不同幂等键竞争返回冲突。
+3. Logout：通过当前 Refresh Token 定位 userId/deviceId/tokenHash；Lua 同时校验 Token value 与设备记录 tokenHash 匹配后删除两者。旧请求不能删除已经被 Refresh 替换的新 token。
+4. Kick：先校验操作者 Refresh Token；从目标设备记录取 tokenHash，再在 Lua 中校验目标设备记录仍指向该 hash 且目标 Token value 匹配后删除。若目标设备刚完成 Refresh，旧读值必须返回 STALE，不得删除新 Token。
+5. Devices：验证当前 Refresh Token 存在且未过期后读取同一 hash-tag 设备 Hash；只解析已知 schemaVersion。
+
+#### 迁移与发布
+
+- 第一阶段：部署只读兼容/观测代码，统计旧格式数量、TTL、异常值，不写新旧双协议。
+- 第二阶段：冻结所有旧格式写入入口，停止旧实例接流量并排空在途请求；以用户为单位迁移，目标 key 仅 NX 写入，TTL 不超过源 TTL；迁移前后核验设备记录与 Token 指纹，记录批次账本、源/目标摘要和断点。
+- 第三阶段：完成抽样与全量核验后启用新写入；保留迁移账本和告警观察窗口。
+- 回滚：一旦新 schema 已有写入，不得直接回滚到不识别新 key 的旧二进制。回滚必须先停写、排空，再执行经过验证的反向迁移；无法安全反迁时强制重新登录优于复活旧 Refresh Token。
+
+#### 必须新增的验收场景
+
+- Login 与 Logout 并发、Refresh 与 Logout 并发、Refresh 与 Kick 并发、两个 Refresh 同幂等键/不同幂等键竞争。
+- Commit 成功但 HTTP 响应丢失后同幂等键重放；重放不得生成第二个 token。
+- 设备记录指向旧 tokenHash、Token value 与设备记录不一致、未知 schemaVersion、错误 Redis key 类型。
+- Redis Cluster：每个 Lua KEYS 的 slot 一致性；旧 key 不得被纳入新协议脚本。
+- 迁移中断恢复、NX 冲突、TTL 保持、不复活已消费 token、旧 writer 仍存活时迁移门禁拒绝启动。
+
+**状态**：上述为实施设计与验收清单，不代表业务代码已接入；Controller 当前仍使用旧协议。实施必须拆成可独立 review 的存储原子操作、Controller 编排、迁移工具/门禁三个阶段。
