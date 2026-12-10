@@ -127,3 +127,54 @@ Swagger 原子状态修复分支和 E2E 测试代码保留；不占用权限 P0 
 - ABAC：只有计划基线，未接生产 PDP/PEP。
 - 本轮 Maven/JUnit、PostgreSQL、Redis、Gateway、API、Playwright 均 NOT_RUN。
 - Backend #1555 总控；#1556 Phase 0；#1557 兼容语义；#1558 租户/撤权；#1559 撤权传播；#1464 资源树；#1466 聚合保存契约（需复核 PR #1465 merged 后当前实现）；Admin #386；Ops #114。
+
+
+## 8. 2026-12-10 第二轮 P0 深挖：Cookie Session 撤权 generation fencing
+
+### 8.1 当前 main 精确源码证据
+
+Backend main：c2a1a22b22fa35e1ba4566c969fbdb8f02a28fde。
+- `onevue-auth/src/main/java/com/onevue/auth/session/RedisAuthSessionStore.java` blob `9004e30efbe4b8a19a6dfc7fc9915fc1a62a472f`
+- `onevue-auth/src/main/java/com/onevue/auth/session/AuthSessionStore.java` blob `8ab6b5c91eb809c83315dc9604c13634ccaa0e6d`
+- `onevue-auth/src/main/java/com/onevue/auth/session/AuthSession.java` blob `07eec90e9db6f078fa7f77c41a738de0fb0b73e5`
+
+静态确认：
+1. `save` 先对 Session key 执行 Redis SET，再对 user index 执行 SADD，最后 EXPIRE；三步不是原子协议。SET 成功而 SADD 失败可能留下索引不可发现的 Session。
+2. `deleteAllByUserId` 先读用户索引 members，再逐个删除 Session 并发布撤销，最后删除整个用户索引。并发创建若发生在 members 快照之后、索引删除之前，可能留下 Session key，却失去用户索引。
+3. `find` 只 decode、检查绝对过期并返回 Session；没有与用户当前 generation/epoch 比较。
+4. `AuthSession` 有 Session 自身 `version`，没有用户级撤权 generation；二者不可混用。
+5. `AuthSessionStore` 抽象仅有 save/find/delete/deleteAllByUserId/findAll，没有 generation-fenced create、refresh CAS 或 advance-generation/revoke API。
+
+这是由当前命令顺序和抽象缺口得出的静态竞态证明，不是 Redis 运行时复现。
+
+### 8.2 P0 修复协议（先设计评审，再编码）
+
+1. 引入持久化用户级 generation/epoch；明确其与 JWT authVersion 的关系及跨租户粒度，不能直接把 user-global authVersion 改成 tenant scoped。
+2. Session 保存 generation；所有读取必须比较当前 generation，generation 不可读/缺失/不匹配则 fail-closed。
+3. 登录创建采用原子 generation 校验 + Session 写入 + 用户索引登记；不能继续裸 SET/SADD 两阶段写。
+4. refresh/upgrade 使用 generation + Session version CAS，旧登录请求和旧刷新请求不得在撤权后复活。
+5. 全量撤权首先推进 generation；旧 Session 物理清理改为幂等、可恢复的异步操作。
+6. 撤权意图需持久化，Worker 采用 lease/fencing、重试、幂等、死信/告警；进程重启后可恢复。
+7. Redis key 多键原子操作必须先验证部署拓扑。现有 IT 使用 RedisStandaloneConfiguration，不能证明 Redis Cluster 兼容；Cluster 下必须设计 hash-tag/slot 或明确部署限制。
+8. PostgreSQL 与 Redis 不存在单一 ACID 事务；不得把 DB Outbox commit 和 Redis Session side effect 描述成原子提交。使用 generation/Outbox 协议定义可证明的最终一致性和失败语义。
+
+### 8.3 必须新增的差异化验收（避免重复现有覆盖）
+
+- SET 成功 / SADD 失败的孤儿 Session。
+- 撤权已读取索引后，另一实例并发创建 Session，再执行索引清理。
+- generation 推进与登录创建并发，旧登录不得创建可用 Session。
+- generation 推进与 refresh/upgrade CAS 并发，旧请求不得复活。
+- Worker lease 获取后崩溃、lease 过期接管、重复处理、ACK 失败。
+- Redis 断连/恢复、PubSub 丢失、tombstone 部分失败后的最终收敛。
+- 多实例和真实 Redis 拓扑测试；Cluster 未验证前不得声称支持 Cluster。
+
+已有 Redis IT 的双实例共享、并发撤销幂等、Redis 不可用 fail-closed、恢复后显式重试继续复用，不重复设计。新增测试只补上述缺口。
+
+### 8.4 当前状态
+
+- 源码静态复核：已完成本轮；竞态风险 CONFIRMED_BY_CODE_ORDER。
+- 运行时 Redis 竞态复现：NOT_RUN。
+- generation fencing 实现：NOT_IMPLEMENTED / NOT_VERIFIED。
+- Redis Cluster 拓扑：NOT_VERIFIED。
+- Maven/Redis/PostgreSQL/Gateway 联动：NOT_RUN。
+- 未创建 PR、未合并、未部署。
