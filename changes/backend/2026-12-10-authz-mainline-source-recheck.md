@@ -11,7 +11,7 @@
 ## 已在当前 main 确认的 JWT authVersion Outbox 路径
 
 1. `AdminServiceImpl.saveUserDataPermissions`：锁定用户行，读取旧数据范围并与规范化目标值比较；仅实际变化时替换 `onevue_user_data_scope`，随后调用 `AuthVersionOutboxProducer.recordUserChanges(..., "USER_DATA_SCOPE", ...)`。
-2. `AdminServiceImpl.assignRoles`：角色关联替换已进入 `replaceRolesAndRecord` 路径；后续必须继续核对该 helper 对 DB 变更与 Outbox 的事务参与关系。
+2. `AdminServiceImpl.assignRoles`：入口本身使用 `@Transactional`，调用 `replaceRolesAndRecord`；该 helper 在替换 `onevue_user_role` 后调用 Outbox 生产端。因此从当前源码结构看，用户角色关系、auth_version 递增和 Outbox 插入处于同一个调用方事务边界，仍需真实 PostgreSQL 回滚测试确认。
 3. `RoleServiceImpl.assignPermissions`：使用 `@Transactional(transactionManager = "transactionManager")`；角色权限码发生实际变化时，调用 `recordRoleAuthorizationMemberChanges`，GLOBAL 角色枚举全部租户成员，TENANT 角色按租户查找成员，再写入 Outbox。
 4. `AuthVersionOutboxProducer.recordUserChanges`：对用户去重，逐用户递增 PostgreSQL `onevue_user.auth_version`，并插入 `onevue_auth_version_outbox`；生产端使用主库 `transactionManager`。
 5. `AuthVersionStore.set`：使用 projection `advance`，避免登录请求读取旧 DB 版本后覆盖 Redis 中更高的撤权版本。
@@ -31,7 +31,7 @@
 
 ### Reactive 事务传播需运行时验证
 
-需要分别验证 `assignRoles`、`saveUserDataPermissions`、`RoleServiceImpl.assignPermissions` 中业务表写入、auth_version 递增和 Outbox 插入确实在同一 PostgreSQL 事务内。尤其需要覆盖生产端内部 `TransactionalOperator` 与调用方 `@Transactional` 的传播行为、回滚及异常路径。
+当前源码显示 `assignRoles`、`saveUserDataPermissions` 和 `RoleServiceImpl.assignPermissions` 都使用主库 `transactionManager` 的 `@Transactional`；前两者在事务链中调用 `AuthVersionOutboxProducer`，角色权限码由 RoleService 自身事务调用生产端。生产端内部还创建 `TransactionalOperator`。因此事务传播路径在代码结构上已对齐，但必须用真实 PostgreSQL 故障注入测试验证业务写入、auth_version 递增、Outbox 插入三者的原子回滚；静态注解不能代替运行时证明。
 
 ### BFF 开关配置一致性
 
