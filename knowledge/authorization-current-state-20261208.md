@@ -97,3 +97,18 @@ TenantContext 使用 Reactor Context 保存 tenantId、userId、platformAdmin、
 6. 完成试点候选评估、威胁模型和可重放攻击测试矩阵。
 7. Phase 0 退出评审通过前，不接入生产 PDP/PEP，不更改现有放行/拒绝行为。
 
+
+## 2026-12-10 后续复核：撤权 Outbox 接线纠偏（Backend main 静态源码）
+
+本轮重新读取 Backend main 的 `AdminServiceImpl.java`，文件 blob SHA：`29a64b6fa72987fd4ca611b3b08226b681b1476b`。Backend 当前可见最近提交：`6ef2bd518de82695bd8471ea3f045cd0ae78089c`。
+
+### 已确认不应再沿用的旧结论
+1. `saveUserDataPermissions` 当前已有 `@Transactional(transactionManager = "transactionManager")`，先锁定用户行、读取并比较现有范围，只有实际变更才执行 DELETE + OFFICE/COMPANY/USER/ROLE 插入，随后调用 `authVersionOutboxProducer.recordUserChanges(..., "USER_DATA_SCOPE", ...)`。因此 2026-12-08 旧评论“未见 authVersion bump/Outbox”已过期。
+2. `assignRoles` 当前通过 `replaceRolesAndRecord` 锁定用户行、比较角色集合，真实变化后执行关系替换，再调用 `recordUserChanges(..., "USER_ROLE_ASSIGNMENT", ...)`。因此旧评论“未见版本递增/Outbox”已过期。
+3. `assignRolePermissions` 当前仍是先调用 `roleService.assignPermissions`，再逐用户 `concatMap(sessionRevoker::revokeAll)`。本轮源码尚未证明权限关系写入、用户版本事件与撤销传播在同一可靠事务/Outbox 闭环中；仍保留为重点审查项，不得把 BFF Session revoke 等同于普通 JWT 撤权。
+4. 上述均为源码静态证据，不是 PostgreSQL、Redis Worker、Gateway 或 E2E 运行验收；Outbox 消费端投影、失败重试、Redis 重建、旧 JWT 实际拒绝仍需独立套件。
+
+### 本轮验收去重与剩余差距
+- 不重复设计/重复实现用户角色分配和用户数据范围变更的基础 Outbox producer 接线；下一步只核查事务代理、producer SQL、Outbox worker 与 Gateway 投影的跨层闭环。
+- 优先补 `assignRolePermissions` 的授权关系 + 持久化撤权事件一致性，覆盖角色权限码变化、多用户、部分失败、并发和重复请求。
+- 目标 PostgreSQL `flyway_schema_history` / checksum 仍 NOT_VERIFIED；本轮未运行 Maven、PostgreSQL、Redis、Gateway、API 或 E2E。
