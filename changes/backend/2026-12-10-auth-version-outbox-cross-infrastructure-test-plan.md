@@ -339,3 +339,9 @@
 - Run #9749 / ID `48488690873` 对应最新 SHA，目前 PENDING 且无 Jobs，NOT_VERIFIED。此前 SHA 的 cancelled/pending run 不得用作最新提交验收证据。
 - 当前集成测试验证真实 Filter + Nimbus decoder + run-scoped Redis；尚未覆盖完整 SecurityWebFilterChain 与 Gateway route forwarding E2E。
 - Backend Issue #1559 更新评论 ID `7577597164`。
+## 二十、PR #1607 被用户主动关闭，保留未合并状态（2026-12-10）
+- GitHub Issue timeline 确认 PR #1607 由仓库账号 `jake1012wj` 于 `2026-12-10T06:36:14Z` 主动关闭，CLOSED / NOT MERGED。
+- 关闭时最新 head SHA `be6f695a230951d8e70a7d944dbec8ac386239ed`，base `3a58f3c6b3462f0b88500bba59cc398ef5cbffbd`。
+- 严格尊重关闭决定：不 reopen、不创建替代 PR 绕过、不合并、不部署。分支代码只作为未合并候选，不视为 Backend main 已修复。
+- Run #9749 / ID `48488690873` 仍 PENDING 且无 Jobs；关闭状态不是测试 PASS，也不是测试 FAIL，当前验收仍 NOT_VERIFIED。
+- Backend Issue #1559 已更新，评论 ID `7577616151`。后续恢复该产品代码变更需等待明确授权。
