@@ -537,3 +537,13 @@ Run #48383335470 / Job 148618779991 的日志再次确认：
 4. 保留已通过 video retry 和基础 unit/typecheck，不重复跑共享检查。
 
 原始证据来自 Admin Run `48469179527` 的 AI Dev Job `148904829523` 与 AI Studio/video Job `148904829580`。本节为原始 Job 日志复核；未修改产品代码、未执行本地 Playwright。PR #436 继续 CLOSED / NOT MERGED。Admin Issue #435 评论 ID `7578545619`。
+
+## 二十七、2026-12-10：关闭 PR 后的 Admin 验收边界再次核对
+
+- Admin Issue #435 仍 OPEN，记录 Run #2986（head `3b4cee781c28c63e3d44fc4c29fc2abb36dc4f7a`）中 AI Dev 与 AI Studio/video E2E 失败。
+- Run #2986 的 AI Dev / AI Studio 失败属于该 exact head 的历史证据；不将其转移为 main 当前失败，也不继承旧 head 的基础 Job PASS 到其他 SHA。
+- PR #436 当前 CLOSED / NOT MERGED。遵守关闭决定：不重开、不向关闭分支推送、不创建替代 PR 绕过。
+- Admin Issue #435 的 AI Chat 诊断仍缺 Provider list/models route-hit、request/requestfailed/response、页面挂载和最终 options 数；AI Dev 诊断仍缺 projects→sessions→tasks 的逐层请求与最终 ID/count。
+- 因 PR 已关闭，本轮只记录最小诊断契约，不修改产品代码或测试文件；等待用户明确指定新的工作分支/验收载体后再执行。已通过的 video retry、基础 typecheck/build/unit 不重复运行。
+
+执行边界：本节为 GitHub issue/PR/run 状态核对与历史记录；没有运行 Playwright，也没有修改 Admin 产品代码。
