@@ -792,3 +792,15 @@ PR #1604 仍保持 Draft。此项仅补配置关闭态行为测试，不改变 C
 2. 决定维护窗口迁移还是强制重新登录；没有明确决策前，不增加会自动迁移旧凭证的代码。
 3. 完成全入口 schema 迁移设计、幂等键客户端兼容、密钥配置与部署/回滚顺序。
 4. 由真实 Redis Cluster 故障注入证明迁移/提交中断恢复，再接入 Controller。
+
+
+## 2026-12-10：移动端客户端调用方静态定位补充
+
+检查 `jake1012wj/uniapp-master` main：
+- `src/common/http.interceptor.ts` blob `8a3e35606076ccdcb0b67edeb0d27fda53631305`：Bearer token 是空字符串演示常量；401 refresh 代码仍为注释示例，没有真实 refresh 请求。
+- `src/common/request.ts` blob `3bf69b95e655061938c968f29c91961b27d134e6`：仅为通用 uni.request 封装及请求跟踪/取消，没有 Refresh Token 持久化、刷新 single-flight、幂等键生成/复用或响应丢失恢复。
+- 本轮没有找到真实移动端 refresh API 调用方。当前仓库证据不足以将它视为已接入的协议消费者。
+
+因此不能贸然把服务端 idempotencyKey 改为必填并宣称客户端兼容。正式客户端接入前，必须设计安全 Token 存储、single-flight 刷新、同一次逻辑刷新重试复用同一个幂等键、超时/响应丢失恢复及登出清理；不得记录明文 Refresh Token。
+
+本轮只做静态源码定位，未运行 uni-app build、模拟器或真机测试，也未修改客户端代码。
