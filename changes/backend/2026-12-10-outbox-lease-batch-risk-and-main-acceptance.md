@@ -607,3 +607,27 @@ Run #9755 exact head 为 `c2a1a22b22fa35e1ba4566c969fbdb8f02a28fde`；Unit、Pos
 - 对 reset/change-own-password/updateUser status=0/deleteUser，先设计并实现业务写入、密码历史/成员关系写入、DB auth_version bump、Outbox 插入同一 Reactive transaction；用户最终删除必须先写 USER_DELETION 事件再删用户。
 - Cookie Session 撤销另建持久化补偿语义，覆盖部分删除、Auth 端超时/响应丢失、幂等重试、Pub/Sub 丢失与最终收敛指标。
 - 本节只做 main 精确 SHA 源码静态读取；没有修改产品代码或运行测试。上述路径的事务原子性、JWT 失效效果、Cookie Session 最终收敛仍需真实 PostgreSQL/Redis/API 验证。
+## 二十八、2026-12-10：密码变更入口接入 auth_version Outbox（独立开发分支）
+
+### 分支与提交
+- 新建分支：`fix/password-reset-auth-version-outbox`，从 Backend main `c2a1a22b22fa35e1ba4566c969fbdb8f02a28fde` 创建。
+- `5e2f2c597f1bcb11c57e6675f625e5ee1a48c23e`：密保答案重置密码路径接入 `AuthVersionOutboxProducer`，添加 `@Transactional(transactionManager="transactionManager")`，密码更新、密码历史、`PASSWORD_CHANGE` auth_version + Outbox 与 Session 删除在同一 reactive transaction 链中执行。
+- `139afcaf653cd6a606e2f155f17bbd787d9224fa`：管理员重置密码与本人修改密码也添加同一事务管理器的 `@Transactional`，密码保存、密码历史、`PASSWORD_CHANGE` Outbox 在同一事务链中执行；管理员重置使用租户上下文 tenantId，本人改密按 user-global 语义传 null tenantId。
+- Producer 事件类型 `PASSWORD_CHANGE` 已在 main 白名单中；Producer 使用 `@Qualifier("transactionManager")` 对应的 ReactiveTransactionManager。三个入口均调用现有 Producer，不新增第二套 auth_version SQL。
+
+### 本轮代码范围
+- 修改 `onevue-auth/src/main/java/com/onevue/auth/password/PasswordResetService.java`。
+- 修改 `onevue-system/src/main/java/com/onevue/system/admin/service/impl/AdminServiceImpl.java` 中 `resetPassword()` 与 `changeOwnPassword()`。
+- 新分支相对 main ahead 2、behind 0；尚未创建 PR、未合并、未改 main。
+- 未改 `updateUser(status=0)`、`deleteUser()`；`USER_STATUS`、`TENANT_MEMBERSHIP`、`USER_DELETION` 仍是下一批。
+- Cookie Session 删除目前仍是同一调用链中的外部副作用；本改动没有建立独立 durable session-revoke outbox / retry worker，也没有证明 Pub/Sub 丢失后的最终收敛 SLA。
+
+### 验收边界
+- 静态回读确认三个密码入口都包含 `@Transactional(transactionManager="transactionManager")` 与 `PASSWORD_CHANGE` Producer 调用；仅为静态检查。
+- GitHub Push workflow 对提交 `139afcaf653cd6a606e2f155f17bbd787d9224fa` 返回空列表。
+- Maven 编译、单元测试、PostgreSQL rollback/Outbox IT、Redis Session revoke IT、本地 Runner：NOT_RUN。
+- 必须补充验证：密码保存成功时 auth_version 与 Outbox 同事务提交；密码历史或 Outbox 插入失败时密码更新回滚；Session 删除失败时 DB 事务回滚；无效密保/密码不得产生事件；重复请求与并发改密语义。
+- `PasswordResetService` 当前未发现专属测试类；需要新增测试或集成测试，不得将源码回读当作运行验收。
+- 由于 Session 删除属于外部 Redis 副作用，DB 事务回滚不能恢复已成功删除的 Session；当前顺序偏 fail-closed，但不是跨系统原子事务。后续需独立 durable revoke compensation 设计。
+
+本节仅记录源码修改、GitHub compare 与 workflow 元数据；未执行任何 Maven、PostgreSQL、Redis 或本地 Runner 测试。
