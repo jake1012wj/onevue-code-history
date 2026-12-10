@@ -311,3 +311,32 @@ Outbox 批量预认领/顺序消费/租约续期风险仍是静态推导，尚�
 - Worker Redis/Postgres IT 覆盖单事件 ACK 失败后的幂等重试；Repository Postgres IT 覆盖租约回收与 fencing；Producer 单测仅验证参数边界。
 - 尚无证据证明 Worker 多事件批次自动续租，也尚无真实 PostgreSQL IT 证明 Admin 密码/状态/成员关系业务写入与 Producer Outbox 跨调用同事务回滚。
 - 本轮只读源码、迁移和测试；未修改产品代码、未运行测试、未访问生产环境。
+## 十五、2026-12-10：角色授权事务与 Cookie Session 撤销边界、密码/停用/成员撤权缺口
+
+### 1. 角色权限变更的双链路边界
+- `RoleServiceImpl.assignPermissions` 使用 `@Transactional(transactionManager = "transactionManager")`；权限关系变化后调用 `recordRoleAuthorizationMemberChanges`，在该调用链内执行 `AuthVersionOutboxProducer.recordUserChanges`。
+- Producer 使用同名 `transactionManager` 创建 `TransactionalOperator`，将 `onevue_user.auth_version` 递增和 Outbox 插入放在事务操作中。按相同 Reactive TransactionManager/上下文语义，该调用应参与角色服务事务；仍需真实 PostgreSQL rollback IT 验证跨仓储失败时完整回滚。
+- `AdminServiceImpl.assignRolePermissions` 等待 RoleService 方法返回后，才执行受影响用户的 `sessionRevoker.revokeAll`。因此角色权限和 JWT 版本 Outbox 已提交后，Cookie Session 撤销仍在事务外。
+- 如果后续同步 Session revoke HTTP 调用失败，角色授权变更可能已提交，但 API 返回失败；客户端重试不能把它视为业务事务回滚。JWT authVersion 投影与 Cookie Session 删除必须分别验收。
+
+### 2. 密码/停用/租户成员变更写入口
+- `AdminServiceImpl.resetPassword`、`changeOwnPassword` 当前顺序是先 Session revoke，再更新密码/密码历史；方法体未调用 PASSWORD_CHANGE Outbox，未见外层同事务包裹。
+- `PasswordResetService.reset` 直接更新密码、写历史，再调用 `sessionStore.deleteAllByUserId`；没有 AuthVersionOutboxProducer 调用。
+- `AdminServiceImpl.updateUser` 在 status=0 时先 revoke，再更新用户状态及相关资料；当前方法没有外层 `@Transactional`，方法体未调用 USER_STATUS Outbox。
+- `AdminServiceImpl.deleteUser` 先 revoke，再删租户成员关系；最后一个租户成员移除时再删密码历史和用户；方法体未调用 TENANT_MEMBERSHIP / USER_DELETION Outbox，也未见外层事务。
+- Session revoke 不能替代 Bearer JWT authVersion bump。以上路径应将业务写入、auth_version 递增、Outbox 插入放入同一个 Reactive Transaction；最终删除用户应在删除 user row 前记录 USER_DELETION。
+
+### 3. Session revoke durable outbox 设计建议
+- Session 删除任务与 authVersion Redis 投影事件是不同副作用，不应复用 auth_version_outbox 的投影语义。
+- 建议独立 session revoke outbox：event_id、user_id、event_type、aggregate_key、status、attempt_count、available_at、claimed_by、claim_token、claimed_until、last_error_code、created_at、delivered_at；增加幂等键、状态机约束、待处理/过期租约索引和事件身份不可变约束。
+- 授权/密码/停用/成员变更事务内写入持久事件；Auth Worker 幂等调用 `deleteAllByUserId`，通过 event_id + worker_id + claim_token fencing，成功 ACK、失败退避、超限 DEAD 告警与人工重放。
+- 现有同步 SessionRevoker 可暂留快速路径，但不能作为唯一持久化保证。实现前确认 system/auth 是否共享主 PostgreSQL ConnectionFactory 与 transactionManager，并用事件契约/端口避免模块循环依赖。
+
+### 4. Outbox Worker 批量租约风险仍未修复
+- Worker 默认 batch-size=50、lease-duration=PT30S、max-attempts=12；`runOnce` 顺序执行 releaseExpiredLeases、claimBatch、concatMap(deliver)，Worker 主链未调用 Repository.renewLease。
+- 多事件慢投影确定性 Worker IT 仍缺失；建议先 batch-size=1 降低未处理事件持有租约风险，再实现/验证 fencing 续租。
+
+### 5. 证据边界
+- 本节基于 main 源码静态读取；没有产品代码修改、没有测试执行、没有生产 Redis/Nacos 检查。
+- Backend main `c2a1a22b22fa35e1ba4566c969fbdb8f02a28fde` 的 Run #9755 SUCCESS 仅证明该 SHA 对应 Workflow 的结果，不证明生产 Worker enabled、Session revoke SLA 或所有 Bearer JWT 撤权入口已闭环。
+- `AuthVersionOutboxSchedulingConfiguration` 使用 `@ConditionalOnProperty(... enabled=true)`；未取得生产配置与运行指标前，Worker 启用状态必须保持 NOT_VERIFIED。
