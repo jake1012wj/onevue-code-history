@@ -188,3 +188,31 @@
 - 修正后 PR 最新 head：263d7259ebc568ee5d3912bb16c7edc9d19a2251。
 - PR #1605 最新 head 对应 Backend CI Run #9740 / 48481132981，状态 PENDING；前一 head 的 Run #9739 / 48480967466 仍 QUEUED。不得把旧 SHA 的运行结果当成最新 head 验收。
 - 当前最新 head 尚无最终 Job 结果，测试仍 NOT_VERIFIED。
+## 十、2026-12-10：场景 A 真实 RoleService 事务验收的源码定位与实施约束
+
+### 已确认生产调用链
+- 生产类：`onevue-common/onevue-common-database/src/main/java/com/onevue/database/service/impl/RoleServiceImpl.java`。
+- 真实授权入口：`RoleServiceImpl.assignPermissions(roleId, codes, tenantId, platformAdmin)`，方法使用 `@Transactional(transactionManager = "transactionManager")`。
+- 该入口先锁定角色、校验权限、读取旧权限；当权限集合确实变化时，执行 `deleteRolePermissions` + `insertRolePermission`，再通过 `recordRoleAuthorizationMemberChanges` 找到受影响用户。
+- 生产事件组件：`onevue-common/onevue-common-database/src/main/java/com/onevue/database/service/AuthVersionOutboxProducer.java`。它用 `@Qualifier("transactionManager") ReactiveTransactionManager` 创建 TransactionalOperator，并对 `onevue_user.auth_version` 做 `UPDATE ... RETURNING`，随后插入 `onevue_auth_version_outbox`。
+- 因 RoleService 代理和 Producer 使用同一个命名 transactionManager，正确装配时应参与同一个响应式事务上下文；该源码接线已存在，不应再按“未接入 Producer”重复修生产逻辑。
+
+### 现有测试覆盖边界
+- `RoleServiceImplTest` 的 Producer 是 mock，验证事件参数和受影响用户集合，不验证数据库提交。
+- `RoleServiceImplTransactionalProxyTest` 使用 mock ReactiveTransactionManager，验证代理提交/回滚调用，不验证真实 PostgreSQL 数据。
+- `AuthVersionOutboxProducerTest` 仅验证空用户/非法参数不触碰数据库，不验证真实 auth_version 更新与 Outbox 插入。
+- 已有 `AuthVersionOutboxPostgresIT` 是数据库状态机测试，手工插入 Outbox 事件；不是 RoleService 真实业务写路径。
+- 因此场景 A 仍未完成，不能把上述单测/状态机 IT 计为真实业务事务原子性 PASS。
+
+### 下一步实现建议（不再新增 mock 重复测试）
+1. 在 `onevue-common-database` integration test 建立真实 R2DBC `ConnectionFactory`、`DatabaseClient` 和 `R2dbcTransactionManager`，Bean 名称固定为 `transactionManager`；用真实 `AuthVersionOutboxProducer`。
+2. 以 Spring 响应式事务代理调用实际 `RoleServiceImpl.assignPermissions`。角色、权限、用户、用户租户和角色成员 fixture 全部落在本次 CI disposable `onevue_it_ci` 数据库；清理必须按本测试生成的主键精确执行。
+3. 必须由同一连接/事务上下文完成角色权限关系替换、用户 auth_version 递增与 Outbox insert；成功断言三者一起提交，且每个受影响用户恰好递增一次、事件类型/aggregate_key 正确。
+4. 故障回滚用测试专属 Producer 装饰器/受控数据库约束在 Outbox insert 阶段制造一次性失败；断言权限关系保持旧值、auth_version 不变、Outbox 不留半条事件。故障注入必须在生产事务中发生，不可在服务完成后另开事务删除数据伪造回滚。
+5. 为避免把 mock repository 混进真实业务证明，RoleService 实际用到的 RoleRepositoty、PermissionRepositoty、OnevueMenuRepository 应从 Spring Data R2DBC repository bean 装配；如当前测试模块无法轻量装配，先补齐测试配置，不得把 mock proxy test 标为 A 通过。
+6. CI 复用现有 run-scoped PostgreSQL disposable service；不新增 Testcontainers，不连接开发/生产数据库。将测试接入 onevue-common-database 的专用 integration workflow step，避免扩大到整套重复测试。
+
+### 本轮结论
+- 场景 A 的真实调用链、事务管理器名称、变更顺序和现有测试边界已定位到具体源码/方法。
+- 尚未新增场景 A 测试代码或执行真实 PostgreSQL 验收；状态仍 NOT_RUN。
+- PR #1605 的 B 场景最新 SHA `263d7259ebc568ee5d3912bb16c7edc9d19a2251` 对应 Run #9740 / `48481132981` 仍 PENDING，未合并、未部署。
