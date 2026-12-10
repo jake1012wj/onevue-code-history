@@ -726,3 +726,21 @@ PR #1604 仍保持 Draft。此项仅补配置关闭态行为测试，不改变 C
 再次读取 PR #1604 远端后，发现分支在第四轮记录后又新增提交，当前真实 HEAD 已变为 `4af00a68f436208f52bbfe7531e81d8d46c43f17`（提交说明：关闭 v2 时同时拒绝 Cipher encrypt/decrypt）。本轮未覆盖或回退该提交；回读源码确认 disabled 测试仍为一个测试方法，当前 Cipher 测试类共 12 个 `@Test` 方法。
 
 最新 SHA 对应 Run #9737 / ID `48460535233`，状态 pending，Jobs API 当前为空。Run #9736 / ID `48460439321` 已 completed/cancelled，不能作为测试结果；该 run 关联此前 SHA `cb0e932eb713e0dbf3954d1e888d14f76219570b`。PR #1604 仍 OPEN / Draft。此状态刷新优先于前一段对 #9736 pending 的记录。
+
+### 2026-12-10：本轮跨模块验收复核与后续实施门禁
+
+#### 移动端 Refresh Replay
+- Backend main 当前可见最新提交：`6ef2bd518de82695bd8471ea3f045cd0ae78089c`；Controller 静态文件 blob：`0d073341477c88fad22ecb43ad30c40198c6ef22`。
+- PR #1604 当前 HEAD：`4af00a68f436208f52bbfe7531e81d8d46c43f17`，OPEN / Draft / mergeable；Run #9737 / ID `48460535233` 为 pending，Jobs API 返回空数组。Maven 未运行，当前 SHA 验收 NOT_VERIFIED。
+- Cipher 源码已有未知 keyId、AAD 变化、v1 迁移读取、密文篡改、短载荷、Base64 错误等测试；本轮不重复添加同类覆盖。关闭态 encrypt/decrypt 均有拒绝断言。
+- 当前 PR 只负责密钥门禁，不是 Controller 集成。旧 key schema 无 hash tag，新 schema 使用 userId hash tag，旧凭证迁移仍需先解决身份定位和跨 slot 事务边界。
+
+#### RBAC / Admin 依赖
+- Backend #1556（Phase 0）仍 OPEN；本轮核对其已有评论：DDL 文件清单与关键 migration 已静态盘点，但目标 PostgreSQL 的 `flyway_schema_history` / checksum 仍 NOT_VERIFIED；真实 DB、Maven、API、E2E 均未执行。
+- Backend #1464 与 Admin #386 是同一资源树契约的后端/前端配对任务。Admin #386 明确依赖 Backend #1464；Backend 已有统一资源树读取 GET 的既有能力，不能重复造读取 API。主要剩余差距包括 MenuPage 重复请求、分离的菜单/权限管理视图，以及角色授权写入多命令的一致性。
+- Admin 当前无开放 PR；Ops 当前无开放 PR。Admin #386 仍为 OPEN，未开始前端绕过后端契约的实现。
+
+#### 验收去重决策
+- 不重复执行已存在且未受影响的 Cipher AAD/篡改/未知 keyId 单元覆盖。
+- 当前 SHA 的 GitHub Actions pending 不代表测试通过；旧 SHA 的 CI 结果不得继承。
+- Phase 0 只允许继续静态盘点和契约设计；未取得目标 DB schema history 前，不宣称 Flyway 现状完成。
