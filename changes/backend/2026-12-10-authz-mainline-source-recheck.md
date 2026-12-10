@@ -149,3 +149,21 @@ Backend main 的 `RedisAuthSessionStoreIT` SHA `3f59dbf0ae57866eb0d0f59b8000cd1b
 Redis Store 单测 SHA `e893f277f5b6c6b8f06f54faee024540d045a5da` 主要验证顺序调用和异常传播，未验证上述竞态。
 
 因此现有测试可以证明基础共享、幂等、fail-closed 和显式重试行为（执行前仍 NOT_RUN），不能证明并发登录/撤权安全或自动补偿闭环。Issue #1559 评论 `7583704040` 已补充该测试矩阵。
+
+
+## 追加复核：PasswordResetService Outbox 分支的并发撤权边界（2026-12-10）
+
+重新对照 Backend main 与 `fix/password-reset-auth-version-outbox`：
+- Branch `PasswordResetService.java` SHA：`39df79b6febbb2f2ab63e73ee57a9895a3382c93`
+- Main `PasswordResetService.java` SHA：`50ca38b0a810a5276a30545c5333f72fe1382f2b`
+- Branch 相对 main：ahead 8 / behind 0，变更文件 3 个。
+
+分支增加了事务 Outbox 记录 `PASSWORD_CHANGE`，并新增 5 个 PostgreSQL IT 场景（事务回滚/提交、并发版本事件、缺失用户回滚、删除用户事件保留）。这些是正向进展，但仍有边界：
+
+1. 读取重置用户的 SQL 仍是普通 SELECT，没有 `FOR UPDATE`；更新密码按 id 更新。
+2. Redis `deleteAllByUserId` 仍在 PostgreSQL 事务链中执行。数据库回滚不能恢复已删除的 Redis Session；Redis 部分失败也可能使 PG 回滚但 Redis 已产生部分副作用。
+3. 即使补充行锁，也不足以阻止已在途、已完成密码校验但尚未创建 Session 的登录请求，在撤权之后创建新 Session。
+4. 必须在 Session 创建时原子校验持久化 user generation；撤权先推进 generation，旧登录上下文随后创建 Session 必须失败。refresh/upgrade 也必须 CAS 校验 generation。
+5. 当前五个 PostgreSQL IT 不覆盖 BFF Session 登录/撤权并发、Redis 部分删除、进程中断补偿。
+
+因此该分支只能描述为“密码变更已接入 authVersion Outbox，并有 PostgreSQL 事务测试代码”；不能描述为“并发 BFF Session 撤权闭环完成”。Issue #1559 新增评论 `7583816346` 记录了该边界。分支 PostgreSQL IT/Maven/Redis 仍 NOT_RUN；未创建 PR、合并或部署。
