@@ -142,3 +142,29 @@ TenantContext 使用 Reactor Context 保存 tenantId、userId、platformAdmin、
 不重复新增普通 Outbox producer 单元测试或 RoleService mock 测试。只新增/执行真实 PostgreSQL 授权事务 + Outbox 原子性，以及 Redis Worker + Gateway 旧 JWT 拒绝的跨层验证；已有单层覆盖引用历史即可。
 
 本轮为 GitHub 源码静态读取；没有执行 Maven、PostgreSQL、Redis、Worker、Gateway 或 E2E。状态保持 NOT_RUN/NOT_VERIFIED，不标 PASS。
+
+
+## 2026-12-10：统一资源树 API 当前实现边界复核（Backend main）
+
+本轮重新读取：
+- Backend main HEAD：`608899c194e80187daccdfd7dbf3546e803937c5`
+- `AuthorizationResourceTreeService.java` blob：`4f03f4a854a8114b3214a7f87bc38d35e00d95e3`
+- `AuthorizationResourceTree.java` blob：`4b3646b164741311628f05746a8f7b7843c8a541`
+
+确认现有 `AuthorizationResourceTreeService.load(roleId)` 已将当前租户菜单、权限目录、角色 permission codes、机构授权和角色范围配置聚合为单次角色授权读取。Admin #386 应复用既有 `GET /system/authorization/resource-tree/{roleId}`，不另造重复读取 API。
+
+但不能将其描述为“菜单级数据权限已完成”：
+- `dataScope`、`bizScope`、`fieldPermissions`、`officeCodes` 作用域仍为 ROLE；
+- `menuDataPolicy` 为 `MENU_CONFIGURATION_ONLY_NOT_ENFORCED`；
+- `userDataScope` 未包含在该树中；
+- catalog 虽汇总 menu policy summaries，但没有建立虚构的菜单级 dataScope 关系。
+因此当前是管理端只读资源聚合，不是已完成的 ABAC PDP/PEP 或菜单级行权限。
+
+Admin #386 下一批准确工作：
+1. 复用角色树 GET 与既有缓存；
+2. 管理员全量目录与角色授权快照分 scope 使用，不能混为一个授权视图；
+3. 修复 MenuPage 重复拉取菜单数据，兼容尚未映射到菜单节点的权限目录 CRUD；
+4. 定义菜单级数据策略注册表、角色绑定模型及真实领域 PEP 执行边界；
+5. 不删除旧 permission 表、不改变旧鉴权行为、不把机构授权硬塞为菜单子节点。
+
+本轮仅静态源码读取；未运行 PostgreSQL、API、前端构建或 Playwright。
