@@ -232,3 +232,26 @@
 - PR / 合并 / 部署：NOT_CREATED / NOT_MERGED / NOT_DEPLOYED
 
 本次复核未获得可执行仓库工作树或本地 Runner，因此不宣称编译或测试通过。下一步仍应先取得可信 Runner 的 targeted compile/test 证据，再继续 Session generation 协议实现；不得用静态审查替代运行时验收。
+
+
+## 并行 P0 分支状态对照（2026-12-10 再刷新）
+
+对三个已建立的权限/会话修复分支重新以 Backend `main` 比较，并按各自精确 HEAD 查询 push workflow 与 combined status：
+
+| 分支 | 精确 HEAD | 相对 main | Push workflow | Combined status |
+|---|---|---:|---|---|
+| `fix/admin-mfa-session-scan-fail-closed-20261210` | `cd91822a9d92cb54557118d99724c87a6c1d4a48` | ahead 3 / behind 0 | 空列表 | 空列表 |
+| `fix/password-reset-auth-version-outbox-20261210` | `cb9f3839bfb695196a591eefee1dd8b5c3c398b6` | ahead 2 / behind 0 | 空列表 | 空列表 |
+| `fix/mfa-recovery-session-id-rotation-20261210` | `4868280933bb2a1b307c6af52b73430163aeb617` | ahead 6 / behind 0 | 空列表 | 空列表 |
+
+三条分支的 merge base 均为当前 main `c2a1a22b22fa35e1ba4566c969fbdb8f02a28fde`，当前均未落后 main。所有编译、单测、PostgreSQL IT、Redis/Gateway 联调仍是 NOT_RUN；空 workflow/status 不代表通过。
+
+### 集成顺序与冲突控制
+
+- 密码重置分支主要改动 `PasswordResetService.java` 和新增 PostgreSQL IT，与两个 Session 分支的生产文件改动范围不同；但其 authVersion Outbox 需要和 Gateway 旧 JWT 拒绝链路联合验收。
+- MFA 恢复码轮换分支改动 `BffSessionService.java`、`BffMfaController.java` 及两类测试；它解决旧 Session ID 重写和浏览器 HttpOnly Cookie 断链，不解决 generation 并发 fencing。
+- 管理员 MFA fail-closed 分支改动 `RedisAuthSessionStore.java` 和 BFF/Redis Store 测试；它解决 findAll 错误吞噬，不解决 SCAN 快照一致性。
+- 三条分支都从同一 main 基线分叉，不能把“各自 ahead”解释为互相包含。集成时应在临时集成分支按文件依赖顺序重放/合并并处理 BFF 测试文件重叠，再统一跑 targeted suites；未经授权不创建 PR、不合并主干。
+- Auth Session generation 仍是后续统一架构改造，预计会同时触及 Store 接口、Redis/InMemory 实现、Codec、BFF 写入入口和测试。应先定协议再集成，避免先合并局部修复后反复改写同一调用链。
+
+本轮仅刷新 GitHub compare 与精确 SHA 状态查询，没有运行本地构建或修改上述三个产品分支。
