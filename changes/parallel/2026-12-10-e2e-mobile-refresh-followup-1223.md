@@ -259,3 +259,14 @@
 - 当前精确 PR head 已确定至少 AI Dev 两个独立 E2E 批次失败，但具体测试级根因仍 `NOT_VERIFIED`；第三批 race 尚未完成。
 - 不重复基础三个 SUCCESS，不把独立视频 retry 的 PASS 归入整体 AI Studio PASS。
 - 等第三批结束并完成 cleanup/evidence 后，优先取完整 Job logs 与 trace，逐项核对测试名、断言、请求事件、route hit 和 fixture。若日志仍不可取，明确标注证据不可用，不用旧 SHA 的失败记录替代。
+
+
+## 十九、2026-12-10 14:05：Run #2986 最终终态与三批 AI Dev 完整统计
+
+- Run #2986 / `48469179527` / PR head `3b4cee781c28c63e3d44fc4c29fc2abb36dc4f7a` 已 `completed / failure`。三个基础 Job SUCCESS，AI Dev 与 AI Studio/video 两个 E2E Job FAILURE；Artifacts API 为空。
+- AI Dev navigation/config/MCP 批次：26 tests，17 failed / 7 passed / 2 skipped（18.2m）。MCP 授权管理 3 个用例均 120 秒等待按钮失败；多个 Task fixture 初始不可见；TEST_DESIGN 控件等待超时；workspace-binding GET 无响应；workspace-binding fixture 不可见；403 页面 locator 不存在；Remote Git metadata fixture 不可见；分页预期行数 0。失败根因尚需 route/request/permission/fixture diagnostics，不能按单项业务 bug 分拆。
+- AI Dev requirement analysis：1 failed（6.1m），错误 `dispatched=[]`、`requestFailed=[]`；浏览器未观察到需求分析 POST，优先查点击/权限/事件 handler 与 request listener，不应继续延长 timeout。
+- AI Dev proposal race：16 tests，15 failed / 1 skipped；15 个失败均在 task/proposal fixture title 的初始可见性断言，核心 race 断言未执行。
+- AI Dev 失败 trace/error-context 已生成，上传 step 识别 30 文件，但 GitHub Actions Artifact storage quota 拒绝上传；这是配额导致证据不可下载，不是 trace 未生成。
+- AI Studio：picker 1 failed（120s waitForResponse），video failed-segment retry 1 passed（2.2s），其他 Studio/video 步骤 skipped。
+- 完整失败分层、证据限制、修复顺序已归档 `knowledge/e2e-acceptance-failure-catalog.md`。PR #436 保持用户关闭状态。
