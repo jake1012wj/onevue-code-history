@@ -112,3 +112,5 @@
 - `knowledge/password-reset-auth-version-outbox-implementation-20261210.md`：Backend #1559 自助密码重置接入 PostgreSQL 事务化 authVersion + PASSWORD_CHANGE Outbox 的分支实现、测试设计与未执行验收证据。
 - `knowledge/mfa-recovery-session-id-rotation-20261210.md`：MFA 恢复码全量撤权后的 Session ID 与 HttpOnly Cookie 轮换修复、回归测试及 generation fencing 未完成边界。
 - `knowledge/auth-session-generation-reuse-review-20261210.md`：评估现有 onevue-fencing 模块与 Auth Session generation 的差异、Redis Cluster 同槽约束及不可直接复用的原因。
+
+- `knowledge/auth-session-generation-mainline-callchain-review-20261210.md`：基于 Backend main 精确 SHA 的 Auth Session 全量撤权竞态源码证明、generation 权威源/事务时序/Redis Cluster 同槽协议和实施验收门禁。
