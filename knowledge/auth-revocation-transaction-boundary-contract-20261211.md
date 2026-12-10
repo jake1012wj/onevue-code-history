@@ -153,3 +153,13 @@
 - PR #1620 需要在包含 #1619 的最新 main 上重建/变基；合并 `PasswordResetPersistenceService` 与 `OwnPasswordChangePersistenceService` 两个构造依赖，并检查所有直接构造 `AdminServiceImpl` 的测试。不能只更新 PR base 字段冒充 rebase。
 - `Flyway empty/upgrade IT` 失败根因日志不可见，先补齐可观测日志/获取原始 Runner 日志，再判断是迁移兼容性、空库初始化还是测试断言问题；不能根据 step 名推断根因。
 - `updateUser`、`deleteUser/deleteUsers` 的事务边界仍是独立开发线；批量删除保留单一事务。调用方必须从真实 Controller 路由核实后再补注释；未核实前不写猜测路径。
+
+
+## 11. 本轮发现的本人改密部分合入缺口与修复候选
+
+- 后端 main 已前进至 `b37046677f9826c5f8a77c2236982002c45ac05f`，提交标题为 `refactor(auth): isolate own password change transaction boundary (#1620)`。
+- 复核该 merge commit 的实际文件变更清单：包含 `OwnPasswordChangePersistenceService.java` 与事务代理测试，但未包含 `AdminServiceImpl.java`。进一步读取 main 源码确认，`changeOwnPassword` 仍带 `@Transactional(transactionManager = "transactionManager")`，仍在同一响应链调用 `sessionRevoker.revokeAll(userId))，并直接保存用户、密码历史和 Outbox。故辅助事务写入器虽进入 main，却未接入业务入口；不得把本人改密事务边界标记为已修复。
+- PR #1620 已关闭，GitHub 元数据为 `state=closed, merged=false`。此前 Run `48620003717` 的 PostgreSQL job `149415358092` 失败于 `Flyway empty/upgrade IT`，另两个 jobs 仍 queued；Run 元数据仍 queued。失败日志正文不可访问，根因 `NOT_VERIFIED`。这组旧 SHA 验收不得转记为修复候选的结果。
+- 已创建后端修复 PR #1622：base `b37046677f9826c5f8a77c2236982002c45ac05f`，head `2aceafd112c848957f00f379b304c48822a5f0c3`，ahead=1 / behind=0。该 PR 只修改 `AdminServiceImpl`，接入 main 已存在的 `OwnPasswordChangePersistenceService`，移除外层事务并在远程撤权成功后进入条件更新事务。当前 Draft；Local Runner `NOT_RUN`，CI 待核对，Independent Review `PENDING`，PostgreSQL/Redis `NOT_RUN`。
+- 另创建调用方注释 PR #1621：base `b37046677f9826c5f8a77c2236982002c45ac05f`，head `053eed2f17ddbabb3198988f6bfbf7428491a6f8`，ahead=2 / behind=0；根据实际 UserController 路由补齐 AdminService.updateUser/deleteUser/deleteUsers 的调用位置说明，Draft，Local Runner `NOT_RUN`，该精确 head 尚无 workflow run。
+- 本轮只对 #1622 提交了静态源码修复候选，尚未运行 Maven 或真实数据库测试；不能宣称业务修复或测试通过。
