@@ -530,3 +530,56 @@ Backend 分支提交：`e8beba001cd0a902429942391993769ecd6ec893`。提交后 PR
 - 因而当前工作仍是 Store 防护与 Redis IT；不能宣称 HTTP Refresh 轮换、响应丢失恢复、全设备操作原子一致或真实客户端幂等协议已交付。
 
 下一步门禁：等待 Run #9721 生成 jobs 并完成；确认 PostgreSQL job 内独立 Mobile Refresh Redis IT 步骤实际执行，读取 Surefire 报告/原始日志。若 Run 仍 pending，不重复运行旧 SHA 测试；并行推进 Controller 全链路迁移设计与 keyring 兼容设计，但应放在独立分支/PR，避免扩大当前存储防护 PR 的变更面。
+
+
+### 2026-12-10：Controller 全链路迁移实施门禁细化
+
+结合 Issue #1600 的 Definition of Done 与当前 Controller/Store 实现，迁移不能采用“先把 refresh() 改成新 Store、其他接口以后再说”的切片方式。必须按以下依赖顺序实施，且每阶段独立可回滚：
+
+#### 阶段 A：协议和身份绑定（不改变现有写路径）
+
+- 明确 API 协议版本，例如请求头 `X-Mobile-Refresh-Protocol: 2`；v2 请求携带客户端生成的 `Idempotency-Key`。同一逻辑请求重试复用 key，不同逻辑刷新必须换 key。
+- 服务端将 userId、tenantId、deviceId、oldTokenHash、idempotencyKey 规范化后形成 AAD/幂等绑定摘要；不能把客户端明文 token 或可控用户字段单独作为授权依据。
+- v1 旧客户端继续走受限兼容窗口；不能在未定位真实 App 与最低支持版本前直接全量拒绝 v1，也不能对 v1 做无锁懒迁移。
+- 幂等键缺失、格式不合法、跨用户/设备重用必须返回稳定错误，且不得触碰旧 Token 状态。
+
+#### 阶段 B：Replay 密钥环（先于 Controller 写入）
+
+- 新密文格式应携带明确版本和 key ID，例如 `v2.<keyId>.<base64url(nonce|ciphertext|tag)>`；AAD 必须绑定旧 token hash、user/tenant/device 和幂等键。
+- 配置至少包含 active key ID、active 32-byte AES key、历史 key ID→key 映射；encrypt 只用 active key，decrypt 按密文 key ID 查 keyring。禁止未知 key ID、错误 key 长度、缺失 active key 时回退明文。
+- 历史密钥保留时间不得短于 replay TTL + 最大部署传播/回滚缓冲；删除历史 key 前必须确认所有对应 replay 已过期或已清理。
+- 兼容读取现有 v1 密文需要明确 legacy key 迁移期；不得把 v1 当作新格式继续加密。配置验证应在启用协议 v2 的应用启动阶段 fail-fast，而不是等第一笔 Refresh 请求才报错；若 v2 尚未启用，不应无条件阻断现有服务启动。
+- 必测：active key 加密、旧 key 解密、切换 active key 后旧 replay 仍可解密、未知 key ID 拒绝、AAD 篡改拒绝、无 active key 拒绝、错误密钥长度拒绝。
+
+#### 阶段 C：统一 Redis schema 与写入者
+
+- 新 key 全部使用同一 user hash tag：`auth:mobile:{userId}:...`。Lua 只操作同 slot keys；旧格式 key 不得与新格式 key 混合传入 Cluster Lua。
+- 统一 login/refresh/logout/kick/devices 的数据模型：Refresh Token 哈希、设备索引中的 token hash/version、reservation/fencing、encrypted replay。设备索引更新必须与 Token 生命周期一致。
+- Login 的新 Token + 设备索引使用一个原子脚本提交；Logout/Kick 使用 token hash/version 条件删除，避免旧请求误删并发轮换产生的新 Token。
+- Devices 查询必须验证当前凭证属于请求者，并只暴露必要设备元数据；不得从旧 Hash 中复用过期权限快照。
+
+#### 阶段 D：Refresh 两阶段状态机
+
+1. 先检查 replay：若同 key 已提交，按 AAD 解密并返回原响应。
+2. Reserve Lua：确认旧 Token ACTIVE，写入短租约 reservation（owner + fencing + idempotency digest），不消费旧 Token。
+3. 通过 `authenticateExternal(userId, tenantId)` 重新加载 fresh AuthContext；核验 user/tenant 状态与 AuthVersion 投影，失败则 owner/fencing 条件 Release。
+4. 生成新 Token 与完整响应；使用 active key 加密响应。
+5. Commit Lua：核验旧 Token、reservation owner、fencing counter、幂等摘要、设备索引 key 类型和新 Token 不冲突；原子写新 Token、设备索引、加密 replay，再删除旧 Token/reservation/fencing。
+6. 仅 COMMITTED 返回新响应；相同幂等键 REPLAY 返回原响应；IN_PROGRESS/CONFLICT/FENCED 等映射稳定 API 错误。Commit 结果未知时客户端必须用相同 key 查询/重试，不可生成新 key。
+
+#### 阶段 E：迁移、观测和回滚
+
+- 先冻结旧 writers 的新增入口并统计在途请求；按 user/device 分批迁移，记录 batch ID、输入游标、成功/跳过/失败数量和可恢复 checkpoint。
+- 迁移写入采用 NX/版本比较，不延长原 token TTL；每批完成后核对 token hash、设备索引、TTL 和用户/租户归属。
+- 灰度期间监控 v1/v2 请求量、Reserve/Commit/Replay/Release 状态分布、密钥 ID 使用量、未知 key ID、迁移失败和旧 schema 残留；设置停止阈值。
+- 回滚必须先停 v2 写入、排空在途请求，再做有账本的反向迁移。若无法证明新状态可安全反迁，不得回滚到不识别 v2 schema 的旧服务，应要求客户端重新登录。
+
+#### 验收矩阵（每项均需当前 SHA 的真实证据）
+
+- Store Redis IT：相同 key 并发、不同 key 并发、fencing 迟到 owner、reservation 到期、key 类型损坏、TTL 不缩短、commit/replay。
+- Controller HTTP IT：fresh AuthContext/AuthVersion 失败保留旧 Token、Commit 前故障 Release、Commit 后响应丢失同 key 恢复完全相同 JSON、新 key 冲突、旧协议兼容、跨 tenant/device 拒绝。
+- 全接口 IT：login/logout/kick/devices 与 refresh 并发交错，不能误删新 Token，设备索引和 Token 一致。
+- 部署验收：Redis Cluster 同 slot、多实例并发、滚动发布期间 v1/v2 协议兼容、keyring active/previous key 滚动切换。
+- 证据必须包括精确 40 位 SHA、workflow/run/job/step、命令、退出码、测试计数、失败详情与日志路径。没有这些字段时标记 NOT_VERIFIED，不用“看起来通过”代替。
+
+本节是实施门禁和状态机设计，不表示上述阶段已实现。当前 PR #1602 仍只处理 Store 防护与测试调度；Controller/客户端/迁移/Keyring 仍未交付。
