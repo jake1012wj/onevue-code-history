@@ -60,3 +60,11 @@
 - Workflow 源码确认 Preserve AI Dev Playwright evidence 位于 Job 后段，if: always() 且 continue-on-error: true；但当前仍未到达该步骤。当前失败仅能定位到第 9 步的 6-spec 批次，无法定位具体 spec/test/assertion。
 - 证据等级：第 9 步 FAILURE（已确认）；失败用例、根因、通过数 NOT_VERIFIED；第 10 步 IN_PROGRESS；第 11 步 NOT_RUN；AI Studio NOT_RUN；Run #2986 exact-head NOT_RUN。
 - 本轮未修改产品代码，未执行本地 Playwright/Maven/Redis；未重跑已通过基础 Job。
+
+
+## 五、2026-12-10 12:29 追加：第 10 步失败，第 11 步开始；关闭操作者已核实
+
+- 重新刷新 AI Dev Job 148888379057：第 9 步导航/配置/MCP grant FAILURE；第 10 步 requirement analysis review E2E 已 completed / FAILURE；第 11 步 Proposal/Request race E2E 已开始 IN_PROGRESS。Job 整体仍 IN_PROGRESS。
+- 三个基础 Job 仍 SUCCESS；AI Studio/video Job 148888378892 仍 QUEUED；Run #2986 仍 PENDING 且 Jobs 为空。
+- 重新读取 PR #436 关闭事件，确认 closed event actor 为 GitHub 账号 jake1012wj，时间 2026-12-10T04:25:49Z。PR 未合并。前一节“关闭操作者/原因未知”更正为：关闭操作者已知，关闭原因未见事件说明。尊重关闭动作，不 reopen。
+- 第 9、10 步具体失败 spec、断言、通过数和根因仍 NOT_VERIFIED；job logs BlobNotFound，artifacts 尚为空。第 11 步仍运行，不能提前统计。
