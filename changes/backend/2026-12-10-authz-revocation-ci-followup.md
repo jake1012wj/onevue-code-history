@@ -205,3 +205,23 @@
 已在 Backend Issue #1559 评论 `7578910011` 记录本轮跨仓库配置证据与监控缺口。
 
 本节只读 Backend 与 Ops GitHub 源码/部署文件；未运行真实 Compose 合并、未访问宿主机/Nacos/容器、未修改产品代码、未执行本地测试。
+## 十二、2026-12-10：Run #9754 旧 main exact-head 最终结果
+
+Run `48495762836` 对应 exact SHA `6e3f07fdb439ca1b599a2c73a0c9fc1b7a52e36b`，最终 `completed / success`，三个 Job 均 SUCCESS：
+
+- Unit tests Job `148977522265`：`TOTAL tests=2530 failures=0 errors=0 skipped=5`。
+- PostgreSQL integration Job `148977522738`：`TOTAL tests=576 failures=0 errors=0 skipped=1`；其中 `AI_DEV_TOTAL tests=123 failures=0 errors=0 skipped=1`。
+- PostgreSQL 中 Auth Outbox / Gateway 关键测试：`AuthVersionOutboxRepositoryPostgresIT` 7 tests、`AuthVersionOutboxWorkerRedisPostgresIT` 1 test、`RoleServiceAuthVersionOutboxPostgresIT` 2 tests、`AuthVersionOutboxPostgresIT` 1 test、`AuthVersionFilterSignedJwtRedisIT` 4 tests，均 failures=0/errors=0。
+- Alert adapter security smoke Job `148977522831`：`18/18` 项通过。
+
+### 附件仍失败
+
+三个 Job 的 `actions/upload-artifact` 都明确报 `Artifact storage quota has been hit`，Run artifacts API 返回 0 个。CI 测试整体 PASS，但诊断附件未成功上传；分级保留策略未使配额立即恢复。不得把 artifact 上传失败描述为产品测试失败，也不能说附件可下载。
+
+### 合并后 main Run 仍待验收
+
+合并后 main exact SHA `c2a1a22b22fa35e1ba4566c969fbdb8f02a28fde` 的 Run `48496768330` 复核时仍 queued：Alert smoke Job `148982507539` SUCCESS，Unit Job `148982507965` QUEUED，PostgreSQL Job `148982508148` IN_PROGRESS。旧 Run #9754 不能替代合并后 main 验收。
+
+已在 Backend Issue #1559 评论 `7578934785` 记录上述结果。
+
+本节基于 GitHub Actions Job 原始日志与 artifacts API；没有执行本地测试。
