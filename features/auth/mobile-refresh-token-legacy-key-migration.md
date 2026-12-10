@@ -623,3 +623,18 @@ PR #1603 Run #9722 / ID `48457512765`（旧 SHA `98ed70619c989d9940ac2ba6a2078e3
 - PR #1603 已将 base 从已合并的 PR 分支切换到 `main`，保持仅 3 个 keyring 文件变更；HEAD `083ed94213f1690a052336001a35c8e02aa84784`，Run #9725 / `48457787928` pending，Jobs API 暂无 jobs。
 
 Issue #1600 仍 OPEN。PR #1602 合并仅交付 Store 防护/Redis IT，不代表 Controller HTTP 全链路和客户端响应丢失恢复完成。
+
+
+### 2026-12-10：PR #1603 增加 Replay v2 条件式启动校验
+
+在 PR #1603 分支 `feat/mobile-refresh-replay-keyring` 上继续补齐密钥环启动配置门禁：
+
+- 新增 `rotation-replay-enabled`，默认 false；未启用时不强制要求 keyring，避免尚未迁移的部署因新配置缺失而无法启动。
+- 启用 v2 时，`MobileAuthProperties` 的 `@PostConstruct` 校验活动 keyId、活动密钥存在性、所有 keyId 字符集及所有密钥 Base64/32 字节长度；任一错误直接阻止 Spring Bean 初始化。
+- `MobileRefreshReplayCipher` 的 encrypt/decrypt 在 v2 未启用时直接拒绝调用，避免仅配置了密钥却无显式启用开关。
+- application.yml 增加环境变量开关、活动 keyId 环境变量及通过 Nacos/安全配置中心提供 `onevue.auth.mobile.rotation-replay-keyring.<keyId>` map 的说明；默认关闭。
+- 新增 `MobileAuthPropertiesTest`，覆盖默认关闭兼容、缺失活动 keyId、缺失活动密钥、非法 Base64、非 32 字节密钥及活动/历史密钥配置；Cipher 测试增加 disabled 拒绝行为。
+- 当前 PR HEAD：`7181c1d3bc069f2a73373b8251dd481bb484a04b`；Run #9730 / ID `48458469830` pending，Jobs API 暂无 jobs。当前 SHA 测试 NOT_RUN；本地 Maven 未执行。
+- PR #1603 仍 OPEN / Draft / mergeable=true，变更文件 5 个。新增启动校验仍不代表密钥保留期被自动强制、Controller 已接入或端到端 Refresh 完成。
+
+配置运维边界：历史 key 的保留期仍是运维约束，需至少覆盖最大 Replay TTL + 发布传播/回滚缓冲；当前实现能验证 key 存在和格式，但不能自动判断某个历史 key 是否仍被 Redis Replay 记录引用。Nacos 配置刷新后也不会再次执行 `@PostConstruct`，因此密钥轮换需通过受控发布/重启执行，不能把运行时热刷新视为已验证的密钥切换。
