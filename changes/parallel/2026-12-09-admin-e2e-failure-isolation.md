@@ -137,3 +137,35 @@ Admin main `b48bb799e09e4ba4f8a2633bb5197e1ea0057d77` 的 `playwright.config.ts`
 因此 #409 不是“浏览器连接用户窗口”的已证实问题，而是 storageState 复用覆盖范围不足。最近 Run #2982 两组 E2E 失败分别是 AI Dev task fixture 未渲染、AI Studio segment retry locator 超时；现有日志不支持把它们归因为浏览器会话污染。
 
 本轮已在 Admin #409 留下评论 `7573929863`。未运行本地 Playwright；状态保持未验收。
+
+
+## 2026-12-10：Run #2982 Job/步骤级复核与前次结论纠正
+
+重新读取 Admin Run #2982（`48383335470`）的 Job 列表与日志后，纠正上文对第二个 Job 的描述：
+
+### AI Dev Job（ID `148618779991`）
+Job 失败实际覆盖 17 个用例，不是只有 proposal detail fixture：
+- MCP Tool Grant 三个用例都找不到“授权管理”按钮；
+- Task plan/pause/cancel 多个用例找不到 `Planning transition race task`；
+- TEST_DESIGN 找不到 mock project 选项；
+- API flow 等待 workspace-binding GET 超时；
+- 分页用例实际得到 0 行；
+- 需求分析用例等待 365 秒，诊断为 `dispatched=[]`、`requestFailed=[]`，浏览器没有观察到预期模型阶段请求；
+- Proposal race 用例找不到 `Proposal detail race fixture`。
+这表明失败分布在页面权限/配置数据、任务 fixture/上下文、API 请求触发和模型流程动作等多个层次。应先检查请求是否发出、mock 是否命中、响应是否消费，再检查 UI，不可全部归因于 locator 或 provider 网络。
+
+### AI Studio / AI Chat Job（ID `148618780109`）
+- 首个失败步骤是 `e2e/ai-chat-per-conversation-model-picker.spec.ts`：下拉中没有 `Local Ollama · qwen3.5:latest`。
+- 独立步骤 `Run failed video segment retry while execution is RUNNING E2E` 实际 SUCCESS。
+- 其他后续 AI Studio/video 步骤因 workflow step 依赖被跳过；不能判为失败，也不能判为通过。
+- AI Chat 选项生成链路是 `fetchAiChatProviders` → `fetchAiChatProviderModels`，由 provider displayName + modelId 构造 option label。下一步检查两个 API mock 命中、options 数组和 loading/disabled 状态，不应直接增加 timeout。
+
+### 基础 Job
+Typecheck/build、Changed admin page standard、Admin page standard unit tests 均 SUCCESS。它们不能覆盖认证 E2E 失败。
+
+### 新追踪项
+已创建 Admin Issue #435：
+https://github.com/jake1012wj/onevue-admin/issues/435
+标题：`[P1][E2E] 修复 Run #2982 中 AI Dev 与 AI Chat 认证用例失败`
+
+本轮仅读取 GitHub Actions 实际 Job/日志及源码，并创建追踪 Issue；没有修改产品代码、没有运行本地 Playwright。
