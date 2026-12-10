@@ -111,3 +111,4 @@
 - `knowledge/auth-revocation-call-chain-20261210-round5.md`：第五轮认证撤权调用链复核，纠正已接入 Outbox 的授权路径，明确自助改密与 MFA 恢复旧 Session ID 的 P0 缺口。
 - `knowledge/password-reset-auth-version-outbox-implementation-20261210.md`：Backend #1559 自助密码重置接入 PostgreSQL 事务化 authVersion + PASSWORD_CHANGE Outbox 的分支实现、测试设计与未执行验收证据。
 - `knowledge/mfa-recovery-session-id-rotation-20261210.md`：MFA 恢复码全量撤权后的 Session ID 与 HttpOnly Cookie 轮换修复、回归测试及 generation fencing 未完成边界。
+- `knowledge/auth-session-generation-reuse-review-20261210.md`：评估现有 onevue-fencing 模块与 Auth Session generation 的差异、Redis Cluster 同槽约束及不可直接复用的原因。
