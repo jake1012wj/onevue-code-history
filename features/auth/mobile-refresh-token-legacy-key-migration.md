@@ -744,3 +744,28 @@ PR #1604 仍保持 Draft。此项仅补配置关闭态行为测试，不改变 C
 - 不重复执行已存在且未受影响的 Cipher AAD/篡改/未知 keyId 单元覆盖。
 - 当前 SHA 的 GitHub Actions pending 不代表测试通过；旧 SHA 的 CI 结果不得继承。
 - Phase 0 只允许继续静态盘点和契约设计；未取得目标 DB schema history 前，不宣称 Flyway 现状完成。
+
+### 2026-12-10 03:05 UTC：PR #1604 合并状态纠偏与主线回归复核
+
+#### PR / CI 精确状态
+- PR #1604 已由 GitHub 标记 CLOSED / merged=true，merged_at=`2026-12-10T03:05:21Z`；merge_commit_sha=`4af00a68f436208f52bbfe7531e81d8d46c43f17`。本轮没有执行合并操作。
+- PR #1604 对应 Run #9737 / ID `48460535233`：pending，Jobs API 返回空数组。
+- 合并后 main 最新提交为 `608899c194e80187daccdfd7dbf3546e803937c5`，提交信息 `fix(auth): conditional startup guard for refresh replay v2 (#1604)`。
+- main push Run #9738 / ID `48461631244`：pending；combined status 暂无状态检查。不能把合并或源码存在视为 CI PASS。
+
+#### 当前 main 的 Controller 复核
+- `MobileLoginController.java` blob SHA：`0d073341477c88fad22ecb43ad30c40198c6ef22`。
+- 仍然是 legacy Refresh 流程：Refresh 通过 `auth:mobile:rt:<tokenHash>` GET，随后 DEL，再 authenticateExternal/issue；未注入 `MobileRefreshTokenRotationStore` 或 `MobileRefreshReplayCipher`。
+- Login 仍旧分步写 Refresh Token 与设备索引；Logout 仍先 GET 后 DEL 并 HDEL；Kick 仍从旧设备索引读取 token key 后 DEL/HDEL。
+- 新 RotationStore 使用 `auth:mobile:{userId}:...` hash-tag schema，尚未接入 Controller。旧 token value 才携带 userId，不能直接对旧 key 进行新 Store Reserve；尚无安全迁移协议实现。
+- 因此 PR #1604 只完成条件式 Replay v2 密钥启动门禁；Mobile Refresh 原子轮换 P0 仍 OPEN。不能启用 v2，也不能声称端到端已完成。
+
+#### 撤权与 RBAC 当前差距
+- Backend main `AdminServiceImpl.java` blob SHA：`29a64b6fa72987fd4ca611b3b08226b681b1476b`。
+- `assignRoles` 与 `saveUserDataPermissions` 已在真实变更路径调用 `authVersionOutboxProducer.recordUserChanges`；源码已接线，运行未验收。
+- `assignRolePermissions` 当前仍为 `roleService.assignPermissions` 后逐用户 `concatMap(sessionRevoker::revokeAll)`；尚未证明权限关系与可靠 authVersion Outbox 在同一事务，也未证明旧 JWT 经 Gateway 被拒绝。
+- 现有 Outbox Repository/Worker 单层测试按验收历史复用；新增重点只放在真实 PostgreSQL 业务授权 + auth_version + Outbox 原子性，以及真实 Redis Worker 恢复 + Gateway 旧 JWT 拒绝，不重复已有 mock/单层状态机覆盖。
+
+#### 验收边界
+- PR #1604 Run #9737 和 main Run #9738 均 pending / 无 jobs。
+- 本轮只做 GitHub 元数据与源码静态复核；Maven、PostgreSQL、Redis、Worker、Gateway、HTTP E2E 均未运行。
