@@ -473,3 +473,20 @@ Commit 不再只比较 reservation 字符串，还从 reservation 中解析 fenc
 重要限定：该步骤执行的是旧 SHA（未包含同一幂等键 16 路并发新测试）的源码。GitHub Job Logs 下载接口返回 404，Run artifacts 列表为空，因此当前只能确认该步骤结论 SUCCESS，无法从可取回的日志核实 Surefire 测试计数。PostgreSQL job 尚未结束，不能将整个 Run 标记为 SUCCESS。
 
 新增同幂等键并发测试的最新 SHA 为 `5b97b0e28bb8953a32921d22cfa635567bfddc82`，Run ID `48455298379` 刚触发时 pending，Jobs API 暂无结果；必须等待该 SHA 自己的 CI 执行结果。
+
+
+### 2026-12-10：Controller 接入前源码复核（精确到 5b97b0e）
+
+对 Backend SHA `5b97b0e28bb8953a32921d22cfa635567bfddc82` 重新读取了 `MobileLoginController`、`MobileRefreshTokenRotationStore`、`AuthService`、`TokenService` 和 `application.yml`，确认以下事实：
+
+1. `MobileLoginController.RefreshRequest` 仍只有 `refreshToken`、`deviceId`，没有幂等键；不能在没有真实 App 兼容/发布策略的情况下直接改为必填。
+2. Controller 的 `refresh()` 仍执行旧格式 Redis GET → DEL → `authenticateExternal(userId, tenantId)` → `issue()`。认证或签发失败时旧 token 已删除；没有 Reserve/Commit/Replay/Release。
+3. `issue()` 仍以分步写入旧 key：SET refresh token、HSET 设备索引、EXPIRE 设备 Hash。登录、刷新、注销、踢设备仍是旧 schema。故只替换 refresh() 会制造双 schema 和设备索引不一致。
+4. Store 的新 schema 为 `auth:mobile:{userId}:...`，旧 Controller key 为 `auth:mobile:rt:<hash>` 与 `auth:mobile:devices:<userId>`；两者 Redis Cluster slot 不一致，禁止把旧 key 与新 key 放进同一 Lua 脚本。
+5. `MobileRefreshReplayCipher` 有 AES-256-GCM、随机 12-byte nonce、AAD、`v1.` 前缀，但只有单个 `rotationReplayEncryptionKey`。当前 `application.yml` 的 `onevue.auth.mobile` 仅配置 Access/Refresh TTL，未配置 replay encryption key 的环境变量映射；运行时没有密钥会在 encrypt/decrypt 时失败。也没有 key-id/keyring、历史密钥保留或启动时 fail-fast。
+6. 当前 Backend tree 中没有 MobileLoginController 专项测试；可见专项测试只有 Cipher 单测和 Store Redis IT。不得把 Store IT PASS 等同于 HTTP 层刷新契约通过。
+7. `AuthService.authenticateExternal(userId, tenantId)` 提供 fresh AuthContext 入口；`TokenService.generateToken(ctx, Duration)` 提供显式 TTL 签发入口。Controller 接入时必须基于 Reserve 成功后重新加载 fresh AuthContext，检查 userId/tenantId/AuthVersion，再签发；不得复用旧设备 Hash 中的权限快照。
+
+迁移实施约束：先定义版本化请求契约（幂等键由客户端生成并在同一逻辑重试中复用），再统一 Login/Refresh/Logout/Kick/Devices 所有写路径；采用冻结旧 writers、排空在途请求、按批次带账本迁移并核验的方案。迁移过程需支持恢复点，不允许懒迁移造成已消费 token 复活。回滚前必须停止新 schema 写入并确认反向迁移安全，否则要求重新登录而非回滚到不识别新 schema 的旧服务。
+
+本节是源码审计和实施约束，不代表 Controller 已完成改造或新增了 HTTP 测试。
