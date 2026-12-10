@@ -12,18 +12,20 @@
 
 分支：`fix/global-role-cookie-session-revocation`
 
-HEAD：`baae8bae8d092a1088291cce865f2adde7a0ec2d`
+HEAD：`375df38ee0f3110494830d65a5267bcc313bfaa4`
 
 - `RoleServiceImpl.findUserIds` 先执行角色可管理性校验。
 - GLOBAL 角色改用 `findAllUserIdsByRoleId(roleId)`，覆盖所有租户。
 - TENANT 角色仍使用 `findUserIdsByRoleId(roleId, tenantId)`，保持租户隔离。
 - 结果执行 `distinct()`，避免跨租户重复成员导致重复撤销。
-- 新增 `findUserIdsForGlobalRoleIncludesMembersAcrossAllTenants` 单测，验证跨租户成员完整性、去重及不调用租户局部查询。
+- 新增 `findUserIdsForGlobalRoleIncludesMembersAcrossAllTenants`：验证跨租户成员完整性、去重及不调用租户局部查询。
+- 新增 `findUserIdsForTenantRoleRemainsTenantScoped`：验证租户角色仍仅查询当前租户。
+- 新增 `findUserIdsForGlobalRoleRejectsNonPlatformAdmin`：验证非平台管理员无法触发全局成员扫描，并断言 `BizException`。
 
 ## 验收状态
 
-- GitHub compare：Backend main `c2a1a22b22fa35e1ba4566c969fbdb8f02a28fde`，ahead 2 / behind 0。
-- 代码和测试静态核对：已完成。
+- GitHub compare：Backend main `c2a1a22b22fa35e1ba4566c969fbdb8f02a28fde`，ahead 5 / behind 0。
+- 代码和测试静态核对：已完成；三条作用域测试已在分支中。
 - Maven 单测：NOT_RUN。
 - PostgreSQL IT：NOT_RUN。
 - exact-head Push workflow：未检索到。
