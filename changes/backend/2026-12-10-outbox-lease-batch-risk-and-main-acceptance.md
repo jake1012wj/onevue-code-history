@@ -84,3 +84,22 @@ Outbox 批量预认领/顺序消费/租约续期风险仍是静态推导，尚�
 - Run API 仍报告 overall in_progress / conclusion=null。
 
 本轮没有重跑已经 PASS 的 PostgreSQL 或 Alert Job，也没有重复发起新的 CI。下一次状态检查应优先确认 Unit Job 是否启动 OneVue model Agent tests / WAL retention regression；如果持续停留在 runner setup，应转查 runner/队列/Job 生命周期，而不是修改产品代码或延长测试超时。
+
+
+## 七、Run #9755 最终完成：合并后 main exact-SHA 全量 CI PASS（2026-12-10）
+
+最终复核 GitHub Actions Run API 与三个 Job：
+
+- Run：`48496768330`（#9755）
+- Head branch：`main`
+- Exact SHA：`c2a1a22b22fa35e1ba4566c969fbdb8f02a28fde`
+- Run status/conclusion：`completed / success`
+- Unit tests Job `148982507965`：SUCCESS；原始日志汇总 `TOTAL tests=2530 failures=0 errors=0 skipped=5`。
+- PostgreSQL integration Job `148982508148`：SUCCESS；此前日志汇总 `TOTAL tests=577 failures=0 errors=0 skipped=1`，AI Dev 子集 `123 tests / 0 failures / 0 errors / 1 skipped`。
+- Alert adapter security smoke Job `148982507539`：SUCCESS。
+
+因此，合并后 main exact SHA 的三 Job CI 已完整 PASS。Unit Job 日志同时确认诊断附件上传步骤仍因 GitHub Actions artifact storage quota hit 失败；这是附件保存/平台额度问题，不改变测试 Job 的 SUCCESS 结论。Run artifacts 不能视为已成功归档。
+
+更正前文第六节的“Run 仍 IN_PROGRESS”描述：该描述是 07:47 UTC 当时快照；本节是随后最终完成状态，作为当前有效结论。旧 SHA 的 Run #9754 仍仅作历史基线，不能替代本次 exact-SHA 结果。
+
+执行边界：以上为 GitHub Actions 已执行日志与 Run API 证据，不代表本地 Runner、生产宿主机、Nacos 实际配置或生产 Worker 运行态已验收。Outbox 租约批量预认领风险仍是静态推导，尚未复现、修复或新增回归测试。
