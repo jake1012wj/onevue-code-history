@@ -638,3 +638,23 @@ Issue #1600 仍 OPEN。PR #1602 合并仅交付 Store 防护/Redis IT，不代�
 - PR #1603 仍 OPEN / Draft / mergeable=true，变更文件 5 个。新增启动校验仍不代表密钥保留期被自动强制、Controller 已接入或端到端 Refresh 完成。
 
 配置运维边界：历史 key 的保留期仍是运维约束，需至少覆盖最大 Replay TTL + 发布传播/回滚缓冲；当前实现能验证 key 存在和格式，但不能自动判断某个历史 key 是否仍被 Redis Replay 记录引用。Nacos 配置刷新后也不会再次执行 `@PostConstruct`，因此密钥轮换需通过受控发布/重启执行，不能把运行时热刷新视为已验证的密钥切换。
+
+
+### 2026-12-10：PR #1603 关闭未合并，条件式启动门禁转入新 PR #1604
+
+再次刷新远端发现 PR #1603 已 CLOSED 且 `merged=false`，本轮未尝试重开。其分支仍保留，提交 `7181c1d3bc069f2a73373b8251dd481bb484a04b`；Run #9730 / `48458469830` 仍 pending、Jobs API 空，不能标记通过。
+
+为避免把关闭 PR 当作已交付，基于当前 `main` 新建分支 `fix/mobile-refresh-replay-v2-startup-guard`，重新提交条件式启动门禁，创建 Draft PR #1604：
+
+- PR：`https://github.com/jake1012wj/onevue-webflux/pull/1604`
+- base SHA：`6ef2bd518de82695bd8471ea3f045cd0ae78089c`
+- 当前 HEAD：`dd14e0102fa5488531ab51b68c5013602e57867d`
+- 变更 5 个文件，159 additions / 1 deletion。
+- 新增 `rotation-replay-enabled=false` 默认关闭；启用后 `@PostConstruct` 校验活动 keyId、活动密钥存在、keyId 格式及全部 keyring 密钥 Base64/32 字节。
+- Cipher 在 v2 未启用时拒绝 encrypt/decrypt。
+- application.yml 补充环境变量和 Nacos/安全配置中心 map 配置说明。
+- 增加配置校验测试；Cipher 测试明确启用 v2 并验证 disabled 时拒绝。
+- PR #1604 Run #9732 / ID `48459238752` queued；Unit、Alert security smoke、PostgreSQL integration 三个 jobs 均 queued。当前 SHA 尚未执行任何测试，不能标记 PASS。
+- PR 状态 OPEN / Draft / mergeable=true；本地 Maven 未执行。
+
+验收注意：PR #1603 的旧 SHA 和 Run #9730 不能替代 PR #1604 当前 SHA 的验收。PR #1603 已关闭未合并，PR #1604 是本轮唯一有效审查入口。Controller 仍未接入 RotationStore/Cipher，Refresh 旧 GET→DEL 流程未改，移动端 P0 仍未完成。
