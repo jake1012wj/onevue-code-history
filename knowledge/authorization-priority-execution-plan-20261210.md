@@ -379,3 +379,33 @@ Backend main `c2a1a22b22fa35e1ba4566c969fbdb8f02a28fde`：
 ### 13.6 Worker 配置证据
 
 `AuthVersionOutboxSchedulingConfiguration` 和 `AuthVersionOutboxWorker` 均仅在 `onevue.auth.version.outbox.worker.enabled=true` 时注册。当前已检查的 `doc/nacos/onevue-auth-dev.yaml` 与 Auth `application-dev.yml` 均未看到该属性。故仓库这两份开发配置不能证明 Worker 已启用；若没有其他环境变量或外部配置，条件 Bean 默认不注册。实际进程是否运行仍需运行态核验。
+
+
+### 13.7 状态写入口与事务边界继续核对（重要修正）
+
+本轮复读完整 `AdminServiceImpl`，补充精确结论：
+
+- `updateUser(Long, UserSaveRequest)` 是当前已定位的用户状态变更主入口：SQL 直接更新 `onevue_user.status`。
+- `updateUserStatus(Long, Integer)` 不自行写 SQL，而是构造请求后委托 `updateUser`，因此同样落入该缺口。
+- `importUsers` 通过 `createUser` 创建新用户，不是更新既有用户状态的批量入口；新用户初始状态为 0/1，不存在撤销其历史 JWT 的场景。后续仍需核对其他仓库/脚本。
+- `updateUserProfile` 也 UPDATE `onevue_user`，但只更新扩展资料列，不改 status/auth_version。
+- 在 `AdminServiceImpl` 类声明和 `updateUser` 方法上均未看到 `@Transactional`；因此当前用户状态 UPDATE、员工资料更新、用户扩展资料更新不是由本方法声明为一个原子事务。不能把 Producer 自己的 TransactionalOperator 误认为能自动把之前已执行的状态 UPDATE 纳入同一事务。
+- 当前 `updateUser` 先远程 `sessionRevoker.revokeAll`，再执行 status UPDATE；远程副作用在数据库写入前发生。
+- 当前 `updateUserStatus` 的调用链已确认是 `AdminServiceImpl.updateUserStatus -> AdminServiceImpl.updateUser`。
+- 现有 `AdminServicePermissionRevocationTest` 只覆盖角色权限变更的 Session revoke，不覆盖用户停用、auth_version 递增、USER_STATUS Outbox 或数据库回滚；未发现专门的 AdminService 用户状态撤权测试。
+
+### 13.8 不能采用的“快速修复”
+
+以下改法不合格：
+1. 仅在现有 `updateUser` 最后追加 `recordUserChanges(USER_STATUS)`：若没有统一外层事务，status 与 auth_version/Outbox 仍可能分别提交。
+2. 直接给整个 `updateUser` 加 `@Transactional` 并保留远程 `sessionRevoker.revokeAll`：会把远程网络副作用放入数据库事务，违反外部副作用与 DB 事务隔离要求。
+3. 只保留 Session revoke、不写 JWT authVersion Outbox：Gateway 当前 Filter 仅比较 JWT claim 与 Redis authVersion，不读取用户 status。
+4. 把新用户导入时 status=0 当作旧用户撤权路径：这是创建新主体，不等价于既有主体停用。
+
+### 13.9 推荐落地拆分
+
+- 抽出独立的用户状态变更应用服务/事务边界：在一个 PostgreSQL transactionManager 事务内完成状态 UPDATE、auth_version 递增、USER_STATUS Outbox 插入；只在状态值实际变化时写事件。
+- 在 DB 提交后安排 BFF Session revoke 的持久化任务；需要设计独立 Session-revoke Outbox/任务表、worker lease、重试、幂等、DLQ/告警，不得仅用内存回调或 Reactor doOnSuccess 充当持久化保证。
+- 如果先实施 JWT 版本事件、Session revoke 持久化任务尚未完成，必须把两者状态分开并显式标记残余风险，不能宣称“所有会话均已撤销”。
+- 保持接口向后兼容；给 `updateUser`、`updateUserStatus`、用户导入新增主体路径分别补调用位置注释。
+- 先增加单测/真实 PostgreSQL IT，再实现；测试至少验证 status/auth_version/Outbox 原子回滚、状态不变不重复事件、启用/停用均递增版本、Session revoke 任务提交后可重试。
