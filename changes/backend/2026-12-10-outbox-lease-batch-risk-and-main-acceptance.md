@@ -169,3 +169,39 @@ Outbox 批量预认领/顺序消费/租约续期风险仍是静态推导，尚�
 - AuthVersionFilter：`f87061b4f0855650e3e42a9ed6105c17d353f9f8`
 
 执行边界：本节为 main 源码静态审查；未修改产品代码，未执行新增测试，未验证生产 Redis/Worker/BFF Session 实际运行态。
+
+
+## 十、2026-12-10：BFF Session 撤权链第二轮复核
+
+### 当前精确基线
+- Backend main：`c2a1a22b22fa35e1ba4566c969fbdb8f02a28fde`。
+- 本节只记录该 main 的只读源码事实；不代表产品代码已修改或新增测试已执行。
+
+### 关键事实
+
+1. **Gateway JWT 版本过滤器已是 fail-closed。** `AuthVersionFilter` 对 `OnevueAuthenticationToken` 要求同时存在 `userId` 与 `authVersion`；缺少任一 Claim 即拒绝。Redis key 不存在时拒绝，Redis 访问异常返回 503。公开白名单为精确路径集合，当前不包含 `/auth/oauth2/authorize` 和 `/auth/oauth2/consent`。
+2. **版本投影为 user-global。** `AuthVersionProjectionStore` key 为 `onevue:auth:user:auth-version:<userId>`，Lua 脚本按十进制字符串单调推进；`AuthVersionStore.set` 不会以较低登录版本覆盖 Redis 已有高版本。事件中的 tenantId 不改变 key 粒度。
+3. **角色权限写 Outbox 与 BFF Session revoke 分属两个阶段。** `RoleServiceImpl.assignPermissions` 在其事务中按角色成员写 `ROLE_PERMISSION` Outbox；随后 `AdminServiceImpl.assignRolePermissions` 串行调用 `sessionRevoker.revokeAll`。因此后续 Session revoke 失败不会回滚已完成的角色权限/DB auth_version/Outbox 事务。JWT 可在 Outbox Worker 投影后按新版本被拒绝，但 Cookie-only BFF Session 是否失效仍取决于 Session 撤销及其自身校验链。
+4. **SessionRevoker 生产恢复机制尚未证明。** 接口约定撤销失败时返回错误，并提供仅供测试装配的 `noop()`；当前已读到的 `AuthOnlineSessionClient` 负责在线会话查询/踢出，不足以证明生产 `SessionRevoker` Bean 的完整实现、持久重试或失败补偿。
+5. **Cookie-only 与 Bearer JWT 必须分开验收。** `AuthVersionFilter` 只对 `OnevueAuthenticationToken` 做版本校验；无此认证类型的 Cookie-only 请求不会由该过滤器校验 JWT Claim。因此不能把 stale Bearer JWT 集成测试等同于 Cookie-only BFF Session 已撤权。
+6. **Outbox Worker 慢投影批量租约风险仍独立存在。** 当前主路径仍是 `claimBatch → concatMap(deliver)`，默认批量 50、租约 30 秒，未调用 Repository 的 `renewLease`。本轮没有复现、修复或运行相关测试。
+
+### 下一批闭环任务
+
+- 找到生产 `SessionRevoker` Bean 唯一实现及 auth 内部撤销端点，确认超时、非 2xx、网络中断和部分成功语义。
+- 追踪 auth 端点实际失效的 Redis Session key、索引和 refresh token；确认是否有持久化重试、补偿或死信告警。
+- 增加确定性集成测试：角色权限事务成功后模拟 Session revoke 超时/失败；分别验证旧 Bearer JWT 在 Redis 投影后被拒绝，以及 Cookie-only BFF Session 的最终行为符合明确契约。
+- 对 user-global 版本语义作出业务决策并量化跨租户影响；未经决策不得直接修改 Redis key 或 JWT claim。
+- 继续增加多事件慢投影/租约过期确定性测试；不得以现有单事件 Worker IT 替代。
+
+### 源码证据
+
+- AdminServiceImpl：`29a64b6fa72987fd4ca611b3b08226b681b1476b`
+- SessionRevoker：`a4b7e545890258673a846fb0a23aacbfd61abdf1`
+- AuthOnlineSessionClient：`73aad170c5ee6ca036632f3e5813e23e97e336c0`
+- RoleServiceImpl：`359b87de56f66cf471202054466d5901ddcdc04f`
+- AuthVersionFilter：`f87061b4f0855650e3e42a9ed6105c17d353f9f8`
+- AuthVersionProjectionStore：`0a42ecce55f43c5392222f6641637f808abee4c7`
+- AuthVersionOutboxWorker：`86d6452bed4feba0cfe16527cccf631d4440c3b3`
+
+执行边界：GitHub main 源码静态审查；未修改产品代码、未新增或运行测试、未访问生产环境。生产 SessionRevoker 实现与 Cookie-only Session 运行态保持 `NOT_VERIFIED`。
