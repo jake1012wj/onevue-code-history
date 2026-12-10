@@ -597,3 +597,42 @@ Backend 独立分支：`feat/bff-session-generation-fencing-20261210`，从 Back
 6. 所有 save 调用必须显式携带 expectedGeneration/fence；普通登录、外部登录、MFA、恢复、refresh 分别覆盖测试。
 
 本节为源码静态读取，未执行测试，未修改 Backend 产品代码。
+
+
+### 13.20 BffSessionService 七处保存调用与 owner 写入副作用审计（P0）
+
+对 feature branch `feat/bff-session-generation-fencing-20261210` 的 `BffSessionService` 全文件逐项枚举，确认以下保存路径：
+
+| 源码位置 | 业务路径 | 代次语义要求 |
+|---|---|---|
+| doLogin 160-161 | 密码登录 | 登录尝试开始时捕获的 fence |
+| loginExternal 184-185 | OAuth/CAS 外部登录 | authorize/state 待决 fence + callback身份绑定策略 |
+| confirmMfaEnrollmentRotate 252 | MFA绑定后轮换新 Session ID | 继承原 Session generation |
+| verifyMfaRotate 280 | Pending→Full轮换 | 继承原 Session generation |
+| verifyMfaSession 310 | MFA验证升级原 Session | 继承原 Session generation |
+| refresh 444 | 内部 JWT刷新 | 继承 find 时原 Session generation |
+| upgradeSession 697 | MFA/恢复状态升级 | 普通升级继承原代次；恢复重建必须显式使用独立恢复授权 |
+
+另有 `recoverMfa` 在 331-333 先消费恢复码，再 `deleteAllByUserId`，再以 `forNewSessionGeneration()` 调用 `upgradeSession`。此路径的“恢复授权”不能等同普通登录Fence：如果全量撤销后、恢复Session保存前再次发生管理员撤销，通用 -1 会让恢复Session自动绑定后一次代次。必须定义线性化语义：恢复操作在什么时点获得一次性恢复授权、后续撤销是否必须胜出，以及如何确保消费恢复码、generation推进和Session创建幂等且不可重放。
+
+Redis owner 写入的具体副作用：
+- `save` 先执行 `SET sessionOwnerKey(sessionId) userId EX ttl`，之后才执行 SAVE Lua。
+- Lua 的 expected generation 检查失败返回 -1 时，owner key 不会自动回滚。
+- 若相同 sessionId 已映射 user A，user B 的 save 可先覆盖 owner 为 B；之后 B 的 Lua 即使因代次不符失败，A 的原 Session 数据仍留在 A 的 hash-tag key，但 owner 已指向 B，A 的 Session 变为不可定位的 orphan。
+- 因 owner key 与 user session keys 使用不同 Cluster hash slot，不能将两组写入想当然地放入同一 Lua 事务；SET NX/同 owner校验只能解决覆盖，仍需设计跨槽崩溃恢复、过期和 orphan 清理。
+- 更稳妥的所有权设计需使 sessionId不可被跨用户重用，并将 owner 注册/claim、session commit、失败补偿定义为可恢复协议；不得在补偿时无条件 DEL，避免删除并发成功的 owner。
+
+接口契约问题：
+- AuthSessionStore.save(AuthSession) 的注释声称“保存时绑定用户当前 generation”，但接口没有 expectedGeneration/fence 参数。
+- Redis实现以 -1 表示自动采用当前 generation，导致接口调用者不能表达“登录开始时的G”。
+- 所有七条保存调用必须被逐一迁移并测试；不能只改 doLogin。
+
+建议测试矩阵：
+1. user A 的 owner 已存在时，user B 使用相同 sessionId：拒绝且 A 的 owner/session 均保持可读。
+2. SAVE expectedGeneration 失败：不得留下新 owner 或改变旧 owner。
+3. owner SET NX 成功后进程中断、Lua成功后owner确认丢失、owner TTL过期：重启后可修复或 fail-closed。
+4. MFA rotate/refresh 捕获 G 后暂停，revoke 推进 G+1，恢复 save(G) 必须拒绝。
+5. recoverMfa消费恢复码后，在 revoke 与 save 间插入第二次 revoke；验证既定的线性化语义。
+6. 同样的确定性场景在 Redis Cluster 实际环境执行。
+
+本节为源码静态审阅；没有执行测试，没有修改 Backend 产品代码。
