@@ -101,3 +101,32 @@
 - Session generation fencing：`NOT_IMPLEMENTED`
 - 并发 Redis/PostgreSQL/Gateway 测试：`NOT_RUN`
 - 未修改产品运行时代码、未创建 PR、未合并、未部署。
+
+
+## 第五轮补充：现有集成测试和 Worker 开关证据
+
+### 已存在但本轮未执行的测试
+
+- `RoleServiceAuthVersionOutboxPostgresIT.java` blob `17f9431320f2394eb615f28cc8eeda3837603815`：真实 PostgreSQL 验证角色权限变更与 authVersion/Outbox 同事务提交；还覆盖 Outbox INSERT 失败时角色权限和 authVersion 一起回滚。
+- `RoleServiceImplTransactionalProxyTest.java` blob `020fa252958d1d8fc6e1579e6f6aad925abb92df`：验证角色服务事务代理及行锁相关行为。
+- `AuthVersionOutboxWorkerRedisPostgresIT.java` blob `9df56270cdccfcd227ec942f253e85e561f90891`：真实 PostgreSQL + Redis，覆盖 Redis 已投影但 PG ACK 瞬态失败后的重试与幂等收敛。
+- `AuthVersionOutboxRepositoryPostgresIT.java` blob `91c68e835dda516334120a598fcb85398a88b7d5`、`AuthVersionFilterSignedJwtRedisIT.java` blob `ef0a0a9371659474ae4b0eb1060c0564ea699696`、`AuthVersionOutboxPostgresIT.java` blob `daf51ceed9d162dc95fbed840920ebe1c7a85a0f`：分别覆盖 Repository、Gateway JWT/Redis 和迁移/Outbox 相关集成边界。
+
+因此，角色授权 Outbox 的设计并非只有源码声明，仓库已有针对性真实 PostgreSQL 集成测试；但本轮没有执行，状态仍为 `TESTS_PRESENT_NOT_RUN`，不能升级为 PASS。
+
+### Worker 默认关闭是代码事实
+
+`AuthVersionOutboxWorker.java` blob `86d6452bed4feba0cfe16527cccf631d4440c3b3` 使用：
+`@ConditionalOnProperty(prefix="onevue.auth.version.outbox.worker", name="enabled", havingValue="true")`，类注释明确默认关闭，只有显式设置 `onevue.auth.version.outbox.worker.enabled=true` 才注册。
+
+本轮读取的 `onevue-auth/src/main/resources/application.yml` blob `1b713006e48d98357eb84217499831bae464b809` 没有看到该开关配置；但 Auth 配置同时启用了 Nacos 外部配置，故不能仅凭本地 application.yml 断言生产环境未开启。生产各环境/Nacos 中的最终配置及实例状态：`NOT_VERIFIED`。这是当前最重要的运行环境验收阻塞之一。
+
+### 当前状态细化
+
+- 角色权限 Outbox 提交/回滚测试：`PRESENT_NOT_RUN`
+- Redis 投影后 ACK 失败重试测试：`PRESENT_NOT_RUN`
+- Worker 默认关闭：`CONFIRMED_BY_CODE`
+- 生产 Nacos/环境变量最终是否显式 enabled：`NOT_VERIFIED`
+- PasswordResetService PASSWORD_CHANGE 事务 Outbox：`NOT_IMPLEMENTED_IN_THIS_PATH`
+- recoverMfa 旧 sessionId 重写：`CONFIRMED_BY_CODE_ORDER_AND_TEST`
+- Session generation fencing：`NOT_IMPLEMENTED`
