@@ -264,3 +264,61 @@ Backend main：c2a1a22b22fa35e1ba4566c969fbdb8f02a28fde。
 - Redis Cluster 兼容：NOT_VERIFIED。
 
 后续工作先补齐目标环境配置与生产端调用图，再决定是补生产者缺口还是只完善 BFF Session 协议；不重复实现已有 Gateway fail-closed 和 Worker retry/lease 能力。
+
+
+## 12. 2026-12-10 第五轮：授权变更生产端覆盖与 BFF 配置核对
+
+### 12.1 当前 Backend main 精确源码
+
+当前基线仍为 Backend main `c2a1a22b22fa35e1ba4566c969fbdb8f02a28fde`。
+
+| 文件 | blob SHA | 本轮核对结果 |
+|---|---|---|
+| `onevue-common/.../AuthVersionOutboxProducer.java` | `26a3c87c4d3db0090d472eba979ad958bafc563c` | 先 DB 原子递增 auth_version，再插入 Outbox；Producer 自身也使用同一 transactionManager 的 TransactionalOperator；用户 ID 去重、事件类型白名单 |
+| `onevue-common/.../RoleServiceImpl.java` | `359b87de56f66cf471202054466d5901ddcdc04f` | 角色权限、角色菜单/成员授权、角色数据范围和角色成员变化路径均能看到 Outbox 记录调用；GLOBAL 角色通过 findAllUserIdsByRoleId 扩大到全部租户成员 |
+| `onevue-common/.../UserServiceImpl.java` | `c427d2fd398e4ee2a3d419cf432cb2014af486fe` | bumpAuthVersion 通过 Producer 写 MFA_RESET 事件；需要继续追踪全部调用方 |
+| `onevue-system/.../AdminServiceImpl.java` | `29a64b6fa72987fd4ca611b3b08226b681b1476` | 用户数据范围保存写 USER_DATA_SCOPE；用户角色分配写 USER_ROLE_ASSIGNMENT |
+
+### 12.2 已核实的授权写路径
+
+- `RoleServiceImpl.assignPermissions`：角色权限码变更后按 GLOBAL/TENANT 角色作用域收集成员，记录 ROLE_PERMISSION。
+- `RoleServiceImpl` 菜单/授权成员变更路径：调用 `recordRoleAuthorizationMemberChanges`，为受影响用户写入 Outbox。
+- `RoleServiceImpl` 角色数据范围变化：按租户收集成员，写 ROLE_DATA_SCOPE。
+- `RoleServiceImpl` 角色成员关系变化：写 ROLE_MEMBERSHIP。
+- `AdminServiceImpl.saveUserDataPermissions`：用户数据范围保存后写 USER_DATA_SCOPE。
+- `AdminServiceImpl.assignRoles`：用户角色关系变化后写 USER_ROLE_ASSIGNMENT。
+- `UserServiceImpl.bumpAuthVersion`：MFA reset 场景通过 MFA_RESET 事件写 Outbox。
+
+注意：上述结论是本轮读取文件中可见的静态调用证据；不是“所有可能改变授权的写入口已 100% 覆盖”。下一步仍需全仓扫描直接 SQL 写表、其他 Controller/Service 入口和调用方事务注解，形成闭合清单。
+
+### 12.3 当前已有测试资产（此前报告容易低估）
+
+当前 main 已存在：
+- `AuthVersionOutboxProducerTest`：空用户、非法事件、非法 userId、空 aggregateKey 参数边界。
+- `RoleServiceAuthVersionOutboxPostgresIT`：真实 PostgreSQL 测试角色权限变更与 auth_version/Outbox 同事务提交；Outbox 插入失败时验证角色权限和 auth_version 一起回滚。
+- `AuthVersionOutboxWorkerRedisPostgresIT`：真实 PostgreSQL + Redis，验证 Redis 投影成功而 ACK 故障时进入 RETRY，第二轮幂等投影后 DELIVERED。
+- `RedisAuthSessionStoreIT`：双实例共享 Redis、并发撤销幂等、Redis 不可用 fail-closed、故障后恢复重试收敛。
+
+这些测试源码存在不等于本轮已执行；当前执行状态仍 NOT_RUN。后续优先补缺失的竞态场景，而不是重复造已有的 Producer/Worker happy-path 测试。
+
+### 12.4 BFF 默认配置发现不一致
+
+- Auth `application.yml` blob `1b713006e48d98357eb84217499831bae464b809`：`ONEVUE_AUTH_BFF_ENABLED` 默认 false；BffSessionService 与 RedisAuthSessionStore 均依赖该属性为 true 才注册。
+- Gateway `application.yml` blob `4212e7333e7336e6864b59a7eeec43289906e0c9`：`ONEVUE_AUTH_BFF_ENABLED` 默认 true。
+- Auth `application-local.yml` blob `ebbd3c781289d93b30c7ea03a1dbc96f0a194823`：BFF 仍由同一环境变量控制，默认 false。
+
+这是配置默认值不一致，不代表生产运行态已经错误；Nacos、Compose、环境变量可能覆盖。必须核对目标环境实际生效配置、Auth 与 Gateway 是否使用同一开关值。该项提升为 P0 配置核验，未核实前不能宣称 BFF Session 路径在目标环境已正确启用。
+
+### 12.5 Session 撤销调用路径补充
+
+- `AdminServiceImpl.deleteUser` 当前在删除 DB 记录前调用远程 `sessionRevoker.revokeAll`，该方法未见本方法级 `@Transactional`；其行为是撤销成功后才继续删除。删除后续失败会造成会话已撤销但用户记录仍存在，属于可用性/一致性问题，不是撤权失效。
+- `AdminServiceImpl.assignRolePermissions` 调用 RoleService 完成权限写入（RoleService 自身事务）后，再逐用户调用远程 Session revoke。若远程调用失败，权限变更可能已经提交而 API 返回失败；authVersion Outbox 是异步撤权兜底，但必须验证 Worker 运行态和投影时延。
+- 不应把远程 Session revoke 移入 DB 事务。应评估返回“授权已提交、会话撤销待处理”的明确状态，并用持久化任务/Outbox 进行幂等补偿；先核对现有 authVersion Outbox 是否足以覆盖 JWT，BFF Session 还需单独 generation/revocation 语义。
+
+### 12.6 本轮优先实施清单
+
+1. 配置核验：确认 Auth/Gateway 的 BFF 开关在 Nacos/Compose/运行态是否一致。
+2. 写入口盘点：全仓扫描 `onevue_role_permission`、`onevue_user_role`、用户数据范围表的直接写入 SQL，映射所有调用方与 Outbox 事件。
+3. 事务核验：逐一确认调用 Outbox 的外层 Service 是否使用同一个 R2DBC transactionManager，不能只看 Producer 内部 operator。
+4. 测试补缺：Session save 与 deleteAllByUserId 并发交错、刷新旧快照与 revoke 交错、BFF 多实例 generation fence；使用真实 Redis，并覆盖 Cluster slot 约束。
+5. 执行证据：复用上述现有 IT，增加缺失测试后在本地 Runner 实际执行；不重复创建 Producer/Worker 已有的基础测试。
