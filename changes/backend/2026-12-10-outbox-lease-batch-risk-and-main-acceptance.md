@@ -269,3 +269,22 @@ Outbox 批量预认领/顺序消费/租约续期风险仍是静态推导，尚�
 6. 所有写入口使用统一事务、用户行锁、幂等重试；不可只在 Session revoke 前后添加非事务 Outbox。
 
 执行边界：只读 main 源码静态审查；未修改产品代码、未新增或运行测试、未访问生产环境。
+## 十三、2026-12-10：Outbox Producer 事务边界、Worker 默认关闭与最终删除顺序复核
+
+### 重要补充
+1. AuthVersionOutboxProducer.recordUserChanges 使用 TransactionalOperator(transactionManager) 包裹 auth_version 递增与 Outbox 插入；这两步自身是同事务原子操作。
+2. 但 AdminServiceImpl.resetPassword、changeOwnPassword、updateUser、deleteUser 未见外层 @Transactional(transactionManager="transactionManager")；不能认为 Producer 自身事务会自动包住先前独立提交的密码/状态/成员关系写入。修复必须将业务写入和 Producer 调用放在同一 Reactive TransactionalOperator / 同一事务上下文。
+3. PasswordResetService.reset 当前无外层事务；密码更新、密码历史、Session 删除不是一个 DB 原子事务。
+4. AuthVersionOutboxWorker 和 AuthVersionOutboxSchedulingConfiguration 均由 onevue.auth.version.outbox.worker.enabled=true 条件启用；application.yml 未将其默认设为 true，application-dev.yml 仅导入 Nacos 配置。仓库源码无法证明实际 Nacos/生产实例启用了 Worker。部署开关与运行指标必须实查，否则标记 NOT_VERIFIED。
+5. AdminServiceImpl.deleteUser 在最后一个租户成员移除时先删密码历史再删 onevue_user。V290 onevue_auth_version_outbox.user_id 是 BIGINT NOT NULL CHECK，未声明指向 onevue_user 的外键；因此可以在删除前同事务写 USER_DELETION 事件并保留事件记录。不能在删用户后再调用 Producer，因为 incrementVersion 需要更新 onevue_user 并 RETURNING auth_version。
+6. 删除非最后一个租户成员与删除全局用户必须区分；前者是 TENANT_MEMBERSHIP，最后一个成员触发 USER_DELETION。V290 目前明确 tenant_id 是审计信息，认证版本采用 user-global 语义。
+
+### 下一批具体实现约束
+1. Admin 密码重置、本人改密、用户状态更新、租户成员删除/最终删除必须增加明确外层事务；确认 R2DBC TransactionManager、DatabaseClient、UserRepository 共用同一连接工厂。
+2. 同事务完成业务字段/成员关系/密码历史写入、auth_version 递增、Outbox 插入；Outbox 插入失败必须回滚业务变更。
+3. 密保自助重置注入 Producer，同事务完成密码、历史、PASSWORD_CHANGE；Redis Session revoke 应设计为提交后可靠补偿，不让远程 Redis/HTTP 调用破坏 DB 原子性。
+4. 全局用户删除前先写 USER_DELETION 与 auth_version；确认 Outbox 保留、审计和投影策略。
+5. 部署验收核对 Nacos/环境开关 enabled=true、Worker 实际运行、PENDING/RETRY/DEAD backlog、Redis 投影滞后与告警；无运行证据标 NOT_VERIFIED。
+6. 增加确定性 PostgreSQL IT：Outbox insert 故障时业务写入回滚；覆盖删除事件留存、密码/状态/成员变更后的 stale JWT，以及 Worker 关闭时 backlog 告警。
+
+执行边界：只读 main 源码、配置模板与迁移 SQL；未改产品代码、未运行测试、未访问实际 Nacos/生产配置或 Worker 指标。
