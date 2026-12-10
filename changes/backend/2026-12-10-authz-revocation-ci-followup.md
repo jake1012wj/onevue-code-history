@@ -167,3 +167,21 @@
 - 已在 PR #1609 评论 `7578756321` 记录基线差异；在 Issue #1559 评论 `7578757333` 记录 Worker/Nacos 配置和 main 状态核验。
 
 本节纠正上一节关于“PR #1608 代码未进入 main”的判断。
+## 十、2026-12-10：Gateway OAuth BFF 白名单修复 PR #1609 已合并
+
+- PR #1609 于 `2026-12-10T07:34:14Z` 合并，merge commit `ade31ffac7ba3d456d221947b749dd81a2d28734`；Backend main 随后为 `c2a1a22b22fa35e1ba4566c969fbdb8f02a28fde`。
+- 合并内容仅改 `AuthVersionFilter.java` 和 `AuthVersionFilterSignedJwtRedisIT.java`：从公开白名单移除 `/auth/oauth2/authorize`、`/auth/oauth2/consent`；新增旧 signed JWT 在两个 BFF OAuth 路由被拒绝且不进入 downstream 的断言。
+- PR head `672963e4cbbdc5aa4d2cf0ea058644b344249d04` 的 Run #9753 / `48491248464` 三个 Job SUCCESS，是合并前 exact-head 的历史 PASS；不能替代 merge main 的验收。
+- 合并后 main exact SHA `c2a1a22...` 触发 Run `48496768330`，复核时状态 pending，Jobs API 尚无 Job；未通过，未失败，属于待验收。
+- 旧 main Run #9754 / `48495762836` head `6e3f07f...` 仍显示 queued，但 Jobs API 同时显示 Unit `148977522265` SUCCESS、PostgreSQL `148977522738` IN_PROGRESS、Alert `148977522831` QUEUED；Run 尚未完成，不能给整体结论。两个 Run artifacts API 当时均为 0 个，因仍在执行不能据此断言上传最终失败。
+- 新增 Filter 测试仍直接调用 `AuthVersionFilter.filter`，通过 `ReactiveSecurityContextHolder` 提供认证上下文；完整 `SecurityWebFilterChain`、Resource Server Bearer token 提取、Gateway route forwarding 与 OAuth Controller 联合路径仍未验证。不得夸大为完整 Gateway E2E。
+- 已在 Backend Issue #1559 评论 `7578799551` 记录合并状态和后续验收边界。
+
+### 后续
+
+1. 等待 Run `48496768330` 完成，按 exact SHA 检查三 Job、测试总量和实际 artifacts。
+2. 追踪旧 Run #9754，避免将旧基线的队列状态与新 main Run 混淆。
+3. 对完整 Gateway SecurityWebFilterChain 增强覆盖，优先复用现有 Testcontainers/Redis 集成基础设施。
+4. Outbox Worker 运行配置与 BFF Session revoke 条件耦合仍待真实 Nacos/部署态证据；本轮没有读取真实运行配置。
+
+本节记录 GitHub PR merge 与 CI 队列状态；未声称本地执行测试。
