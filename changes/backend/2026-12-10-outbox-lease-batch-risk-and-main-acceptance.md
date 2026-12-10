@@ -288,3 +288,26 @@ Outbox 批量预认领/顺序消费/租约续期风险仍是静态推导，尚�
 6. 增加确定性 PostgreSQL IT：Outbox insert 故障时业务写入回滚；覆盖删除事件留存、密码/状态/成员变更后的 stale JWT，以及 Worker 关闭时 backlog 告警。
 
 执行边界：只读 main 源码、配置模板与迁移 SQL；未改产品代码、未运行测试、未访问实际 Nacos/生产配置或 Worker 指标。
+## 十四、2026-12-10：Worker 批量认领租约未续期的时序风险与迁移纠正
+
+### 源码事实
+1. AuthVersionOutboxWorker.runOnce 调用 releaseExpiredLeases(batchSize,maxAttempts)，然后 claimBatch(workerId,batchSize,leaseDuration)，最后 concatMap(this::deliver) 顺序处理整个批次。
+2. Worker 默认 batch-size=50、lease-duration=PT30S、max-attempts=12、fixed-delay=2000ms。deliver 的 Redis 投影后才 markDelivered；Worker 主链没有调用 Repository 已提供的 renewLease。
+3. Repository.renewLease 已实现 event_id + worker_id + claim_token + 未过期租约约束；仓储 IT 验证了错误 worker、过期 lease 和旧 token 无法续租/ACK。但 Worker 本身不使用续租接口。
+4. Redis/Postgres Worker IT 的 ACK 故障幂等用例只插入一条事件，未覆盖多事件慢投影；仓储 IT 也不能替代批次 Worker 时序验收。
+5. 静态推导：批次前序事件耗时过长时，后续未处理事件的 30 秒租约仍在流逝；后续事件可能被 releaseExpiredLeases 回收，重复认领消耗 attempt_count，达到 12 次进入 DEAD。此为源码时序风险，未生产复现。
+
+### 下一批确定性修复
+1. 最小安全方案可先将 Worker claim batch-size 限制为 1；或实现逐事件/未处理事件续租机制。若保留批量认领，必须在首条慢投影期间确保后续事件 lease 不过期。
+2. 新增 3 条以上同批事件测试，使用可控 ProjectionStore 阻塞首事件，确定性验证后续事件不会在未投影前耗尽 attempt_count 或进入 DEAD；禁止依赖 sleep。
+3. 覆盖 Redis 慢响应、超时、ACK 故障、Worker 中断、续租失败与 claim token fencing。
+4. 增加 claim、renew failure、expired lease、RETRY/DEAD backlog、最老事件年龄和投影延迟指标，并为 DEAD 配置告警与人工重放。
+
+### 迁移版本纠正
+- V290 文件本身的 event_type CHECK 不含 MFA_RESET；但 V291__auth_version_outbox_mfa_reset_event.sql 已 DROP/ADD CHECK 加入 MFA_RESET。
+- AuthVersionOutboxMigrationTest 明确检查 V291 增加 MFA_RESET。完整迁移序列已允许 MFA_RESET，因此这不是当前 schema 缺陷；此前仅读取 V290 时的判断不完整，现正式纠正。
+
+### 测试边界
+- Worker Redis/Postgres IT 覆盖单事件 ACK 失败后的幂等重试；Repository Postgres IT 覆盖租约回收与 fencing；Producer 单测仅验证参数边界。
+- 尚无证据证明 Worker 多事件批次自动续租，也尚无真实 PostgreSQL IT 证明 Admin 密码/状态/成员关系业务写入与 Producer Outbox 跨调用同事务回滚。
+- 本轮只读源码、迁移和测试；未修改产品代码、未运行测试、未访问生产环境。
