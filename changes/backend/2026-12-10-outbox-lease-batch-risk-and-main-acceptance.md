@@ -205,3 +205,36 @@ Outbox 批量预认领/顺序消费/租约续期风险仍是静态推导，尚�
 - AuthVersionOutboxWorker：`86d6452bed4feba0cfe16527cccf631d4440c3b3`
 
 执行边界：GitHub main 源码静态审查；未修改产品代码、未新增或运行测试、未访问生产环境。生产 SessionRevoker 实现与 Cookie-only Session 运行态保持 `NOT_VERIFIED`。
+
+
+## 十一、2026-12-10：生产 BFF Session 撤销实现定位与持久补偿缺口
+
+### 生产调用链（main 源码）
+
+1. `onevue-system/.../client/AuthSessionRevoker.java` blob `8d52255a0a2a8484533998639e0f67183b5f238c` 是 `@Component` 生产实现。通过 WebClient 调用 auth 的 `DELETE /internal/session/user/{userId}`，携带 `X-Internal-Token`，超时 3 秒；网络、超时、非 2xx 映射为 `ADMIN-SESSION-REVOKE-FAILED`。当前实现没有重试或持久化任务。
+2. `onevue-auth/.../controller/InternalSessionController.java` blob `0f4a60ac0f7a5d3e23037d3e5c18048a5b3d7eb7` 仅在 BFF 开启时注册；校验内部令牌后直接调用 `sessionStore.deleteAllByUserId(userId)`。
+3. `onevue-auth/.../session/RedisAuthSessionStore.java` blob `9004e30efbe4b8a19a6dfc7fc9915fc1a62a472f` 按用户 Session Set 索引逐条执行 Session key 删除、WebSocket 撤销 tombstone 写入与 Pub/Sub 通知，最后删除用户索引。任一步骤报错会中止 Reactor 链，索引删除不会继续。
+4. 角色权限事务先于 `AdminServiceImpl.assignRolePermissions` 中的 Session revoke 完成；后续 HTTP 撤销失败不能回滚已提交的角色权限、DB auth_version 与 Outbox。当前没有发现该通用 revoke 路径创建 durable retry/outbox 的实现。
+
+### 已有测试与真实覆盖范围
+
+- `AuthSessionRevokerTest` blob `19221db122bcb09a495734355ea11c85b19110da` 覆盖 DELETE 路径、内部令牌、5xx 错误映射；未覆盖超时后的持久补偿。
+- `InternalSessionControllerTest` blob `3b18812ece0a946b272375a28056a07dade4ce5d` 覆盖合法/非法内部令牌与存储调用。
+- `RedisAuthSessionStoreIT` blob `3f59dbf0ae57866eb0d0f59b8000cd1b273520ef` 覆盖跨实例撤销、并发幂等、Redis 不可用 fail-closed，以及恢复后由测试显式再次调用撤销收敛。最后一项证明调用方重试可恢复，不证明生产有自动持久化重试调度。
+- `RevocationStatusStore` blob `ec05794b5700d559660b9454bbc1398677192237` 属于管理员 MFA Reset 的 Session/WebSocket 两阶段状态，不是通用授权变更 Session revoke 的补偿队列。
+
+### 静态风险推导
+
+- Redis 在批量撤销中途故障时，前面的 Session 可能已删除，后面的 Session 仍在；用户索引保留，使后续重试可再次遍历，但生产客户端没有自动重试/持久任务。若调用方不重试，剩余 Session 会持续存在至过期或其他机制撤销。
+- 角色授权 DB 事务与 BFF Session revoke 之间仍有独立失败窗口。异步 Outbox authVersion 投影可在之后拒绝旧内部 JWT，但不能证明 Redis 投影完成前 Cookie Session 已即时失效。
+- WebSocket tombstone/PubSub 已在删除链中，但 Pub/Sub 丢失后的连接端最终收敛 SLA 尚未证明。
+
+### 下一批任务
+
+1. 为通用 Session revoke 建立持久化任务（与授权 DB 变更同事务 Outbox 或等价可靠任务），按 userId 幂等重试，记录 PENDING/PROCESSING/DELIVERED/DEAD 与失败原因。
+2. 增加确定性部分失败测试：至少两个 Session，第一条删除成功，第二条在 tombstone/PubSub 处失败；恢复 Redis 后由 Worker 自动重试，确认所有 Session key、索引和 WS tombstone 最终状态。
+3. 覆盖 3 秒 HTTP 超时但 auth 端已执行、响应丢失的场景；重试不得复活或误删其他用户 Session。
+4. 单独验收 Cookie-only BFF Session 与内部 JWT 完整请求链，量化 DB Outbox 提交至 Redis authVersion 投影期间的旧会话窗口。
+5. 对 authVersion 投影延迟和 Session revoke 队列分别建立指标、告警与 SLA。
+
+执行边界：本节为 GitHub main 源码与现有测试静态审查；未修改产品代码、未新增或运行测试、未访问生产 Redis/容器。自动补偿缺口是静态审查结论，生产运行态仍为 NOT_VERIFIED。
