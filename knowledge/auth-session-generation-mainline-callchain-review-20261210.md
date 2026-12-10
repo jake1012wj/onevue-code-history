@@ -255,3 +255,17 @@
 - Auth Session generation 仍是后续统一架构改造，预计会同时触及 Store 接口、Redis/InMemory 实现、Codec、BFF 写入入口和测试。应先定协议再集成，避免先合并局部修复后反复改写同一调用链。
 
 本轮仅刷新 GitHub compare 与精确 SHA 状态查询，没有运行本地构建或修改上述三个产品分支。
+
+
+## 管理员 MFA 清单失败测试补强（2026-12-10）
+
+在 fail-closed 分支继续补强流程级回归断言：
+
+- 新提交：`0f80f3db113f1c54666cf4e301b124efac98922e`
+- 修改：`onevue-auth/src/test/java/com/onevue/auth/bff/BffSessionServiceTest.java`
+- 新增 `AtomicInteger deleteAllCalls` 计数；失败 Store 的 `deleteAllByUserId` 被调用时计数。
+- 在 `findAll` 注入异常的测试中，除原有 authVersion bump/投影、MFA reset 不执行和目标 Session 保留断言外，新增 `deleteAllCalls == 0`，直接证明流程不会继续调用全量物理删除。
+- 分支 HEAD 更新为 `0f80f3db113f1c54666cf4e301b124efac98922e`，相对 main ahead 4 / behind 0。
+- 精确 HEAD push workflow 与 combined status 仍为空；编译及测试 NOT_RUN。
+
+这是一项测试断言增强，不改变生产代码；不代表测试已执行。
