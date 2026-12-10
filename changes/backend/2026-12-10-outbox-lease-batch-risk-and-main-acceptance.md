@@ -492,3 +492,20 @@ Run #9755 exact head 为 `c2a1a22b22fa35e1ba4566c969fbdb8f02a28fde`；Unit、Pos
 - Maven / PostgreSQL / Redis 集成测试仍未执行，所有新增测试为 `NOT_RUN`；迁移在真实数据库的 Flyway 执行结果 `NOT_VERIFIED`。
 - 当前 Worker 将同一 `maxAttempts` 数值同时作为投影失败上限与租约过期上限，但底层计数已经分离；后续可按运维指标和配置需求再拆分独立配置项。
 - Worker 仍默认关闭，生产环境是否启用及 V292 是否已部署均 `NOT_VERIFIED`。
+
+
+## 二十三、2026-12-10：数据库强制保护 Outbox 三类计数语义
+
+### 本轮复核发现
+- V292 已拆分 `attempt_count`、`failure_count`、`lease_expiration_count`，但 V290 原状态触发器尚未约束新字段的单调性和合法递增场景；仅有非负 CHECK 不足以阻止错误写入。
+- 计数语义应满足：`failure_count + lease_expiration_count <= attempt_count`；每次认领最多对应一次有效投影失败或一次租约过期回收，两种计数不能在同一次状态转换中同时递增。
+
+### 本轮修改
+- 新增 `V293__guard_auth_version_outbox_failure_counters.sql`（`c375682b8f077617b52ea9cf149cc461b85a7203`）：增加计数总额不超过认领次数的 CHECK；替换状态触发器函数，要求 failure_count 只能在 CLAIMED -> RETRY/DEAD 的有效失败状态转换中递增 1；lease_expiration_count 只能在 CLAIMED -> RETRY/DEAD 且错误码为 LEASE_EXPIRED 的租约回收中递增 1；两类计数不能同时递增；禁止计数回退或跳增。
+- MigrationTest 增加 V293 契约检查（`5bef49d645132d1fc8eb7590b2d88de4f9d61dee`）。
+- PostgreSQL IT 增加直接从 PENDING 状态篡改 failure_count 必须失败的测试源码（`36dae82a2ca082a5fc138245c5752db4e2fe5df6`）。
+
+### 验收边界
+- 已回读 V290/V291/V292/V293 迁移及 V293 测试源码；仍未执行 Flyway、Maven 或 PostgreSQL IT。
+- 最新提交 Actions 查询未见运行记录，不能宣称迁移或测试通过。
+- 部署前必须在隔离 PostgreSQL 上验证 V293 对已有数据的约束可加、触发器替换无锁表风险/长事务问题，并验证合法的 RETRY、DEAD、LEASE_EXPIRED 更新均通过。
