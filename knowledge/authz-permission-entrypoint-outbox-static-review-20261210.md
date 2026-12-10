@@ -65,3 +65,19 @@ Backend 分支新增：
 
 提交：`4ca5a677b9817355f386d9bcf318291afff01caa`。
 以上测试均为 ADDED_NOT_RUN。
+
+## 追加：Outbox 失败必须回滚角色授权关系
+
+Backend 后续提交：`4ecad84b120a49e394e2b28a2d2fc7f702f00fad`
+
+在 `RoleServiceImplTransactionalProxyTest` 新增：
+`reactiveTransactionalAdviceRollsBackWhenOutboxWriteFailsAfterMenuMutation`
+
+测试通过 Spring 响应式事务代理调用 `assignMenus`，模拟：
+1. 角色行锁定成功；
+2. 菜单关系删除成功；
+3. 新菜单关系插入成功；
+4. 查询到两个受影响用户；
+5. AuthVersionOutboxProducer 写事件失败。
+
+断言角色菜单删除/插入与 Producer 均被调用，事务管理器收到 rollback。该用例是代理/事务边界单测，Producer 使用 Mockito 模拟，并非真实 PostgreSQL 回滚 IT；因此只证明异常传播到响应式事务代理时触发 rollback，不证明生产 R2DBC 连接绑定和数据库真实回滚。状态：ADDED_NOT_RUN。
