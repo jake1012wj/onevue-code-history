@@ -145,3 +145,9 @@
 - Gateway 对受管理 JWT 缺少 userId/authVersion、Redis key 缺失时 fail-closed；Redis 故障返回 503。
 
 本节只读源码与仓库配置文档；未修改产品代码、未读取真实 Nacos/生产环境变量、未执行本地测试。Backend Issue #1559 评论 `7578640561`。
+## 八、2026-12-10：PR #1608 状态变更复核
+
+- 本轮末尾再次读取 GitHub PR 元数据，PR #1608 已变为 CLOSED / NOT MERGED，关闭时间 `2026-12-10T07:27:11Z`；head `f31fd23011c8d47870169ec5faf674dc7a6ed79d`。
+- PR #1608 的 exact-head Run `48489777741` 仍是 completed / success，三个 Job 均 SUCCESS；但三个 artifact 上传失败且 Run artifacts API 返回 0 个 artifact。
+- 因 PR 已关闭，不重开、不向关闭分支推送，也不另建替代 PR 绕过关闭决定。分级保留策略尚未进入 main 的结论需保持；若后续需要恢复该改动，应等待明确授权或由用户指定新工作项。
+- 当前 Backend 唯一仍 OPEN 的 PR 为 #1609（Draft / NOT MERGED，head `672963e4cbbdc5aa4d2cf0ea058644b344249d04`）。
