@@ -81,3 +81,17 @@ Backend 后续提交：`4ecad84b120a49e394e2b28a2d2fc7f702f00fad`
 5. AuthVersionOutboxProducer 写事件失败。
 
 断言角色菜单删除/插入与 Producer 均被调用，事务管理器收到 rollback。该用例是代理/事务边界单测，Producer 使用 Mockito 模拟，并非真实 PostgreSQL 回滚 IT；因此只证明异常传播到响应式事务代理时触发 rollback，不证明生产 R2DBC 连接绑定和数据库真实回滚。状态：ADDED_NOT_RUN。
+
+## 追加：GLOBAL 角色同步撤销用户集合跨租户缺口及修复
+
+发现位置：
+- `AdminServiceImpl.assignRolePermissions` 先调用 `RoleService.findUserIds` 获取需要同步撤销 BFF Session 的用户集合，再执行权限更新。
+- 原 `RoleServiceImpl.findUserIds` 不区分 GLOBAL/TENANT，统一调用 `findUserIdsByRoleId(roleId, tenantId)`。
+- 但权限变更后的 AuthVersion Outbox helper 已正确按角色作用域分流：GLOBAL 使用 `findAllUserIdsByRoleId`，TENANT 使用当前租户查询。
+- 结果是 GLOBAL 角色的认证版本 Outbox 可覆盖跨租户用户，但 AdminService 的同步 Session revoke 列表可能只包含当前租户成员，形成两条撤权路径覆盖范围不一致。
+
+修复：
+- Backend 提交 `17d520fba57b3310b7ed5143f87d6edd214e64f4`：`findUserIds` 先校验角色，再按 `scopeType` 分流。GLOBAL 使用 `findAllUserIdsByRoleId`；TENANT 保留 `findUserIdsByRoleId(roleId, tenantId)`。
+- Backend 提交 `46053b576b43db95b5e47047b257945bd971c6da`：新增 `globalRoleAffectedUsersMustIncludeMembersFromEveryTenant`，断言 GLOBAL 查询返回所有租户成员且不调用 tenant-scoped 查询。
+
+验证边界：新增测试 ADDED_NOT_RUN；未执行 Maven/JUnit/PostgreSQL/Redis/Gateway。需要真实数据库集成测试确认 `findAllUserIdsByRoleId` SQL 对 GLOBAL 用户角色关联的租户覆盖完整，并检查去重与软删除过滤。
