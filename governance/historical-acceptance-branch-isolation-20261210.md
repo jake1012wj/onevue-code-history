@@ -122,3 +122,29 @@
 3. 对 onevue-webflux 分页清点全部验收分支，按模块/缺陷聚类，避免逐分支重复测试。
 4. 把提取结果回填各模块功能文档和当前验收规范，再将无独有价值的分支列为归档候选。
 5. 权限模块当前功能开发继续以最新主干和权限功能文档为准，不因历史验收分支清理而停滞。
+
+
+## 9. 第一轮 compare 实证结果（2026-12-10）
+
+以下是逐分支与对应仓库当前 `main` 的 compare 结果，不是按分支命名推断：
+
+| 仓库 | 分支 | ahead | behind | 变更摘要 | 处置 |
+|---|---|---:|---:|---|---|
+| onevue-ops | `feat/local-acceptance-runner-20261130` | 0 | 1373 | 无独有提交 | STALE_REVIEW / ARCHIVE_CANDIDATE |
+| onevue-ops | `fix/acceptance-runner-minimal-env-20261206` | 0 | 316 | 无独有提交 | STALE_REVIEW / ARCHIVE_CANDIDATE |
+| onevue-ops | `feat/dsh-local-acceptance-dispatch-20261130` | 27 | 1396 | 12 个主要文件有差异，含 dispatch、runner、branch scan 和测试 | EXTRACT_ONLY |
+| onevue-admin | `docs/ai-acceptance-refresh-20261203` | 1 | 869 | 仅有独有验收文档 | EXTRACT_ONLY（只提取有效证据） |
+| onevue-admin | `fix/ai-dev-proposal-race-acceptance-20261201` | 3 | 1111 | E2E、API、页面实现均有独有差异 | EXTRACT_ONLY（按当前基线重做） |
+| onevue-admin | `fix/ai-studio-version-race-acceptance-20261201` | 4 | 1111 | E2E、版本页、工作流页及快照工具有独有差异 | EXTRACT_ONLY（按当前基线重做） |
+| onevue-admin | `feat/menu-data-policy-editor-20261210` | 6 | 0 | 当前新功能分支，API、MenuPage、i18n | ACTIVE |
+| onevue-webflux | `docs/acceptance-round7` | 0 | 6898 | 无独有提交 | STALE_REVIEW / ARCHIVE_CANDIDATE |
+| onevue-webflux | `acceptance/769-classpath-limit` | 0 | 6054 | 无独有提交 | STALE_REVIEW / ARCHIVE_CANDIDATE |
+| onevue-webflux | `acceptance/ai-studio-upscale-v211-video-probe-stack-20261127` | 57 | 5427 | 主要差异为旧验收文档和 worktree 脚本 | EXTRACT_ONLY（文档/脚本逐项审查） |
+
+### 结论
+
+1. 旧验收分支确实造成了基线混乱：部分分支与当前主干相差数千提交，且没有独有提交，继续从其上工作只会放大偏差。
+2. 有独有提交也不代表可以整支合并。Ops DSH dispatch 的 27 个提交、Admin 两个 race 修复分支必须按文件和测试场景拆解，确认当前架构仍适用后重写。
+3. Admin 菜单数据策略编辑器是当前功能分支示例：从当前 main 创建，ahead 6 / behind 0；后续新功能均采用此模式。
+4. 本轮仅完成代表性分支 compare；Backend acceptance 查询首批返回 100 条并带分页游标，尚未全量清点。其他仓库也需继续分页核查。
+5. 分支仍保留在远程，未执行删除、重命名或强制移动 refs；归档候选是治理结论，不等于已经完成 GitHub archive 操作。
