@@ -616,3 +616,15 @@ Run #2982：`48383335470`。
 - AI Dev Job FAILURE；AI Studio/video Job FAILURE；Run #2986 overall `completed / failure`。
 - 不得将 7 个 AI Dev pass 或 1 个 video retry pass 扩大解释为 E2E Job/Run 通过。
 - PR #436 已由用户关闭，不 reopen、不合并、不部署、不创建替代 PR 绕过。上述分析只归档，不修改关闭分支。
+
+
+### 补充：MCP 授权按钮缺失的源码判定边界（PR #436 head）
+- `McpToolGrantPanel` 的“授权管理”按钮在组件中始终渲染，只有 `disabled={!canRead}`；因此仅仅缺少 grant-read 权限不会让 `getByRole('button', { name: '授权管理' })` 找不到按钮。
+- `AiConfigurationPage` 的工具表格只有在 `mcpTools` 有 manifest 行且能通过 `serverId` 找到 `mcpServers` 对应 server 时才渲染 `McpToolGrantPanel`；否则显示“Server 不可用”或空表。
+- 因而 3 个 MCP E2E 找不到按钮的源码优先排查方向应收敛为：工具 manifest 行未加载/未渲染、server 列表与 manifest `serverId` 关联失败、工具清单请求/mock 未命中、或测试实际页面不是预期 section。权限不足可能导致按钮 disabled，但不能单独解释 locator 不存在。
+- 这是基于当前 PR head 组件渲染结构的源码推断，不是浏览器 route-hit 证据；仍需在测试中记录 MCP servers/tools 请求、mock handler hit、响应数据行数、`mcpTools` 行数和 `mcpServers.find(serverId)` 结果后才能定根因。
+
+### 补充：AI Chat Provider catalog 的 URL 合约核对（PR #436 head）
+- 前端 API 使用 `/ai/v1/chat/providers/${encodeURIComponent(providerKey)}/models`；测试注册 `**/ai/v1/chat/providers/*/models`，并等待 URL 包含 `/ai/v1/chat/providers/chat-local/models`。`chat-local` 不含需编码字符，静态路径看不出明确的 endpoint 拼写不一致。
+- 测试同时等待 Provider list 与 catalog response，但最终失败只明确指出 catalog waiter 120 秒超时；日志没有单独证明 Provider list waiter 是否先成功，也没有 route-hit 计数。
+- 因此不能宣称 glob 一定匹配失败，也不能宣称模型目录请求根本未发送；应把两个 response waiter 拆开诊断，并记录 provider list body、每个 providerKey 的 catalog request、route hit、requestfailed、response status 和 catalog UI option count。
