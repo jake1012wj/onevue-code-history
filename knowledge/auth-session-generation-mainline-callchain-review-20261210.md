@@ -125,3 +125,33 @@
 - 迁移策略只能选择明确的 fail-closed 失效/重新登录，或有界且可审计的双读迁移；不得缺字段默认为当前 generation。
 - Redis Store 与 InMemory Store 必须共享同一接口契约和并发语义；测试替身不能弱化 generation fencing。
 - BFF 默认关闭只是 application.yml 默认值；生产实际开关与 Nacos 覆盖尚未核验，标记 RUNTIME_NOT_VERIFIED。
+
+
+## 再补充：管理员 MFA 重置的会话清单 fail-open
+
+### 精确源码证据
+
+- Backend `RedisAuthSessionStore.java` blob：`9004e30efbe4b8a19a6dfc7fc9915fc1a62a472f`
+  - `findAll(now)` 扫描正式 Session 和 pending Session key，读取 JSON、解码并过滤过期记录。
+  - 整个 Flux 链末尾有 `onErrorResume(error -> log.warn(...); return Flux.empty())`。
+  - 因此 Redis SCAN、GET 或 JSON decode 的任何异常都会被折叠成“没有会话”，调用方无法区分“确实为空”和“清单读取失败”。
+- Backend `BffSessionService.java` blob：`60133acfcee5e444c7c6ea35198713092c2007f0`
+  - `adminResetMfa` 对 `sessionStore.findAll` 过滤目标用户、收集 sessionIds。
+  - 收集完成后创建 revokeId/状态记录，再 bump DB authVersion、投影 Redis、执行 `deleteAllByUserId`、重置 MFA、发布撤销状态。
+  - 因为 Store 已吞掉异常，清单读取失败时这里会收到空 sessionIds，仍然可能继续后续流程。
+- 对照 `deleteAllByUserId`：该方法按 user index 删除 Session 并发布撤销事件；所以不能推断这一定导致目标 Session 未删除。但 WebSocket/revocation status 所需 sessionIds 可能缺失，最终状态可能错误地呈现为没有待撤销会话。
+
+### 修复要求
+
+1. `findAll` 不得将 Redis/解码异常转换为空结果；应向上传播错误或返回显式的 incomplete/error 结果。
+2. 管理员 MFA 重置必须在会话清单不完整、扫描异常、解码异常时 fail-closed，禁止继续 MFA reset。
+3. 若业务允许部分会话清单，应显式标记 incomplete，并禁止把它作为完整撤销状态报告；更安全的默认是失败终止。
+4. 对 Redis SCAN 失败、单 key GET 失败、单条 JSON 解码失败分别添加测试，断言 adminResetMfa 不执行 bumpAuthVersion、deleteAll、MFA reset 或 publish。
+5. 还需评估 `findAll` 的扫描一致性：Redis SCAN 本身不是快照，运行中创建/删除的 Session 可能使列表不完整。管理流程不应把 SCAN 结果当作可靠撤销全集；可改用用户索引枚举并与 generation/DB 授权版本结合，或直接使用持久化撤销事件清单。
+
+### 当前状态
+
+- 静态调用链问题：REVIEWED / CONFIRMED_BY_CODE_PATH
+- 运行时复现：NOT_RUN
+- 修复：NOT_IMPLEMENTED
+- 回归测试：NOT_ADDED
