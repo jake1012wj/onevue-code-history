@@ -225,3 +225,26 @@ https://github.com/jake1012wj/onevue-admin/issues/435
 - Authenticated AI Studio and video E2E Job `148883623462`：IN_PROGRESS；凭据、依赖、Chromium、PR 前端启动、FFmpeg H.264 预检、登录页预检均 SUCCESS；`Run AI Chat per-conversation model picker E2E` 当前 IN_PROGRESS。
 - Authenticated AI Development Workbench isolation E2E Job `148883623523`：QUEUED。
 - 当前 SHA 的三个基础 Job 已 SUCCESS，不需重复运行。AI Chat 目标用例尚无最终结论，不能判 PASS/FAIL；AI Dev 尚未启动。PR 继续 Draft，不合并；本轮未修改产品代码或本地运行 Playwright。
+
+
+## 2026-12-10：Run #2984 目标 E2E 失败根因与第三轮修复
+
+### 精确执行证据
+- Run #2984 / `48466817092`，Admin PR #436 HEAD 当时为 `bd13c283e3e0d5356a3b28e95f960d09f6aa0d05`。
+- AI Studio/video Job `148883623462`：FAILURE。
+- AI Chat 测试 `e2e/ai-chat-per-conversation-model-picker.spec.ts` 在 120 秒后由 `page.waitForResponse` 超时；未观察到 `GET /ai/v1/chat/providers/chat-local/models` 响应。不是模型目录 JSON 已返回后断言失败。
+- 同 Job 的独立 `Run failed video segment retry while execution is RUNNING E2E`：SUCCESS（1 passed / 2.1s）。
+- 其他 AI Studio/video 步骤因先前步骤失败而 SKIPPED；不计 PASS。
+- Job 日志没有输出网络请求/route hit 诊断；Artifacts API 返回空列表，不能进一步确认服务端实际收到的请求 URL。
+
+### 源码时序定位与修复
+- 测试先完成登录，再创建 Provider list / model catalog 的 `waitForResponse` observer。
+- `AiAssistantPage` 的 Provider 加载使用 `useEffect(..., [])`，只在组件首次挂载时发起；如果登录后默认路由已挂载助手页，响应可能在 waiter 创建前完成，随后重复 pushState 到同一路由不会重新触发 effect。
+- 这是由测试代码顺序与组件一次性 effect 共同形成的可验证竞态假设；Run 日志证实 waiter 没收到目标响应，但未保留 route/network trace 证明请求是否早已发生，因此仍需 exact-head 复验。
+- 已将两个 response observer 移到登录前注册，保证覆盖登录重定向期间可能发生的首次挂载请求；登录后再确保助手路由激活。
+- 新提交：`a70c1ecaed42968e1534538aa0a9f11fe17d3b3c`，仅修改目标 E2E 测试文件。
+- 新 SHA 的 pull_request workflow 查询尚未返回 Run；新提交的所有验收保持 NOT_RUN / NOT_VERIFIED，不能继承 Run #2984 旧 SHA 的三个基础 Job SUCCESS。
+
+### 同一 Run 中 AI Dev
+- AI Dev Job `148883623523`：最近读取时 IN_PROGRESS；`Run AI Dev navigation, configuration and MCP grant E2E` 正在执行。
+- 需求分析与 proposal/request race 尚未开始；继续按当前 Run 逐步骤刷新。
