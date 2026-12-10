@@ -451,3 +451,13 @@
 
 
 - Refresh Rotation 的 Commit 与 Release 必须对 Reservation owner/fencing token 使用同一套边界校验（非空、长度、分隔符、纯数字），不能只在 Reserve/Release 入口验证，因为 Reservation record 也可能由内部错误或未来调用方构造。
+
+
+## 36. 移动端 Refresh Token 全链路迁移门禁
+
+- Login/Issue、Refresh、Logout、Kick、Devices 共用 Token 与设备索引关系，必须整体迁移，不能只切换 Refresh。
+- 旧 Token key 与设备 Hash 不含用户 hash tag，新 RotationStore key 含 `{userId}`；Redis Cluster 下不得假设跨 slot Lua 原子操作。
+- Logout/Kick 需要基于 Token 版本或指纹做比较删除，避免先读后无条件删除造成并发 Refresh 后误删新 Token。
+- Refresh 应先 Reserve、重新认证并更新 AuthContext/AuthVersion、签发候选 Token、最后 Commit；失败时安全 Release，不能提前消费旧 Token。
+- 上线前冻结旧写入方、排空请求、迁移需有批次账本和断点恢复，并明确新 schema 签发后的回滚边界。
+- 代码审计基线：PR #1602 SHA `eacf626b933d2ed5bf382423f3197ff23c72f0d6`；仅代码审计，不是端到端验收 PASS。
