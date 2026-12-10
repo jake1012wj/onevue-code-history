@@ -103,3 +103,19 @@
 - 因此已证明 Filter 在给定旧 JWT 认证上下文时拦截 `/auth/oauth2/authorize` 与 `/auth/oauth2/consent`，不能夸大为完整网关中的 Bearer JWT 提取、SecurityContext 建立、Filter 排序和 OAuth Controller 响应均已通过。
 - 后续完整链路集成覆盖建议：旧 Bearer JWT 请求两个 BFF OAuth 路径在 Controller 前拒绝；无 Bearer JWT 的有效 BFF Cookie 路径保持可用；`/auth/mfa/admin/**` 同时验证角色和 authVersion；普通公开登录入口保持可用。
 - 该覆盖缺口不影响 Run #9753 当前三个 Job 的 SUCCESS，也不要求重复执行已经通过的 Filter + Redis 集成测试。已在 PR #1609 评论记录（评论 ID `7578445760`）。
+## 六、2026-12-10：PR #1609 测试总量与 PR #1608 工件配额专项验收
+
+### PR #1609 / Run #9753 最终统计
+
+- exact head `672963e4cbbdc5aa4d2cf0ea058644b344249d04`，Run `48491248464` completed / success。
+- PostgreSQL Job `148962405842` 日志 XML 汇总：`TOTAL: tests=577 failures=0 errors=0 skipped=1`；其中 AI Dev 专项 `AI_DEV_TOTAL: tests=123 failures=0 errors=0 skipped=1`。
+- PostgreSQL、Unit、Alert adapter 三个 Job 均 SUCCESS。该统计来自 Job 日志中的测试 XML 汇总，不是按测试类数量估算。
+
+### PR #1608 / Run `48489777741` 分级保留策略验收
+
+- PR #1608 head `f31fd23011c8d47870169ec5faf674dc7a6ed79d`，Run `48489777741` completed / success；PostgreSQL Job `148957542605`、Alert Job `148957542765`、Unit Job `148957542800` 均 SUCCESS。
+- `.github/workflows/backend-ci.yml` 的三个 artifact 上传步骤均 `if: always()`、`continue-on-error: true`，成功 Job 保留 2 天，失败/取消 Job 保留 7 天。exact-head workflow 通过证明配置可执行；并未等待 2/7 天做实际过期实验。
+- 对三个 Job 的日志逐一核对，三个 `upload-artifact` 仍都报 `Artifact storage quota has been hit`。由于 `continue-on-error`，测试 Job 仍为 SUCCESS；但该 Run 的诊断附件未能成功上传。
+- 因此 PR #1608 已通过 CI 的是未来工件分级保留策略，不是当前配额即时恢复。应等待旧工件到期及 GitHub 6–12 小时配额重算，再用后续正常 Run 验证至少一个 artifact 真正上传成功。
+- 不删除历史工件，不把附件上传失败归为产品测试失败，也不把本次工件描述为可下载。
+- 已在 PR #1608 评论记录（`7578514083`），并在 PR #1609 评论记录测试统计与附件边界（`7578518235`）。
