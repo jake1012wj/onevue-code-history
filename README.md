@@ -116,3 +116,4 @@
 - `knowledge/auth-session-generation-mainline-callchain-review-20261210.md`：基于 Backend main 精确 SHA 的 Auth Session 全量撤权竞态源码证明、generation 权威源/事务时序/Redis Cluster 同槽协议和实施验收门禁。
 - `knowledge/auth-session-generation-protocol-decision-review-20261210.md`：补充 JWT authVersion 与 Cookie Session generation 分离、权威源方案比较、租户粒度、Redis Cluster、迁移及差异化验收矩阵（REVIEW_REQUIRED，未实现）。
 - `knowledge/authz-session-mainline-entrypoint-recheck-20261210.md`：补充认证入口 authVersion 校验、UserServiceImpl.bumpAuthVersion 的 MFA_RESET 固定语义、默认分支自助改密仍缺 Outbox，以及 Redis Session Store fail-open/并发索引缺口的源码 blob 级复核。
+- `knowledge/admin-user-status-membership-deletion-revocation-gaps-20261210.md`：核实 AdminServiceImpl.updateUser 的用户状态/租户 member_role 更新与 deleteUser 的成员移除/用户删除缺少 AuthVersion Outbox 和事务边界，并记录删除 tombstone、外部 Session 撤销补偿及 PostgreSQL IT 要求。
