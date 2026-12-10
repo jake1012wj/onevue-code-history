@@ -385,3 +385,28 @@ Run #9755 exact head 为 `c2a1a22b22fa35e1ba4566c969fbdb8f02a28fde`；Unit、Pos
 
 ### 执行边界
 本轮仅进行 GitHub 远程源码、Issue 与 Actions 元数据读取，并写入 Issue 评论及 Code History；没有修改产品代码，没有运行本地 Maven/PostgreSQL/Redis/Playwright 测试，也没有访问生产环境。所有未实际执行的验收保持 NOT_RUN / NOT_VERIFIED。
+
+
+## 十八、Outbox Worker 默认单条认领的最小缓解（独立分支，未合并）
+
+### 产品代码变更
+- Backend 基线：`c2a1a22b22fa35e1ba4566c969fbdb8f02a28fde`。
+- 分支：`fix/auth-version-outbox-single-claim-safety`。
+- 提交：`c0898d4703debffd0212a52bb89c05e4456f5546`。
+- 文件：`onevue-auth/src/main/java/com/onevue/auth/outbox/AuthVersionOutboxWorker.java`。
+- 将配置默认值 `batch-size` 从 50 调整为 1；在 `runOnce()` 方法文档中说明：默认逐条认领，避免未开始投影的后续事件在串行排队期间提前消耗租约；若需提升吞吐，必须先验证续租覆盖等待队列后再显式调大。
+
+### 缓解边界
+- 默认单条认领消除了默认配置下同一批次后续事件因排队而提前过期的风险。
+- 不解决单条 Redis 投影本身超过 30 秒租约时长的问题。
+- 显式配置仍可覆盖默认值；尚未实施 batch-size 硬限制或自动续租。因此不能称为完整修复。
+- 尚未新增测试或执行构建；本提交测试状态为 NOT_RUN。
+- 分支尚未创建 PR、未合并、未更新 main。没有触碰已关闭的 PR #1608 / Admin PR #436。
+
+### 后续门禁
+1. 增加默认配置绑定测试，确认 batch-size 未配置时为 1。
+2. 增加多事件测试，确认默认逐条认领；覆盖首事件慢投影与后续事件等待边界。
+3. 为单条慢投影实现带 claim token fencing 的续租，或明确可验证的租约超时策略。
+4. 覆盖续租失败、旧 token fencing、Worker 崩溃、多实例竞争、ACK 失败。
+5. 使用本地 Runner 对精确分支 SHA 执行相关单元与 PostgreSQL/Redis IT；当前未执行，保持 NOT_RUN。
+6. 在获得测试证据前，不将分支提交标记为 PASS，也不合并。
