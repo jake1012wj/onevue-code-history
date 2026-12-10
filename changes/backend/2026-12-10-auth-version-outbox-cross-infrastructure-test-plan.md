@@ -329,3 +329,13 @@
 - 这是 AuthVersionFilter + Nimbus decoder + Redis 的真实集成测试，但并非完整 Gateway ApplicationContext/SecurityWebFilterChain/路由转发 E2E，后续需评估并补齐完整链路覆盖。
 - 当前最新 head SHA 尚未获得 CI 执行结果，状态 NOT_VERIFIED；此前 Run #9744/#9745 对应较早 SHA，不可引用为最新 SHA PASS。
 - Backend Issue #1559 已更新，评论 ID `7577437926`。
+## 十九、场景 C 第二轮安全边界复核与测试扩展（2026-12-10）
+- PR #1607 最新 head SHA `be6f695a230951d8e70a7d944dbec8ac386239ed`，base `3a58f3c6b3462f0b88500bba59cc398ef5cbffbd`。
+- 对照真实 `AuthController`、`BffMfaController`、`BffSessionController`、`LegacyMfaChallengeController`、`PasswordResetController`、`TenantController`、`MobileLoginController`、`OAuth2Controller`、`SmsLoginController`、`SsoLoginController`、Alipay/CAS/WeChat/QQ Controller 路由映射，确认公开登录/恢复入口与会话敏感端点的区别。
+- 移除 `/auth/oauth2/authorize`、`/auth/oauth2/consent` 的公开豁免：二者涉及用户授权/同意，带有过期 Bearer JWT 时必须先过 authVersion 校验。
+- 新增参数化测试，验证过期 JWT 在 `/auth/session/me`、`/auth/mfa/enroll/start`、`/auth/mfa/verify`、`/auth/oauth2/authorize`、`/auth/oauth2/consent`、`/auth/mobile/devices`、`/auth/wechat/bind` 下游执行前拒绝。
+- JWT 测试 authVersion 改用 64-bit 数值，避免 Nimbus JSON claim 转换为 Integer 时与生产过滤器 Long 类型读取不一致。
+- 复核 `SecurityConfig`：`/auth/**` 的 `permitAll` 不能替代 AuthVersionFilter 的 JWT 撤权层；`/auth/mfa/admin/**` 有单独角色校验，服务层仍需保留 BFF session、MFA step-up、租户边界检查。
+- Run #9749 / ID `48488690873` 对应最新 SHA，目前 PENDING 且无 Jobs，NOT_VERIFIED。此前 SHA 的 cancelled/pending run 不得用作最新提交验收证据。
+- 当前集成测试验证真实 Filter + Nimbus decoder + run-scoped Redis；尚未覆盖完整 SecurityWebFilterChain 与 Gateway route forwarding E2E。
+- Backend Issue #1559 更新评论 ID `7577597164`。
