@@ -303,3 +303,8 @@
 - `/auth/**` 下同时存在登录/恢复、BFF session、MFA 管理和 WebSocket ticket 等不同信任边界；不应通过简单删除整个豁免或继续整段豁免来处理。
 - C 的真实 SecurityWebFilterChain 测试需分别覆盖：公开登录/恢复不受影响；旧版本管理员 JWT 访问 `/auth/mfa/admin/**` 在下游前拒绝；合法 BFF Cookie 会话无 Bearer Token 时继续由 Session 机制处理；新版本 JWT 通过；Redis unavailable 返回 503。
 - 已在 Backend Issue #1559 评论记录，评论 ID `7577130818`。该项待验证，不代表已确认漏洞或已修复。
+## 十六、场景 A PR 已合并，但真实 PG 验收仍在执行（2026-12-10）
+- PR #1606 GitHub 状态为 MERGED，测试 head SHA `22e63c8b95cb6cf5afcbfea6ae58ed2a308d4933`，merge commit `3a58f3c6b3462f0b88500bba59cc398ef5cbffbd`。
+- Run #9742 / ID `48485100468` 尚为 IN_PROGRESS；Alert adapter security smoke 和 Unit tests 已 SUCCESS；PostgreSQL integration Job `148941913270` 仍 IN_PROGRESS，最近观测步骤为 `File object staging and cleanup IT`。
+- 重要：PR 合并不等于新增测试 PASS。RoleService 新增 PG IT 仍 NOT_VERIFIED，需等待整段 PostgreSQL Job 完成后读取日志、Surefire 测试数、exit code 和失败详情。
+- 已向 Backend Issue #1559 更新，评论 ID `7577230973`。
