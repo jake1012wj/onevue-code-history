@@ -104,3 +104,24 @@
 | C：旧 JWT 经 Worker 投影后由 Gateway 拒绝 | NOT_RUN |
 
 当前已确认的源码/测试基线与禁止重复项见同目录 2026-12-10 并行跟进记录。
+
+
+## 七、2026-12-10 13:15：真实集成环境与可执行边界复核
+
+本轮按 Backend main 当前源码复核测试基础设施，结论如下：
+
+### 已存在、可复用的真实环境入口
+- Backend root POM 使用 Surefire 默认排除 integration tag，并配置 Failsafe；跨基础设施测试应通过既有 integration 测试目标执行，不能误用普通单测目标后报告全量通过。
+- onevue-auth 的 AuthVersionOutboxRepositoryPostgresIT 使用真实 R2DBC PostgreSQL，显式要求 ONEVUE_IT_DB_URL、ONEVUE_IT_DB_APP_USER/PASSWORD、ONEVUE_IT_DB_ADMIN_USER/PASSWORD，并通过 requireTestDatabase 限制数据库名为 onevue_it 或其隔离后缀；本测试会精确清理自己创建的 event_id。
+- onevue-auth 的 Redis IT 使用 ONEVUE_TEST_REDIS_ENABLED=true、ONEVUE_TEST_REDIS_HOST、ONEVUE_TEST_REDIS_PORT，通过真实 Lettuce/ReactiveStringRedisTemplate 连接 Redis。现有 RedisAuthSessionStoreIT 已证明两实例共享真实 Redis 的测试模式可复用。
+- AuthVersionProjectionStore 可直接使用真实 Redis Lua 投影；AuthVersionOutboxWorker 构造器可直接注入真实 Repository 与 ProjectionStore，并公开 runOnce()，无需启动定时调度即可在测试中驱动真实 Worker。
+- 根 POM 与 onevue-auth/pom.xml 未发现 Testcontainers 依赖；当前项目实际采用外部隔离 PostgreSQL/Redis + 显式环境变量模式。不要为本轮测试临时引入 Docker/Testcontainers 作为先决条件。
+
+### 实施顺序的进一步收敛
+1. 场景 B 最容易复用现有组件：复用现有 PostgreSQL IT fixture 与 Redis IT fixture，构造真实 Repository、ProjectionStore、Worker；仅对本测试唯一 event_id 注入一次性 ACK 故障。先落地这一场景，可最大化复用真实组件并避免重复基础测试。
+2. 场景 A 的 RoleService 事务集成不能复用 RoleServiceImplTransactionalProxyTest 的 mock TransactionManager；该测试只证明代理回滚行为。新测试必须在专用 PostgreSQL 中加载真实 Repository、Producer、事务管理器及最小真实 RoleService 依赖。
+3. 场景 C 需要真实 Gateway WebFlux filter chain、真实 Redis 和签发 JWT 的认证配置；不可将 AuthVersionFilterTest mock 替代为跨服务 PASS。可复用场景 B 的真实 Redis 与场景 A 的真实 Outbox 事件，但应独立验证旧 token 与新 token。
+
+### 当前运行条件
+- 当前对话没有可验证的专用 PostgreSQL/Redis 测试端点及隔离凭据，也没有执行 Maven/Failsafe 的本地 runner 结果。因此 A/B/C 均保持 NOT_RUN；不得尝试访问共享开发/生产环境，不得通过缺失变量跳过测试后误报 PASS。
+- 本节是源码/测试基础设施静态核验，不代表新增测试已编写或执行。
