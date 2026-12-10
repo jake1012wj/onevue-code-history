@@ -500,3 +500,23 @@ Backend 独立分支：`feat/bff-session-generation-fencing-20261210`，从 Back
 
 
 补充 generation 丢失场景：不仅新登录，在执行全量撤销时若发现 user generation key 缺失，也必须先 SET 一个新的随机正 epoch，再进行后续清理；不得对缺失 key 直接 INCR 得到 1，否则旧 Session generation=1 可能在 key eviction 后重新匹配。分支已增加“generation 与 user index 同时丢失后 revoke 仍不复活旧 Session”的真实 Redis IT，状态仍 NOT_RUN。
+
+
+### 13.16 generation fencing 分支复核：新登录请求缺少“开始时 generation”栅栏（P0 待修）
+
+复核 Backend 分支 `feat/bff-session-generation-fencing-20261210` 当前代码（分支 HEAD `eb997d2405ab288e0e15b4fcb2b20025876cf94e`，相对 main `6603c346ba8dd3b1f282d8a2dcff3d309d06327f`：ahead 50、behind 0）：
+
+- `RedisAuthSessionStore.SAVE_SCRIPT` 对 `sessionGeneration=-1` 的新 Session 不要求调用方提供预期 generation；若用户 generation key 不存在则用本次随机值初始化，若已存在则直接绑定当前值。
+- `save` 的 owner mapping 在 SAVE Lua 之前单独写入；Session 与 generation/index 的 Lua 原子性并未覆盖 owner mapping。
+- `REVOKE_ALL_SCRIPT` 在 generation key 已存在时 INCR；不存在时设置新的随机 epoch，再清除 user index。
+- 因而“已通过外部身份认证、但尚未执行 SAVE Lua”的旧登录请求若与 revoke 交错：revoke 先推进/初始化 generation，随后旧请求以 `-1` 执行 SAVE，仍会自动绑定 revoke 后的新 generation 并成功创建 Session。该行为没有区分 revoke 前已开始的登录与 revoke 后新发起的登录。当前测试描述的旧 generation refresh 不能覆盖这个无 expected-generation 的新建会话窗口。
+- 这是根据当前脚本参数与调用顺序得到的静态并发推导，尚未运行复现；标记 `NOT_VERIFIED`，不能据此声称已发生运行态攻击。
+
+修复要求：
+1. 新登录/外部登录流程在开始身份认证或进入可撤权流程前，读取并持有用户当前 generation（不存在时通过原子初始化接口取得 epoch）；将该 expected generation 贯穿认证、MFA、签发与保存。
+2. 新建 Session 的 SAVE 必须要求 expected generation 非空且与当前 generation 相等；不得使用无条件“取当前值”的 `-1` 路径绕过 revoke fencing。若产品确需撤销后重新签发，必须是显式、经过重新身份认证的流程，并明确授权语义。
+3. revoke 与 login 交错测试：登录先 capture G、revoke 推进到 G+1、旧登录再 SAVE 必须拒绝；revoke 完成后新登录 capture G+1 才能成功。覆盖 generation key 初始不存在和 key eviction 后重建两种情形。
+4. owner mapping 应避免在 fencing 决策前覆盖已存在映射；建议在 Lua 原子校验后建立，或增加不会覆盖既有 owner 的条件写与补偿清理。测试同 sessionId 跨 userId 冲突和 SAVE 被拒绝后的 owner 残留。
+5. 修复后补充调用位置注释：登录入口、外部登录、MFA 完成/恢复、刷新与 session save 的真实调用链。不得臆测调用方。
+
+当前分支虽已具备 generation 字段、Lua save/find/revoke、Redis Cluster hash-tag 和 eviction 处理，但本节发现的 in-flight login gap 是进入验收前必须解决的 P0；本地 Runner、真实 Redis standalone/Cluster 测试仍按准确 SHA 记录，未执行不得标 PASS。
