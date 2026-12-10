@@ -462,3 +462,23 @@ Backend main 上的 `doc/nacos/onevue-auth-dev.yaml` 已新增：
 6. PG+Redis 双实例并发 IT：覆盖 revoke 与 save 交错、索引过期/丢失、worker 重启、Redis 超时、旧 generation refresh。
 
 **修正此前的实施优先级**：先确定 generation fencing 契约和可测试实现，再加 Session-revoke worker；不能先上线一个仅重放现有 deleteAll 的队列并宣称强撤权。
+
+
+### 13.14 BFF Session generation fencing 已形成独立产品分支（待验证）
+
+Backend 独立分支：`feat/bff-session-generation-fencing-20261210`，从 Backend main `6603c346ba8dd3b1f282d8a2dcff3d309d06327f` 创建；当前实现覆盖：
+
+- `AuthSession.sessionGeneration`：新增用户级 generation 字段；原构造签名保留兼容，新建 Session 用 `-1` 表示由 Redis 原子分配；常规 copy/touch/refresh/rotation 必须保留已绑定 generation。
+- `RedisAuthSessionStore.save`：Lua 原子检查 expected generation、写 Session、写 Session metadata、更新用户索引。旧 generation 更新返回冲突，不允许撤销前已读取的请求复活 Session。
+- `find`：Lua 原子读取 Session 并比较 Session metadata 的 userId/generation 与用户当前 generation；旧版无 metadata 的会话 fail-closed 并触发 WebSocket tombstone。
+- `deleteAllByUserId`：Lua 原子 INCR 用户 generation、删除索引中的正式/ Pending MFA Session、写 tombstone 并发布撤销事件；新 Session 只能在撤销线性化点之后以新 generation 创建。
+- `findAll`：改为扫描 key 后逐条走 generation 校验，避免在线会话查询绕过 fencing。
+- `BffSessionService.refreshAuthorizationSnapshot` 保留 generation；MFA recovery 是唯一显式使用 `forNewSessionGeneration()` 的重签路径，先全量撤销，再通过外部身份认证重新签发当前恢复会话。
+
+新增/调整测试资产：
+- Redis 单测覆盖代次绑定、旧代次保存拒绝、Redis 故障、原子读取返回 generation、copy 方法保留 generation。
+- Redis 双实例 IT 覆盖旧代次刷新拒绝、并发 save/revoke 不产生可读孤儿 Session、Pending MFA Session 撤销、旧格式无 metadata fail-closed。
+
+**风险/部署影响**：旧版本 Redis Session 没有 generation metadata，部署此实现后会按 fail-closed 失效，用户需要重新登录；上线前必须公告并验证登录恢复。Generation TTL 9 天，Session TTL 上限当前 7 天，后续若调整 Session TTL 必须同步修改该约束。Redis Lua 多 key 原子性要求部署 Redis 拓扑支持这些 key 同脚本执行；若使用 Redis Cluster，必须补 hash-tag 同槽设计或证明当前 Redis 非 Cluster。
+
+**当前证据状态**：以上为分支源码静态实现；Maven 单测/真实 Redis 双实例 IT 均 `NOT_RUN`，Lua 实际执行、Redis Cluster 兼容性、并发测试结果均 `NOT_VERIFIED`。分支未创建 PR、未合并、未部署。必须先执行本地 Runner 并修复结果，再决定是否进入验收。
