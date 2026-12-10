@@ -297,3 +297,9 @@
 - CI workflow PG job 提供 `ONEVUE_IT_DB_URL`、`ONEVUE_IT_DB_APP_USER`、`ONEVUE_IT_DB_APP_PASSWORD`，与测试工厂参数完全匹配；同时 DB URL 由当前 run 动态映射到 disposable `onevue_it_ci`。
 - 测试创建 PostgreSQL TEMP 表覆盖同名业务表，连接池 maxSize=1 使建表、Repository 查询、Producer 写入和断言复用同一 PostgreSQL 会话；不触碰共享业务表。
 - 现阶段仅确认源码和 CI 配置静态一致；A 仍 NOT_VERIFIED，必须等待 Job `148941913270` 完成并检查新增测试的 Surefire 结果和退出码。
+## 十五、场景 C 追加：Gateway `/auth/**` 整段豁免的验证边界
+- `AuthVersionFilter` 当前对 `path.startsWith("/auth/")` 整段跳过认证版本检查；`SecurityConfig` 对 `/auth/mfa/admin/**` 明确配置管理员角色要求，`BffMfaController` 对应存在管理员 MFA reset 路由。
+- 服务层仍执行 BFF session、租户范围和 MFA step-up 检查，因此当前记录为安全边界风险/集成测试缺口，不直接标记为可利用漏洞。
+- `/auth/**` 下同时存在登录/恢复、BFF session、MFA 管理和 WebSocket ticket 等不同信任边界；不应通过简单删除整个豁免或继续整段豁免来处理。
+- C 的真实 SecurityWebFilterChain 测试需分别覆盖：公开登录/恢复不受影响；旧版本管理员 JWT 访问 `/auth/mfa/admin/**` 在下游前拒绝；合法 BFF Cookie 会话无 Bearer Token 时继续由 Session 机制处理；新版本 JWT 通过；Redis unavailable 返回 503。
+- 已在 Backend Issue #1559 评论记录，评论 ID `7577130818`。该项待验证，不代表已确认漏洞或已修复。
