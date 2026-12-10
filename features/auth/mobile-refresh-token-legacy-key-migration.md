@@ -710,3 +710,13 @@ Cipher 测试类当前 12 个 `@Test` 方法（源码静态计数，未执行 Ma
 当前 SHA 对应 Run #9736 / ID `48460439321`，状态 pending；Jobs API 暂无 jobs，未取得执行结果。之前 SHA 的 Run #9734/#9733 不继承到当前 SHA。PR 保持 OPEN / Draft。
 
 本轮仍未接入 Controller；不代表 Refresh HTTP 全链路或旧 Redis schema 迁移已完成。继续保持 v2 默认关闭，等待迁移协议、Controller 接线、Redis/HTTP 集成验收。
+
+### 2026-12-10：Replay v2 关闭态解密路径补测
+
+PR #1604 最新提交：`4af00a68f436208f52bbfe7531e81d8d46c43f17`（分支 `fix/mobile-refresh-replay-v2-startup-guard`，OPEN / Draft）。
+
+本轮在既有 `refusesToUseKeyringWhenReplayV2IsDisabled` 测试中补充第二条断言：v2 开关关闭时，Cipher 的 decrypt 同样必须抛出明确的未启用异常；之前仅覆盖 encrypt，关闭态解密分支缺少直接测试。
+
+源码静态统计：`MobileAuthPropertiesTest` 12 个 `@Test`，`MobileRefreshReplayCipherTest` 现有测试方法数量以最新分支文件为准。未执行 Maven/JUnit。对精确 SHA `4af00a68f436208f52bbfe7531e81d8d46c43f17` 的 workflow-run 查询尚未返回可确认记录，验收状态 NOT_VERIFIED；不得沿用前一 SHA `cb0e932eb713e0dbf3954d1e888d14f76219570b` 的 Run #9736（pending），也不得把 Run #9735（cancelled）视作本 SHA 的结果。
+
+PR #1604 仍保持 Draft。此项仅补配置关闭态行为测试，不改变 Controller、Redis schema 或客户端协议；v2 仍默认关闭，Controller 全链路仍未完成。
