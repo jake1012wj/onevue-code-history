@@ -532,3 +532,21 @@ Run #9755 exact head 为 `c2a1a22b22fa35e1ba4566c969fbdb8f02a28fde`；Unit、Pos
 - 当前分支 HEAD 为 `cdb333f5a5ec9202f5dbe9029e1848e516f2f3e8`；Push Actions 无运行记录。
 - Maven、Flyway、PostgreSQL/Redis IT 均 NOT_RUN；真实数据库触发器行为 NOT_VERIFIED。
 - 注意：Worker 仍把同一个 maxAttempts 配置值传给投影失败阈值与租约过期阈值；计数已拆分，但阈值配置尚未拆分。本轮未改配置语义。
+
+
+## 二十五、2026-12-10：Outbox 投影失败与租约过期阈值独立配置
+
+### 本轮推进
+- 将 Worker 原 `maxAttempts` 拆为 `maxProjectionFailures` 与 `maxLeaseExpirations`：前者只控制 `recordFailure()` 的投影/ACK 失败 DEAD 阈值；后者只传入 Repository `releaseExpiredLeases()`。
+- 新配置键：`onevue.auth.version.outbox.worker.max-projection-failures`、`onevue.auth.version.outbox.worker.max-lease-expirations`，默认均为 12；环境变量 `ONEVUE_AUTH_OUTBOX_MAX_PROJECTION_FAILURES` / `ONEVUE_AUTH_OUTBOX_MAX_LEASE_EXPIRATIONS` 可覆盖。Worker 仍默认关闭，启用开关仍需外部显式配置。
+- Worker 单测新增两个独立阈值用例；Redis+PostgreSQL Worker IT 的构造参数从旧 batch-size=20 修正为当前安全约束 batch-size=1，并传入两个独立阈值。
+- 变更提交：Worker `f78fee27f51e80cf600ac61ed8d224f1987400e7`；WorkerTest `cdacfe486211f9bc1564cd9497c8ae6f846a9fba`；application.yml `3149bed2a88c10e6b0e9e51422350ba5d10a9961`；WorkerTest桩修正 `8751e78f66e1ce6fb5005a1efc15162b101820ec`；Redis/PostgreSQL IT 构造修正 `13250c784a626a6e03545bc3a6d2c1d8d5773889`。
+
+### 额外发现
+- `AuthVersionOutboxWorkerRedisPostgresIT` 原来仍传 batch-size=20，但 Worker 构造器已强制 batch-size=1；这会在测试初始化时直接失败。已同步修正为 1，避免集成测试无法启动。
+
+### 验收边界
+- 已回读 Worker、WorkerTest、Redis/PostgreSQL Worker IT、application.yml；确认 Worker 使用两个独立阈值，测试构造参数已同步。
+- 当前分支 HEAD `13250c784a626a6e03545bc3a6d2c1d8d5773889`；Push Actions 暂无运行记录。
+- Maven、单测、PostgreSQL/Redis IT 均 NOT_RUN；不能宣称测试通过。
+- 仍需在真实集成环境验证 Nacos/环境变量的最终配置绑定、两类阈值触发 DEAD 的实际行为及 Worker 开关运行状态。
