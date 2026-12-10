@@ -84,3 +84,38 @@
 - PR #1620 验收：Local Runner `NOT_RUN`；Online CI Run `48620003717` queued（jobs `149415358092`、`149415358288`、`149415358567` 均 queued）；Independent Review `PENDING`；真实 PostgreSQL/Redis `NOT_RUN`。PR 保持 Draft。
 - `updateUser` 和 `deleteUser` 的远程撤权事务边界仍需重构；PR #1619 处理 `resetPassword`，PR #1620 处理 `changeOwnPassword`，两项候选均尚未合入。
 - 不得据本文将任何测试标记为 PASS。
+
+
+## 8. 本轮新增静态审查：用户状态与删除事务边界
+
+审查对象仍为后端 main `e18dc165bc878e44c133d079a037d8b65d4ab272`，文件 `AdminServiceImpl.java`，重点检查 `updateUser`、`deleteUser`、`deleteUsers`。
+
+### 8.1 已确认的代码事实
+
+- `updateUser(Long, UserSaveRequest)` 标注主 PostgreSQL `@Transactional`。当状态从非停用变为停用时，在同一响应式链中先调用 `sessionRevoker.revokeAll(id)`，再更新用户、员工档案、成员角色、扩展资料并写 `USER_STATUS` Outbox。远程撤权仍处于数据库事务边界内。
+- `deleteUser(Long)` 标注主 PostgreSQL `@Transactional`。在事务链内先调用 `sessionRevoker.revokeAll(id)`，随后删除当前租户员工档案和成员关系、统计剩余租户关系，并根据是否为最后一个成员写 `TENANT_MEMBERSHIP` 或 `USER_DELETION` Outbox；最后一个成员时再删除密码历史及用户主体。远程撤权仍处于数据库事务边界内。
+- `deleteUsers(List<Long>)` 本身标注主 PostgreSQL `@Transactional`，使用 `Flux.concatMap(this::deleteUser)` 串行处理。这里是同类内部调用，不应误以为每次 `deleteUser` 都会重新经过 Spring 事务代理；批量方法外层事务是批次原子性的关键。当前每个目标的远程撤权也发生在批次数据库事务期间。
+- `updateUser` 的方法注释尚未明确调用位置；本轮必须在后续代码修改中补齐真实 Controller 调用方，且同步检查 `AdminService` 接口声明和对应 Controller API 注释。不要猜测调用路径，先从 Controller 路由核实。
+
+### 8.2 下一实现批次的安全拆分约束
+
+**用户停用/资料更新：**
+1. 事务外解析目标用户、当前租户成员关系、目标管理权限和最终目标状态；仅当状态确实发生变化且目标状态为停用时触发同步撤权。
+2. 撤权成功后调用独立事务写入服务；事务内重新读取并锁定用户及当前租户成员关系，重新验证状态/目标仍满足操作前置条件，防止撤权期间并发修改导致旧快照覆盖。
+3. 用户字段、员工档案、成员角色、扩展资料与 `auth_version`/`USER_STATUS` Outbox 必须保持同一主 PostgreSQL 事务。撤权失败不得继续敏感状态变更。
+4. 明确远程撤权成功而数据库事务失败的可观测重试/幂等语义；不得恢复旧会话，也不得将数据库失败伪装成成功。
+
+**单用户/批量删除：**
+1. 删除前在事务外完成所有目标的租户成员关系、目标管理权限和用户主体预检；批量操作必须先对整个目标集合完成预检，再对需要撤权的用户执行同步撤权。
+2. 撤权全部成功后，调用一个独立批量事务服务，在同一个事务内重新锁定/校验目标关系、删除成员关系、计算是否最后一个租户成员、写入准确事件，并按既有顺序删除密码历史和用户主体。
+3. 不得把批量删除改为多个独立事务，否则会破坏当前批次原子性；也不得在持有数据库事务时逐个调用远程 BFF/Redis 撤权。
+4. 同一批次包含重复 userId 时应先稳定去重；必须保留确定的处理顺序和可审计的部分撤权失败行为。远程撤权部分成功但后续失败时，数据库批次不得提交，并记录可安全重试的结果。
+5. 事务内必须重新校验租户关系和用户状态；不能只依赖事务外预检。全局用户删除与租户成员移除继续分别使用 `USER_DELETION` 和 `TENANT_MEMBERSHIP`，不得混淆作用域。
+
+### 8.3 本轮验收与开发状态
+
+- 本节是对指定 main SHA 的静态代码审查和实现约束，不是修复完成证明；尚未修改后端 `updateUser/deleteUser/deleteUsers`。
+- PR #1619：最新 head `c6ff5874eaba06aac70827328b2093beff2c8888`，Run `48618831215` pending，jobs API 返回空数组；Local Runner `NOT_RUN`，Independent Review `PENDING`。
+- PR #1620：最新 head `1d29233a12cdff4d5de2d83e3e735f17dd3157b3`，Run `48620003717` queued；三个 job `149415358092`、`149415358288`、`149415358567` 均 queued；Local Runner `NOT_RUN`，Independent Review `PENDING`。
+- Ops main 最新提交仍为 `3b5a4eb34c3151fb7a656dbc43cd89242d3bf0fb`。已知 Run `48595849642` 四项失败（Python 编译、Bash 回归、JSON Schema、Python 单测），job steps/logs 不可用，根因仍为 `NOT_VERIFIED`；不以盲目重跑替代日志定位。
+- 下一后端实现候选应以当前 main 为基线，优先整体处理 `updateUser` 与 `deleteUser/deleteUsers` 的事务外编排和批量原子写入；在确认调用路径、仓储锁能力和事务代理行为前，不直接移除同步撤权或拆散批量事务。
