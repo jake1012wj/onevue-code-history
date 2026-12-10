@@ -1,0 +1,124 @@
+# 历史验收分支隔离与框架开发基线治理（2026-12-10）
+
+## 1. 目的与强制原则
+
+框架整体调整期间，历史验收分支不得继续充当当前开发基线。当前功能开发必须以目标仓库最新主干、当前有效功能文档、架构决策记录和接口契约为依据。历史验收分支只作为缺陷证据、回归用例来源和历史修复参考。
+
+本规则适用于 onevue-webflux、onevue-admin、onevue-ops，以及后续拆分的模块仓库。
+
+## 2. 分支分类与处置
+
+| 分类 | 识别条件 | 允许用途 | 禁止事项 | 状态 |
+|---|---|---|---|---|
+| 当前主干 | 仓库默认开发主干 | 唯一集成基线、创建新功能分支 | 不得用旧验收分支替代 | ACTIVE |
+| 当前功能分支 | 从最新主干创建，绑定功能文档/任务 | 当前功能开发、代码评审 | 不得混入无关历史验收提交 | ACTIVE |
+| 历史验收分支 | 名称含 acceptance、acceptance-、验收轮次、旧 PR/旧 SHA 验收标识，或已完成历史验收任务 | 追溯问题、提取测试场景/修复证据 | 不得作为新功能分支起点；不得直接合并回当前主干 | QUARANTINED_REFERENCE_ONLY |
+| 过期开发分支 | 相对当前主干 behind 且没有独有有效提交，或其基线已被整体架构替代 | 只读核查是否遗漏有效修复 | 不得继续开发、不得作为验收基线 | STALE_REVIEW |
+| 待提取修复分支 | 有独有修复且可能仍适用于当前架构 | 方法级审查，按当前架构重写/移植 | 不得整支合并 | EXTRACT_ONLY |
+| 已完成/无价值分支 | 已并入主干、无独有提交、已被替代或无可复用内容 | 保留审计记录 | 不再用于日常开发 | ARCHIVE_CANDIDATE |
+
+## 3. 当前仓库初步隔离清单
+
+本清单是 2026-12-10 的远程 GitHub 分支搜索快照，不代表本地工作区状态。GitHub 远程 refs 无法显示开发者本机未提交、暂存或未推送的改动。
+
+### onevue-webflux
+
+远程搜索到大量历史验收/验收文档分支（首批返回 100 条，结果带分页游标，故不能将本次首批结果视为完整分支总数）。代表性分支：
+
+- `acceptance/ai-studio-upscale-v211-video-probe-stack-20261127`
+- `acceptance/769-classpath-limit`
+- `acceptance/772-frame-handoff`
+- `acceptance/773-frame-loader`
+- `acceptance/774-ambiguous-stage-output`
+- `acceptance/779-frame-handoff-order`
+- `docs/acceptance-59x`、`docs/acceptance-238b`、`docs/acceptance-238c`、`docs/acceptance-238d`
+- `docs/acceptance-batch3` 至 `docs/acceptance-batch8`
+- 多个 `docs/acceptance-refresh-*`、`docs/acceptance-round*`、`docs/acceptance-ops*` 分支
+
+处置：统一列入 QUARANTINED_REFERENCE_ONLY；分页清点完成前，不声称已完成全量归档。只允许提取仍适用当前架构的缺陷和测试证据。
+
+### onevue-admin
+
+本次搜索返回 22 条相关分支，代表性分支：
+
+- `ci/frontend-acceptance-e2e-node22-latest-main-20261203`
+- `docs/acceptance-ci-failures-and-lm-studio-main-20261203`
+- `docs/ai-acceptance-refresh-20261203`
+- `docs/ai-studio-image-acceptance-20261122`
+- `docs/ai-studio-image-acceptance-correction-20261122`
+- `docs/ai-studio-video-playback-acceptance-refresh-20261125`
+- `docs/ai-studio-wan-e2e-postmerge-acceptance-20261202`
+- `fix/ai-dev-proposal-race-acceptance-20261201`
+- `fix/ai-studio-version-race-acceptance-20261201`
+- `test/ai-dev-real-scroll-acceptance-20261206`
+- `test/ci-video-range-acceptance`
+
+处置：先与当前 Admin main 比较 ahead/behind 和变更文件；已并入或无独有提交的标为 ARCHIVE_CANDIDATE；有独有修复的标为 EXTRACT_ONLY；所有分支均不得成为新框架功能开发起点。
+
+### onevue-ops
+
+本次搜索返回 43 条相关分支，代表性分支：
+
+- `acceptance/ai-dev-promotion-apply-20261206`
+- `ci/test-execution-runner-visible-acceptance`
+- `docs/acceptance-cross-session-rules-20261201`
+- `docs/acceptance-evidence-refresh-*`
+- `docs/model-assisted-local-acceptance-20261208`
+- `feat/local-acceptance-runner-20261130`
+- `feat/dsh-local-acceptance-dispatch-20261130`
+- 多个 `fix/acceptance-*`、`test/acceptance-*` 分支
+
+已知过期分支 `feat/local-acceptance-runner-20261130` 相对当前 Ops main 曾核对为 behind 1373、ahead 0。处置为 STALE_REVIEW / ARCHIVE_CANDIDATE；以当前 Ops main 的验收规范和 Runner 实现为唯一依据，不再从该旧分支继续修复。
+
+## 4. 历史分支提取流程
+
+对每个历史分支按以下步骤处理：
+
+1. 记录仓库、分支名、HEAD SHA、创建/最近提交时间、base、ahead/behind、是否有 PR、是否已合并。
+2. 与当前主干做 compare；不得仅凭分支名称判断有效性。
+3. 逐文件、逐方法识别独有差异，区分产品代码、测试、验收脚本、文档和临时产物。
+4. 对每个独有修复判断是否仍符合当前架构、接口契约、权限模型、数据模型和安全边界。
+5. 仍有效的内容转换成当前功能文档/缺陷任务/测试用例；产品修复从最新主干重新实现，不 cherry-pick 整支历史提交。
+6. 记录来源 SHA、原始问题、迁移后的当前实现 SHA、验证命令和结果。
+7. 无独有价值或已被替代的分支标为 ARCHIVE_CANDIDATE；在确认前不删除远程 refs。
+
+## 5. 新框架开发入口门禁
+
+每个新功能分支创建前必须具备：
+
+- 当前主干名称和精确 HEAD SHA；
+- 对应模块功能文档路径及版本/更新时间；
+- 架构决策或接口契约（如适用）；
+- 功能范围、非目标、安全边界和依赖模块；
+- 验收场景及本地 Runner 命令；
+- 新增/修改后端接口的真实调用位置说明：前端 API 文件/导出函数、页面/组件处理函数、后端内部调用方；未确认时标记待核实，不得猜测。
+
+分支命名建议：`feat/<module>-<feature>-<date>`、`fix/<module>-<issue>-<date>`。禁止从 `acceptance/*`、`docs/acceptance-*`、旧轮次测试分支创建新功能分支。
+
+## 6. 验收分支的正确价值
+
+历史验收分支不是全部废弃。可保留的价值仅包括：
+
+- 曾经真实出现的缺陷和复现条件；
+- 稳定、可重复的回归测试；
+- Runner 环境、超时、依赖、数据准备等已证实经验；
+- 有明确 SHA 和执行记录的验收证据；
+- 当前架构仍适用的安全与兼容性约束。
+
+旧分支的 PASS、CI 绿灯或历史测试结果不得直接证明当前主干/新框架通过验收。迁移后的测试必须在当前主干或其功能分支重新执行。
+
+## 7. 执行边界与当前状态
+
+- 本文建立治理规则并记录初步远程分支清单；不代表已完成全部分支的逐一 compare。
+- 本次未删除或强制改写任何远程分支，避免误删仍有价值的历史证据。
+- 本会话未连接项目本地工作区和本地 Runner，无法检查本机未提交文件，也未执行编译、单元测试、集成测试或 E2E。
+- 未执行的检查必须标记 NOT_RUN；证据不足标记 NOT_VERIFIED。
+- 未创建 PR、未合并、未部署。
+
+## 8. 下一批治理顺序
+
+1. 完成 onevue-ops 验收分支全量 compare，先识别当前 Runner/验收规范真正有效的实现。
+2. 完成 onevue-admin 历史验收分支全量 compare，提取仍适用的权限、AI Studio、E2E 回归场景。
+3. 对 onevue-webflux 分页清点全部验收分支，按模块/缺陷聚类，避免逐分支重复测试。
+4. 把提取结果回填各模块功能文档和当前验收规范，再将无独有价值的分支列为归档候选。
+5. 权限模块当前功能开发继续以最新主干和权限功能文档为准，不因历史验收分支清理而停滞。
