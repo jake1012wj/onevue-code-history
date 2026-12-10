@@ -550,3 +550,37 @@ Run #9755 exact head 为 `c2a1a22b22fa35e1ba4566c969fbdb8f02a28fde`；Unit、Pos
 - 当前分支 HEAD `13250c784a626a6e03545bc3a6d2c1d8d5773889`；Push Actions 暂无运行记录。
 - Maven、单测、PostgreSQL/Redis IT 均 NOT_RUN；不能宣称测试通过。
 - 仍需在真实集成环境验证 Nacos/环境变量的最终配置绑定、两类阈值触发 DEAD 的实际行为及 Worker 开关运行状态。
+
+## 二十六、2026-12-10：独立阈值分支精确状态复核与验收阻塞确认
+
+### 精确 Git 状态
+- Backend 默认分支 main 当前 ref：`c2a1a22b22fa35e1ba4566c969fbdb8f02a28fde`。
+- 工作分支 `fix/auth-version-outbox-single-claim-safety` 当前 HEAD：`13250c784a626a6e03545bc3a6d2c1d8d5773889`。
+- GitHub compare：分支相对 main `ahead_by=35`、`behind_by=0`，共同基点为当前 main；尚未创建 PR，未合并。
+- 对该 HEAD 的 Push workflow 查询返回空列表；不能将其描述为 Actions 通过。
+- PR #1608 CLOSED / NOT MERGED；PR #1609 CLOSED / MERGED；Admin PR #436 CLOSED / NOT MERGED。遵守关闭决定，不重开、不向关闭分支推送、不创建替代 PR 绕过。
+
+### 本轮源码复核
+- Worker 当前 blob：`a814256698a6648d5f9b147cb5722ec1b5140e71`。构造参数分别为 `maxProjectionFailures` 与 `maxLeaseExpirations`；`recordFailure` 只使用投影失败阈值，`releaseExpiredLeases` 只使用租约过期阈值；`batch-size` 默认 1 且构造器拒绝非 1。
+- application.yml 当前 blob：`72d97131dc4ff8304aedf6c39e14bac6ae55952f`。已提供两个阈值的环境变量映射，Worker enabled 没有在该文件中默认设为 true；仍须从真实 Nacos/部署环境确认是否有外部覆盖。
+- Worker 单测 blob：`56f9a12547dbd69a9bb8b0637c1c3be1fa3968a7`；Redis/PostgreSQL Worker IT blob：`c0ae13ab63fb0ddf1e9ffa3c0f900f0d4715705e`。静态回读确认两个独立阈值测试和 IT 的单条认领构造参数。
+- 对 GitHub code search 的旧键 `max-attempts` 查询返回 `total_count=0`，但响应标记 `incomplete_results=true`，因此只能记为未发现命中，不能据此证明所有外部 Nacos/环境配置已清理旧键。
+- main 上 Worker 仍是旧 `maxAttempts` / 批量认领实现；新改动仅在独立分支，不得把分支源码当作 main 已交付。
+
+### 当前验收结论
+- 静态源码回读：PASS（仅静态）。
+- Maven 编译/单测：NOT_RUN。
+- V292/V293 Flyway 真实执行：NOT_VERIFIED。
+- PostgreSQL / Redis IT：NOT_RUN。
+- Nacos/环境变量最终绑定：NOT_VERIFIED。
+- Worker 生产启用状态、积压指标、Redis 投影延迟和告警：NOT_VERIFIED。
+- 本地 Runner：NOT_RUN；GitHub Actions：该精确 HEAD 无运行记录。
+
+### 下一步执行顺序
+1. 在隔离 PostgreSQL 中执行 V290–V293，验证历史数据约束可加、合法 CLAIMED→RETRY/DEAD/DELIVERED、LEASE_EXPIRED 回收及旧 token fencing。
+2. 执行 Worker 单测和真实 Redis+PostgreSQL IT，特别验证 ACK 瞬态故障后的幂等收敛、续租取消传播和两个独立 DEAD 阈值。
+3. 从部署/Nacos 实际配置读取 worker.enabled、两个新阈值及旧键残留；不因 YAML 默认值推断生产状态。
+4. 完成后再转入 AdminService 角色/数据权限/密码/停用/删除写入与 auth_version + Outbox 同事务原子性；Cookie Session 撤销补偿继续独立设计。
+5. Admin #435 按已归档的诊断契约推进，但不触碰关闭的 PR #436；保留已通过的基础 Job 和 video retry，不重复运行。
+
+本节只记录本轮 GitHub 元数据与源码静态读取；未执行任何 Maven、Flyway、PostgreSQL、Redis、Playwright 或本地 Runner 命令。
