@@ -322,3 +322,46 @@ Backend main：c2a1a22b22fa35e1ba4566c969fbdb8f02a28fde。
 3. 事务核验：逐一确认调用 Outbox 的外层 Service 是否使用同一个 R2DBC transactionManager，不能只看 Producer 内部 operator。
 4. 测试补缺：Session save 与 deleteAllByUserId 并发交错、刷新旧快照与 revoke 交错、BFF 多实例 generation fence；使用真实 Redis，并覆盖 Cluster slot 约束。
 5. 执行证据：复用上述现有 IT，增加缺失测试后在本地 Runner 实际执行；不重复创建 Producer/Worker 已有的基础测试。
+
+
+## 13. 2026-12-10 第六轮：用户停用缺少 USER_STATUS Outbox（P0）
+
+### 13.1 关键缺口已由调用链确认
+
+Backend main `c2a1a22b22fa35e1ba4566c969fbdb8f02a28fde`：
+
+- `onevue-system/.../AdminServiceImpl.java` blob `29a64b6fa72987fd4ca611b3b08226b681b1476`，`updateUser`（约 1331 行）直接 UPDATE `onevue_user.status`。
+- 用户停用时先调用 `sessionRevoker.revokeAll(id)`，随后才执行 DB 更新。
+- 该方法当前未看到 `authVersionOutboxProducer.recordUserChanges(..., "USER_STATUS", ...)`。
+- `AuthVersionOutboxProducer.java` blob `26a3c87c4d3db0090d472eba979ad958bafc563c` 已将 `USER_STATUS` 纳入 EVENT_TYPES 白名单。
+- `AuthVersionFilter.java` blob `f87061b4f0855650e3e42a9ed6105c17d353f9f8` 普通 API JWT 的放行判断是 JWT `authVersion` 与 Redis `onevue:auth:user:auth-version:{userId}` 完全相等；该 Filter 不直接查询用户 status。
+- 因此，用户 status 更新若没有同步递增 DB auth_version 并写 Outbox，单靠 BFF Session revoke 不能证明普通 JWT 被撤销。若用户的旧 JWT 仍在有效期且 Redis 投影版本未变化，该 Filter 本身没有 status 检查可补上此缺口。
+
+### 13.2 优先级与边界
+
+该项定为 P0：所有会停用/启用用户的写入口都必须触发 `USER_STATUS` 认证版本事件。重点核对：
+- `AdminServiceImpl.updateUser`；
+- `AdminServiceImpl.updateUserStatus`（委托 updateUser）；
+- 用户导入/批量更新是否存在直接修改 `onevue_user.status` 的路径；
+- 其他用户管理、运维、脚本写入口。
+
+当前 updateUser 还存在外部 Session revoke 在数据库写入前执行的问题。修复不能简单把远程调用放进数据库事务，也不能只在现有链路末尾调用 Producer 而不保证状态更新与版本递增/Outbox 原子提交。
+
+### 13.3 推荐修复协议
+
+1. 把用户状态更新、auth_version 递增、USER_STATUS Outbox 插入放在同一个 PostgreSQL Reactive transactionManager 事务中。
+2. 数据库事务提交后，再执行 BFF Session revoke；远程撤销必须具备持久化重试/幂等状态，不能让 API 把已提交的用户停用误报成整体失败。
+3. 认证版本 Worker 推进 Redis 后，Gateway AuthVersionFilter 自动拒绝旧 JWT；验证 Redis 故障仍 fail-closed。
+4. 对启用用户同样递增 auth_version，防止旧会话或旧快照在状态切换后被意外复用。
+5. 对导入、批量、脚本路径做统一 service 边界；禁止直接 SQL 绕过状态事件。
+
+### 13.4 必须补充的测试
+
+- 停用用户时 DB status、auth_version、Outbox 三者原子提交；Outbox 插入失败则三者全部回滚。
+- 启用用户也递增版本并产生 USER_STATUS。
+- 使用真实 PostgreSQL + Redis + Gateway：旧 JWT 在状态变更后被拒绝；Outbox 投影前后的时序边界有明确预期。
+- Worker 延迟、失败、重试、死信时延迟上限与告警可观测。
+- BFF Session revoke 在 DB 提交后失败时，状态仍为已停用且存在持久化补偿任务。
+- 所有用户状态写入路径静态扫描与测试覆盖清单闭合。
+
+本轮未修改 Backend 产品代码；未执行本地 Runner/PG/Redis 测试，状态 NOT_RUN。该风险由源码和 Gateway 过滤器逻辑共同确认，不是运行态复现。
