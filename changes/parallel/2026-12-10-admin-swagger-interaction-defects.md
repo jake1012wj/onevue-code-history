@@ -51,3 +51,30 @@ PR #1595/#1596/#1597 当前均 closed / not merged。它们不能作为主线交
 - PR #433 workflow Run `48352181188`：CANCELLED，不是 PASS。
 - 跟踪 Issue：Admin #437（OPEN）。
 - 本轮无产品代码变更；无 PR、merge、deploy。
+
+
+## 2026-12-10 后续推进：前端原子切换修复分支
+
+已从 Admin main 创建独立分支 `fix/swagger-api-docs-atomic-switch`，基于 main `b48bb799e09e4ba4f8a2633bb5197e1ea0057d77`，当前分支 ahead 2 / behind 0。仅修改 `src/pages/admin/ApiDocsPage.tsx`，当前 HEAD `57c3de1b353fe77e536cdb52736209d5efa32d9a`，文件 blob SHA `09becee4c24ba6f40e242fd4d2ce0b17b044d01c`。
+
+实现内容：
+1. `applyUrl` 先完整 normalize Swagger UI 与 OpenAPI JSON 两个 URL，二者都成功后才提交 active state，避免半更新。
+2. 服务切换同样先校验两个 URL 再提交 selected service 和草稿；Boot 4 实验服务缺少任一地址时保持原服务/文档状态并显示错误。
+3. 通过 Swagger UI `url` 查询参数显式传递当前 OpenAPI JSON 地址；新窗口打开也使用同一个最终 URL。
+4. 分别提示 Swagger UI 与 OpenAPI JSON 跨域风险；不改变 API 鉴权/CORS 服务端策略。
+5. 增加 iframe `onLoad` 的框架加载状态说明和真实重新挂载重试按钮。明确：iframe `onLoad` 只证明浏览器触发了 frame load，不证明 swagger-config、JSON、资源或 Try it out 成功；跨域下父页面不能读取内部网络结果。
+
+验收边界：该改动尚未执行 TypeScript、lint、unit、Playwright，也未做真实 Swagger UI 兼容性验证；精确 HEAD push workflow 查询为 0。Swagger UI 是否按当前部署版本接受 `url` 查询参数、swagger-config 的优先级和 Try it out 实际请求地址仍需浏览器实测。当前不能标记 PASS。
+
+## Auth 配置复核纠正
+
+前一轮局部读取 Auth application.yml 时没有看到文件末尾，误将其记录为缺少 Springdoc 路径。重新读取完整主配置确认其末尾已明确配置 `/auth/v3/api-docs` 和 `/auth/swagger-ui.html`，与 Gateway 路由一致。Admin #437 已追加纠正评论（comment `7584131905`）；撤销 Auth 路径错配风险，不再将其视为当前发现的配置缺陷。运行时请求仍 NOT_VERIFIED。
+
+## 当前状态
+
+- Admin 产品代码：有独立修复分支，未创建 PR、未合并。
+- Admin #437：OPEN；已记录缺陷、分支进度和 Auth 结论纠正。
+- Admin push workflow：exact HEAD 查询 0 runs。
+- TypeScript/build/unit/Playwright：NOT_RUN。
+- Backend 服务启动、网关 HTTP、Swagger config/JSON/静态资源与 Try it out：NOT_VERIFIED。
+- 未部署，未修改鉴权语义。
