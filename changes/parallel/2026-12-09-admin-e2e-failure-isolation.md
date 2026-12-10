@@ -87,3 +87,40 @@ Job：`148233075548`。
 - Backend QUEUED/IN_PROGRESS 不得记 PASS。
 - Ops BlobNotFound 不得记成代码失败。
 - 不进行未经授权的合并、部署或强推。
+
+
+## 2026-12-10：Admin main 最新 Push Run #2982 失败复核
+
+精确主线：
+- Admin main HEAD：`b48bb799e09e4ba4f8a2633bb5197e1ea0057d77`
+- Workflow：`frontend-ci`
+- Run #2982 / ID：`48383335470`
+- Run conclusion：FAILURE
+
+### 已通过的基础 Job
+- Typecheck and build：SUCCESS
+- Admin page standard unit tests：SUCCESS
+- Changed admin page standard：SUCCESS
+
+### 仍失败的两个认证 E2E Job
+
+1. Authenticated AI Development Workbench isolation E2E，Job ID `148618779991`
+   - 15 failed。
+   - 多处失败在等待 `Proposal detail race fixture` 页面文本出现，Playwright locator 超时。
+   - 失败文件：`e2e/ai-dev-proposal-request-race.spec.ts`，blob `f876fa867f9d816ae43b0a30cbeb1d9bab11be38`。
+   - 当前测试通过 route mock 提供 projects/sessions/tasks/proposals；失败点说明任务标题没有进入页面 DOM。下一步必须先逐个断言 mock route 是否命中、响应是否被任务列表消费、导航后的项目/会话选择是否正确；不能先盲目延长 timeout。
+   - 该 Job 另有 artifact upload 报错：GitHub Actions artifact storage quota exceeded。它是证据上传基础设施失败，不能与 15 个 Playwright 断言失败混为一谈。
+
+2. Authenticated AI Studio and video E2E，Job ID `148618780109`
+   - `e2e/ai-studio-video-segment-retry.spec.ts` 中失败片段恢复测试超时，日志定位到恢复弹窗/按钮定位交互阶段。
+   - 测试源码 blob `9b4a63769a33a23a625e270713b24e0cba55432b`。
+   - 下一步需从 trace/network 检查执行历史页的表格行、失败片段状态和“重试此片段”按钮是否实际渲染；不得仅增加全局 timeout。
+
+### 证据限制
+- 上述为 GitHub Actions 实际运行日志，不是本地 Runner exact-head 复验。
+- 本轮未执行本地 TypeScript、ESLint、Vite build 或 Playwright。
+- 未将 Run #2982 标记为 PASS；基础三个 Job PASS 不覆盖两个失败的认证 E2E Job。
+- Backend main Run #9738 / ID `48461631244` 在本轮刷新时仍 pending，Jobs API 返回空数组；不可判定 Backend CI PASS/FAIL。
+
+### 下一轮去重规则
+先复用 Run #2982 的失败 trace/log，不重复运行基础 typecheck/build/standard tests，除非代码变更影响这些共享检查。优先定位两个 E2E 的数据/路由/页面状态差异；artifact quota 单独作为 CI 证据保留问题追踪。
