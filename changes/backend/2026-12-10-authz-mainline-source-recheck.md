@@ -56,3 +56,35 @@ Admin #435 仍 OPEN。没有创建 PR、没有合并、没有部署。历史 Run
 4. 运行 GLOBAL 角色跨租户 SQL IT。
 5. 验证 Auth/System 的 BFF 环境变量/Nacos 配置一致性。
 6. 对每个新 exact-head SHA 运行针对性本地 runner；未执行前保持 `NOT_RUN`。
+
+
+## 追加复核：密码重置 Outbox 分支
+
+分支 `fix/password-reset-auth-version-outbox` 相对 Backend main `c2a1a22b22fa35e1ba4566c969fbdb8f02a28fde` ahead 8 / behind 0。当前可见差异包括 `PasswordResetService.reset`、`AdminServiceImpl` 和新增的 `AuthVersionOutboxProducerPostgresIT`。
+
+### 已覆盖的测试设计（未执行）
+
+新增 PostgreSQL IT 包含五个场景：
+- 外层业务事务中 Outbox 冲突时，业务状态、auth_version 和 Outbox 一起回滚。
+- Producer 单独提交时，版本递增与事件同提交。
+- 并发用户变更串行分配版本，每个版本对应事件。
+- 多用户处理遇到不存在用户时，前面用户版本递增整体回滚。
+- 用户删除后，USER_DELETION 事件仍保留。
+
+所有场景当前均为 `NOT_RUN`；没有 Maven/PG/Redis exact-head 执行记录。
+
+### 密码重置 Cookie 撤权风险
+
+`PasswordResetService.reset` 依次执行密码更新、密码历史写入、`PASSWORD_CHANGE` authVersion Outbox、`sessionStore.deleteAllByUserId`。这将 JWT 版本事件与 Cookie Session 清理纳入一个方法调用链，但不能把 PostgreSQL 与 Redis 操作视为一个原子事务。
+
+静态审查未看到重置流程读取用户时使用 `SELECT ... FOR UPDATE`。因此，若并发登录在全量 Session 删除扫描之后创建新 Session，仍可能留下新会话。需要用户级 generation/epoch 栅栏，而不是只增加删除次数：
+- Session 创建必须带预期 generation，并原子校验后写入。
+- Session 刷新必须 CAS 校验 generation 与 Session version，拒绝旧请求复活 Session。
+- 全量撤权先原子推进用户 generation；清理旧 Session 可以异步执行。
+- Session 读取时比较 Session generation 与当前用户 generation，不一致或 generation 状态不可用时 fail-closed。
+- generation 推进必须有持久化事件/重试/审计；进程重启后仍能恢复。
+- Redis Cluster 下先核实 key hash tag 与 CROSSSLOT，不能假设跨 key Lua 可用。
+
+另需验证 Redis 部分删除失败时 PostgreSQL 事务回滚的行为，以及“Redis 删除成功但 DB commit 失败”时的安全性与可观测性。后者会造成额外登出，但不应恢复旧授权。
+
+Issue #1559 评论 `7583618049` 已记录上述静态发现与下一步。
