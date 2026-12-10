@@ -591,3 +591,28 @@ Run #2982：`48383335470`。
 3. 对 requirement analysis 先验证按钮是否触发 POST，再验证 Provider 网络；不得通过延长 timeout 掩盖 `dispatched=[]`。
 4. 对 AI Chat 增加 providers/catalog 两个请求与 route hit 诊断，确认 qwen option state 后再修。
 5. 修复后仅重跑受影响 spec，记录精确 SHA、测试数量、失败与 trace 路径；已通过基础 build/unit 不重复跑。
+
+
+## 2026-12-10：Admin PR #436 / Run #2986 完整 E2E 终态（精确 SHA 3b4cee78）
+
+来源：`jake1012wj/onevue-admin` PR #436 head `3b4cee781c28c63e3d44fc4c29fc2abb36dc4f7a`，Run #2986 / ID `48469179527`。Run 已 `completed / failure`，两个 E2E Job 全部终态；Artifacts API 为空。
+
+### AI Dev Job `148904829523`
+1. **导航/配置/MCP 批次**：26 tests，`17 failed / 7 passed / 2 skipped`，耗时 18.2m。
+   - MCP Tool Grant 3/3 测试都卡在 `getByRole('button', { name: '授权管理' }).click()`，120 秒超时；页面配置入口标题已被 `openConfiguration` 断言通过，但目标工具行的授权按钮未出现。测试源码在工具清单页先 mock MCP servers 和 tools，再从每个 manifest row 渲染 `McpToolGrantPanel`；按钮由组件渲染。当前证据是“目标按钮不存在/不可见”，还不能断言具体是 server/tools mock 未命中、工具行为空、或权限条件未满足。需加请求与 mock route hit、mcpServers/mcpTools 行数、权限值诊断。
+   - Task plan/pause/cancel 相关多项失败在 `Planning transition race task` 初始可见性；TEST_DESIGN 用例等待控件 click 120 秒；API flow 等待 workspace-binding GET 120 秒无响应；workspace binding 用例找不到 `trusted-workspace-01`；无权限用例未找到 `.ant-result-403`；Remote Git metadata fixture 不可见；分页表格预期行数为 0。不能把这些分别计作底层业务 race、API 版本或分页逻辑缺陷，先验证每个 fixture/request。
+   - 该批次 7 个通过项保留为通过，不重复运行；17 failed 是当前 SHA 的真实 E2E 失败数，不可与 main Run #2982 结果混算。
+2. **需求分析批次**：1 test，`1 failed`，6.1m。点击需求分析后等待模型阶段响应 365004ms；失败诊断 `dispatched=[] (request was not observed)` 且 `requestFailed=[]`。证据证明浏览器未观察到预期 POST，不证明容器到 Provider 网络已发起请求；优先检查按钮 click、task row/权限、前端 handler 是否执行和 request listener 安装时机，再查容器/provider HTTP。
+3. **Proposal/request race 批次**：16 tests，`15 failed / 1 skipped`。15 个失败全部在 `task.title` fixture 可见性断言（例如 `Proposal detail race fixture`、`Old project planning task`、`Parallel pause task one`）处退出，没有执行 stale response / mutation race 核心断言。只能判定 fixture 初始化未通过，不能判定 15 个产品 race bug。
+4. **证据保存**：每个失败 trace/error-context 已在 Playwright 日志中生成，上传步骤明确检测到 30 个文件，但 GitHub Actions 返回 `Artifact storage quota has been hit`。因此本次失败证据并非未生成，而是上传被配额拒绝；Artifacts API 最终为空。需要降低报告/视频/trace保留体积、短期 retention 或单独上传失败 trace；不得无授权删除已有 artifact。
+
+### AI Studio/video Job `148904829580`
+- Picker `1 failed`：`e2e/ai-chat-per-conversation-model-picker.spec.ts:114` 等待 `providerModelsResponse` 120000ms timeout；未执行后续 Studio/video 主流程。
+- 独立 failed-segment retry：`1 passed (2.2s)`；last-frame continuation、Studio、Configuration、historical restore、T2I/I2I、image editor、Wan、segment refresh 等均 skipped。
+- evidence upload step 运行但没有文件；与 AI Dev 30 个文件因 quota 上传失败是不同表现。
+
+### Run 最终判定
+- 三个基础 Job（Admin page standard unit tests、Changed admin page standard、Typecheck and build）SUCCESS。
+- AI Dev Job FAILURE；AI Studio/video Job FAILURE；Run #2986 overall `completed / failure`。
+- 不得将 7 个 AI Dev pass 或 1 个 video retry pass 扩大解释为 E2E Job/Run 通过。
+- PR #436 已由用户关闭，不 reopen、不合并、不部署、不创建替代 PR 绕过。上述分析只归档，不修改关闭分支。
