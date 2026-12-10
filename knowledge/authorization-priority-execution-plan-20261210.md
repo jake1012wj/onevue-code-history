@@ -552,3 +552,24 @@ Backend 独立分支：`feat/bff-session-generation-fencing-20261210`，从 Back
 - CAS：`CasLoginController.login`（`GET /auth/cas/login`）生成 state 并跳转；`CasLoginController.callback`（`GET /auth/cas/callback`）校验 state/ticket、通过 `UserService.findByUsername` 取得本地 userId，再 authenticateExternal → loginExternal。Fence 应在 login 发起阶段创建并与 state cookie 绑定；callback 只验证原 Fence。
 - 旧 Bearer 登录：`AuthController.login`（`POST /auth/login`）是过渡端点，认证成功后直接签发 JWT，不走 BFF SessionStore；其撤权由 JWT authVersion 链路保障，不能将 BFF sessionGeneration 当作替代。
 - OAuth callback 当前先交换外部 code/ticket，再做本地账号映射；若 authorize 时还不能得到本地 userId，需要使用服务端一次性待决 fence/state：回调拿到 provider subject 并映射 userId 后，在调用本地 authenticateExternal 之前 capture generation，并将 capture 与 state 的创建时刻/撤销策略明确关联。此方案无法简单保证“撤销前已发起 OAuth 授权”的旧流程被撤销，必须定义该场景的安全语义（例如 authorize 记录全局登录发起序号/待决attempt，并在回调时对用户撤权事件进行判定）；不能假称 callback 后 capture 等同 authorize 前 capture。
+
+
+### 13.18 generation 分支当前实现与测试资产的进一步缺口（P0）
+
+以 Backend feature branch HEAD `eb997d2405ab288e0e15b4fcb2b20025876cf94e` 静态读取 `RedisAuthSessionStore` 与 `RedisAuthSessionStoreIT`：
+
+1. `SAVE_SCRIPT` 仍接受 `ARGV[3] == '-1'`，代表新登录不提供 expected generation；脚本会在执行时取当前 generation 或随机初始化。这与 13.16/13.17 的登录开始栅栏要求冲突，当前生产 API 契约尚未实现 expectedGeneration。
+2. `save` 在执行 Lua 前通过普通 `SET sessionOwnerKey` 写 owner mapping，未使用 NX/条件校验；同 sessionId 跨 userId 可以先覆盖 owner，再由 user-specific SAVE Lua 操作另一组 key。SAVE 被拒绝时也没有 compare-and-delete 回滚本次 owner 写入。该问题是源码直接可见的写入顺序/命令语义，不依赖并发假设。
+3. `concurrentSaveAndRevokeNeverLeavesReadableOrphanSession` 仅循环 40 次并发调度 save/revoke，随后只在 Session 仍可读时检查索引成员；没有阶段闸门、没有捕获 G 的旧登录尝试、没有确定性证明 revoke 与 save 的线性化次序。测试名称不能替代 in-flight login fencing 验收。
+4. 当前 `RedisAuthSessionStoreIT` 使用 `RedisStandaloneConfiguration`，只覆盖 Redis standalone 双实例，不覆盖 Redis Cluster slot/脚本部署行为。
+5. compare main...feature：ahead 50 / behind 0，变更文件 13 个；差异同时包含 AI Chat WebSocket tenant context、BFF WebSocket ticket 与 Session generation，属于混合范围。当前没有找到该分支关联 PR；不得整体合并。需按功能拆分提交/新分支，仅提取 generation 相关文件和经核验的必要依赖。
+6. 查询该 HEAD 的 push workflow runs 返回空列表；这不是测试失败，也不是通过证据，只表示当前未检索到对应 push workflow run。Maven、Redis standalone/Cluster 测试仍 NOT_RUN。
+
+下一步必须先修改契约/API和可确定性测试，再实现代码：
+- `save(session, expectedGeneration)` 或不可伪造 LoginAttemptFence 参数；禁止 sentinel -1。
+- owner mapping 采用 SET NX；若已存在，只允许相同 userId 继续，否则拒绝；失败回滚必须 compare-and-delete，避免删除并发写入的其他 owner。
+- 跨 Redis Cluster slot 的 owner mapping 不应假设可与 session/user generation Lua 原子化；定义独立 owner-key 所有权协议及 crash recovery。
+- 增加确定性 latch 测试：capture G 后暂停；revoke 推进 G+1；恢复旧 SAVE(G) 必须拒绝；新 capture G+1 + 独立认证才允许成功。对 owner 冲突、SAVE 拒绝、进程中断、owner TTL 到期分别测试。
+- Redis Cluster 测试需使用实际 Cluster 测试环境，不能用 standalone 测试替代。
+
+本节为静态源码/测试审阅；未运行测试，未修改 Backend 产品代码。
