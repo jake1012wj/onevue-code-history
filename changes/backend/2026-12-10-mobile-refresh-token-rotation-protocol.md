@@ -88,3 +88,14 @@ ACTIVE
 4. 尚无 Controller 集成测试证明密文经 Commit 原子保存、Replay 解密并恢复原始响应，也无响应丢失故障注入证据。
 
 因此当前准确状态：**AES-GCM 加密原语与单元测试源码存在；Controller/客户端幂等契约、密钥轮换和启动校验、Redis 实际响应重放及端到端恢复仍未接入/未验收。** 旧设计章节中的密钥轮换与启动校验要求继续保留为 DoD。
+
+
+## 2026-12-10 Backend main Run #9738 精确 SHA 验收更新
+
+- Backend main HEAD：`608899c194e80187daccdfd7dbf3546e803937c5`。
+- Push workflow Run #9738 / ID `48461631244`：workflow `completed / success`。
+- Unit tests Job `148872537982`：SUCCESS；`Run unit tests`、AI domain boundary regression tests、WAL retention regression 均 SUCCESS。
+- PostgreSQL integration tests Job `148872538483`：SUCCESS。RBAC 用户授权、机构授权、菜单数据策略 PostgreSQL 集成测试，以及授权版本 Outbox PostgreSQL 状态机与 R2DBC 仓储并发集成测试均 SUCCESS。
+- 同一 Job 中 `Mobile Refresh Token rotation Redis IT` 步骤（#29）为 SUCCESS。这只证明该工作流中现有该 Redis 集成测试步骤成功；不能推断 MobileLoginController 已接入 RotationStore/Cipher，也不能推断新增的 Controller 两阶段 Reserve/Commit、客户端幂等响应恢复或 Login/Logout/Kick 全写入者一致协议已实现。Issue #1600 必须继续保持 OPEN。
+- 其他 AI Studio/AI Dev PostgreSQL 生命周期与 Outbox 集成步骤、Auth Redis session multi-instance IT 亦 SUCCESS。上述结果仅绑定本节精确 main SHA，不可外推到其他分支/提交。
+- 本次只读取 GitHub Actions Job/Step 状态；没有运行本地 Maven，也没有新增测试。
