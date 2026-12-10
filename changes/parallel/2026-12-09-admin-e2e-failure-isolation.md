@@ -248,3 +248,11 @@ https://github.com/jake1012wj/onevue-admin/issues/435
 ### 同一 Run 中 AI Dev
 - AI Dev Job `148883623523`：最近读取时 IN_PROGRESS；`Run AI Dev navigation, configuration and MCP grant E2E` 正在执行。
 - 需求分析与 proposal/request race 尚未开始；继续按当前 Run 逐步骤刷新。
+
+
+## 2026-12-10：PR #436 第三轮修复触发 Run #2985
+
+- 新提交 exact SHA：`a70c1ecaed42968e1534538aa0a9f11fe17d3b3c`；已从该 SHA 的文件内容复核两个 Provider response observer 确实位于 `page.goto` 登录流程之前。
+- 新 pull_request workflow：Run #2985 / ID `48468293849`，frontend-ci，首次查询状态 PENDING。
+- Run #2985 尚无 Job 级结果；新 SHA 的 typecheck/build/单测/AI Chat E2E 全部暂记 NOT_RUN / NOT_VERIFIED，不能继承 Run #2984 的结果。
+- Run #2984 的 AI Dev Job `148883623523` 在最新刷新时仍 IN_PROGRESS，当前步骤已推进至 `Run AI Dev requirement analysis review E2E`；导航/配置/MCP grant 步骤已结束，但 Job 最终结论尚未给出，不能推断成功。
