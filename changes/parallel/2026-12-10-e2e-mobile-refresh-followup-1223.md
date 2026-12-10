@@ -513,3 +513,27 @@ Run #48383335470 / Job 148618779991 的日志再次确认：
 ### 执行边界
 
 - 本节为 exact-head 与 main 文件只读比较，并已在 Admin Issue #435 评论补充；未修改产品代码，未执行 Playwright。PR #436 继续 CLOSED / NOT MERGED。
+## 二十六、2026-12-10：Run #2986 原始 E2E Job 日志二次拆分
+
+### AI Dev Job `148904829523`
+
+- 登录预检的 `/api/auth/session/me` 返回 401（18ms），登录页 331ms 正常渲染；这是未登录态预检，不证明登录后的权限和页面数据加载成功。
+- MCP grant / workbench 多条用例出现 `locator.click` 120 秒超时；页面数据用例找不到 `trusted-workspace-01`、`Bound metadata project`、`.ant-result-403` 和分页项目行。需要区分菜单/路由/权限/fixture/请求问题，不能统归为 MCP 后端故障。
+- task pause/cancel contract 多条用例在 `Planning transition race task` 初始可见性断言失败；pause/cancel race 核心断言没有执行。
+- Workbench API flow 在等待 workspace-binding GET response 时 120 秒超时。需要同时观察项目 POST、workspace-binding GET route hit、requestfailed、HTTP status、响应 envelope 与最终页面状态。
+- Requirement analysis 用例 365 秒后仍未观察到 `initial requirement analysis` 模型阶段响应；原始日志明确 `dispatched=[]`、`requestFailed=[]`。先查点击 handler/请求 dispatch、任务状态、代理入口和容器到 Provider 路径；不能直接归因推理慢。
+- Proposal/request race 15 个失败均在 task/project/session fixture 初始可见性断言；不得计为 15 个业务竞态断言失败。
+
+### AI Studio/video Job `148904829580`
+
+- AI Chat picker 在等待 `GET /ai/v1/chat/providers/chat-local/models` response 120 秒后超时；当前没有 route-hit/request/requestfailed/response status 证据，不能判定是未发请求、mock 未命中、Provider list 解包失败或页面未进入加载链。
+- 独立 video failed-segment retry SUCCESS，保留该 PASS；其他后续 AI Studio/video E2E 因前置失败而 SKIPPED，不得算作 PASS。
+
+### 后续最小执行契约
+
+1. AI Dev 先记录页面挂载、菜单路由、用户权限和 projects/sessions/tasks 请求链，再修复 fixture/授权。
+2. Requirement analysis 先定位 handler 与 dispatch，确认请求进入代理/后端后再追 Provider 网络链。
+3. AI Chat 分别记录 providers list 与 models catalog 的 route-hit、request/requestfailed/response/status/body/options，并显式等待 catalog-ready。
+4. 保留已通过 video retry 和基础 unit/typecheck，不重复跑共享检查。
+
+原始证据来自 Admin Run `48469179527` 的 AI Dev Job `148904829523` 与 AI Studio/video Job `148904829580`。本节为原始 Job 日志复核；未修改产品代码、未执行本地 Playwright。PR #436 继续 CLOSED / NOT MERGED。Admin Issue #435 评论 ID `7578545619`。
