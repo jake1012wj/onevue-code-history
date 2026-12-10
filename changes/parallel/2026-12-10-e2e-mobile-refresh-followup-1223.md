@@ -490,3 +490,26 @@ Run #48383335470 / Job 148618779991 的日志再次确认：
 - Admin #435 继续 OPEN；PR #436 继续 CLOSED / NOT MERGED。不得重开关闭 PR，也不得通过替代 PR 绕过关闭决定。
 - 下一次有授权的实现工作，应先为 AI Dev 三层 fixture 加运行时诊断，再单独加固 AI Chat Provider catalog 的 ready-state 测试；两个子任务独立验收，不互相阻塞。
 - 已通过的基础三项 Job及独立 video retry PASS 均保留，不重复执行。
+
+## 二十五、2026-12-10：PR #436 exact-head Provider 等待器复核补充
+
+### 精确分支证据
+
+- 已关闭 PR #436 的失败 head：`3b4cee781c28c63e3d44fc4c29fc2abb36dc4f7a`，状态 CLOSED / NOT MERGED；只读审计，不重开、不推送、不创建替代 PR。
+- 该 head 的 `e2e/ai-chat-per-conversation-model-picker.spec.ts` blob：`ba9458339607c6e7a12a8d2c77a01b6b41a8f802`。
+- `AiAssistantPage.tsx` 与 main blob 相同：`b9af6d84dabf623d82b036941e21d82f57ec92d9`；Provider catalog effect 没有发生代码变化。
+
+### AI Chat 失败不是“等待器注册太晚”
+
+- PR #436 head 的 Provider list 与 models response observers 均在 `page.goto`、登录动作之前注册；两个对应 route mock 也在导航之前安装。因此 Run #2986 的 120 秒 models response 超时不能简单归因为 waiter 安装晚。
+- Provider list mock 明确返回 `chat-local`；models mock 明确返回 `chat-local` 的 `llama3.1:latest` 与 `qwen3.5:latest`。但该测试没有记录两个 route handler 的 hit 次数，也没有 request/requestfailed/response 事件、实际 Provider 响应体摘要、pageerror/console error 或组件挂载标记。
+- 目前仍无法区分：AI Assistant 页面未挂载、Provider list 请求/解包未成功、模型目录 GET 未发出/失败/取消、route 未命中或页面状态未更新。禁止将某一种推断写成已证实根因。
+
+### AI Dev fixture 保持独立诊断
+
+- proposal/request race spec 的项目、会话、任务 route 均在登录前安装，且静态 URL 与 API path 对齐；但仍缺少 route-hit/request/response/status/data-count 运行时证据。
+- task 标题可见仍依赖 projects → sessions → tasks 状态链；fixture 不可见先记为 setup/fixture failure，不得把未执行的 race 核心断言计为业务 race failure。
+
+### 执行边界
+
+- 本节为 exact-head 与 main 文件只读比较，并已在 Admin Issue #435 评论补充；未修改产品代码，未执行 Playwright。PR #436 继续 CLOSED / NOT MERGED。
