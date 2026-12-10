@@ -129,3 +129,37 @@ ACTIVE
 5. Run #9738 的 RotationStore Redis IT 不证明 Controller 端到端协议。
 
 因此 Issue #1600 继续 OPEN；不新增局部 Refresh writer，不采用旧 key 在线懒迁移或双 writer。
+
+
+## 2026-12-10 13:20：重新读取 Controller / RotationStore 源码，确认接线缺口不是猜测
+
+本轮对 Backend main 精确 SHA `608899c194e80187daccdfd7dbf3546e803937c5` 重新读取以下文件：
+
+- `onevue-auth/src/main/java/com/onevue/auth/mobile/MobileLoginController.java`，blob `0d073341477c88fad22ecb43ad30c40198c6ef22`。
+- `onevue-auth/src/main/java/com/onevue/auth/mobile/MobileRefreshTokenRotationStore.java`，blob `0a5f31e28c203807d77dd36353ba34e73924f7b7`。
+- `onevue-auth/src/main/java/com/onevue/auth/mobile/MobileRefreshReplayCipher.java`，blob `637c4b8fca2f94693aaa0cd45f7fd60bd3c8b9a9`。
+- `onevue-auth/src/main/java/com/onevue/auth/mobile/MobileAuthProperties.java`，blob `a4f58d22e6bfad6b6fa5b8c2940b202c4daa9af6`。
+- `onevue-auth/src/test/java/com/onevue/auth/mobile/MobileRefreshTokenRotationStoreIT.java`，blob `b96756d8d170848eb4d7bcfe763c5ea790ad0d50`。
+
+### 已由源码确认的端到端缺口
+
+1. `MobileLoginController` 构造器没有注入 `MobileRefreshTokenRotationStore` 或 `MobileRefreshReplayCipher`；Controller 仍只持有 `ReactiveStringRedisTemplate` 与 `MobileAuthProperties`。
+2. `RefreshRequest` 仍是 Controller 内部 record `RefreshRequest(String refreshToken, String deviceId)`，没有 Idempotency-Key 字段；当前刷新入口没有读取 HTTP Idempotency-Key header。
+3. `refresh()` 仍按旧 key `auth:mobile:rt:<hash>` GET，解析 `userId|tenantId|deviceId|deviceName`，随后单独 DEL 旧 key，再认证、调用 `issue()`。响应丢失时无法通过同一请求幂等键从 replay store 恢复。
+4. `issue()` 仍分步写旧 token value 和旧设备索引 `auth:mobile:devices:<userId>`，没有与新 Store 的 `{userId}` hash-tag schema 一致；Redis 写入不是单 Lua 原子提交。
+5. `logout()` 仍 GET/DEL 旧 token key，再单独 HDEL 旧设备索引；`kick()` 通过旧设备索引读 token key 后再 DEL/HDEL；`devices()` 读取旧 key/value schema。故不能只替换 refresh writer，必须迁移全部读写者。
+6. 新 RotationStore 的 Reserve/Commit/Release/Replay 与 AES-GCM Cipher 本身已存在，但它们未被 Controller 调用。Store IT 仅证明 Lua 状态转换，不证明 HTTP 端到端。
+7. 本轮试图按猜测路径读取独立 `RefreshRequest.java` 得到 404；源码实际定义在 `MobileLoginController` 内部，不再将其当作独立文件。
+
+### 安全决策仍不可绕过
+
+旧 key 不含 userId，新 key 使用 Redis Cluster `{userId}` hash tag；无法在未知用户维度时对旧 key 与新 key 做同一个跨 slot Lua 原子迁移。不能 GET 旧凭证后再写新凭证作为在线懒迁移，也不能长期双 writer，否则旧请求消费/撤销与迁移写入之间可能复活凭证。
+
+因此，实施前必须完成：真实移动客户端调用方定位；Idempotency-Key 生成、重试复用与版本兼容契约；维护窗口冻结全部旧 writer、排空在途请求、迁移与核验，或由产品/运维明确接受 fail-closed 强制重新登录。尚无该决策，本轮不提交不安全的局部代码改动。
+
+### 验收状态
+
+- Backend main SHA 仍为 `608899c194e80187daccdfd7dbf3546e803937c5`；最近提交列表未发现更新的 main commit。
+- Run #9738 SUCCESS 仅覆盖当前已运行的 Store Redis IT，不扩展为 Controller 端到端 PASS。
+- Issue #1600 保持 OPEN。
+- 本轮源码复核未执行测试，Controller 端到端 / 客户端协议 / 安全迁移仍 NOT_RUN 或 NOT_VERIFIED。
