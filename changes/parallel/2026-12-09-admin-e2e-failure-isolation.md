@@ -367,3 +367,17 @@ https://github.com/jake1012wj/onevue-admin/issues/435
 - Issue #1600 仍 OPEN。Replay v2 keyring 启动门禁已具备但默认关闭；MobileLoginController/RefreshRequest/客户端幂等协议尚未由该提交接线。不得宣称移动端端到端轮换完成。
 
 本次只刷新 Jobs、Artifacts、Job logs 与 Issue 状态，没有运行本地命令、没有新增测试、没有新产品代码提交。PR #436 继续 Draft，不合并。
+
+
+## 2026-12-10 13:15：AI Dev E2E 串行结构复核（仅结构证据，不推断产品失败）
+
+重新读取 PR #436 workflow 修复 SHA `3b4cee781c28c63e3d44fc4c29fc2abb36dc4f7a` 上 `.github/workflows/frontend-ci.yml`（blob `8d9095a8c98d1b90e24050b0d409afe95b10650e`）：
+
+- PR concurrency 已明确 `cancel-in-progress: ${{ github.event_name != 'pull_request' }}`；PR 同 ref 新 Run 不取消当前运行任务。
+- `ai-dev-isolation-e2e` 整体 Job timeout 为 45 分钟，单 Runner 自托管 `onevue-mac`。
+- 当前仍运行的第 9 步把 6 个 spec 放在同一个 `npx playwright test` 命令中，`--workers=1`，`--global-timeout 1500000`（25 分钟）；这些文件依次覆盖菜单、配置中心、MCP grant、task plan pause/cancel、test design review、workbench API flow。
+- 后续 requirement-analysis review 与 proposal/request race 是两个独立步骤，均设置 `if: always()`；但必须等前一条长命令退出后才会开始。
+- 由于当前 Job API 仍显示第 9 步 IN_PROGRESS，后两步 PENDING，不能把后续套件记为已执行。当前步骤内部各 spec 的逐项 pass/fail 数无法从 Jobs API 得到。
+- Job logs API 仍 BlobNotFound，Artifacts API 为空；没有可读 Playwright trace/report。
+
+这说明 E2E 被组织为长串行阶段，解释了为什么后续套件暂时未开始，但不能据此认定某个 spec 卡死或产品功能失败。暂不拆分 Job/改并发，以免在当前精确 SHA 验收途中改变执行环境；待 Job 完成并取得报告后，按耗时和失败证据决定是否并行拆分。Run #2986（workflow 修复 SHA）仍 PENDING、无 Jobs。
