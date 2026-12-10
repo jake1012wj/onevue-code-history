@@ -274,3 +274,5 @@ Commit 不再只比较 reservation 字符串，还从 reservation 中解析 fenc
 - 已在分支 `fix/mobile-refresh-commit-preflight` 修正两个 TTL 变量为 `Duration`，并将 TTL 保持断言改为 `ttlBefore.minusSeconds(2)`；修复提交：`920beae921f4adec409568778bf86cd56e5578b6`。
 - 修复后的新 SHA 必须重新执行精确 SHA CI；前一 SHA 的失败状态不能代表新 SHA 结果。当前本地 Maven/JUnit 与真实 Redis IT 未执行，仍 NOT_RUN。
 - 本次失败发生在测试编译阶段，新增 Redis 测试用例没有运行，不可记为 Redis 行为失败或 PASS。
+
+- 后续参数边界加固：提交 `eacf626b933d2ed5bf382423f3197ff23c72f0d6` 对 Commit 的 Reservation owner/fencing token 增加与 Release 一致的非空、长度、分隔符和数字格式校验，避免不可信 Reservation 记录通过字符串拼接进入 Lua 状态比较。该改动仍待精确 SHA 验收。
