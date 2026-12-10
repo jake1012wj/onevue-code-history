@@ -636,3 +636,23 @@ Redis owner 写入的具体副作用：
 6. 同样的确定性场景在 Redis Cluster 实际环境执行。
 
 本节为源码静态审阅；没有执行测试，没有修改 Backend 产品代码。
+
+
+### 13.21 测试替身与Redis IT的代次语义差异（P0）
+
+继续读取同一 feature branch 的 `InMemoryAuthSessionStore` 与 `RedisAuthSessionStoreIT`：
+
+1. `InMemoryAuthSessionStore.save` 仅 `sessions.put(sessionId, session)`，不校验用户 generation、不拒绝旧 generation、不实现 revoke/save 线性化；`deleteAllByUserId` 仅按 userId 删除 Map 条目。
+2. `BffSessionServiceTest` 的 setUp 使用 `InMemoryAuthSessionStore`。因此现有 BFF service unit tests 即使通过，也不能证明 Redis generation fencing、撤销竞态或 stale save 拒绝。
+3. Redis IT `staleSessionCannotBeSavedAfterGenerationAdvanced` 覆盖的是“已经保存并返回generation的旧 Session，在 revoke 后再次保存”场景；没有覆盖“登录认证开始时 capture G，revoke G+1，再恢复首次 save(G)”。
+4. `missingGenerationKeyCannotResurrectOldSessions` 验证 generation key 丢失后普通新候选会建立新 epoch，旧 Session 失效；但该测试仍调用普通 save(-1)，没有保留旧认证尝试的 expected G，因而不覆盖 in-flight login。
+5. `concurrentSaveAndRevokeNeverLeavesReadableOrphanSession` 40轮并发只验证可读Session仍在索引中，无法确定旧登录的generation身份和线性化顺序。
+
+测试策略：
+- 保留 InMemory 实现作为轻量测试替身，但不得用它为generation安全行为背书；对涉及撤销安全的 BffSessionService 测试必须注入具有相同 fencing 契约的 fake store，或通过 Redis integration test 验证。
+- 增加 LoginAttemptFence 服务测试：在解析身份并捕获 G 后用 Reactor Test Publisher/latch暂停认证；触发 revoke 推进 G+1；恢复认证与 SAVE(G)，必须失败且不签发可用 Session。
+- 另测身份解析与撤销交错：身份解析在撤销前开始、在撤销后返回 userId，Fence必须按设计捕获/拒绝，不可回头捕获新 generation。
+- 测试认证失败响应仍不泄露账号存在与否。
+- 测试必须对真实 Redis实现执行；InMemory单测仅验证业务分支，不替代Redis原子性测试。
+
+本节为源码和测试代码静态审阅；未运行测试，未修改产品代码。
