@@ -320,3 +320,12 @@
 - Artifact upload 因 Actions storage quota hit 失败；测试 Job 和 workflow 均 SUCCESS，未将 artifact 限制误报为产品测试失败。
 - 该项从 NOT_VERIFIED 更新为 PASS；常规验收不重复执行，只有相关事务/SQL/Producer 语义变化时复测。
 - Backend Issue #1559 已更新，评论 ID `7577279965`。
+## 十八、场景 C Gateway 认证版本路径收敛与真实 JWT + Redis IT（2026-12-10）
+- 新建 Draft PR #1607：`https://github.com/jake1012wj/onevue-webflux/pull/1607`，分支 `test/auth-version-gateway-signed-jwt-redis-it`。
+- 当前最新 head SHA `63234e662a04e3cea0855803cbfe1d2e25aa391c`，base/main `3a58f3c6b3462f0b88500bba59cc398ef5cbffbd`。
+- 生产变更：`AuthVersionFilter` 不再将整个 `/auth/**` 当作豁免区，而是精确列举登录/刷新/公开 OAuth 等认证入口；`/auth/mfa/admin/**` 和其他带 Bearer JWT 的受保护端点进入版本检查。无 JWT 上下文的 BFF Cookie 请求仍交由原 Session 机制处理。
+- 新增 `AuthVersionFilterSignedJwtRedisIT`：使用 RSA RS256 签发真实 JWT，Nimbus decoder 应用生产 `OneVueJwtValidators` issuer/audience 校验，再把已验证 Jwt 放入 `OnevueAuthenticationToken`；连接 CI run-scoped Redis，覆盖旧版本在 `/auth/mfa/admin/reset` 下游前拒绝、新版本通过、公开 BFF login 不误拦、无 Bearer 的 Cookie-only 请求不被过滤器误拦、Redis 不可用返回 503。
+- 测试要求显式 `ONEVUE_TEST_REDIS_ENABLED=true`、`ONEVUE_TEST_REDIS_HOST`、`ONEVUE_TEST_REDIS_PORT`，只清理随机 userId 专属 Redis key；不允许隐式使用开发/生产 Redis。
+- 这是 AuthVersionFilter + Nimbus decoder + Redis 的真实集成测试，但并非完整 Gateway ApplicationContext/SecurityWebFilterChain/路由转发 E2E，后续需评估并补齐完整链路覆盖。
+- 当前最新 head SHA 尚未获得 CI 执行结果，状态 NOT_VERIFIED；此前 Run #9744/#9745 对应较早 SHA，不可引用为最新 SHA PASS。
+- Backend Issue #1559 已更新，评论 ID `7577437926`。
