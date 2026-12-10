@@ -583,3 +583,20 @@ Backend 分支提交：`e8beba001cd0a902429942391993769ecd6ec893`。提交后 PR
 - 证据必须包括精确 40 位 SHA、workflow/run/job/step、命令、退出码、测试计数、失败详情与日志路径。没有这些字段时标记 NOT_VERIFIED，不用“看起来通过”代替。
 
 本节是实施门禁和状态机设计，不表示上述阶段已实现。当前 PR #1602 仍只处理 Store 防护与测试调度；Controller/客户端/迁移/Keyring 仍未交付。
+
+
+### 2026-12-10：独立 PR #1603 实现 Replay keyId 密钥环（等待 CI）
+
+在 Backend PR #1602 的精确基线 `e8beba001cd0a902429942391993769ecd6ec893` 上创建独立分支 `feat/mobile-refresh-replay-keyring`，提交并发起 Draft PR #1603：
+
+- PR：`https://github.com/jake1012wj/onevue-webflux/pull/1603`
+- 当前 HEAD：`bb3a154470e8043b1ed18dc5180781146ef714ca`
+- 变更文件仅 3 个：`MobileAuthProperties.java`、`MobileRefreshReplayCipher.java`、`MobileRefreshReplayCipherTest.java`。
+- 新密文格式为 `v2.<keyId>.<Base64URL(nonce|ciphertext|tag)>`；加密只用 active keyId；解密按 keyId 从 keyring 选择活动或历史 AES-256 key。
+- 保留 `v1.` 读取路径，只用于迁移期解密；新写入不再产生 v1。
+- 测试源码覆盖 active key 加解密、active key 切换后 previous key 解密、未知 keyId、缺失 active keyId、非法 key 长度、AAD 篡改及 v1 迁移读取。轮换测试使用不同密钥材料，避免错误地使用 active key 也能通过。
+- 代码未执行本地 Maven；不能宣称测试通过。
+
+PR #1603 Run #9722 / ID `48457512765`（旧 SHA `98ed70619c989d9940ac2ba6a2078e3a1807df24`）当时为 queued，Unit/Alert/PostgreSQL jobs 均 queued。随后测试强化产生新 HEAD `bb3a154470e8043b1ed18dc5180781146ef714ca`，旧 SHA 的 Run 不可作为新 HEAD 的验收证据；需重新查询该精确 SHA 的 workflow。
+
+安全边界：当前 PR 仍未实现启动 fail-fast、运维密钥装载/轮换自动化、密钥保留期强制校验，也未接入 Controller/RotationStore。配置必须提供有效 active keyId 和完整 keyring；历史 key 至少保留 Replay TTL + 部署传播/回滚缓冲期。PR 为 Draft，不合并、不部署。
