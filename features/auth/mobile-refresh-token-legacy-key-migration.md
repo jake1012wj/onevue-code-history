@@ -394,3 +394,15 @@ Commit 不再只比较 reservation 字符串，还从 reservation 中解析 fenc
 - 当前已审阅仓库范围内，尚未定位到移动端 APP 实际调用 `/auth/mobile/refresh` 的客户端工程/代码路径。此项标记为 `NOT_LOCATED`，不是断言整个组织没有客户端仓库。服务端 API 改造前必须定位真实调用方并做兼容评估；若客户端不在当前两个仓库，需纳入对应仓库/版本的联动验收。
 
 验收隔离：Store IT 的源码存在不代表当前精确 SHA 已执行；当前精确 SHA 的 CI Run 仍以 Actions 状态为准。BFF 会话 E2E 与移动 Refresh E2E 分开记账。
+
+
+### 2026-12-10：CI 工作流未显式调度 Mobile Refresh Store IT
+
+检查 Backend 精确 HEAD `eacf626b933d2ed5bf382423f3197ff23c72f0d6` 的 `.github/workflows/backend-ci.yml`：
+
+- Unit job 执行 `./mvnw -B -ntp test`，工作流中未见显式 `-Dtest=MobileRefreshTokenRotationStoreIT`。
+- PostgreSQL integration job 虽然启动 Redis 并设置 `ONEVUE_REDIS_TEST=true`，但逐个显式调度的 Redis 集成测试目前是 `RedisAuthSessionStoreIT,WsTicketRedisIT` 与 `RedisAuthAttemptLimiterIT`；未见 `MobileRefreshTokenRotationStoreIT`。
+- 因此该 CI Run 即使最终 PostgreSQL job 成功，也不能作为 MobileRefreshTokenRotationStoreIT 已执行的证据。Cipher 单测是否由 unit job 执行，应以最终 Surefire 测试报告为准；不能由工作流步骤名称推断测试计数。
+- 必须新增独立、可审计的 Mobile Refresh Redis IT workflow step，运行 `./mvnw -B -ntp -pl onevue-auth -am -Dtest=MobileRefreshTokenRotationStoreIT -Dsurefire.excludedGroups= -Dsurefire.failIfNoSpecifiedTests=false test`，保存 Surefire XML、命令、退出码和日志；待 Controller 集成后再增加 Controller/多实例故障注入套件。
+
+当前精确 SHA 的 Run `48452601332` 正在执行其他 PostgreSQL/Redis suites；不应将它们计为 Mobile Refresh Store IT。此项是 CI 覆盖缺口，不是当前代码测试失败。
