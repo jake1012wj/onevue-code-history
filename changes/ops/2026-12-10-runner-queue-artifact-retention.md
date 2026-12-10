@@ -82,3 +82,10 @@ PR #1608 尚未验收，等待精确 head SHA `f31fd23011c8d47870169ec5faf674dc7
 - 因已有 Job 确实获得步骤并完成/执行，不能把此前短暂的无 steps 状态外推为 Runner 离线。多个后续/PG Job 仍排队，有限并发槽位或调度等待是可能原因，但无 runner_id/runner_name 和管理员 Runner 状态，具体原因仍 NOT_VERIFIED。
 - Run #9750 PG Job 的日志下载接口返回 BlobNotFound；该情况不能否定已有 53 steps，也不能当作源码测试失败。
 - Ops Issue #132 更新评论 ID `7577793246`。
+## 8. Run #9749 的 Job 实际执行结果
+- PR #1607 已 CLOSED / NOT MERGED，head SHA `be6f695a230951d8e70a7d944dbec8ac386239ed`。
+- Unit Job `148955025004` 实际启动；420 项上游模块测试 0 failures/0 errors/0 skipped，但 `onevue-gateway:testCompile` 因新增 IT 的 3 个编译错误失败：MockServerHttpRequest.cookie 参数类型错误 1 项；AssertJ `getClaim(...)` 泛型断言歧义 2 项。Maven exit code 1。
+- Alert Job `148955025393` SUCCESS。
+- PostgreSQL integration Job `148955025395` 仍 QUEUED，新增 Redis IT 未执行。
+- 同期 main Run #9750 的 PostgreSQL integration Job `148953915648` 有 53 steps，执行至 AI Dev snapshot lease/parent admission IT；这更符合有限 PG integration 并发/调度队列，而非 Runner 整体离线。但真实 Runner online/busy 管理状态仍未验证。
+- Ops Issue #132 更新评论 ID `7577851944`；Backend Issue #1559 更新评论 ID `7577847375`。
