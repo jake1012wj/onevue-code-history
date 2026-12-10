@@ -509,3 +509,6 @@ Run #9755 exact head 为 `c2a1a22b22fa35e1ba4566c969fbdb8f02a28fde`；Unit、Pos
 - 已回读 V290/V291/V292/V293 迁移及 V293 测试源码；仍未执行 Flyway、Maven 或 PostgreSQL IT。
 - 最新提交 Actions 查询未见运行记录，不能宣称迁移或测试通过。
 - 部署前必须在隔离 PostgreSQL 上验证 V293 对已有数据的约束可加、触发器替换无锁表风险/长事务问题，并验证合法的 RETRY、DEAD、LEASE_EXPIRED 更新均通过。
+
+
+- V293 后续文档同步：PostgreSQL IT 前置条件从 V290–V292 更新为 V290–V293，提交 `4cc09aacf533c726e7050ffb4501c0a0ab7320d6`；确保执行说明包含新迁移。
