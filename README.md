@@ -4,6 +4,8 @@
 
 ## 目录
 
+- `knowledge/auth-version-outbox-branch-convergence-20261210.md`：AuthVersion Outbox 28 个分支的 SHA 级收敛、Worker 安全分支谱系、跨分支集成冲突面及 UserController 调用位置统计纠正。
+
 - `knowledge/onevue-framework-development-lifecycle.md`：**OneVue 框架全流程开发手册**；覆盖架构边界、登录与请求链路、授权与租户、数据迁移、前后端开发、AI 子系统、Swagger、测试验收、发布运维和文档治理。
 
 - `knowledge/github-chinese-localization-batch3-20261208.md`：GitHub 中文化第三至第五批记录，包含活跃 Issue 标题中文化、四仓库分支盘点与备注、工作流标签引用初筛、RBAC 撤权及 E2E 隔离任务复核。
