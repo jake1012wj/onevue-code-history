@@ -414,3 +414,9 @@ Run #48383335470 / Job 148618779991 的日志再次确认：
 - 同 Job 独立 video segment retry E2E：1 passed，2.2s；保留 PASS，不因同 Job 其他测试失败而重复执行。
 - artifact storage quota hit 属于归档基础设施限制，不作为产品测试失败原因。
 - 已在 Admin Issue #435 留中文证据评论 ID `7577201885`。PR #436 已由用户主动关闭，遵守不重开、不创建替代 PR 绕过关闭的约束。
+## 源码静态复核补充：AI Dev fixture 与 AI Chat route（2026-12-10）
+- AI Dev 失败断言：`e2e/ai-dev-proposal-request-race.spec.ts:1344`。用例已在 1290-1304 注册 projects/sessions/tasks route；tasks fixture path `/ai-dev/v1/projects/501/sessions/502/tasks` 与 `src/api/aiDevWorkbench.ts` 的 `fetchAiDevTasks(projectId, sessionId)` 路径结构一致，响应 `{code:200,data:[task]}`；页面 `AiDevWorkbenchPage.refreshTasks` 在 project/session 选择完成后加载，Table 标题列 `dataIndex: title`。静态证据不能证明 glob 不匹配或响应体不兼容，runtime 根因仍未验证。
+- AI Chat 当前 spec 已注册 `**/ai/v1/chat/providers/*/models` route，`chat-local` 单段路径表面匹配。旧日志只能证明 waitForResponse 超时，不能证明 request 未发出或 route 未命中。
+- 诊断要求：关键 route-hit 计数；监听 request/response/requestfailed、状态码、响应体摘要、pageerror/console error；AI Dev 记录 projects/sessions/tasks 请求顺序、URL、method、状态、解包数据条数、projectId/sessionId；AI Chat 记录 providers/models 请求发出/命中/响应和 picker loading/error/options。
+- 不延长 timeout、不 skip、不削弱 race 断言。视频失败段重试 1 PASS 保留，不重复验收。
+- Admin PR #436 保持 CLOSED；仅源码分析，不创建替代 PR。Admin Issue #435 评论 ID `7577658850`。
