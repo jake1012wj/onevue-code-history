@@ -521,3 +521,32 @@
 - 证据：Frontend main 的 `playwright.config.ts` 与 #331 E2E spec；修复提交 `4caecaba0e15aaf13df15fdfd9a0baf4e2de4fa6`。
 - 状态：配置修复已提交到 Frontend PR #352；TypeScript、Playwright --list、完整 E2E 均 NOT_RUN，尚未验收通过。
 - 注意：该配置冲突与 C1-C4 Provider/任务快照环境问题是不同根因。若接口返回 409/503/500，应按 C1-C4 修复，不得通过继续放大 timeout 掩盖。
+
+
+## 2026-12-10：Admin main Run #2982 认证 E2E 失败的分类记录
+
+精确提交：Admin main `b48bb799e09e4ba4f8a2633bb5197e1ea0057d77`。
+Run #2982：`48383335470`。
+
+### AI Dev Job（`148618779991`）
+- MCP Tool Grant 三个用例无法找到“授权管理”入口：先查认证权限集合、MCP Server/Manifest 数据与列表渲染，不先调整 locator。
+- Task plan/pause/cancel、Proposal race 多个 fixture title 不可见；先检查 route handler 命中、项目/会话/任务响应及 UI 上下文状态。
+- TEST_DESIGN 找不到 project option；检查任务卡片项目选择器数据源。
+- API flow 等待 workspace-binding GET 未观察到；检查创建项目后刷新/绑定查询触发链。
+- 分页断言得到 0 行；检查 mock rows 是否进入正确 Table 和分页状态。
+- 需求分析用例等待模型阶段响应 365 秒，明确 `dispatched=[]`、`requestFailed=[]`；浏览器没有发出/观察到预期请求。此类问题应先查 UI 触发、权限和请求分发，不得误判 provider 网络慢。
+- Proposal race fixture title 不可见，具体见 Admin #435。
+
+### AI Chat / AI Studio Job（`148618780109`）
+- 首个失败步骤为 AI Chat per-conversation model picker：下拉选项缺少 `Local Ollama · qwen3.5:latest`。
+- 当前 UI 选项生成链路：`fetchAiChatProviders` → `fetchAiChatProviderModels(providerKey)` → `displayName · modelId`。
+- 需核对 providers/catalog 两个 mock 路由是否命中、option state 是否为空、picker 是否仍处于 loading/disabled。
+- 后续视频和 Studio 步骤因前置步骤失败被跳过，不能判定结果。
+- 独立的“失败片段重试且执行仍 RUNNING”步骤实际 SUCCESS；不得重复归入失败项。
+
+### 不可重复验收规则
+- 同一 SHA 的基础 typecheck/build、Admin page standard unit tests、changed-page standard 已 SUCCESS；没有受影响时不重复执行。
+- 已通过的视频片段重试 E2E 保留精确 SHA/Run 证据，除非其依赖代码改变，不重复执行。
+- 每个 mock 驱动 E2E 应记录关键 endpoint hit count、返回数据和 UI 结果；模型 E2E 先确认浏览器 request dispatch，再检查 provider。
+- 修复必须产生新 exact-head commit 并运行受影响用例；当前没有本地 Runner exact-head PASS 证据，全部保持 NOT_VERIFIED。
+- 追踪 Issue：https://github.com/jake1012wj/onevue-admin/issues/435。
