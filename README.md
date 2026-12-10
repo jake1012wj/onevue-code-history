@@ -27,6 +27,7 @@
 - `knowledge/core-business-boundary.md`：**核心业务边界治理与模块扩展规范**；定义固定核心业务、允许的模块扩展点、core_impact 分类和核心 E2E 复验触发条件。新模块开发前必须读取。
 - `knowledge/authorization-rbac-to-abac-migration-plan.md`：**RBAC → ABAC 渐进式迁移专项计划**；定义目标架构、分阶段路线图、安全不变式、验收证据和回滚门禁。所有授权改造任务必须遵循。
 - `knowledge/authorization-priority-execution-plan-20261210.md`：**权限模块优先推进计划**；刷新 Backend/Admin/Ops 精确 SHA，明确资源树现状、Phase 0/1/2 门禁、撤权闭环与 Admin 交付顺序。当前权限主线优先于 Swagger。
+- `governance/historical-acceptance-branch-isolation-20261210.md`：**历史验收分支隔离与框架开发基线治理**；规定历史验收分支只作证据来源，当前开发必须从最新主干按功能文档重建，并记录 Backend/Admin/Ops 分支分页清点和 compare 结果。
 - `knowledge/authorization-current-state-20261208.md`：**授权现状初步盘点**；记录精确 main SHA、RBAC 表/字段、租户上下文、菜单数据策略的真实执行边界及 Phase 0 未核实项。
 - `knowledge/authorization-execution-chain-audit-20261208.md`：**授权执行链第二轮核查**；记录 Gateway/Auth/System 安全职责、Controller 权限点、用户目录真实数据过滤链和多角色/空值兼容语义。
 - `knowledge/authorization-tenant-role-revocation-audit-20261208.md`：**租户、角色分配与撤权第三轮核查**；记录用户租户关系、GLOBAL/TENANT 角色边界、事务化授权分配、authVersion 撤权线索和待核实风险。
