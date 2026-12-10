@@ -109,3 +109,23 @@ ACTIVE
 - 精确 source SHA：`608899c194e80187daccdfd7dbf3546e803937c5`。
 
 重要边界：本 Run 的 Mobile Refresh Token rotation Redis IT SUCCESS 仅覆盖 RotationStore 当前集成测试；不证明 MobileLoginController 已接入 RotationStore/Cipher，不证明 HTTP 幂等键客户端契约、响应丢失恢复、Login/Logout/Kick/Devices 全写入者统一原子协议已完成。Issue #1600 保持 OPEN。没有重复运行测试。
+
+
+## 2026-12-10 最新源码复核：Replay v2 启动门禁完成，Controller 端到端仍未接入
+
+基于 Backend main 精确提交 `608899c194e80187daccdfd7dbf3546e803937c5` 的提交 diff 复核：
+
+- 本提交为 `fix(auth): conditional startup guard for refresh replay v2 (#1604)`。
+- 已新增 `MobileAuthProperties.rotationReplayEnabled`，默认关闭；启用时在 `@PostConstruct` 验证活动 key ID、keyring 非空、所有密钥 Base64 解码后为 32 字节、活动 key 存在。
+- `MobileRefreshReplayCipher.encrypt/decrypt` 在 Replay v2 关闭时 fail-closed；增加 malformed key ID/key material、篡改密文、格式错误等测试。
+- `application.yml` 明确 Replay v2 默认关闭，要求先完成客户端协议、Controller 和 Redis schema 迁移。
+- main Push Run #9738 / ID `48461631244` 对应 SHA 精确匹配且 SUCCESS；该 CI 只验证该 SHA 上的现有测试集。
+
+仍未完成：
+1. 本次 diff 只涉及 Properties、Cipher、application.yml 与测试文件；未改 MobileLoginController、RefreshRequest 或 Redis RotationStore 调用链。
+2. Replay v2 默认关闭，因此不能声称生产轮换/响应重放已启用。
+3. `@PostConstruct` 是 Bean 初始化校验，不代表 Nacos 配置热刷新会自动重新执行；密钥轮换仍需受控发布/重启流程。
+4. 客户端幂等键生成/重试复用契约、Controller Reserve/Commit/Release、登录/注销/踢设备索引统一原子协议、HTTP 响应丢失恢复仍未实现/未验收。
+5. Run #9738 的 RotationStore Redis IT 不证明 Controller 端到端协议。
+
+因此 Issue #1600 继续 OPEN；不新增局部 Refresh writer，不采用旧 key 在线懒迁移或双 writer。
