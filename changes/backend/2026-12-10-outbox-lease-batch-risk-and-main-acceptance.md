@@ -1,0 +1,56 @@
+# 2026-12-10：合并后 main 验收跟踪与 Outbox 租约过期风险审计
+
+## 一、合并后 main exact-head CI
+
+- 验收 SHA：`c2a1a22b22fa35e1ba4566c969fbdb8f02a28fde`
+- GitHub Actions Run：`48496768330`（Run #9755）
+- 当前观察状态：尚未完成，不能给整组 PASS/FAIL。
+- Alert adapter security smoke Job `148982507539`：SUCCESS。
+- Unit tests Job `148982507965`：QUEUED。
+- PostgreSQL integration Job `148982508148`：IN_PROGRESS。
+- PostgreSQL Job 中 RBAC 用户授权、角色授权与认证版本 Outbox 同事务、机构授权、菜单数据策略、Outbox 状态机、R2DBC 并发仓储、Worker PostgreSQL + Redis 故障恢复、Gateway signed JWT + Redis 过滤器等步骤均已 SUCCESS。
+- AI Dev task/workspace lifecycle PostgreSQL IT 步骤当时 IN_PROGRESS；其后的 patch approval、Provider 双 PostgreSQL、AI Redis、File staging、AI Dev Worker Stage Outbox 等步骤尚未执行。
+- 旧 main Run #9754 的 2530 Unit + 576 PostgreSQL + 18 Alert smoke PASS 仅作为历史基线，不替代合并后 SHA 的最终验收。
+
+## 二、发现 Outbox Worker 的租约/批处理风险（需优先处理）
+
+本轮读取 Backend main 中以下源码：
+- `onevue-auth/src/main/java/com/onevue/auth/outbox/AuthVersionOutboxWorker.java`，blob `86d6452bed4feba0cfe16527cccf631d4440c3b3`。
+- `onevue-auth/src/main/java/com/onevue/auth/outbox/AuthVersionOutboxRepository.java`，blob `25d7722f1787069f4300bb6a8f726ed7ea209f4b`。
+- `onevue-auth/src/main/java/com/onevue/auth/config/AuthVersionOutboxSchedulingConfiguration.java`，blob `c5a51e7f7fab7429844b0a2cfd32c877c3d40bd0`。
+
+### 源码事实
+
+1. Worker 默认参数为 batch-size=50、lease-duration=PT30S、max-attempts=12、fixed-delay=2000ms。
+2. `claimBatch` 一次将整批最多 50 条事件置为 CLAIMED，统一写入 `claimed_until = CURRENT_TIMESTAMP + leaseDuration`，并在认领时立即 `attempt_count = attempt_count + 1`。
+3. Worker 使用 `concatMap(this::deliver)` 顺序处理已认领批次；Redis 投影调用没有在 Worker 中调用仓储已有的 `renewLease`。
+4. `releaseExpiredLeases` 将过期 CLAIMED 事件转为 RETRY；当 `attempt_count >= maxAttempts` 时直接转为 DEAD。
+5. `renewLease` 仓储方法存在，但本轮读取的 Worker 主路径没有使用它。
+
+### 风险推导（静态分析，尚非生产复现）
+
+在 Redis 慢响应、网络抖动或单批处理时间超过 30 秒时，整批后半部分事件可能在轮到 `concatMap` 处理前就已过期。后续轮询会回收这些尚未完成投影的事件。由于 attempt_count 在 claim 时递增，而非确认 Redis 投影确实执行失败后才递增，重复租约过期可能逐步耗尽 maxAttempts，使部分事件在未真正完成 Redis 投影前进入 DEAD。
+
+这意味着当前 lease token fencing 能阻止过期 Worker 错误 ACK，但并不能避免“批量预认领 + 顺序消费 + 固定短租约”造成的无效重试/误入 DEAD 风险。正常快速 Redis 下未必触发；尚无真实运行态证据证明已发生。
+
+### 建议修复方向
+
+- 优先考虑小批量/按需认领，避免在处理前为大量事件同时启动租约。
+- 或采用有界并发并在投影前/执行中续租，确保续租失败时停止 ACK。
+- 将“认领次数”与“实际投影失败次数”区分，租约自然过期不能无条件消耗投递失败预算。
+- 增加确定性测试：模拟前序事件延迟超过 lease，证明后续已认领事件不会在未投影前连续耗尽 maxAttempts；覆盖续租失败、旧 claim token fencing、Redis 慢响应和多实例并发。
+- 指标/告警同时区分投影失败、租约过期、ACK 失败和 DEAD，避免只看 DEAD 总数。
+
+不得直接调大 timeout 掩盖根因；先明确批处理与租约的时序不变量。
+
+## 三、部署配置证据更新
+
+重新读取 `onevue-ops/deploy/docker-compose.yml`：
+- auth 服务明确设置 `ONEVUE_AUTH_BFF_ENABLED: "true"`。
+- auth 服务明确设置 `ONEVUE_AUTH_VERSION_OUTBOX_WORKER_ENABLED: "true"`。
+- 生产覆盖文件 `deploy/docker-compose.prod.yml` 也显式设置 Worker=true。
+- 这些是仓库部署模板证据；真实宿主机 Compose 展开、`.env.prod`、Nacos 覆盖值、容器实际环境和活跃 Worker 数仍为 NOT_VERIFIED。
+
+## 四、执行边界
+
+本轮只读 GitHub 源码、Actions Job 元数据和 Ops 配置；没有修改产品代码、没有执行本地 Maven/Redis/PostgreSQL 测试、没有访问生产主机/Nacos。Run #9755 尚未完成。
