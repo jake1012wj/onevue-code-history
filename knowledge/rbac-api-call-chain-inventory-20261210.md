@@ -14,7 +14,9 @@ Backend 分支：`fix/user-status-auth-version-outbox-20261210`
 | `AdminController` | 39 | 39 |
 | `AuthorizationResourceCatalogController` | 2 | 2 |
 | `MenuController` | 8 | 8 |
-| **合计** | **69** | **69** |
+| `MenuDataPolicySummaryController` | 1 | 1 |
+| `MenuDataPolicyController` | 2 | 2 |
+| **合计** | **72** | **72** |
 
 说明：UserController 有 21 个 public 方法，其中 20 个带 Spring Mapping；另一个 public helper 也保留了调用位置注释，所以文件检查显示 21/21 public 方法均有注释。
 
@@ -81,3 +83,22 @@ Backend 分支：`fix/user-status-auth-version-outbox-20261210`
 3. 后端内部调用者（如存在）；
 4. 未发现调用者时明确标记待核实；
 5. 修改/删除接口时同步更新调用链记录。
+
+
+## 菜单数据策略接口追加追踪
+
+进一步补齐菜单数据策略相关入口：
+
+| Controller | Mapping 接口 | 调用位置 |
+|---|---:|---:|
+| `MenuDataPolicySummaryController` | 1 | 1 |
+| `MenuDataPolicyController` | 2 | 2 |
+
+- `GET /system/menu/data-policy/summaries`：前端存在 `admin.ts#fetchMenuDataPolicySummaries` 包装；当前 MenuPage 从统一授权资源目录响应读取策略摘要，未确认此独立接口的页面调用。
+- `GET /system/authorization/menus/{menuId}/data-policy`：未检索到前端 API wrapper 或页面调用。
+- `PUT /system/authorization/menus/{menuId}/data-policy`：未检索到前端 API wrapper 或页面调用。
+- MenuPage 当前展示摘要，不提供策略详情编辑与保存入口；这属于前端功能闭环待补项，不能误判为已完成策略管理 UI。
+
+新增提交：
+- MenuDataPolicySummaryController：`ded9b7a057707512786a78898956de7939b1819c`
+- MenuDataPolicyController：`2b58118d83bf17c315bfa639f62e2b4faa02bd4e`
