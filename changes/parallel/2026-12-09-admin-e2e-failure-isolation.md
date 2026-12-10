@@ -124,3 +124,16 @@ Job：`148233075548`。
 
 ### 下一轮去重规则
 先复用 Run #2982 的失败 trace/log，不重复运行基础 typecheck/build/standard tests，除非代码变更影响这些共享检查。优先定位两个 E2E 的数据/路由/页面状态差异；artifact quota 单独作为 CI 证据保留问题追踪。
+
+
+## 2026-12-10：E2E 浏览器会话隔离范围复核（Admin #409）
+
+Admin main `b48bb799e09e4ba4f8a2633bb5197e1ea0057d77` 的 `playwright.config.ts` blob `a68baf15ca47e65eab310f2a1bf430cf46071544`：
+- 默认 chrome project 使用 Playwright 自己创建的 Desktop Chrome context，不附着用户当前浏览器。
+- 目前仅 AI Configuration 有独立 auth-setup project 和 storageState 复用。
+- 其他 AI Dev/AI Studio 认证 E2E 仍有 spec 自行登录；尚未完成全仓通用 auth setup 和普通用例复用。
+- 尚未证明全仓静态门禁可阻止普通业务 spec 重复 login/reload/清理认证态。
+
+因此 #409 不是“浏览器连接用户窗口”的已证实问题，而是 storageState 复用覆盖范围不足。最近 Run #2982 两组 E2E 失败分别是 AI Dev task fixture 未渲染、AI Studio segment retry locator 超时；现有日志不支持把它们归因为浏览器会话污染。
+
+本轮已在 Admin #409 留下评论 `7573929863`。未运行本地 Playwright；状态保持未验收。
