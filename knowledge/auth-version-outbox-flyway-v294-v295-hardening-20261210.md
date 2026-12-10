@@ -61,3 +61,12 @@ V293 已限制计数器只能单调增加，并且增加时必须符合 CLAIMED 
 - 未创建 PR、未合并、未部署。
 
 后续真实 PostgreSQL IT 必须覆盖：缺少计数器的 CLAIMED->RETRY/DEAD 被拒绝；合法业务失败只增加 failure_count；合法租约过期只增加 lease_expiration_count；两种计数同时增加、均不增加、错误码与计数不匹配均被拒绝；DELIVERED 不可修改。
+
+
+## 后续双向分支比较补充
+
+- Worker 分支 `fix/auth-version-outbox-empty-renewal-fail-closed` 与 Flyway 修复分支 `fix/auth-version-outbox-flyway-v294-alignment-20261210` 的 merge-base 均为共同 main `c2a1a22b22fa35e1ba4566c969fbdb8f02a28fde`，两条分支完全分叉。
+- Worker 分支相对共同 main ahead 43；Flyway 修复分支相对共同 main ahead 22。
+- `AuthVersionOutboxMigrationTest.java` 是明确的跨分支冲突文件；此外 Worker 相关实现/IT 与权限业务实现/IT 也有独立修改，必须专门集成分支逐文件处理。
+- Flyway 修复分支最新已知提交：`60395ff8787c8d0380cc624d952b45852093fdd1`；其相对用户状态分支 ahead 5 / behind 0。
+- Backend #1559 已追加双向 compare 结果，评论 ID：7588841788。
