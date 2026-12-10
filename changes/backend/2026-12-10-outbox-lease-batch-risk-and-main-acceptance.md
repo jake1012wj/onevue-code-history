@@ -340,3 +340,15 @@ Outbox 批量预认领/顺序消费/租约续期风险仍是静态推导，尚�
 - 本节基于 main 源码静态读取；没有产品代码修改、没有测试执行、没有生产 Redis/Nacos 检查。
 - Backend main `c2a1a22b22fa35e1ba4566c969fbdb8f02a28fde` 的 Run #9755 SUCCESS 仅证明该 SHA 对应 Workflow 的结果，不证明生产 Worker enabled、Session revoke SLA 或所有 Bearer JWT 撤权入口已闭环。
 - `AuthVersionOutboxSchedulingConfiguration` 使用 `@ConditionalOnProperty(... enabled=true)`；未取得生产配置与运行指标前，Worker 启用状态必须保持 NOT_VERIFIED。
+## 十六、2026-12-10：角色权限与 AuthVersion Outbox 同事务 PostgreSQL IT 证据补齐（纠正前述遗漏）
+
+继续核对 Backend Run #9755 的 PostgreSQL integration job steps，发现该 Job 已执行 `RBAC 角色授权与认证版本 Outbox 同事务 PostgreSQL 集成测试`，Step SUCCESS。对应测试源码：
+`onevue-common/onevue-common-database/src/test/java/com/onevue/database/service/impl/RoleServiceAuthVersionOutboxPostgresIT.java`。
+
+测试使用真实 PostgreSQL、同一个 R2DBC ConnectionPool、同一个 R2dbcTransactionManager，并明确验证：
+1. 正常提交时，角色权限关系变更、onevue_user.auth_version 从 9 增至 10、插入 PENDING ROLE_PERMISSION Outbox 事件同时成功。
+2. 人为触发 Outbox 插入 CHECK 约束失败后，角色权限仍为旧值、auth_version 仍为 13、Outbox 事件数为 0，证明该角色权限路径的业务写入、版本递增和事件插入一起回滚。
+
+因此此前“没有真实 PostgreSQL IT 证明角色授权与 Outbox 原子回滚”的概括不准确，现正式纠正。现有测试证明的是 `RoleServiceImpl.assignPermissions` 这条角色权限路径，不覆盖 AdminService 的密码修改、用户停用、租户成员删除，也不覆盖事务提交后的 Cookie Session HTTP 撤销。
+
+Run #9755 exact head 为 `c2a1a22b22fa35e1ba4566c969fbdb8f02a28fde`；Unit、PostgreSQL integration、Alert adapter security smoke 三个 Job SUCCESS。
