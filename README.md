@@ -109,3 +109,4 @@
 - `knowledge/swagger-eight-services-static-matrix-20261210.md`：八服务 Swagger 依赖、文档路径、OpenAPI schemes 与全局 security requirement 第一轮静态矩阵。
 - `knowledge/session-revocation-call-chain-p0-20261210-round4.md`：MFA 恢复码流程旧 Session ID 重写与自助改密 PASSWORD_CHANGE Outbox 缺口的源码调用链复核。
 - `knowledge/auth-revocation-call-chain-20261210-round5.md`：第五轮认证撤权调用链复核，纠正已接入 Outbox 的授权路径，明确自助改密与 MFA 恢复旧 Session ID 的 P0 缺口。
+- `knowledge/password-reset-auth-version-outbox-implementation-20261210.md`：Backend #1559 自助密码重置接入 PostgreSQL 事务化 authVersion + PASSWORD_CHANGE Outbox 的分支实现、测试设计与未执行验收证据。
