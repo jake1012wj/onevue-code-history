@@ -112,3 +112,33 @@ TenantContext 使用 Reactor Context 保存 tenantId、userId、platformAdmin、
 - 不重复设计/重复实现用户角色分配和用户数据范围变更的基础 Outbox producer 接线；下一步只核查事务代理、producer SQL、Outbox worker 与 Gateway 投影的跨层闭环。
 - 优先补 `assignRolePermissions` 的授权关系 + 持久化撤权事件一致性，覆盖角色权限码变化、多用户、部分失败、并发和重复请求。
 - 目标 PostgreSQL `flyway_schema_history` / checksum 仍 NOT_VERIFIED；本轮未运行 Maven、PostgreSQL、Redis、Gateway、API 或 E2E。
+
+
+
+## 2026-12-10 13:00 JST 后续纠偏：角色权限码变更已在 RoleService 内接入 Outbox
+
+本节**覆盖并修正**上文 2026-12-10 早先“assignRolePermissions 尚未证明权限关系与 Outbox 同事务”的判断。早先只检查了 AdminServiceImpl 调用方，没有继续追踪被调用的 RoleService 实现，证据链不完整。
+
+### 精确源码证据
+- Backend main HEAD：`608899c194e80187daccdfd7dbf3546e803937c5`。
+- `RoleServiceImpl.java` blob：`359b87de56f66cf471202054466d5901ddcdc04f`。
+- `AdminServiceImpl.java` blob：`29a64b6fa72987fd4ca611b3b08226b681b1476b`。
+- `AuthVersionOutboxProducer.java` 本轮已读取源码：`recordUserChanges` 对用户去重，逐用户执行 DB `auth_version = auth_version + 1` 并插入 Outbox；整个序列通过主 PostgreSQL `transactionManager` 的 `TransactionalOperator` 包装。
+
+### 正确调用链
+1. `AdminServiceImpl.assignRolePermissions` 先读取角色成员，再调用注入的 `RoleService.assignPermissions`。
+2. `RoleServiceImpl.assignPermissions` 带 `@Transactional(transactionManager = "transactionManager")`，锁定/校验角色、校验权限码，比较旧权限集合；只有集合真实变化时才替换 `onevue_role_permission`。
+3. 替换完成后调用 `recordRoleAuthorizationMemberChanges`，按 GLOBAL/TENANT 作用域查询受影响用户，再调用 `AuthVersionOutboxProducer.recordUserChanges(..., "ROLE_PERMISSION", "role:" + roleId)`。
+4. 因而角色权限关系变更和 DB auth_version + Outbox 写入已具备同一 RoleService 响应式事务边界的源码接线；不应再把它列为“缺少 Outbox 接线”。
+5. AdminServiceImpl 随后执行的 `concatMap(sessionRevoker::revokeAll)` 是额外的 BFF Session 撤销动作，位于 RoleService 方法完成之后；它不是 JWT Outbox 本身，也不应与 Outbox 混为一谈。其失败语义（授权已提交但 BFF Session 撤销失败）需要独立定义、重试与告警，不可通过删除这一步来掩盖。
+
+### 当前真正剩余的验收缺口
+- **源码已接线，运行未验收**：尚未用 PostgreSQL 故障注入证明权限关系写入、auth_version 递增、Outbox 插入同成同败。
+- **Worker/Gateway 未验收**：尚未证明 Outbox 投影 Redis 后旧 JWT 被 Gateway 拒绝；Redis 成功但 PostgreSQL ACK 失败时重领幂等恢复也未在本轮运行。
+- **BFF Session 撤销补偿未验收**：若 `revokeAll` 在 RoleService 事务提交后失败，需要确认可重试/可观测，不得误报整个授权变更回滚。
+- **数据边界未验收**：GLOBAL 角色成员跨租户、TENANT 角色成员仅当前租户；需验证成员集合查询和 tenant_id 写入语义。
+
+### 验收去重
+不重复新增普通 Outbox producer 单元测试或 RoleService mock 测试。只新增/执行真实 PostgreSQL 授权事务 + Outbox 原子性，以及 Redis Worker + Gateway 旧 JWT 拒绝的跨层验证；已有单层覆盖引用历史即可。
+
+本轮为 GitHub 源码静态读取；没有执行 Maven、PostgreSQL、Redis、Worker、Gateway 或 E2E。状态保持 NOT_RUN/NOT_VERIFIED，不标 PASS。
