@@ -114,3 +114,4 @@
 - `knowledge/auth-session-generation-reuse-review-20261210.md`：评估现有 onevue-fencing 模块与 Auth Session generation 的差异、Redis Cluster 同槽约束及不可直接复用的原因。
 
 - `knowledge/auth-session-generation-mainline-callchain-review-20261210.md`：基于 Backend main 精确 SHA 的 Auth Session 全量撤权竞态源码证明、generation 权威源/事务时序/Redis Cluster 同槽协议和实施验收门禁。
+- `knowledge/auth-session-generation-protocol-decision-review-20261210.md`：补充 JWT authVersion 与 Cookie Session generation 分离、权威源方案比较、租户粒度、Redis Cluster、迁移及差异化验收矩阵（REVIEW_REQUIRED，未实现）。
