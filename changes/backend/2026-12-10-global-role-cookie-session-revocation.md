@@ -28,7 +28,7 @@ HEAD：`375df38ee0f3110494830d65a5267bcc313bfaa4`
 - 代码和测试静态核对：已完成；三条作用域测试已在分支中。
 - Maven 单测：NOT_RUN。
 - PostgreSQL IT：NOT_RUN。
-- exact-head Push workflow：未检索到。
+- exact-head Push workflow：0 条。
 - 未创建 PR、未合并、未部署。
 
 ## 后续验证
