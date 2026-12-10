@@ -113,8 +113,8 @@ Backend 分支：`fix/user-status-auth-version-outbox-20261210`
 前一版追踪时发现 MenuPage 仅展示策略摘要，没有详情读取、编辑和保存入口。随后以 Admin 当前 main 为基线创建独立分支：
 
 - Admin 分支：`feat/menu-data-policy-editor-20261210`
-- 最新 HEAD：`3a35916573741c1f7f7a8278b1f4e1b8e5520c9b`
-- 相对 Admin main：ahead 5 / behind 0。
+- 最新 HEAD：`a5c1b8f40ce5130177f2cafd554a7679d514fd8f`
+- 相对 Admin main：ahead 6 / behind 0。
 - 当前无 PR；未合并、未部署。
 
 本轮新增：
@@ -142,3 +142,5 @@ Backend 分支：`fix/user-status-auth-version-outbox-20261210`
 - Ops 旧 local-runner 分支相对 main behind 1373 且 ahead=0，必须以 Ops main 为准，避免在过期基线上重复修复。
 - 前几轮工作偏重 Backend 静态审查、注释与 Code History，Admin/ Ops 实际功能和验收执行投入不足。
 - 纠偏方式：从当前 Admin main 新建独立功能分支，直接补齐菜单数据策略详情读写 UI；继续保留不擅自开 PR、合并和部署的边界。
+
+- 后续校验增强：保存前将范围编码去除首尾空白后再做重复值检查，避免 `A` 与 ` A ` 作为不同范围项提交。提交：`a5c1b8f40ce5130177f2cafd554a7679d514fd8f`。
