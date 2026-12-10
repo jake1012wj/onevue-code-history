@@ -41,3 +41,12 @@ Compare main：ahead 1 / behind 0；仅修改 AdminServiceImpl 一个文件，4 
 - workflow：无该 SHA 的 pull_request workflow run
 - Maven compile / JUnit / PostgreSQL / Redis / Gateway：NOT_RUN
 - PR / merge / deploy：未执行
+
+
+## 2026-12-10 后续测试契约补充
+
+Backend 同一分支新增测试提交：
+- `52d3b02956d2f441f6666f25d4aa1f0c7a8df614`：将 AuthVersionOutboxProducer mock 注入既有 `AdminServiceRoleIsolationIT`，成功改密用例验证精确调用 `recordUserChanges(List.of(userId), null, "PASSWORD_CHANGE", "self-password-change:" + userId)`。
+- `251bbad0a91a51586c055afaef55dafc89f3fa00`：在测试前清理 SessionRevoker 和 Producer mock 的历史交互，避免同一测试上下文中其他测试调用污染次数断言。
+
+该测试只证明 AdminService 到 Producer 的调用契约，不证明 Producer 真正写入 PostgreSQL。TestConfig 仍将 Producer mock 为 `Mono.empty()`，真实 auth_version/Outbox 原子提交及失败回滚仍需专用 PostgreSQL IT。
