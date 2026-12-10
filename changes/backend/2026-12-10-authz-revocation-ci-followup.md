@@ -151,3 +151,19 @@
 - PR #1608 的 exact-head Run `48489777741` 仍是 completed / success，三个 Job 均 SUCCESS；但三个 artifact 上传失败且 Run artifacts API 返回 0 个 artifact。
 - 因 PR 已关闭，不重开、不向关闭分支推送，也不另建替代 PR 绕过关闭决定。分级保留策略尚未进入 main 的结论需保持；若后续需要恢复该改动，应等待明确授权或由用户指定新工作项。
 - 当前 Backend 唯一仍 OPEN 的 PR 为 #1609（Draft / NOT MERGED，head `672963e4cbbdc5aa4d2cf0ea058644b344249d04`）。
+## 九、2026-12-10：PR #1608 关闭状态与 main 实际代码的交叉核验纠正
+
+上一节基于 PR REST 元数据记录为 CLOSED / NOT MERGED，并据此写下“分级保留策略尚未进入 main”。随后对 main 历史、tree、workflow 文件做交叉核验，发现该结论不准确，现更正：
+
+- PR #1608 的 REST PR 元数据仍返回 `state=closed`、`merged=false`，关闭时间 `2026-12-10T07:27:11Z`；但 main 历史实际包含提交 `6e3f07fdb439ca1b599a2c73a0c9fc1b7a52e36b`，提交标题 `ci: tiered diagnostic artifact retention (#1608)`，且 `.github/workflows/backend-ci.yml` 已实际包含成功 Job 2 天、失败/取消 Job 7 天的分级保留表达式。
+- main 提交父节点包括 `1e88afce2bf2a07de9635efe1ac30df1092af968` 与 `21cad1bf5883045c28e8ac469f68bf8f87b18c58`；历史还包含 merge commit `d67c6582cf6721a151e6be5300875fe20686212a`（将 `f31fd23011c8d47870169ec5faf674dc7a6ed79d` 合入 `1e88afce...`）。因此以 main 实际内容和后续 main CI 为准；PR REST merged 字段与 Git 历史不一致，暂不臆断原因。
+- 新 main exact SHA `6e3f07f...` 已触发 push Run #9754 / `48495762836`。复核时 Unit Job `148977522265` SUCCESS，PostgreSQL Job `148977522738` IN_PROGRESS，Alert Job `148977522831` QUEUED；Run API 状态仍 QUEUED，artifacts API 暂时返回 0 个。不得提前判断整组 CI 或 artifact 上传结果。
+- 需等待 Run #9754 完成后再检查三个 Job 最终结论、上传步骤日志和实际 artifacts 列表；只有实际 artifacts 数量大于 0 才能证明配额/上传恢复。
+
+### PR #1609 的新基线要求
+
+- PR #1609 head `672963e4cbbdc5aa4d2cf0ea058644b344249d04` 与 main `6e3f07fdb439ca1b599a2c73a0c9fc1b7a52e36b` 比较为 `ahead_by=2 / behind_by=4`，`diverged`，merge base 仍是 `1e88afce...`；只涉及 `AuthVersionFilter` 和 signed-JWT Redis IT 两个文件。
+- 旧 Run #9753 对旧 exact head 仍是有效历史 PASS，但不能替代更新后 head 的验收。按验收规则先更新分支，再执行受影响 Gateway 测试及完整 CI；不重复无关共享测试。
+- 已在 PR #1609 评论 `7578756321` 记录基线差异；在 Issue #1559 评论 `7578757333` 记录 Worker/Nacos 配置和 main 状态核验。
+
+本节纠正上一节关于“PR #1608 代码未进入 main”的判断。
