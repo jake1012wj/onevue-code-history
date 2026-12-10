@@ -163,3 +163,15 @@
 3. Gateway 端到端：真实签发旧 JWT，授权版本变化由 Worker 投影 Redis，旧 JWT 被 Gateway 拒绝；Redis 不可用时 API fail-closed。已有 Filter 单测不替代跨服务验证。
 
 本节修正历史描述，避免重复建设已有 mock 单测。
+
+
+## 十一、2026-12-10 12:47：AI Studio trace 丢失的第二根因已由 workflow/config 交叉验证
+
+- Run #2986 AI Studio Job 148904829580：AI Chat picker FAILURE；视频片段 retry SUCCESS（1 passed）；其他后续步骤 SKIPPED。
+- Playwright config（branch SHA 3b4cee78）没有显式 outputDir，Playwright 默认输出到 `test-results`。该 job 以多个独立 `npx playwright test` 命令串行运行不同 spec，最后再统一上传 `playwright-report/` 和 `test-results/`。
+- picker 失败日志明确 trace 已生成：`test-results/ai-chat-per-conversation-m-502ba-hing-and-reloading-sessions-chrome/trace.zip`，同时有 error-context.md。
+- picker 失败后，工作流继续启动独立的视频 retry Playwright 命令（该测试 1 passed / 2.2s）。Playwright 每次运行会清理本次 run 的 outputDir；由于多个命令共用默认 `test-results`，后一个 invocation 清除了 picker 的失败 trace。最终上传步骤日志明确 `No files were found with the provided path: playwright-report/ test-results/`，Run artifacts 为空。
+- 因此 AI Studio 证据丢失不是“Playwright 没生成 trace”，也不是 Actions quota；是**多次 Playwright invocation 共用同一个 outputDir，后续 run 清理了前序失败产物**。这是由失败日志的 trace path、工作流调用顺序、Playwright 配置默认 outputDir 和上传步骤无文件四项证据闭环。
+- 同类风险也存在于 AI Dev Job 的三个独立 Playwright 命令：navigation/config/MCP、requirement analysis、proposal/race。后续 invocation 会覆盖先前批次 trace；最后一个批次的 trace 又因 Actions artifact storage quota hit 未能上传。
+- 建议修复（尚未实施）：给每个 Playwright invocation 指定唯一输出目录，例如 `--output=test-results/ai-chat-picker`、`test-results/video-retry`、`test-results/ai-dev-navigation`、`test-results/ai-dev-requirement`、`test-results/ai-dev-race`；最终统一上传 `test-results/`。每个批次单独保存，避免后续 run 清理前序证据。另需处理 artifact quota：降低保留周期、缩小上传范围，并由管理员清理旧 artifacts；不擅自删除仓库 artifacts。
+- AI Dev Job 148904829523 已从 QUEUED 转为 IN_PROGRESS；当前 navigation/config/MCP grant 第一个 E2E 批次仍 IN_PROGRESS。尚未取得其新测试结果。
