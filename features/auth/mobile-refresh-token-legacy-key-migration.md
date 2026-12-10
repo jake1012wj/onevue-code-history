@@ -769,3 +769,26 @@ PR #1604 仍保持 Draft。此项仅补配置关闭态行为测试，不改变 C
 #### 验收边界
 - PR #1604 Run #9737 和 main Run #9738 均 pending / 无 jobs。
 - 本轮只做 GitHub 元数据与源码静态复核；Maven、PostgreSQL、Redis、Worker、Gateway、HTTP E2E 均未运行。
+
+
+## 2026-12-10：main@608899c 的迁移实施门禁复核
+
+本节覆盖本文较早基线，后续实现以本节的精确源码复核为准。
+
+- Backend main：`608899c194e80187daccdfd7dbf3546e803937c5`。
+- `MobileLoginController.java` blob：`0d073341477c88fad22ecb43ad30c40198c6ef22`。
+- `MobileRefreshTokenRotationStore.java` blob：`0a5f31e28c203807d77dd36353ba34e73924f7b7`。
+- Controller 仍以旧 key `auth:mobile:rt:<hash>` 和旧设备 Hash `auth:mobile:devices:<userId>` 工作；登录分步写 token/设备索引，刷新仍 GET→DEL→重新认证→签发，注销与踢设备仍分步删除。
+- 新 Store 使用 `auth:mobile:{<userId>}:...` hash-tag schema；旧 token value 含 userId，但旧 token key 与新 key 不保证同 slot。新 Store Reserve 需要 userId，不能直接对旧 key 执行。
+- **禁止在线懒迁移和双 writer**：旧 key 读取后、写入新 key 前可能已被旧请求消费或撤销；跨 slot 的新旧 token/设备索引不能由一个 Lua 脚本提供原子事务。NX 写入与 compare-delete 不能单独消除这个跨 slot 时序窗口。
+- 可接受的迁移候选是维护窗口冻结所有旧 refresh writer、排空在途请求、分批迁移并逐项核验，再启用新 writer；若无法证明旧 writer 已收敛、凭证状态可信，则 fail-closed 并要求用户重新登录，不得复活凭证。维护窗口、强制重新登录的产品影响和回滚截止点仍需产品/运维决策。
+- 在 Controller 接线前，必须统一 Login、Refresh、Logout、Devices、Kick 的新 schema 与原子语义；不能只切换 Refresh。移动端 idempotencyKey 生成/复用契约也需先完成客户端调用链定位。
+- CI：main Run #9738 / ID `48461631244`，状态 pending，Jobs API 空数组；PR #1604 Run #9737 / ID `48460535233` 仍 pending，三个 Job queued。旧 Run #9732 对应不同 SHA，不可继承。
+- 本轮未运行 Maven/JUnit、真实 Redis Cluster、HTTP/E2E；均 NOT_RUN。本文是静态源码审计与实施门禁，不代表 Controller 迁移完成或验收 PASS。
+
+### 下一实现批次的停止条件
+
+1. 先确认所有 legacy refresh writer、客户端真实 refresh 调用方和设备索引消费者。
+2. 决定维护窗口迁移还是强制重新登录；没有明确决策前，不增加会自动迁移旧凭证的代码。
+3. 完成全入口 schema 迁移设计、幂等键客户端兼容、密钥配置与部署/回滚顺序。
+4. 由真实 Redis Cluster 故障注入证明迁移/提交中断恢复，再接入 Controller。
