@@ -406,3 +406,11 @@ Run #48383335470 / Job 148618779991 的日志再次确认：
 1. Admin #435：fixture setup 与页面初始装载为第一优先；模型目录需要 request/route-hit/response 三类证据；不得重跑基础三个成功 Job。
 2. Backend #1559：优先新增 Worker + Repository + Redis ProjectionStore 的 ACK transient failure/reclaim/idempotent projection/terminal delivery 集成场景；在同一 CI disposable services 中执行。之后补真实 RoleService 事务回滚与 Gateway filter chain。
 3. 本节只使用已完成 GitHub Actions logs/branch/ref 元数据；没有重跑测试、连接已销毁 CI Redis 或修改产品代码。
+## 2026-12-10 Run #2986 日志二次复核
+- Admin workflow run ID `48469179527`，run #2986，head SHA `3b4cee781c28c63e3d44fc4c29fc2abb36dc4f7a`，最终 FAILURE。
+- 基础 Jobs：Admin page standard unit tests、Changed admin page standard、Typecheck and build 均 SUCCESS。
+- AI Dev Job `148904829523`：15 failed、1 skipped。15 个用例共同卡在 `e2e/ai-dev-proposal-request-race.spec.ts:1344` 等待任务 fixture `Proposal detail race fixture` 可见（10 秒超时），尚未执行各自 race 核心断言。错误上下文：`test-results/ai-dev-proposal-request-ra-eccdc-so-revoke-remains-available-chrome/error-context.md`；trace 同目录 `trace.zip`。结论是前置 fixture 未显示，不能归因为业务 race 回归。
+- AI Studio/Chat Job `148904829580`：AI Chat model picker 1 failed，精确等待 `GET /ai/v1/chat/providers/chat-local/models` 的 `page.waitForResponse` 120 秒超时（spec 第 114-116 行）；现有日志未证明请求未发出，也未证明 mock 未命中，需补 route-hit/request/requestfailed/response 状态与响应体诊断。
+- 同 Job 独立 video segment retry E2E：1 passed，2.2s；保留 PASS，不因同 Job 其他测试失败而重复执行。
+- artifact storage quota hit 属于归档基础设施限制，不作为产品测试失败原因。
+- 已在 Admin Issue #435 留中文证据评论 ID `7577201885`。PR #436 已由用户主动关闭，遵守不重开、不创建替代 PR 绕过关闭的约束。
