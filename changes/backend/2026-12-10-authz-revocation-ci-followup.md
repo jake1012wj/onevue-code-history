@@ -119,3 +119,29 @@
 - 因此 PR #1608 已通过 CI 的是未来工件分级保留策略，不是当前配额即时恢复。应等待旧工件到期及 GitHub 6–12 小时配额重算，再用后续正常 Run 验证至少一个 artifact 真正上传成功。
 - 不删除历史工件，不把附件上传失败归为产品测试失败，也不把本次工件描述为可下载。
 - 已在 PR #1608 评论记录（`7578514083`），并在 PR #1609 评论记录测试统计与附件边界（`7578518235`）。
+## 七、2026-12-10：Outbox Worker 运行开关与 BFF Session 端点配置耦合
+
+基线：Backend main `1e88afce2bf2a07de9635efe1ac30df1092af968`。
+
+### Outbox Worker 部署前置条件
+
+- `AuthVersionOutboxWorker` 与 `AuthVersionOutboxSchedulingConfiguration` 均要求 `onevue.auth.version.outbox.worker.enabled=true` 才会创建 Worker / 启用 `@EnableScheduling`；源码默认关闭。
+- 检查 `onevue-auth` 的 `application.yml`、`application-dev.yml`、`application-local.yml` 和 `doc/nacos/onevue-auth-dev.yaml`，未找到该开关的显式值。部署外部 Nacos/环境变量可能覆盖，真实运行态仍为 NOT_VERIFIED。
+- 因此 Outbox producer + Worker 集成测试 PASS 不等于部署中 Worker 正在消费。部署验收必须检查实际配置、活跃 Worker、PENDING/RETRY/DEAD 队列、最老事件年龄和最后成功投影时间。
+- Worker 具备 Redis 投影失败退避重试，达到 maxAttempts 后进入 DEAD；DEAD 不是撤权成功，必须告警并提供人工/自动重放流程。
+
+### BFF Session revoke 的条件配置耦合
+
+- `application.yml` 的 `onevue.auth.bff.enabled` 默认 `${ONEVUE_AUTH_BFF_ENABLED:false}`。
+- `InternalSessionController` 仅在 BFF enabled=true 时注册；关闭时 `/internal/session/user/{userId}` 不存在。
+- `AuthSessionRevoker` 无条件注册并调用该端点；`AdminServiceImpl.assignRolePermissions` 无条件调用 `revokeAll`。
+- 因此 BFF 关闭部署下，角色权限 DB + JWT Outbox 事务可能先提交，随后 BFF DELETE 端点返回非 2xx，调用方得到 `ADMIN-SESSION-REVOKE-FAILED`。这属于部署配置组合风险；未读取实际部署配置，不能宣称生产已复现。
+- 应明确 BFF disabled 时是否跳过 BFF revoke（依赖 JWT authVersion 立即失效），BFF enabled 时如何对外部 HTTP 失败持久化补偿，并确保 GLOBAL 角色会话范围符合全局授权影响范围。
+
+### 保留的正向实现
+
+- `AuthVersionOutboxProducer` 使用主 PostgreSQL transactionManager，在事务内递增 DB 权威 auth_version 并插入 PENDING 事件。
+- `AuthVersionProjectionStore` 通过 Redis Lua 单调推进，避免旧登录请求覆盖更高撤权版本。
+- Gateway 对受管理 JWT 缺少 userId/authVersion、Redis key 缺失时 fail-closed；Redis 故障返回 503。
+
+本节只读源码与仓库配置文档；未修改产品代码、未读取真实 Nacos/生产环境变量、未执行本地测试。Backend Issue #1559 评论 `7578640561`。
