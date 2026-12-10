@@ -43,3 +43,15 @@ ProjectionStore 使用 Redis Lua 单调推进版本，已有相同或更高版�
 ## 重要边界
 
 该测试验证 Worker 对“用户行不存在但 Outbox 事件存在”的处理能力，不验证业务 deleteUser 在真实事务中是否正确先写事件再删除用户，也不验证生产 Redis 清理/旧 JWT Gateway 拒绝的全链路。Worker 静态代码不查询用户表，但 Redis 投影本身是否被 Gateway 实时读取仍需独立联调。
+
+## 追加覆盖：旧删除事件不得回退较新 Redis 版本
+
+Backend 后续提交：`4ca5a677b9817355f386d9bcf318291afff01caa`
+
+新增 `staleDeletionEventMustNotDowngradeNewerRedisProjection`：
+- 预先在 Redis 写入更高版本 29；
+- 插入较旧的 USER_DELETION 事件版本 23；
+- 执行真实 Worker；
+- 断言事件可 DELIVERED，Redis 仍保持 29，不得被旧事件回退。
+
+该用例覆盖多 Worker/重试时旧事件晚到的单调性边界。测试仍 ADDED_NOT_RUN。
