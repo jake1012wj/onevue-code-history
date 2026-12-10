@@ -420,3 +420,34 @@ Run #48383335470 / Job 148618779991 的日志再次确认：
 - 诊断要求：关键 route-hit 计数；监听 request/response/requestfailed、状态码、响应体摘要、pageerror/console error；AI Dev 记录 projects/sessions/tasks 请求顺序、URL、method、状态、解包数据条数、projectId/sessionId；AI Chat 记录 providers/models 请求发出/命中/响应和 picker loading/error/options。
 - 不延长 timeout、不 skip、不削弱 race 断言。视频失败段重试 1 PASS 保留，不重复验收。
 - Admin PR #436 保持 CLOSED；仅源码分析，不创建替代 PR。Admin Issue #435 评论 ID `7577658850`。
+
+## 二十三、2026-12-10 14:00：再次核验 Admin main 与 E2E 分批状态
+
+### 精确运行状态
+
+- Admin main 当前精确 SHA：`b48bb799e09e4ba4f8a2633bb5197e1ea0057d77`。
+- PR #436：CLOSED / NOT MERGED；不重开、不向关闭分支推送、不创建替代 PR 绕过关闭决定。
+- Run #2986：`48469179527`，head SHA `3b4cee781c28c63e3d44fc4c29fc2abb36dc4f7a`，最终 FAILURE。
+- 三个基础 Job 均为 SUCCESS：
+  - Admin page standard unit tests：Job `148902729302`。
+  - Changed admin page standard：Job `148902729504`。
+  - Typecheck and build：Job `148902729539`；实际步骤包含 TypeScript project references、全仓 lint、变更文件 ESLint、Admin page guard syntax/unit tests、BFF session expiry contract、changed-page enforcement、Vite build，均 SUCCESS。
+- AI Dev isolation E2E：Job `148904829523`，FAILURE；分批测试统计与根因沿用 Issue #435 最新日志复核，不重复推断：navigation/config/MCP 26 tests（17 failed / 7 passed / 2 skipped）；requirement analysis 1 failed；proposal/request race 16 tests（15 failed / 1 skipped）。Proposal race 15 个失败均停在任务 fixture 初始可见性断言，race 核心断言未执行；需求分析日志为 `dispatched=[]`、`requestFailed=[]`；MCP 授权入口问题需结合权限/manifest/DOM 诊断。
+- AI Studio/video E2E：Job `148904829580`，FAILURE；model picker 1 failed，等待 `GET /ai/v1/chat/providers/chat-local/models` response 120 秒超时；同 Job 的独立 video failed-segment retry 1 passed（2.2s），保留此 PASS，不重复执行；其他后续步骤因前置失败跳过。
+- Run artifacts 为空的原因之一为 GitHub Actions artifact storage quota hit；已有日志中的 trace 路径不能当作可下载 Artifact。
+
+### 对本轮执行的边界纠偏
+
+- 上述基础 Job SUCCESS 不覆盖 AI Dev/AI Studio E2E FAILURE，Run #2986 整体仍为 FAILURE。
+- 旧 Run #2982 的失败统计不可直接套用到 Run #2986；不同 SHA 的测试结果分开记录。
+- 不以 120 秒 timeout 推断请求未发出；必须采集 request、requestfailed、response、route-hit、响应状态/模型数量和 picker options。
+- 不以 fixture title 不可见推断 route glob 不匹配；需记录 projects/sessions/tasks 请求顺序、route-hit、HTTP status、envelope 与返回数量。
+- 本次只刷新 GitHub Jobs、steps、Issue #435/#425 评论和 main 源码状态；没有本地 checkout、Playwright、Maven、PostgreSQL 或 Redis 执行，没有产品代码提交。
+
+### 下一轮动作
+
+1. 在 Issue #435 约束下继续根因诊断；先 projects → sessions → tasks fixture，再 MCP 权限/manifest，再 requirement dispatch，再 Provider catalog。
+2. 仅运行受影响的定向 E2E 和其必要共享检查；不重跑本 Run 已 PASS 的三个基础 Job。
+3. 每个 E2E invocation 使用唯一输出目录；失败输出必须包含 route-hit/request/response/pageerror 摘要，避免 Actions artifact 配额问题吞掉唯一诊断证据。
+4. AdminListPage 继续按 Issue #425 的 61 个识别列表页逐页分类；`--all` 是 non-blocking inventory report，不是全量迁移完成门禁。
+5. 未在本地 Runner 执行的命令继续标记 NOT_RUN；不将 GitHub hosted/self-hosted workflow 结果伪装成本地执行。
