@@ -14,13 +14,13 @@
 
 分支：`fix/role-permission-revoke-all-sessions-on-error`
 
-HEAD：`64a162d083093b6c2a84eb1e6b996dfdc4cc1fb6`
+HEAD：`c4f50a42846a2b1778b78fad06d4abd840e6b344`
 
 - 将 `concatMap(sessionRevoker::revokeAll)` 改为 `concatMapDelayError(sessionRevoker::revokeAll, true)`。
 - 仍然顺序调用远程撤销，避免引入并发请求压力。
 - 单个撤销失败时继续处理后续用户；所有撤销尝试结束后再传播错误，调用方仍能感知撤销不完整。
 - 新增 `revokeFailureDoesNotPreventRemainingAffectedSessionsFromBeingAttempted`：第一个用户撤销返回错误、第二个成功，断言整体仍报错且两个用户均被调用。
-- 新增 `multipleRevokeFailuresAreAggregatedAfterEveryUserIsAttempted`：两个用户分别返回不同异常，第三个成功，断言三个用户均被调用且整体传播错误。
+- 新增 `multipleRevokeFailuresAreAggregatedAfterEveryUserIsAttempted`：两个用户分别返回不同异常，第三个成功，断言三个用户均被调用，且最终 CompositeException 中保留 `revoke-11` 与 `revoke-12` 两个原始异常。
 
 ## 验收
 
