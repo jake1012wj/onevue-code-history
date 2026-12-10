@@ -125,3 +125,22 @@ PR #1595/#1596/#1597 当前均 closed / not merged。它们不能作为主线交
 ### 仍需解决的产品能力缺口
 
 页面自定义 OpenAPI JSON 地址目前只是独立查看链接，不会改变内嵌 Swagger UI 的 API 定义。这是有意避免 queryConfigEnabled 安全降级后的明确边界。后续若产品要求“自定义 JSON 必须驱动内嵌 Try it out”，应新增一个受控方案：由服务端生成/托管显式 swagger-config（严格限制可访问的 OpenAPI 地址、避免 SSRF/任意远端资源加载），或在前端使用自托管 Swagger UI bundle 并以代码初始化 `SwaggerUIBundle({ url })`；在依赖、CSP、跨域凭据和资源供应链设计完成前，不应伪装成已支持。
+
+
+## 2026-12-10 最新状态刷新
+
+在前述记录后，继续提交了两项小修：
+- 不再因只更新 OpenAPI JSON 外链而将 iframe 状态重置为 loading；只有 Swagger UI 地址变化才进入 loading，避免 iframe 不重载却永久显示加载态。
+- 当前页面与 E2E 断言已移除 url / queryConfigEnabled query override，测试确认 OpenAPI JSON 外链单独更新、内嵌 UI 仍由服务端配置决定。
+
+最新 Admin 状态刷新：
+- 分支 fix/swagger-api-docs-atomic-switch 相对 main：ahead 9 / behind 0。
+- Admin main：b48bb799e09e4ba4f8a2633bb5197e1ea0057d77。
+- 最新已核验 Admin commit：ef7ade88449193d1c3237566886d7321bbe750a6。
+- src/pages/admin/ApiDocsPage.tsx blob SHA：703aa1bdc047b23d114d85cd3c164f285c14cfd7。
+- e2e/api-docs-atomic-switch.spec.ts blob SHA：d16db9b014916132be8626a977c88559086e3b83。
+- 两个文件均已通过 GitHub contents API 重新读取核验；这不是本地 TypeScript/Playwright 执行结果。
+- exact HEAD push workflow 查询 0 runs。
+- TypeScript/lint/build/Playwright：NOT_RUN；后端 HTTP、服务 Swagger config/JSON/assets/Try it out：NOT_VERIFIED。
+- Admin #437 正文已更新并追加技术纠偏评论 7584239600。
+- 未创建 PR、未合并、未部署。
