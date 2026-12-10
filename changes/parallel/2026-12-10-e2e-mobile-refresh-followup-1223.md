@@ -76,3 +76,37 @@
 - Run #2985 三个基础 Job SUCCESS；AI Studio/video Job 148888378892 QUEUED；Run #2986 仍 PENDING 且 Jobs 为空。
 - Job logs 再次返回 BlobNotFound 404，RequestId 94c0ca31-f01e-0003-2f5f-887e4f000000，时间 2026-12-10T04:31:01Z；Run #2985 artifacts 仍为空。Evidence upload step 尚未执行。
 - 不重复跑基础 PASS；不向已关闭的 PR #436 推送；不重开 PR。第 9/10 步的测试数、具体失败 spec 和根因仍 NOT_VERIFIED；第 11 步仍未结束。
+
+
+## 七、2026-12-10 12:35：AI Dev 完整失败计数、artifact 配额根因与 Backend 测试覆盖盘点
+
+### Admin Run #2985 / AI Dev
+
+- Run ID 48468293849，测试 HEAD a70c1ecaed42968e1534538aa0a9f11fe17d3b3c。
+- 三个基础 Job SUCCESS：148887933596、148887933782、148887933889。
+- AI Dev Job 148888379057 最终 FAILURE；steps：
+  - 导航/配置/MCP grant 批次：17 failed / 7 passed / 2 skipped，18.2 分钟。
+    - MCP Tool Grant 三个用例均等待“授权管理”按钮 120 秒失败。
+    - 多个 Task/Proposal fixture 不可见（如 Planning transition race task、Proposal detail race fixture）。
+    - TEST_DESIGN 项目选项不可见；workspace-binding API flow 等待项目创建 POST 120 秒；workspace 绑定 fixture 不可见。
+    - 403 只读断言未出现预期 .ant-result-403；分页表格预期 10 行实际 0 行。
+    - 这些失败显示多个页面/权限/fixture/API mock 前置问题并存，不能简单归因 locator 或单一权限 bug。
+  - Requirement analysis：1 failed。模型阶段等待 365005ms；dispatched=[]、requestFailed=[]，浏览器没有观察到预期请求，也没有 transport failure 事件。当前证据优先指向页面动作/路由/请求触发未发生；不能先归因为模型服务慢。
+  - Proposal/Request race：15 failed / 1 skipped。多个用例在进入 race 断言前就无法看到 Proposal detail race fixture、Old project planning task、Old session planning task、Parallel pause task one 等 fixture。当前应先核对 mock route 注册、命中次数、响应 envelope、项目/session/task 上下文，再验收竞态逻辑。
+- Job logs 已成功读取，不再是 BlobNotFound；Run artifacts API 仍空。日志明确 actions/upload-artifact 在 04:32:36Z 因 GitHub Actions artifact storage quota hit 拒绝上传（30 个文件待上传）。因此 artifacts 为空的直接原因是仓库/组织 artifact 存储配额，不是测试没有生成 trace。失败 trace 文件路径存在于日志中的 runner 工作目录，但当前任务结束后无法通过 artifacts 下载。
+- AI Dev Job 后续清理步骤均完成；evidence upload step 本身因配额失败。Job 最终 FAILURE。
+- AI Studio/video Job 148888378892 已由 QUEUED 转为 IN_PROGRESS（开始时间 04:32:54Z）；当前步骤状态需继续刷新。
+- Run #2986 48469179527 仍 PENDING / Jobs 为空；PR #436 已 CLOSED / NOT MERGED，故该并发修复没有 exact-head 验收证据。
+
+### Backend 现有集成测试覆盖边界（Backend main 608899c194e80187daccdfd7dbf3546e803937c5）
+
+- MobileRefreshTokenRotationStoreIT.java blob b96756d8d170848eb4d7bcfe763c5ea790ad0d50：16 个 Redis 集成测试覆盖 Reserve/Release、Commit 原子 token/device/replay、错误 key 类型、fencing、并发相同/不同 Idempotency-Key、collision、TTL 和 cluster hash tag。它只测试 Store 层，不经过 MobileLoginController，不证明 HTTP 客户端契约、Login/Logout/Kick/Devices 全链路已接入。
+- AuthVersionOutboxRepositoryPostgresIT.java blob 91c68e835dda516334120a598fcb85398a88b7d5：7 个真实 PostgreSQL 仓储测试覆盖并发 claim、重试/旧 claim token fencing、lease 超时、worker 错误 owner、认领事务回滚。它不测试业务授权关系 + user.auth_version + Outbox Producer 的同事务原子性。
+- AuthVersionOutboxPostgresIT.java blob daf51ceed9d162dc95fbed840920ebe1c7a85a0f：一个 PostgreSQL schema/state machine 约束测试；不能替代 Producer 业务事务测试。
+- AuthVersionOutboxProducer.java blob 26a3c87c4d3db0090d472eba979ad958bafc563c：源码确认在主 PostgreSQL transactionManager 中递增 auth_version 并插入 Outbox；RoleService 权限变更调用链已有源码事务接线。剩余测试缺口是使用真实 PostgreSQL 对实际业务 Service/Producer 做“关系变更 + auth_version + Outbox 同时提交/失败回滚”的故障注入，以及 Redis Worker 投影成功/PG ACK 失败重领与 Gateway 旧 JWT 拒绝跨层验收。不要重复新增 Store/Repository 的基础状态机测试。
+
+### 本轮边界
+
+- 本轮读取 GitHub Actions 日志和现有源码/测试文件；未执行本地 Playwright、Maven、PostgreSQL、Redis 或 Gateway。
+- 没有新增产品代码提交；测试计数来自 GitHub Actions 真实 Job logs，不是本地执行结果。
+- AI Dev 具体失败类别和数量已确认；AI Studio 仍 IN_PROGRESS；PR #436 不 reopen、不合并、不部署。
