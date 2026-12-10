@@ -127,3 +127,25 @@ Issue #1559 评论 `7583618049` 已记录上述静态发现与下一步。
 7. 覆盖 SET/SADD 中断、SMEMBERS 后并发创建、索引删除竞态、refresh/revoke 并发、worker 重启与 Redis 故障。
 
 Issue #1559 已追加评论 `7583679258`。本轮没有 Redis/Maven 执行，均保持 `NOT_RUN`；没有 PR、合并或部署。
+
+
+## 追加复核：现有 Redis Session IT 的覆盖边界
+
+Backend main 的 `RedisAuthSessionStoreIT` SHA `3f59dbf0ae57866eb0d0f59b8000cd1b273520ef` 使用 `RedisStandaloneConfiguration`，两个 Store 实例共享 Redis。当前覆盖：
+- 双实例共享读写和全量撤销可见性；
+- 两实例并发撤销幂等；
+- Redis 不可用时读取/撤销 fail-closed；
+- Redis 故障后显式重试可收敛。
+
+当前没有覆盖：
+- SET 成功后 SADD 失败的孤儿 Session；
+- SMEMBERS 后并发 SET/SADD 与最终 DEL user index 的竞态；
+- generation mismatch 拒绝读取；
+- refresh/upgrade CAS 与 revoke generation 推进竞争；
+- durable revoke worker lease、进程中断、lease 接管、重复处理；
+- tombstone/PubSub 部分失败重试；
+- Redis Cluster hash-slot。现有 IT 是 standalone 配置，不能作为 Cluster 验收。
+
+Redis Store 单测 SHA `e893f277f5b6c6b8f06f54faee024540d045a5da` 主要验证顺序调用和异常传播，未验证上述竞态。
+
+因此现有测试可以证明基础共享、幂等、fail-closed 和显式重试行为（执行前仍 NOT_RUN），不能证明并发登录/撤权安全或自动补偿闭环。Issue #1559 评论 `7583704040` 已补充该测试矩阵。
