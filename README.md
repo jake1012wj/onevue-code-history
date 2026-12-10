@@ -105,3 +105,6 @@
 - `features/auth/mobile-refresh-token-legacy-key-migration.md`：移动端 Refresh Token 旧 Redis key 安全迁移、冻结排空、分批搬迁、回滚与验收方案（设计态，未实现）。
 
 - `knowledge/swagger-unmerged-pr-root-cause-20261210.md`：**Swagger 三轮后端 PR 未合并根因分析**；核对 #1595/#1596/#1597 的真实关闭/合并状态、最新 main 分叉差异、旧 CI 覆盖边界，以及 Backend #1610 / Admin #437 的单分支收敛方案。
+
+- `knowledge/swagger-eight-services-static-matrix-20261210.md`：八服务 Swagger 依赖、文档路径、OpenAPI schemes 与全局 security requirement 第一轮静态矩阵。
+- `knowledge/session-revocation-call-chain-p0-20261210-round4.md`：MFA 恢复码流程旧 Session ID 重写与自助改密 PASSWORD_CHANGE Outbox 缺口的源码调用链复核。
