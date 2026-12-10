@@ -191,3 +191,43 @@ Backend main：c2a1a22b22fa35e1ba4566c969fbdb8f02a28fde。
 5. 权限开发和历史分支治理并行执行。分支清点未完成不阻塞权限 Phase 0/1；任何一个旧分支都不得成为权限主线的隐式依赖。
 
 本轮已将权限、角色、菜单三个功能契约补充当前架构边界、开发顺序、验收矩阵和未验证状态；Ops 权威验收规则新增历史分支隔离条款。当前仍未执行本地 Runner、Maven/JUnit、PostgreSQL、Redis、Gateway 或 Playwright，状态继续为 NOT_RUN / NOT_VERIFIED。
+
+
+## 10. 2026-12-10 第三轮源码复核：Session 存储竞态仍在当前 main
+
+### 10.1 本轮基线刷新
+
+- Backend main：`c2a1a22b22fa35e1ba4566c969fbdb8f02a28fde`
+- Admin main：`b48bb799e09e4ba4f8a2633bb5197e1ea0057d77`
+- Ops main：`8a77c90667ee941af0c4d32c5897270625f62012`
+- Code History main：`0d877f1014e5780f34dcddb9d89f42cc698d4c14`
+
+注意：早期 Issue #1556/#1557/#1558/#1559 中记录的 Backend/Admin/Ops 基线已过期。后续引用这些 Issue 时，必须以本节精确 SHA 及本轮重新读取的 blob 为准；旧描述不得自动视为当前事实。
+
+### 10.2 本轮读取的精确源码 blob
+
+| 文件 | 当前 blob SHA | 静态确认 |
+|---|---|---|
+| `onevue-auth/.../AuthVersionStore.java` | `f509fc5efd25c61bbfb0914bc24f88be583548c0` | 登录读取的 DB 版本通过 projectionStore.advance 单调推进 Redis，防止旧登录请求覆盖更高撤权版本 |
+| `onevue-common/.../UserRepository.java` | `d0a143988fc08267931e54135eab108ee258af17` | 提供 DB auth_version 原子递增和主库读取方法 |
+| `onevue-auth/.../RedisAuthSessionStore.java` | `9004e30efbe4b8a19a6dfc7fc9915fc1a62a472f` | Session 保存仍是 SET → SADD → EXPIRE 多步；全量撤销仍是读取索引 members → 逐项删除/发布 → 删除索引 |
+| `onevue-auth/.../AuthSessionStore.java` | `8ab6b5c91eb809c83315dc9604c13634ccaa0e6d` | 抽象仍没有用户级 generation/epoch、fenced create、refresh CAS 或推进 generation 的接口 |
+
+### 10.3 当前确认的实现边界
+
+1. AuthVersionStore 的 Redis projection 已使用单调 advance；这解决登录旧快照普通 SET 回退版本的一个竞态，不代表 DB Outbox 到 Redis 的全部一致性已验证。
+2. UserRepository.bumpAuthVersion 是 DB 层原子递增接口；必须逐个追踪其真实调用者，不能仅凭方法存在认定所有角色/数据范围变更都已 bump。
+3. BFF Redis Session 保存依然不是原子写协议。SET 成功、SADD 失败时可能留下不在用户索引中的 Session。
+4. deleteAllByUserId 依赖索引快照并在结束时删除索引；并发创建 Session 可能落在快照之后、索引删除之前，造成会话 key 存在但索引丢失。
+5. AuthSessionStore 抽象没有 generation fencing；当前 Session.version 不能替代 user-level generation。
+6. 上述 3–5 是静态代码顺序分析，不是 Redis 运行时复现；运行时状态 NOT_RUN。
+
+### 10.4 下一批实施任务（不改变生产授权语义，先补证明）
+
+- A. 逐一确认 `bumpAuthVersion`、Outbox producer、Worker、Gateway filter 的全部调用点和事务边界；特别检查角色分配、用户数据范围保存、角色权限码变更是否在同一数据库事务中写入 authVersion + Outbox。
+- B. 评估 BFF Session 是否仍在任何目标环境启用；读取部署配置和运行态证据，不根据 `@ConditionalOnProperty` 推断生产开关。
+- C. 先设计 Redis generation fencing 协议和 Redis Cluster key-slot 策略，再改接口；不能以单独补偿 SADD 或简单 Lua 脚本掩盖并发撤权窗口。
+- D. 对角色授权写入，明确 expectedRevision、全量目标集合校验、DB 原子提交、Outbox 可靠投影和冲突返回语义。
+- E. 在本地 Runner/真实 Redis/PostgreSQL 环境补差异化竞态测试；未执行继续 NOT_RUN。
+
+当前本轮仍未执行 Maven/JUnit、PostgreSQL、Redis、Gateway、Playwright 或本地 Runner；未创建 PR、未合并、未部署。Phase 0 继续 IN_PROGRESS，生产 ABAC PDP/PEP 仍未接入。
