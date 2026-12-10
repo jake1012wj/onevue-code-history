@@ -243,3 +243,19 @@
 - Run #2986 三个基础 Job 仍 SUCCESS；AI Studio/video Job `148904829580` FAILURE；AI Dev Job整体 IN_PROGRESS；Run artifacts 仍为空。
 - 当前第一批状态 `FAILURE / NOT_VERIFIED`（Job failure 已确定，具体测试根因因日志不可用而 NOT_VERIFIED）；第二批 `IN_PROGRESS`；第三批 `PENDING`。
 - Admin main Run #2982 的详细失败归因已单独归档到 `knowledge/e2e-acceptance-failure-catalog.md`，不可混淆不同 SHA、不同 run。
+
+
+## 十八、2026-12-10 13:53：Run #2986 AI Dev 第二批失败、第三批执行中
+
+### 精确运行状态
+- Admin PR Run #2986 / ID `48469179527`，PR head SHA `3b4cee781c28c63e3d44fc4c29fc2abb36dc4f7a`，Run overall 仍 `in_progress`。
+- 三个基础 Job：Admin page standard unit tests、Changed admin page standard、Typecheck and build 均 `completed / success`。
+- AI Studio/video Job `148904829580`：`completed / failure`。步骤级证据：AI Chat picker `completed / failure`；video last-frame continuation、authenticated Studio、AI Configuration、historical restore、T2I/I2I、image editor、Wan、segment live refresh 均 skipped；failed-segment retry 单独 `completed / success`。日志再次确认 picker 在 spec 第 114 行 `page.waitForResponse(providerModelsResponse)` 120 秒超时，`1 failed`；retry `1 passed (2.2s)`。
+- AI Dev Job `148904829523`：navigation/config/MCP 第一批 `completed / failure`；requirement analysis 第二批已 `completed / failure`；proposal/request race 第三批 `in_progress`。cleanup、日志 dump、evidence upload 等后续步骤尚 pending。
+- AI Dev 当前 Job logs 下载端点返回 BlobNotFound/404（该 Job 尚未完成），因此本次无法取得第二批测试断言/计数；不可臆测其具体失败根因，也不能继承 main Run #2982 的失败栈。
+- Run artifacts API 仍为空；不能声称已有 trace。
+
+### 验收判定
+- 当前精确 PR head 已确定至少 AI Dev 两个独立 E2E 批次失败，但具体测试级根因仍 `NOT_VERIFIED`；第三批 race 尚未完成。
+- 不重复基础三个 SUCCESS，不把独立视频 retry 的 PASS 归入整体 AI Studio PASS。
+- 等第三批结束并完成 cleanup/evidence 后，优先取完整 Job logs 与 trace，逐项核对测试名、断言、请求事件、route hit 和 fixture。若日志仍不可取，明确标注证据不可用，不用旧 SHA 的失败记录替代。
