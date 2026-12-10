@@ -352,3 +352,36 @@ Outbox 批量预认领/顺序消费/租约续期风险仍是静态推导，尚�
 因此此前“没有真实 PostgreSQL IT 证明角色授权与 Outbox 原子回滚”的概括不准确，现正式纠正。现有测试证明的是 `RoleServiceImpl.assignPermissions` 这条角色权限路径，不覆盖 AdminService 的密码修改、用户停用、租户成员删除，也不覆盖事务提交后的 Cookie Session HTTP 撤销。
 
 Run #9755 exact head 为 `c2a1a22b22fa35e1ba4566c969fbdb8f02a28fde`；Unit、PostgreSQL integration、Alert adapter security smoke 三个 Job SUCCESS。
+
+## 十七、2026-12-10：按当前 main exact SHA 复核 Worker 实际实现
+
+### 精确基线与源码
+- Backend main：`c2a1a22b22fa35e1ba4566c969fbdb8f02a28fde`（本轮复核未发现新提交）。
+- Worker：`onevue-auth/src/main/java/com/onevue/auth/outbox/AuthVersionOutboxWorker.java`，blob `86d6452bed4feba0cfe16527cccf631d4440c3b3`。
+- 调度配置：`onevue-auth/src/main/java/com/onevue/auth/config/AuthVersionOutboxSchedulingConfiguration.java`，blob `c5a51e7f7fab7429844b0a2cfd32c877c3d40bd0`。
+
+### 本轮直接读取源码确认
+1. Worker 默认 batchSize=50、maxAttempts=12、leaseDuration=PT30S。
+2. `runOnce()` 先执行 `releaseExpiredLeases(batchSize, maxAttempts)`，再执行 `claimBatch(workerId, batchSize, leaseDuration)`，最后使用 `concatMap(this::deliver)` 顺序处理整批。
+3. `deliver()` 执行 Redis `projectionStore.advance`，成功后调用 `markDelivered`；当前 Worker 主链没有调用 Repository 的 `renewLease`。
+4. 调度配置要求显式设置 `onevue.auth.version.outbox.worker.enabled=true`；本轮未访问生产 Nacos、容器环境变量或运行指标，生产 Worker 实际启用状态仍为 NOT_VERIFIED。
+
+### 当前风险判断
+批次事件在开始串行投影前已同时认领并开始计算租约。若前序投影耗时超过租约时长，后续尚未进入投影的事件也可能先过期，并被其他轮询回收。该问题仍为源码时序推导，未证明生产已发生，也没有新增多事件慢投影测试或产品代码修复。
+
+### Actions 与问题状态
+- Backend Run #9755：ID `48496768330`，精确 SHA `c2a1a22b22fa35e1ba4566c969fbdb8f02a28fde`，Unit、PostgreSQL integration、Alert adapter security smoke 三个 Job 均 SUCCESS。
+- PostgreSQL Job 的 Worker Redis/Postgres 故障恢复、Outbox 仓储并发、角色授权与 Outbox 同事务步骤均 SUCCESS；这些测试没有覆盖同批多事件慢投影导致后续事件在投影前过期的时序。
+- Backend Issue #1559 仍 OPEN；本轮新增评论 ID：`7579699936`。
+- Admin Issue #435 仍 OPEN，评论数 44；Admin main 仍为 `b48bb799e09e4ba4f8a2633bb5197e1ea0057d77`。
+- 关闭 PR #436、#1608 的边界不变；本轮没有重开或创建替代 PR。
+
+### 下一批修复顺序
+1. 评估逐条/小批量认领作为最小安全方案，或设计覆盖等待队列的续租；不允许只扩大 timeout。
+2. 增加确定性多事件测试：首事件通过可控 Reactor 闸门延迟，后续事件尚未进入投影时跨越租约边界；断言不会仅因排队等待耗尽 attempt_count 进入 DEAD。
+3. 覆盖续租失败、旧 claim token fencing、Worker 中断、多实例竞争及 ACK 失败。
+4. 增加租约过期、续租失败、投影失败、ACK 失败、DEAD backlog 和最老事件年龄指标。
+5. 生产 Worker 开关、运行实例数、pending/retry/dead backlog、Redis 投影延迟与告警继续保持 NOT_VERIFIED，直到获得真实部署证据。
+
+### 执行边界
+本轮仅进行 GitHub 远程源码、Issue 与 Actions 元数据读取，并写入 Issue 评论及 Code History；没有修改产品代码，没有运行本地 Maven/PostgreSQL/Redis/Playwright 测试，也没有访问生产环境。所有未实际执行的验收保持 NOT_RUN / NOT_VERIFIED。
