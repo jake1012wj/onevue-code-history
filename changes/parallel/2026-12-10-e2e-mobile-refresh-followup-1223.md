@@ -45,3 +45,18 @@
 - Admin Run #2985：AI Dev 第 9 步 FAILURE，第 10 步 IN_PROGRESS，第 11 步 PENDING；失败用例计数与根因 NOT_VERIFIED。AI Studio/video QUEUED。
 - Admin Run #2986：PENDING / NOT_RUN。
 - Backend #1600 端到端轮换：NOT_IMPLEMENTED / NOT_VERIFIED；真实移动端调用方及 Idempotency-Key 契约：NOT_LOCATED。
+
+
+## 四、2026-12-10 12:27 追加刷新：PR 被关闭、E2E 仍未收敛
+
+- 重新读取 PR #436：状态 `closed`，`merged=false`，`closed_at=2026-12-10T04:25:49Z`；head 仍为 `3b4cee781c28c63e3d44fc4c29fc2abb36dc4f7a`。GitHub API 未返回可确认的关闭操作者/原因。
+- 不擅自 reopen PR，不合并、不部署；等待用户确认是否恢复该 PR 或另开修复 PR。
+- Run #2985（ID `48468293849`）Jobs API 最新刷新仍显示：
+  - 三个基础 Job SUCCESS（`148887933596`、`148887933782`、`148887933889`）。
+  - AI Dev Job `148888379057` 仍 IN_PROGRESS；第 9 步 FAILURE，第 10 步需求分析 Review E2E IN_PROGRESS，第 11 步 race PENDING，后续日志清理与 evidence upload 均未开始。
+  - AI Studio/video Job `148888378892` QUEUED。
+- 再次获取 AI Dev 与 AI Studio Job logs 均返回 BlobNotFound 404；最新 AI Dev RequestId `45a86b1b-801e-007e-585e-88c37a000000`，时间 `2026-12-10T04:27:16Z`；AI Studio RequestId `21dc7fbc-501e-00d6-695e-88176f000000`。Run #2985 artifacts 仍为空。
+- Run #2986（ID `48469179527`）仍 PENDING，Jobs 为空。由于 PR 已关闭且 Run #2985 仍有 running Job，不能把 concurrency 修复视为已验收；也不应继续推送提交。
+- Workflow 源码确认 Preserve AI Dev Playwright evidence 位于 Job 后段，if: always() 且 continue-on-error: true；但当前仍未到达该步骤。当前失败仅能定位到第 9 步的 6-spec 批次，无法定位具体 spec/test/assertion。
+- 证据等级：第 9 步 FAILURE（已确认）；失败用例、根因、通过数 NOT_VERIFIED；第 10 步 IN_PROGRESS；第 11 步 NOT_RUN；AI Studio NOT_RUN；Run #2986 exact-head NOT_RUN。
+- 本轮未修改产品代码，未执行本地 Playwright/Maven/Redis；未重跑已通过基础 Job。
