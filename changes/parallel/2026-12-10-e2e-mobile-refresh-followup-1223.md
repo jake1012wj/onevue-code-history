@@ -205,3 +205,23 @@
 - 重新读取 GitHub branches API：`jake1012wj/uniapp-master` 当前仅有 `main` 分支，HEAD `ee35b924b5fe4a81a657618eb195369614233787`。因此此前对 UniApp 默认分支的 Refresh 调用方检查已覆盖该仓库当前全部远端分支，不存在尚未检查的同仓库功能分支。
 - 这仍不排除外部仓库、其他组织、未公开/未连接仓库或已分发客户端；真实移动端调用方与 Idempotency-Key 重试复用契约继续 NOT_LOCATED。
 - 不因“当前仓库只有 main”而把客户端不存在作为事实，也不放宽 Refresh writer 安全门禁。
+
+
+## 十五、2026-12-10 13:18：Run #2986 再次刷新与主线/PR 边界
+
+### Run #2986 最新状态
+- Admin main 当前 HEAD：`b48bb799e09e4ba4f8a2633bb5197e1ea0057d77`；Backend main 当前 HEAD：`608899c194e80187daccdfd7dbf3546e803937c5`。
+- Admin 仓库当前没有 OPEN PR。PR #436 仍遵循此前用户关闭决定，不重开、不创建替代 PR 绕过。
+- Run #2986 基础三个 Job 仍 SUCCESS；AI Studio/video Job `148904829580` 为 FAILURE；AI Dev Job `148904829523` 仍 IN_PROGRESS。
+- AI Dev 第一个 navigation/config/MCP grant batch 仍 IN_PROGRESS；requirement analysis 与 proposal/request race 仍 PENDING。最新 logs API 返回空内容，Run artifacts 仍为空；当前没有新失败断言或可审查 trace，故只能记录 IN_PROGRESS / NOT_VERIFIED。
+- AI Studio picker 的失败仍在 `waitForResponse` 120 秒等待阶段；video failed-segment retry 为 1 passed。没有新增证据改变先前根因边界。
+
+### 本轮新增 Backend 验收基础设施结论
+- Backend 当前 root POM 和 onevue-auth POM 未发现 Testcontainers 依赖；现有 integration 测试依赖外部专用 PostgreSQL/Redis 环境变量。
+- Outbox 真实 PostgreSQL IT 的隔离数据库、独立 app/admin 凭据、Redis 显式开关/主机/端口，以及 Worker.runOnce() 真实驱动入口已核实。
+- Code History 跨基础设施测试方案已追加第七节，提交见本次并行记录关联的方案更新；Backend Issue #1559 已追加评论说明先做真实 PG+Redis Worker ACK 故障恢复场景，A/C 保持真实服务链路要求。
+- 因当前对话没有可验证的专用 PostgreSQL/Redis 端点和隔离凭据，场景 A/B/C 均 NOT_RUN；没有执行 Maven/Failsafe。
+
+### 运行状态声明
+- 本轮未执行本地 Maven、Playwright、PostgreSQL 或 Redis 测试。
+- 没有新增产品代码提交；仅更新 Code History 与 Issue 证据说明。
