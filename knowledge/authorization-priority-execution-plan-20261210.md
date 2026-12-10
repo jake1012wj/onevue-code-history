@@ -497,3 +497,6 @@ Backend 独立分支：`feat/bff-session-generation-fencing-20261210`，从 Back
 新增 IT：模拟删除 user generation key 后新登录必须建立不同 epoch，旧 Session 不得复活；新增单测检查同用户 Lua keys 均包含相同 hash tag。
 
 **当前状态**：以上仅为源码和测试静态修改。真实 Redis Cluster Lua 执行、集群节点 SCAN/findAll、故障/eviction 实测仍 `NOT_RUN/NOT_VERIFIED`；本地 Maven 与 standalone Redis IT 也未执行。不能把“静态同槽设计”写成 Cluster 运行验收 PASS。
+
+
+补充 generation 丢失场景：不仅新登录，在执行全量撤销时若发现 user generation key 缺失，也必须先 SET 一个新的随机正 epoch，再进行后续清理；不得对缺失 key 直接 INCR 得到 1，否则旧 Session generation=1 可能在 key eviction 后重新匹配。分支已增加“generation 与 user index 同时丢失后 revoke 仍不复活旧 Session”的真实 Redis IT，状态仍 NOT_RUN。
