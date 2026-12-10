@@ -81,3 +81,18 @@
 - RoleServiceImpl.findUserIds(roleId, tenantId, platformAdmin) 按当前 tenant 查询；而 GLOBAL 角色的 Outbox helper 使用全局成员查询。需确认 BFF session revoke 是否有意只撤销当前租户上下文，还是应覆盖 GLOBAL 角色全部成员的会话。
 - auth_version / Redis key 仍为 user-global。即使租户角色变更只选取本租户角色成员，具有同一 userId 的其他租户会话也可能因版本递增而被一并撤销。跨租户语义仍待明确。
 - 本轮没有修改产品代码；以上是基于 main 精确源码与 PR #1609 CI 步骤的静态/远端证据纠错。
+## 四、2026-12-10：PR #1609 / Run #9753 最终验收结果
+
+- PR #1609 head：`672963e4cbbdc5aa4d2cf0ea058644b344249d04`，仍为 OPEN / Draft，未合并。
+- Run #9753：`48491248464`，最终状态 `completed / success`，head SHA 与 PR head 一致。
+- Alert adapter security smoke Job `148962405451`：SUCCESS。
+- Unit tests Job `148962405776`：SUCCESS。
+- PostgreSQL integration Job `148962405842`：SUCCESS。
+- PostgreSQL Job 的 RBAC 用户授权、角色授权与认证版本 Outbox 同事务、RBAC 机构授权、Outbox 状态机、R2DBC 并发仓储、Outbox Worker + Redis 故障恢复、Gateway 签名 JWT + Redis、AI Dev 生命周期与授权、AI 配置 Provider 双 PostgreSQL 迁移、AI Redis shared-state、文件对象 staging/cleanup、AI Dev Worker Stage Outbox dispatcher 等步骤均 SUCCESS。
+- Job 共列出 51 个步骤；`Verify exact source SHA for manual acceptance` 与 `Collect dependency startup diagnostics` 为条件步骤 SKIPPED，不属于测试失败。最终 Job 结论为 SUCCESS。
+- 本 PR 的 diff 只修改 Gateway `AuthVersionFilter` 公开路径白名单和 `AuthVersionFilterSignedJwtRedisIT` 测试：移除 `/auth/oauth2/authorize`、`/auth/oauth2/consent` 公开豁免，并新增旧版本签名 JWT 在下游执行前被拒绝的断言，同时保留 Cookie-only BFF Session 场景。
+- 新增测试运行于 Gateway Filter + Nimbus signed JWT + run-scoped Redis 集成测试，不应夸大为完整 Gateway SecurityWebFilterChain / OAuth route-forwarding 端到端验收；完整链路仍需单独覆盖。
+
+### 对历史记录的状态纠正
+
+本文第二节记录的 Run #9753 中 Unit `IN_PROGRESS`、PostgreSQL `QUEUED`，以及第三节记录的 PostgreSQL Job `IN_PROGRESS`，均为当时中间态；以本节最终状态为准，三个 Job 均已 SUCCESS。
