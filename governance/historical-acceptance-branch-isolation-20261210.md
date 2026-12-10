@@ -148,3 +148,17 @@
 3. Admin 菜单数据策略编辑器是当前功能分支示例：从当前 main 创建，ahead 6 / behind 0；后续新功能均采用此模式。
 4. 本轮仅完成代表性分支 compare；Backend acceptance 查询首批返回 100 条并带分页游标，尚未全量清点。其他仓库也需继续分页核查。
 5. 分支仍保留在远程，未执行删除、重命名或强制移动 refs；归档候选是治理结论，不等于已经完成 GitHub archive 操作。
+
+
+## 10. Backend 验收分支分页盘点
+
+对 `onevue-webflux` 执行 `acceptance` 分支搜索并连续读取分页结果，三页分别返回 100、100、73 条，共 **273 条匹配分支**（这是名称/查询匹配数，不等于 273 条都需要删除或归档，也不代表仓库全部分支总数）。
+
+第二、三页进一步出现大量 `docs/acceptance-round8` 至 `docs/acceptance-round92`、PR验收记录、AI Dev receipt acceptance、AI Studio acceptance refresh 等历史分支。它们统一先进入 QUARANTINED_REFERENCE_ONLY 视图，之后按 compare 结果细分；禁止把这批分支当作新框架开发候选。
+
+全量逐分支 compare 尚未完成。后续按主干差异分组处理：
+- ahead=0：无独有提交，核实是否可列为 ARCHIVE_CANDIDATE；
+- ahead>0 且 behind 很大：逐文件提取，不整支合并；
+- ahead>0 且接近当前主干：核实是否仍是活跃功能分支；
+- 只包含历史验收文档/脚本：提取有效经验后归档候选；
+- 产品代码和测试混合：分别审查产品差异和测试场景，按当前功能文档重建。
