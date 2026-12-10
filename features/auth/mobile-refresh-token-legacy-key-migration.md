@@ -345,3 +345,20 @@ Commit 不再只比较 reservation 字符串，还从 reservation 中解析 fenc
 - 迁移中断恢复、NX 冲突、TTL 保持、不复活已消费 token、旧 writer 仍存活时迁移门禁拒绝启动。
 
 **状态**：上述为实施设计与验收清单，不代表业务代码已接入；Controller 当前仍使用旧协议。实施必须拆成可独立 review 的存储原子操作、Controller 编排、迁移工具/门禁三个阶段。
+
+
+### 2026-12-10：Refresh API 幂等契约接入门禁
+
+当前 `MobileLoginController.RefreshRequest` 仅包含 `refreshToken` 与 `deviceId`，尚无幂等键；Controller 也未注入 RotationStore 或加密重放响应的编码/解码组件。RotationStore 的 Commit 要求写入 `encryptedReplayResponse`，Replay 返回的也是密文，因此 API 编排层不能直接把明文 `MobileTokenResponse` 塞入 replay 存储。
+
+在 Controller 接入前必须完成以下契约：
+
+1. 客户端每次逻辑 Refresh 生成一个不可变幂等键；同一次请求超时重试必须复用同一个键，不同逻辑刷新必须使用新键。
+2. 服务端从明确的 API 字段或 `Idempotency-Key` 请求头读取该值，限制长度/字符集并拒绝缺失值；不得用服务端每次请求新生成的随机值代替客户端幂等键。
+3. 幂等键必须绑定旧 Refresh Token 的 hash 和用户维度；不得跨用户或跨旧 Token 重用。
+4. 成功响应先序列化并使用服务端密钥加密，Commit 原子保存密文；Replay 只返回已保存密文，服务端解密后恢复原始响应。密钥轮换必须支持 replay TTL 窗口内的历史密钥解密。
+5. 加密、序列化、fresh authentication、AuthVersion 投影或 Token 签发任一步失败，均必须在旧 Token 尚未被 Commit 消费时 Release 当前 reservation；Release 只允许原 owner/fencing/idempotency 三者匹配。
+6. Commit 结果只有 COMMITTED 才返回新 Token；REPLAY 必须返回原始响应；IN_PROGRESS/CONFLICT/FENCED/INVALID/KEY_TYPE_INVALID 必须映射为稳定且不泄露内部状态的 API 错误。
+7. 客户端必须在安全存储中保留幂等键直到拿到确定响应；不得把每次 HTTP retry 当作新的 Refresh 操作。
+
+**当前状态**：以上是接入前置契约，不代表客户端或 Controller 已实现。Controller DTO、客户端 SDK/调用方、响应加密组件、RotationStore 编排和端到端测试需作为同一交付链评审，不能只改服务端一个方法。
