@@ -317,3 +317,15 @@ https://github.com/jake1012wj/onevue-admin/issues/435
   - Authenticated AI Dev isolation E2E `148888379057`：QUEUED。
 - 以上结果属于 SHA `a70c1ecaed42968e1534538aa0a9f11fe17d3b3c`；workflow 修复提交 `3b4cee781c28c63e3d44fc4c29fc2abb36dc4f7a` 的新 SHA 尚未取得关联 Run，不得继承 Run #2985 的结果。
 - 本次 workflow 修改本身尚未通过 exact-head CI 验证；后续新 Run 需验证表达式语法和并发行为。
+
+
+## 2026-12-10：并发策略修复后的 Run #2985 / #2986 状态
+
+- workflow 修复 SHA `3b4cee781c28c63e3d44fc4c29fc2abb36dc4f7a` 已关联 Run #2986 / ID `48469179527`，当前 PENDING。由于 PR 并发策略现为不取消运行中任务，新 Run 排队等待旧 Run，不再立即中断旧 E2E。
+- Run #2985 / ID `48468293849` 的三个基础 Job 全部 SUCCESS：
+  - Admin page standard unit tests `148887933596`：SUCCESS。
+  - Typecheck and build `148887933782`：SUCCESS。
+  - Changed admin page standard `148887933889`：SUCCESS。
+- Run #2985 的 Authenticated AI Development Workbench isolation E2E Job `148888379057`：IN_PROGRESS，已进入 Runner 执行（当前 checkout 步骤 IN_PROGRESS）。
+- Run #2985 的 Authenticated AI Studio and video E2E Job `148888378892`：QUEUED。
+- 这些测试结果属于 observer 修复 SHA `a70c1ecaed42968e1534538aa0a9f11fe17d3b3c`，不属于 workflow 修复 SHA #2986。Run #2986 尚未产生 Job 结果，不能继承。
