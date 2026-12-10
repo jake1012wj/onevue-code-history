@@ -264,3 +264,24 @@ https://github.com/jake1012wj/onevue-admin/issues/435
 - Run #2984 / ID `48466817092` 的 AI Dev Job `148883623523` 仍 IN_PROGRESS。最新步骤：`Run AI Dev navigation, configuration and MCP grant E2E` 已结束但结论为 CANCELLED；`Run AI Dev requirement analysis review E2E` 正在执行；proposal/request race 尚未开始。该取消步骤不计 PASS，AI Dev Job 也不能判整体成功。
 - 新 Run #2985 仍无 Job 时，不再追加无证据的测试代码改动，以免不断改变待验收 SHA；先等调度和真实 Job 证据。下一次刷新重点取 Run #2985 Jobs，以及 Run #2984 AI Dev Job 完成后的日志/Playwright 报告。
 - Mobile Refresh Issue #1600 仍 OPEN。Backend Run #9738 在 exact source SHA `608899c194e80187daccdfd7dbf3546e803937c5` 的全部三个 Job 已 SUCCESS，但其 Mobile Rotation Redis IT 仅覆盖 Store，不等于 Controller 全链路完成；不重复执行已通过测试。
+
+
+## 2026-12-10：E2E 工作流并发取消风险复核
+
+### 源码证据
+- Admin `.github/workflows/frontend-ci.yml` 当前 blob：`3e2ff57e765389b1eb1d0d63ddc9a292e0eda036`。
+- Workflow 顶层配置（第 18-19 行）：`concurrency.group: frontend-ci-${{ github.ref }}`，`cancel-in-progress: true`。
+- AI Dev 独立 Job `ai-dev-isolation-e2e` 的 `timeout-minutes: 45`；导航/配置/MCP grant、需求分析 review、proposal/request race 三组测试在同一 Job 内串行执行。
+- Run #2984 / Job `148883623523` 最新 Jobs API：导航/配置/MCP grant 步骤为 CANCELLED；需求分析 review 步骤仍 IN_PROGRESS；proposal/request race 尚未开始。
+- Run #2985 / ID `48468293849` 仍 PENDING，Jobs API 为空。
+
+### 影响与证据边界
+- 已确认配置允许同一 ref 的新 Workflow Run 取消正在执行的旧 Run；这对 45 分钟 AI Dev 串行 E2E 是调度风险。
+- 目前不能仅凭 step conclusion=CANCELLED 断言它一定由全局 concurrency 触发；当前仍有 AI Dev 后续步骤运行，需保留该因果不确定性。
+- 不应盲目增加 timeout。下一步先读取 Run/Job cancellation metadata 与可用 runner 日志；若证实是并发策略造成，再将构建/短检查与长 E2E 的并发组拆分，或采用不取消正在运行 E2E 的策略，并保留新 SHA 的逐项验收。
+- 不应在 Run #2984 长 Job 仍运行时反复 push 修复提交；先等待该轮完成或明确取消原因，再决定下一 SHA，避免无效调度和证据覆盖。
+
+### 当前精确状态
+- PR #436 第三轮修复 SHA：`a70c1ecaed42968e1534538aa0a9f11fe17d3b3c`。
+- Run #2985：PENDING / Jobs 空数组；新 SHA 验收 NOT_RUN / NOT_VERIFIED。
+- Run #2984 AI Dev Job：IN_PROGRESS；前置导航/MCP 步骤 CANCELLED，需求分析 review IN_PROGRESS，proposal race PENDING。
