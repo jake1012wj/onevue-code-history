@@ -106,3 +106,39 @@ Backend 分支：`fix/user-status-auth-version-outbox-20261210`
 
 - 后续菜单数据策略接口注释提交：`ded9b7a057707512786a78898956de7939b1819c`、`2b58118d83bf17c315bfa639f62e2b4faa02bd4e`。
 - 六个 Controller 的调用位置 Javadoc 缩进规范化提交：`945c8277ec5701d6c7cb5034f555589ae13001be`、`100a98a7791bac01c92f439d02758504dee168ef`、`3158049aa5b40e8d3844b6756c6a4f7d15cb5460`、`263ee7923faab58bee6a5c89ae41307dbed9b896`、`4675f1efa5e2468be92d862712a6a0c43575726e`、`8971a7df17b5409f13a6b2d06b8017c8f819c931`。
+
+
+## 2026-12-10 后续：菜单数据策略编辑闭环前端补齐
+
+前一版追踪时发现 MenuPage 仅展示策略摘要，没有详情读取、编辑和保存入口。随后以 Admin 当前 main 为基线创建独立分支：
+
+- Admin 分支：`feat/menu-data-policy-editor-20261210`
+- 最新 HEAD：`3a35916573741c1f7f7a8278b1f4e1b8e5520c9b`
+- 相对 Admin main：ahead 5 / behind 0。
+- 当前无 PR；未合并、未部署。
+
+本轮新增：
+1. `src/api/admin.ts#fetchMenuDataPolicy`：读取 `GET /system/authorization/menus/{menuId}/data-policy`。
+2. `src/api/admin.ts#saveMenuDataPolicy`：保存 `PUT /system/authorization/menus/{menuId}/data-policy`，传递 `expectedRevision`。
+3. `src/pages/admin/MenuPage.tsx#openPolicyEditor` / `savePolicy`：菜单管理页提供策略配置编辑器，按当前版本提交，版本冲突不自动覆盖。
+4. `src/i18n/locales/zh-CN.ts`、`en-US.ts`：补齐中英文文案。
+5. 编辑入口仅对服务端白名单资源 `/system/user` 开放，Schema 固定 `ORG_SCOPE`，字段仅 `officeCodes`、`companyCodes`，前端校验数组、重复值及最多 500 项。
+6. 编辑入口同时检查菜单读取权限；后端仍独立执行 `system:menu:list` 与角色权限校验。
+7. 后端 `MenuDataPolicyController` Javadoc 更新，真实调用链为前端 API wrapper → MenuPage 处理函数，Backend 分支 `fix/user-status-auth-version-outbox-20261210` 新提交 `8485521f0c56c55e86d1a5c049e83747e361a589`。
+
+安全边界：策略执行仍由数据库 `enabled = false` 约束和服务端执行总开关保持关闭；前端只管理配置，不声称业务查询已应用策略。
+
+验收：
+- GitHub 源码静态核对：完成。
+- Admin 分支 Actions runs：未发现该分支的 workflow run。
+- TypeScript build、ESLint、Node unit、Playwright E2E：NOT_RUN（当前会话未连接项目本地 Runner）。
+- 后端 PostgreSQL / Flyway / Swagger：NOT_RUN。
+- 不能将该功能标记为验收 PASS。
+
+## 本轮分支积压原因复盘
+
+- Backend 权限分支存在 ahead 提交但未开 PR，代码停留在分支交付阶段。
+- Admin 的旧权限页面分支相对 main behind 111/118，且 ahead=0，属于已落后旧分支，不应继续在其上开发。
+- Ops 旧 local-runner 分支相对 main behind 1373 且 ahead=0，必须以 Ops main 为准，避免在过期基线上重复修复。
+- 前几轮工作偏重 Backend 静态审查、注释与 Code History，Admin/ Ops 实际功能和验收执行投入不足。
+- 纠偏方式：从当前 Admin main 新建独立功能分支，直接补齐菜单数据策略详情读写 UI；继续保留不擅自开 PR、合并和部署的边界。
