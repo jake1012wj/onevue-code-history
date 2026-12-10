@@ -1,0 +1,106 @@
+# Auth Session generation fencing：主线源码调用链与落地门禁（2026-12-10）
+
+## 本轮基线与结论
+
+- Backend 仓库：`jake1012wj/onevue-webflux`
+- 分支：`main`
+- 精确 HEAD：`c2a1a22b22fa35e1ba4566c969fbdb8f02a28fde`
+- 当前结论：Redis Session 写入/全量撤销存在可由源码顺序证明的竞态；Auth Session generation 尚未实现。
+- 本轮仅进行 GitHub 源码读取和静态协议审查；未运行 Maven、JUnit、PostgreSQL、Redis 或 Gateway 联调。
+
+## 精确源码证据
+
+| 文件 | Blob SHA | 本轮确认 |
+|---|---|---|
+| `onevue-auth/src/main/java/com/onevue/auth/session/AuthSessionStore.java` | `8ab6b5c91eb809c83315dc9604c13634ccaa0e6d` | 抽象只有 save/find/delete/deleteAllByUserId/findAll；没有 generation advance、带 generation 的 create 或 CAS refresh |
+| `onevue-auth/src/main/java/com/onevue/auth/session/RedisAuthSessionStore.java` | `9004e30efbe4b8a19a6dfc7fc9915fc1a62a472f` | save 是 SET Session → SADD user index → EXPIRE；deleteAll 是读取 members 快照 → 逐个 DEL/发布撤销 → DEL user index；find 不比较用户 generation |
+| `onevue-auth/src/main/java/com/onevue/auth/session/AuthSession.java` | `07eec90e9db6f078fa7f77c41a738de0fb0b73e5` | 只有 Session 自身 version，没有用户级 generation |
+| `onevue-auth/src/main/java/com/onevue/auth/bff/BffSessionService.java` | `60133acfcee5e444c7c6ea35198713092c2007f0` | login/loginExternal、MFA verify/upgrade、refresh 均调用 sessionStore.save；logoutAll/recovery/admin MFA reset 调用 deleteAllByUserId；refresh 使用已读取 Session 快照重签后 save |
+| `onevue-auth/src/main/java/com/onevue/auth/service/AuthVersionStore.java` | `f509fc5efd25c61bbfb0914bc24f88be583548c0` | JWT authVersion 通过 AuthVersionProjectionStore 单调投影；它不是 Session generation，不能直接复用 Session.version 或无评审地合并语义 |
+
+## 已确认的竞态（静态推导，尚未运行时复现）
+
+1. **孤儿 Session**：save 的 SET 成功而 SADD 失败时，Session key 可能存在但不在 user index 中。
+2. **全量撤销丢失并发创建**：deleteAll 读取 members 后，另一个请求创建 Session 并 SADD；随后 deleteAll 删除整个 user index，新的 Session key 可能残留且不可由索引发现。
+3. **旧快照复活**：refresh/MFA upgrade 先读取旧 Session，撤销路径完成物理删除后，旧请求仍可能 save 旧快照。
+4. **读取无代际校验**：find 仅验证 JSON、绝对过期时间，没有比较当前用户撤权代际；因此物理清理失败或竞态残留时没有第二道拒绝门。
+
+以上是源码调用顺序和接口缺口证明，不是 Redis 运行时复现，不可标记为运行时 FAIL/PASS。
+
+## 落地协议必须先解决的架构决策
+
+### 1. 版本语义
+
+- Session generation 与 JWT `auth_version` 分开定义；JWT authVersion 服务于已签发 Bearer/internal JWT 的授权版本拒绝，Session generation 服务于 Cookie Session 的创建、读取和撤销 fencing。
+- `AuthSession.version` 继续表示单个 Session 的乐观版本，不可改作用户级 generation。
+- 首轮候选粒度为 user-global，但必须评估跨租户登录是否应一起失效；不能直接把 JWT authVersion 改为 tenant-scoped。
+
+### 2. 权威源与提交顺序
+
+不能只写一个 Redis generation key 就宣称可靠：
+- 若 PostgreSQL 是权威源，必须证明 DB generation 变更与 Redis Session create/find 的并发时序；普通 Outbox 最终投影存在延迟窗口，不能把异步最终一致性说成即时撤权。
+- 若 Redis 是 Session generation 权威源，必须定义持久化、备份恢复、全量丢失重建、故障切换及撤权任务失败时的 fail-closed 语义。
+- 若权限变更要同步推进 Session generation，必须定义 DB 事务失败、Redis 推进成功、DB commit 失败时的安全行为；允许额外撤销，但不能允许旧授权快照在提交窗口创建可继续使用的 Session。
+- Redis 不可用时，不得静默放行，也不得留下“授权写入已提交但撤权任务未持久化”的窗口。
+
+### 3. Redis Cluster 原子性与 key schema
+
+当前 key：
+- `onevue:auth:session:<id>`
+- `onevue:auth:session-pending:<id>`
+- `onevue:auth:user:sessions:<userId>`
+
+这些 key 不共享 Redis Cluster hash slot。不能直接用一个 Lua 脚本同时改 generation、Session 和 user index。
+
+可评审的候选结构是用户维度 hash-tag，例如：
+- `onevue:auth:{u:<userId>}:generation`
+- `onevue:auth:{u:<userId>}:sessions`
+- `onevue:auth:{u:<userId>}:session:<sessionId>`
+- `onevue:auth:{u:<userId>}:session-pending:<sessionId>`
+
+但 Cookie 请求只有 sessionId，find 需要先通过单独的 owner pointer 查出 userId，再对用户 slot 内的 generation/session 执行原子读取校验。owner pointer 的写入/删除、过期、陈旧指针、随机 sessionId 永不复用及迁移期旧 key 处理都要设计；pointer 不能参与跨 slot Lua。候选 schema 未验证前不得宣称 Cluster 兼容。
+
+### 4. 所有写入/撤销入口必须统一
+
+至少覆盖：
+- 登录：login、loginExternal；
+- MFA：confirmMfaEnrollment、confirmMfaEnrollmentRotate、verifyMfa、verifyMfaRotate、recovery；
+- 内部 JWT 刷新：refresh、me 触发的自动 refresh；
+- 用户主动退出：logout、logoutAll；
+- 管理员：adminResetMfa、用户停用/删除、管理员 revoke；
+- 密码修改/重置及授权变更引起的会话失效；
+- 所有 AuthSessionStore 实现、测试替身、codec、序列化兼容与所有直接 save/find/delete 调用。
+
+每次 save 必须是 generation 校验 + Session 写入 + user index 登记的原子操作；find 必须 fail-closed 地验证 generation；refresh/upgrade 必须同时 CAS generation 与 Session version；全量撤销先推进 generation，再异步物理清理。
+
+## 实施前的强制差异化测试
+
+- SET 成功、索引登记失败，不允许留下可读取 Session；
+- deleteAll 快照后并发 login，撤销后新旧 Session 均符合代际规则；
+- generation 推进与 login 创建并发，旧 generation 写入被拒绝；
+- generation 推进与 refresh/MFA upgrade 并发，旧快照不能复活；
+- find 遇到 generation 缺失、不可读、不匹配、owner pointer 缺失/陈旧时 fail-closed；
+- Redis 断连、部分命令失败、Pub/Sub 丢失、Worker 崩溃/重试/ACK 失败；
+- Redis Cluster 同槽校验、CROSSSLOT 回归；
+- Redis 数据恢复/全量重建及旧 Session 无 generation 的迁移策略；
+- 跨租户 user-global generation 语义与平台管理员切租户行为。
+
+复用现有 Redis IT 中已经覆盖的双实例共享、并发撤销幂等、Redis 不可用 fail-closed 和显式恢复重试；新增测试只补上述差异化缺口，避免重复公共 suite。
+
+## 当前状态
+
+- 源码静态审查：REVIEWED
+- 竞态源码证据：CONFIRMED_BY_CODE_ORDER
+- Redis 运行时复现：NOT_RUN
+- Auth generation 实现：NOT_IMPLEMENTED
+- Redis Cluster：NOT_VERIFIED
+- Maven/JUnit/PostgreSQL/Redis/Gateway：NOT_RUN
+- PR/合并/部署：NOT_CREATED / NOT_MERGED / NOT_DEPLOYED
+
+## 下一步执行门禁
+
+1. 先完成 AuthSessionStore 所有实现/调用点、Redis standalone/sentinel/cluster 配置和旧数据迁移全量枚举。
+2. 由 Auth 与授权事务两条链共同评审 generation 权威源、提交时序和跨租户粒度；评审未通过前不写半成品接口。
+3. 评审通过后建立独立 Auth generation 分支，一次性接入所有写入/读取/撤销入口及 codec/测试替身。
+4. 对精确 SHA 执行 targeted/full suites：backend.compile-unit、backend.reactive-runtime、backend.postgres-transaction、cross.local-stack-smoke；真实 Redis Cluster 未可用时明确不支持/未验证，不得用 standalone 测试代替。
+5. 更新 #1559、Code History、功能历史和每日流水；不创建 PR、不合并、不部署，除非获得明确授权。
