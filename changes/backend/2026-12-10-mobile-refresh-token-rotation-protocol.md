@@ -163,3 +163,31 @@ ACTIVE
 - Run #9738 SUCCESS 仅覆盖当前已运行的 Store Redis IT，不扩展为 Controller 端到端 PASS。
 - Issue #1600 保持 OPEN。
 - 本轮源码复核未执行测试，Controller 端到端 / 客户端协议 / 安全迁移仍 NOT_RUN 或 NOT_VERIFIED。
+
+
+## 2026-12-10 13:35：Replay v2 安全门禁提交的精确 CI 复核与剩余交付清单
+
+### 精确提交与 CI
+- Backend main HEAD：`608899c194e80187daccdfd7dbf3546e803937c5`，提交 `fix(auth): conditional startup guard for refresh replay v2 (#1604)`。
+- 对应 Push Run #9738 / ID `48461631244`：`completed / success`，head SHA 精确匹配。
+- Jobs API 三项全部 `completed / success`：Unit tests、PostgreSQL integration tests、Alert adapter security smoke。
+- PostgreSQL Job 中既有 `Mobile Refresh Token rotation Redis IT` 步骤成功；仅证明 Store 级 Redis IT 在该 SHA 上通过，不证明 Controller HTTP 链路或客户端幂等协议。
+- 本轮仅复核 GitHub Actions 的现有结果，没有本地 Maven 执行，也没有新增测试。
+
+### 本次已完成的安全门禁
+- Replay v2 默认关闭；启用时启动校验 keyId 格式、活动 key 是否存在、keyring 密钥是否 Base64 且恰为 32 字节。
+- Cipher 在功能关闭时对 encrypt/decrypt 均 fail-closed。
+- 这避免了不完整或错误密钥配置下误启用 Replay v2；但不构成 Controller 迁移或凭证 schema 切换。
+
+### 下一阶段按依赖顺序拆分，不得跨越安全前置条件
+1. **客户端协议决策（阻塞 Controller writer 切换）**：定位实际 Android/iOS/UniApp 客户端负责人；确定 `Idempotency-Key` 生成、逻辑重试复用、设备身份、错误恢复、版本兼容及强制升级策略。当前仍 `NOT_LOCATED / NOT_DECIDED`。
+2. **迁移运行手册与回滚演练（阻塞旧 key 下线）**：产品/运维明确维护窗口冻结所有旧 writer、排空在途请求、迁移并核验旧 key/device index，或接受 fail-closed 强制重新登录；不得以在线懒迁移/双写代替。
+3. **Controller 两阶段接线**：在统一协议明确后，将 Reserve → 认证/签发 → Commit、失败 Release、相同幂等键 Replay 接入 HTTP；保持相同 key 的响应稳定、不同 key 的并发只能单次成功，且不复活已撤销凭证。
+4. **全写入者 schema 一致**：Refresh、Login、Logout、Kick、Devices 读写统一使用新 schema 和设备索引原子操作；不可只改 Refresh writer。
+5. **真实 Redis/HTTP 多实例验收**：同一幂等键并发、不同幂等键竞争、Commit 前后故障、响应丢失重试、Logout/Kick 与 Refresh 竞争、旧 token 撤销后重放、密钥轮换和 TTL/清理。
+6. **受控启用**：只有客户端协议、Controller 全路径、真实 Redis/HTTP IT、运维切换与回滚全部通过后，才由部署配置显式启用 Replay v2。
+
+### 当前总状态
+- 密钥安全门禁：已实现，Backend CI SUCCESS。
+- RotationStore：已有 Store 级实现及 Redis IT；该 CI 的 Store IT SUCCESS。
+- MobileLoginController/客户端幂等协议/全写入者统一 schema/响应丢失恢复/维护窗口切换：仍未完成，Issue #1600 保持 OPEN。
