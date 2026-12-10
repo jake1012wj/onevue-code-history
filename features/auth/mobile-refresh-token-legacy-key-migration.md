@@ -720,3 +720,9 @@ PR #1604 最新提交：`4af00a68f436208f52bbfe7531e81d8d46c43f17`（分支 `fix
 源码静态统计：`MobileAuthPropertiesTest` 12 个 `@Test`，`MobileRefreshReplayCipherTest` 现有测试方法数量以最新分支文件为准。未执行 Maven/JUnit。对精确 SHA `4af00a68f436208f52bbfe7531e81d8d46c43f17` 的 workflow-run 查询尚未返回可确认记录，验收状态 NOT_VERIFIED；不得沿用前一 SHA `cb0e932eb713e0dbf3954d1e888d14f76219570b` 的 Run #9736（pending），也不得把 Run #9735（cancelled）视作本 SHA 的结果。
 
 PR #1604 仍保持 Draft。此项仅补配置关闭态行为测试，不改变 Controller、Redis schema 或客户端协议；v2 仍默认关闭，Controller 全链路仍未完成。
+
+### 2026-12-10：最新分支 HEAD 与 CI 状态刷新（第五轮）
+
+再次读取 PR #1604 远端后，发现分支在第四轮记录后又新增提交，当前真实 HEAD 已变为 `4af00a68f436208f52bbfe7531e81d8d46c43f17`（提交说明：关闭 v2 时同时拒绝 Cipher encrypt/decrypt）。本轮未覆盖或回退该提交；回读源码确认 disabled 测试仍为一个测试方法，当前 Cipher 测试类共 12 个 `@Test` 方法。
+
+最新 SHA 对应 Run #9737 / ID `48460535233`，状态 pending，Jobs API 当前为空。Run #9736 / ID `48460439321` 已 completed/cancelled，不能作为测试结果；该 run 关联此前 SHA `cb0e932eb713e0dbf3954d1e888d14f76219570b`。PR #1604 仍 OPEN / Draft。此状态刷新优先于前一段对 #9736 pending 的记录。
