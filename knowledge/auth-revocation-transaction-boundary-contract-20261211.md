@@ -163,3 +163,10 @@
 - 已创建后端修复 PR #1622：base `b37046677f9826c5f8a77c2236982002c45ac05f`，head `2aceafd112c848957f00f379b304c48822a5f0c3`，ahead=1 / behind=0。该 PR 只修改 `AdminServiceImpl`，接入 main 已存在的 `OwnPasswordChangePersistenceService`，移除外层事务并在远程撤权成功后进入条件更新事务。当前 Draft；Local Runner `NOT_RUN`，CI 待核对，Independent Review `PENDING`，PostgreSQL/Redis `NOT_RUN`。
 - 另创建调用方注释 PR #1621：base `b37046677f9826c5f8a77c2236982002c45ac05f`，head `053eed2f17ddbabb3198988f6bfbf7428491a6f8`，ahead=2 / behind=0；根据实际 UserController 路由补齐 AdminService.updateUser/deleteUser/deleteUsers 的调用位置说明，Draft，Local Runner `NOT_RUN`，该精确 head 尚无 workflow run。
 - 本轮只对 #1622 提交了静态源码修复候选，尚未运行 Maven 或真实数据库测试；不能宣称业务修复或测试通过。
+
+
+### 11.1 新建候选的 CI 状态补充
+
+- PR #1622 精确 head `2aceafd112c848957f00f379b304c48822a5f0c3`：Run `48624148667`（backend-ci #9787，pull_request）；PostgreSQL integration `149430150116`、Alert adapter security smoke `149430150596`、Unit tests `149430150731` 均 queued。Local Runner `NOT_RUN`，不得标 PASS。
+- PR #1621 精确 head `053eed2f17ddbabb3198988f6bfbf7428491a6f8`：Run `48623798340`（backend-ci #9786，pull_request）；Alert adapter security smoke `149428909144`、PostgreSQL integration `149428909623`、Unit tests `149428910303` 均 queued。Local Runner `NOT_RUN`，不得标 PASS。
+- Code History PR #40 新 head `e471c541c0664311f8ee9cc8ead159438cafdd55`：当前未发现对应 workflow run；Local Runner `NOT_RUN`，Independent Review `PENDING`。
