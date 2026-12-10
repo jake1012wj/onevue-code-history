@@ -63,8 +63,8 @@ Backend 分支：`fix/user-status-auth-version-outbox-20261210`
 - AuthorizationResourceCatalogController：`cf70513196fc8f8f9325a42ef94c4a424c37f890`
 - MenuController：`2f165962e94459dd317a6bb8ea72a91eeb2a2224`
 - AdminController 其余系统接口：`2f829408555b609191513d7ac5d93b537a91b82a`
-- 最新分支 HEAD：`2b58118d83bf17c315bfa639f62e2b4faa02bd4e`
-- 相对 Backend main `c2a1a22b22fa35e1ba4566c969fbdb8f02a28fde`：ahead 24 / behind 0。
+- 最新分支 HEAD：`8971a7df17b5409f13a6b2d06b8017c8f819c931`
+- 相对 Backend main `c2a1a22b22fa35e1ba4566c969fbdb8f02a28fde`：ahead 30 / behind 0。
 
 ## 验收边界
 
@@ -102,3 +102,7 @@ Backend 分支：`fix/user-status-auth-version-outbox-20261210`
 新增提交：
 - MenuDataPolicySummaryController：`ded9b7a057707512786a78898956de7939b1819c`
 - MenuDataPolicyController：`2b58118d83bf17c315bfa639f62e2b4faa02bd4e`
+
+
+- 后续菜单数据策略接口注释提交：`ded9b7a057707512786a78898956de7939b1819c`、`2b58118d83bf17c315bfa639f62e2b4faa02bd4e`。
+- 六个 Controller 的调用位置 Javadoc 缩进规范化提交：`945c8277ec5701d6c7cb5034f555589ae13001be`、`100a98a7791bac01c92f439d02758504dee168ef`、`3158049aa5b40e8d3844b6756c6a4f7d15cb5460`、`263ee7923faab58bee6a5c89ae41307dbed9b896`、`4675f1efa5e2468be92d862712a6a0c43575726e`、`8971a7df17b5409f13a6b2d06b8017c8f819c931`。
