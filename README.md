@@ -128,3 +128,4 @@
 - `knowledge/authz-revocation-transaction-boundary-review-20261210.md`：补充用户角色分配显式指定主 PostgreSQL `transactionManager` 的修复，以及角色权限更新后 BFF Session 清理、用户删除前远程撤权的事务时序风险和后续验收门禁；测试仍 NOT_RUN。
 - `knowledge/authz-permission-entrypoint-outbox-static-review-20261210.md`：静态复核用户角色分配、用户数据范围、角色权限/菜单/数据范围的 Outbox 接入，并记录事务代理和 BFF Session 清理的剩余风险；未执行测试。 本轮新增 RoleService 响应式事务代理测试：模拟菜单关系已修改但 Outbox 写入失败，断言事务回滚；尚未执行。 本轮追加 GLOBAL 角色跨租户撤权用户集合修复（Backend `17d520f`）及回归测试（`46053b5`），测试未执行。
 - `knowledge/self-password-change-auth-version-outbox-implementation-20261210.md`：新增独立 Backend 分支，将本人主动改密纳入 PostgreSQL 事务并写入 PASSWORD_CHANGE authVersion Outbox；明确远程 Session 撤销仍在事务内、现有 IT mock producer、真实 PG 验收与提交后补偿尚未完成。 后续增加 IT 对 Producer 调用契约断言，并清理 mock 历史交互；真实 PG 写入/回滚仍未验证。
+- `knowledge/api-endpoint-callsite-documentation-standard-20261210.md`：新增强制规则，所有对外 API Endpoint 方法必须在 JavaDoc 或 Swagger @Operation 中列出经源码核实的真实调用位置（前端页面/API函数、内部调用、定时任务、消息消费者或外部系统）；新增接口立即遵守，历史接口按高风险模块分批回填，并统计已标注/已核实/待核实/未标注数量。
