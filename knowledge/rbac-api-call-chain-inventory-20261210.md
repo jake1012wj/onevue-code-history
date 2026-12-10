@@ -63,8 +63,8 @@ Backend 分支：`fix/user-status-auth-version-outbox-20261210`
 - AuthorizationResourceCatalogController：`cf70513196fc8f8f9325a42ef94c4a424c37f890`
 - MenuController：`2f165962e94459dd317a6bb8ea72a91eeb2a2224`
 - AdminController 其余系统接口：`2f829408555b609191513d7ac5d93b537a91b82a`
-- 最新分支 HEAD：`2f829408555b609191513d7ac5d93b537a91b82a`
-- 相对 Backend main `c2a1a22b22fa35e1ba4566c969fbdb8f02a28fde`：ahead 22 / behind 0。
+- 最新分支 HEAD：`2b58118d83bf17c315bfa639f62e2b4faa02bd4e`
+- 相对 Backend main `c2a1a22b22fa35e1ba4566c969fbdb8f02a28fde`：ahead 24 / behind 0。
 
 ## 验收边界
 
