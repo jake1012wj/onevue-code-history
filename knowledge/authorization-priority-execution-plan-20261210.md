@@ -365,3 +365,17 @@ Backend main `c2a1a22b22fa35e1ba4566c969fbdb8f02a28fde`：
 - 所有用户状态写入路径静态扫描与测试覆盖清单闭合。
 
 本轮未修改 Backend 产品代码；未执行本地 Runner/PG/Redis 测试，状态 NOT_RUN。该风险由源码和 Gateway 过滤器逻辑共同确认，不是运行态复现。
+
+
+### 13.5 BFF 配置核验进一步收敛到已提交开发配置
+
+本轮继续核对 Nacos 文件：
+- `doc/nacos/onevue-auth-dev.yaml` blob `ef33ed2cdd8ad8dd20380373c76dd926957bac46`：仅设置 Auth 端口和 key 配置，没有设置 `onevue.auth.bff.enabled`。
+- `doc/nacos/onevue-gateway-dev.yaml` blob `d2f809310afe5b06d3b72a108cb89180770a0e45`：明确设置 `onevue.auth.bff.enabled: ${ONEVUE_AUTH_BFF_ENABLED:true}`。
+- Auth `application.yml` 默认 `ONEVUE_AUTH_BFF_ENABLED:false`；Auth `application-dev.yml` 未覆盖该配置。
+
+因此，按当前仓库提交的开发配置文件推导，Gateway 开发配置默认启用 BFF，而 Auth 侧没有对应 Nacos 覆盖且 application 默认关闭；除非部署环境通过环境变量/额外配置显式覆盖，否则存在 Auth Bean 未注册、Gateway 仍走 BFF 路由的配置不一致风险。此为配置文件静态推导，不是运行态实测；运行态仍 NOT_VERIFIED。应将同一开关显式写入 Auth/Gateway 对应环境配置，并加启动健康检查/配置一致性告警。
+
+### 13.6 Worker 配置证据
+
+`AuthVersionOutboxSchedulingConfiguration` 和 `AuthVersionOutboxWorker` 均仅在 `onevue.auth.version.outbox.worker.enabled=true` 时注册。当前已检查的 `doc/nacos/onevue-auth-dev.yaml` 与 Auth `application-dev.yml` 均未看到该属性。故仓库这两份开发配置不能证明 Worker 已启用；若没有其他环境变量或外部配置，条件 Bean 默认不注册。实际进程是否运行仍需运行态核验。
