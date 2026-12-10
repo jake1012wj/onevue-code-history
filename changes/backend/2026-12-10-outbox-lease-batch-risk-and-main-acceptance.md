@@ -410,3 +410,20 @@ Run #9755 exact head 为 `c2a1a22b22fa35e1ba4566c969fbdb8f02a28fde`；Unit、Pos
 4. 覆盖续租失败、旧 token fencing、Worker 崩溃、多实例竞争、ACK 失败。
 5. 使用本地 Runner 对精确分支 SHA 执行相关单元与 PostgreSQL/Redis IT；当前未执行，保持 NOT_RUN。
 6. 在获得测试证据前，不将分支提交标记为 PASS，也不合并。
+
+
+## 十九、2026-12-10：Outbox Worker 单条认领硬约束
+
+### 产品代码与测试变更
+- Backend 分支：`fix/auth-version-outbox-single-claim-safety`。
+- Worker 约束提交：`1fd3395e65c2efcbea555010c3905c09bf9b3cfb`。
+- Worker 测试提交：`92381b6a8ec1e2e728dd0ca378a5e8e9e694ed52`。
+- Worker 构造校验由允许 1–500 改为仅允许 `batch-size=1`；续租主链接入并完成验收前，显式配置 2 及以上会启动失败，避免配置覆盖重新打开批量预认领风险。
+- Worker 单测统一使用单条认领参数，并新增大于 1 必须拒绝的测试。
+
+### 证据边界
+- 已回读两笔提交的真实 diff；测试参数同步为 1。
+- Maven、PostgreSQL/Redis IT 和本地 Runner 均未执行，测试状态为 `NOT_RUN`。
+- 若 Nacos 或环境变量仍显式配置 batch-size 大于 1，Worker Bean 将无法创建；发布前必须核对配置并调整为 1。
+- 单条投影超过 lease-duration 时仍可能过期；Worker 续租尚未接入，因此不是完整租约修复。
+- 分支未创建 PR、未合并、未更新 main。
