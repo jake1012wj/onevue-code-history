@@ -512,3 +512,23 @@ Run #9755 exact head 为 `c2a1a22b22fa35e1ba4566c969fbdb8f02a28fde`；Unit、Pos
 
 
 - V293 后续文档同步：PostgreSQL IT 前置条件从 V290–V292 更新为 V290–V293，提交 `4cc09aacf533c726e7050ffb4501c0a0ab7320d6`；确保执行说明包含新迁移。
+
+
+## 二十四、2026-12-10：V293 触发器与 Repository SQL 对齐复核
+
+### 本轮静态复核
+- 对照 V290/V293 与 Repository 的 CLAIM_SQL、RELEASE_EXPIRED_SQL、renewLease、markDelivered、markRetry、markDead。
+- 正常 claim 会递增 attempt_count 并清空 last_error_code；续租不替换 worker/token；过期回收会清除租约并写入 LEASE_EXPIRED；有效投影失败通过 markRetry/markDead 写入业务错误码。
+- 发现 V293 原条件允许将 `failure_count` 与 `last_error_code=LEASE_EXPIRED` 同时递增，存在把租约过期误记为投影失败的计数分类漏洞。
+
+### 本轮修复
+- V293 增加 `NEW.last_error_code <> 'LEASE_EXPIRED'`，明确禁止租约过期进入 failure_count。
+- MigrationTest 增加对应契约断言。
+- PostgreSQL IT 新增四组场景：claim 只增加 attempt_count；markDead 只增加 failure_count；旧 claim token 在租约回收后不能增加 failure_count；LEASE_EXPIRED 不能伪装成投影失败。
+- 提交：V293 `8e54b483a82a7ba3cfcf78d3e8dae546b59773ac`；MigrationTest `a224db6b56b02ac4acf624bda88593b5378dd209`；PostgreSQL IT `cdb333f5a5ec9202f5dbe9029e1848e516f2f3e8`。
+
+### 验收边界
+- 已回读 Repository、Worker、DTO、V290/V292/V293、MigrationTest 与 PostgreSQL IT 源码。
+- 当前分支 HEAD 为 `cdb333f5a5ec9202f5dbe9029e1848e516f2f3e8`；Push Actions 无运行记录。
+- Maven、Flyway、PostgreSQL/Redis IT 均 NOT_RUN；真实数据库触发器行为 NOT_VERIFIED。
+- 注意：Worker 仍把同一个 maxAttempts 配置值传给投影失败阈值与租约过期阈值；计数已拆分，但阈值配置尚未拆分。本轮未改配置语义。
