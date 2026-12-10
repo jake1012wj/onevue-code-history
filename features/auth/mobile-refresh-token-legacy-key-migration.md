@@ -516,3 +516,17 @@ Backend 分支提交：`e8beba001cd0a902429942391993769ecd6ec893`。提交后 PR
 - `e8beba001cd0a902429942391993769ecd6ec893` / Run `48456025900`：pending，Jobs API 尚无 job。
 
 不得把 Run #9719 的整体 SUCCESS 或 Redis IT SUCCESS 外推到以上两个新 SHA。
+
+
+### 2026-12-10：最新 HEAD e8beba00 验收刷新与并发测试复核
+
+本轮重新读取 Backend PR #1602、精确分支文件及 workflow：
+
+- PR 当前 HEAD：`e8beba001cd0a902429942391993769ecd6ec893`；PR OPEN / Draft / mergeable=true，未合并。
+- 精确 HEAD 对应 backend-ci Run #9721 / ID `48456025900`，状态 `pending`、conclusion=null；Jobs API 当前返回空数组。当前 SHA 的 Unit、Alert、PostgreSQL/Redis IT 均不得标记 PASS，统一为 NOT_RUN（workflow pending）。
+- 已读取该 HEAD 的 `MobileRefreshTokenRotationStoreIT.java`，确认包含 `concurrentSameIdempotencyKeyProducesOneReservationAndOnlyInProgressFollowers`：16 路并发同一逻辑幂等键，断言 1 RESERVED、15 IN_PROGRESS、0 CONFLICT，并确认旧 token 仍存在。该测试确实在当前分支源码中，但执行证据仍待 Run #9721。
+- 当前分支同时包含 replay encryption key 环境变量映射 `ONEVUE_AUTH_MOBILE_ROTATION_REPLAY_ENCRYPTION_KEY`；这只补配置入口，不代表 key-id/keyring、历史密钥轮换或启动 fail-fast 已实现。
+- 再次核对 `MobileLoginController`：RefreshRequest 仍只有 refreshToken/deviceId；refresh 仍是旧 schema GET → DEL → fresh authenticate → issue。Login/Logout/Kick/Devices 仍使用旧 key schema，Controller 仍未调用 RotationStore/Cipher。该结论来自当前主线源码，且 PR diff 未涉及 Controller 文件。
+- 因而当前工作仍是 Store 防护与 Redis IT；不能宣称 HTTP Refresh 轮换、响应丢失恢复、全设备操作原子一致或真实客户端幂等协议已交付。
+
+下一步门禁：等待 Run #9721 生成 jobs 并完成；确认 PostgreSQL job 内独立 Mobile Refresh Redis IT 步骤实际执行，读取 Surefire 报告/原始日志。若 Run 仍 pending，不重复运行旧 SHA 测试；并行推进 Controller 全链路迁移设计与 keyring 兼容设计，但应放在独立分支/PR，避免扩大当前存储防护 PR 的变更面。
