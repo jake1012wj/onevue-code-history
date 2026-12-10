@@ -68,3 +68,11 @@
 - 三个基础 Job 仍 SUCCESS；AI Studio/video Job 148888378892 仍 QUEUED；Run #2986 仍 PENDING 且 Jobs 为空。
 - 重新读取 PR #436 关闭事件，确认 closed event actor 为 GitHub 账号 jake1012wj，时间 2026-12-10T04:25:49Z。PR 未合并。前一节“关闭操作者/原因未知”更正为：关闭操作者已知，关闭原因未见事件说明。尊重关闭动作，不 reopen。
 - 第 9、10 步具体失败 spec、断言、通过数和根因仍 NOT_VERIFIED；job logs BlobNotFound，artifacts 尚为空。第 11 步仍运行，不能提前统计。
+
+
+## 六、2026-12-10 12:31 再次刷新：第 11 步仍运行，证据仍缺失
+
+- AI Dev Job 148888379057：第 9 步 FAILURE；第 10 步 FAILURE；第 11 步 Proposal/Request race 仍 IN_PROGRESS。Job 整体仍 IN_PROGRESS。
+- Run #2985 三个基础 Job SUCCESS；AI Studio/video Job 148888378892 QUEUED；Run #2986 仍 PENDING 且 Jobs 为空。
+- Job logs 再次返回 BlobNotFound 404，RequestId 94c0ca31-f01e-0003-2f5f-887e4f000000，时间 2026-12-10T04:31:01Z；Run #2985 artifacts 仍为空。Evidence upload step 尚未执行。
+- 不重复跑基础 PASS；不向已关闭的 PR #436 推送；不重开 PR。第 9/10 步的测试数、具体失败 spec 和根因仍 NOT_VERIFIED；第 11 步仍未结束。
