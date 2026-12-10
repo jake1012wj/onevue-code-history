@@ -183,3 +183,8 @@
 6. 如果 CI 失败，按真实编译/环境/断言错误修复，不通过扩大 skip、忽略失败或缩减断言规避。
 
 本轮完成新增测试代码、CI 接线、PR #1605 与 Issue #1559 评论；没有在本地执行 Maven/PG/Redis。
+### PR #1605 静态复核补充（2026-12-10 13:40）
+- 首次 PR head a978cd40a5a0649f8d9efd60bcd045c72cc10135 创建后，静态复核发现 nullable SQL 字段读取不应直接从 R2DBC map 返回 null；已改为 Optional 包装，避免 Reactor map 的 null 值约束导致第二轮读取 last_error_code 时 NPE。
+- 修正后 PR 最新 head：263d7259ebc568ee5d3912bb16c7edc9d19a2251。
+- PR #1605 最新 head 对应 Backend CI Run #9740 / 48481132981，状态 PENDING；前一 head 的 Run #9739 / 48480967466 仍 QUEUED。不得把旧 SHA 的运行结果当成最新 head 验收。
+- 当前最新 head 尚无最终 Job 结果，测试仍 NOT_VERIFIED。
