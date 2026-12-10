@@ -451,3 +451,42 @@ Run #48383335470 / Job 148618779991 的日志再次确认：
 3. 每个 E2E invocation 使用唯一输出目录；失败输出必须包含 route-hit/request/response/pageerror 摘要，避免 Actions artifact 配额问题吞掉唯一诊断证据。
 4. AdminListPage 继续按 Issue #425 的 61 个识别列表页逐页分类；`--all` 是 non-blocking inventory report，不是全量迁移完成门禁。
 5. 未在本地 Runner 执行的命令继续标记 NOT_RUN；不将 GitHub hosted/self-hosted workflow 结果伪装成本地执行。
+
+
+## 二十四、2026-12-10：Admin main E2E 装载链二次静态核验
+
+### 精确源码基线
+
+- Admin main：`b48bb799e09e4ba4f8a2633bb5197e1ea0057d77`。
+- AI Dev race spec：`e2e/ai-dev-proposal-request-race.spec.ts`，blob `f876fa867f9d816ae43b0a30cbeb1d9bab11be38`。
+- AI Dev API：`src/api/aiDevWorkbench.ts`，blob `c2240ec96cf565b9ce3dd1828451656a945b70ea`。
+- AI Dev page：`src/pages/admin/AiDevWorkbenchPage.tsx`（本次按 main 读取）。
+- AI Chat picker spec：`e2e/ai-chat-per-conversation-model-picker.spec.ts`，blob `87e25a3455ebf27c427c64ad15269393e5e103f3`。
+- AI Chat page：`src/pages/admin/AiAssistantPage.tsx`，blob `b9af6d84dabf623d82b036941e21d82f57ec92d9`。
+- AI Chat API：`src/api/ai.ts`（本次按 main 读取）。
+
+### AI Dev fixture 的页面状态依赖链
+
+源码确认 `AiDevWorkbenchPage` 在 `section === 'tasks'` 时存在明确的串行状态依赖：
+
+1. 首次 effect 调用 `refreshProjects()`；请求成功后写入 projects，并将 projectId 设为当前有效选择或第一条项目 ID。
+2. projectId 变化后，第二个 effect 才调用 `refreshSessions(projectId)`；该函数在发请求前清空 sessions、tasks、sessionId。
+3. sessions 响应成功后写入 sessions，并将 sessionId 设为当前有效选择或第一条会话 ID。
+4. projectId 与 sessionId 均存在且 section 为 tasks 时，第三个 effect 才调用 `refreshTasks(projectId, sessionId)`；该函数在发请求前清空 tasks。
+5. 页面任务标题最终来自 tasks 表格数据，因此 task fixture 可见性是 projects → sessions → tasks 三层状态全部成功后的结果，不是单一 tasks route 的孤立断言。
+
+这使得下一次运行必须分别记录三个接口的请求、route handler 命中、HTTP status、envelope code、data 类型/数量，以及最终 projectId/sessionId/taskCount。只看到 tasks route 已注册，不能证明它已触发；只看到 response waiter 超时，也不能证明 route glob 不匹配。任何上游为空、异常或响应结构不符都会阻断下游请求。
+
+### AI Chat Provider 目录的 UI 就绪状态
+
+- `AiAssistantPage` 将 Provider 列表和模型目录放在独立 effect 中：先调用 `fetchAiChatProviders()`，再对每个 provider 并行调用 `fetchAiChatProviderModels(providerKey)`，成功后才写入 `providerModelOptions`。
+- 页面初始渲染时 `providerModelOptions` 为空；Provider 目录 effect 没有独立的 loading/error 可见状态与页面选择器可用性绑定。现有 `modelsLoading` 状态只由 legacy model inventory effect 设置，不能单独代表动态 Provider catalog 已就绪。
+- 当前 main 的 picker E2E 在 picker 可见后立即打开并选择动态选项，没有先断言 Provider GET 与 models GET 已完成。这是明确的测试时序薄弱点，但不能据此解释 Run #2986 的 120 秒 response timeout；Run #2986 仍需 request/requestfailed/response/route-hit 运行时事件才能区分未派发、未命中、失败/取消和 UI state 未更新。
+- 不允许仅延长 timeout。测试应在触发前注册网络监听，记录两类 GET 的 request/route-hit/response/status/body 摘要，并在 options 数量与目标 option 可见后再执行选择。
+
+### 本轮执行边界与下一步
+
+- 本轮完成 GitHub main 源码静态读取和调用链复核；未修改产品代码，未执行 Playwright、本地 Runner、Maven、PostgreSQL 或 Redis。
+- Admin #435 继续 OPEN；PR #436 继续 CLOSED / NOT MERGED。不得重开关闭 PR，也不得通过替代 PR 绕过关闭决定。
+- 下一次有授权的实现工作，应先为 AI Dev 三层 fixture 加运行时诊断，再单独加固 AI Chat Provider catalog 的 ready-state 测试；两个子任务独立验收，不互相阻塞。
+- 已通过的基础三项 Job及独立 video retry PASS 均保留，不重复执行。
