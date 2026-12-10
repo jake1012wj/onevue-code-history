@@ -26,11 +26,15 @@ Backend main 已将用户角色分配（`assignRoles`）和用户级数据范围
 
 同时更新 `AdminServicePermissionRevocationTest`，继续断言成功后撤销每个受影响 BFF Session、权限更新失败时不触发撤销。
 
+## 最终结论
+
+这次排查没有形成新的生产代码修复：Backend main 的 RoleService 已具备角色权限 Outbox 原子链路。独立分支最终净差异仅是 AdminService 注释和测试方法名调整，不应提交 PR 或合并；不要将最初重复写入 Outbox 的中间提交作为可合并成果。
+
 ## 代码基线
 
 - 仓库：`jake1012wj/onevue-webflux`
 - 分支：`fix/authz-role-permission-outbox-atomic`
-- HEAD：`5a69e3dbb843b721a49c5256e7cd2b07cccd0825`
+- HEAD：`5a69e3dbb843b721a49c5256e7cd2b07cccd0825`（净差异非生产功能修复）
 - Backend main：`c2a1a22b22fa35e1ba4566c969fbdb8f02a28fde`
 - Compare：ahead 1 / behind 0。
 - 变更文件：`onevue-system/src/main/java/com/onevue/system/admin/service/impl/AdminServiceImpl.java`、`onevue-system/src/test/java/com/onevue/system/admin/service/impl/AdminServicePermissionRevocationTest.java`
