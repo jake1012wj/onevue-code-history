@@ -113,3 +113,13 @@ Redis 当前 save 命令顺序为 SET Session → SADD 用户索引 → EXPIRE�
 - 在选 Lua/CAS/锁协议前，必须核实 Redis standalone/sentinel/cluster 拓扑与 key hash-tag 约束，避免跨 slot 脚本和租约过期问题。
 
 Backend #1559 新评论：`7581111337`。本轮仅静态追踪，没有修改产品代码，也没有运行 Redis IT。
+
+## Redis 拓扑核对：不能直接假设多 key Lua 可用于生产
+
+继续读取 `onevue-framework/config/redis/ReactiveRedisConfiguration` 与 `ReactiveRedisProperties`，框架明确支持 `standalone`、`sentinel`、`cluster` 三种 mode，默认值为 standalone。
+
+因此，跨用户索引、Session key、tombstone 的多 key Lua 脚本不能在生产拓扑未确认时直接采用：Redis Cluster 要求脚本访问的所有 key 位于同一 hash slot，而现有 key 命名没有统一 user hash-tag，可能触发 CROSSSLOT。当前 Redis IT 使用 RedisStandaloneConfiguration，不足以证明生产为 standalone。
+
+实施前必须核验运行环境/Nacos 的 `onevue.redis.mode` 与 `onevue.auth.bff.enabled`。若生产是 cluster，需设计兼容的 per-user fencing/数据布局迁移，或有租约续期与 fencing token 的协调协议；单纯 SET NX + TTL 锁不能保证租约过期后互斥。
+
+Backend #1559 补充评论：`7581134130`。本轮仅静态读取框架配置，不代表已读取运行时 Nacos/生产环境值；未修改产品代码，未运行 Redis IT。
