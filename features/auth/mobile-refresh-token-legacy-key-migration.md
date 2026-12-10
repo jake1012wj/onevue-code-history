@@ -658,3 +658,29 @@ Issue #1600 仍 OPEN。PR #1602 合并仅交付 Store 防护/Redis IT，不代�
 - PR 状态 OPEN / Draft / mergeable=true；本地 Maven 未执行。
 
 验收注意：PR #1603 的旧 SHA 和 Run #9730 不能替代 PR #1604 当前 SHA 的验收。PR #1603 已关闭未合并，PR #1604 是本轮唯一有效审查入口。Controller 仍未接入 RotationStore/Cipher，Refresh 旧 GET→DEL 流程未改，移动端 P0 仍未完成。
+
+### 2026-12-10：继续强化 PR #1604 密钥环全量校验，并确认 Controller 迁移边界
+
+本轮再次刷新 PR #1604：OPEN / Draft / mergeable=true；最新 HEAD 为 `1ec70048778ab2c010d61c9dfb2e47b655770176`。在原 6 个配置校验测试基础上新增 3 项：
+- 非法 keyId（含斜杠）启动失败；
+- 活动密钥正确但历史密钥 Base64 损坏时启动失败；
+- keyring 为空时启动失败。
+当前 `MobileAuthPropertiesTest` 共 9 个 `@Test`。本轮只确认源码测试方法数量，未执行 Maven，不能声称测试通过。
+
+本轮从 main 精确读取 `MobileRefreshTokenRotationStore.java`（blob `0a5f31e28c203807d77dd36353ba34e73924f7b7`）和 `MobileLoginController.java`，确认 Store 真实 API：
+- `reserve(userId, tokenHash, idempotencyKey, owner, leaseMillis)`
+- `commit(userId, oldTokenHash, idempotencyKey, reservation, newTokenHash, newTokenStoredValue, tokenTtlSeconds, deviceId, deviceValue, encryptedReplayResponse, replayTtlSeconds)`
+- `release(userId, oldTokenHash, reservation, idempotencyKey)`
+- `replay(userId, oldTokenHash, idempotencyKey)`
+- key helpers `tokenKey(userId, tokenHash)`、`devicesKey(userId)`。
+
+关键兼容性阻断已明确：main 上 Controller 仍以旧 key `auth:mobile:rt:<hash>` 存取 Refresh Token，旧设备索引为 `auth:mobile:devices:<userId>`；新 Store 使用 `auth:mobile:{<userId>}:rt:<hash>` 和 `auth:mobile:{<userId>}:devices`。旧 token value 才包含 userId/tenantId/deviceId/deviceName，Store 的 Reserve 必须先拿到 userId 才能定位新 key。不能直接把 Store 注入后对新 key Reserve，否则现有登录用户的旧凭证会被错误判无效；也不能在未定义原子迁移协议前做不安全 lazy migration。
+
+因此后续实现顺序更新为：
+1. 明确 legacy refresh 凭证定位/验证与新 schema 同 slot 的过渡读取协议；在迁移方案中定义旧 token 是否可安全迁移、双读/双写窗口、回滚边界及 checkpoint。
+2. Login 新签发写新 schema（与设备索引原子提交）；在旧凭证迁移窗口内保持明确、可观测的 legacy reader，而不是混用两套 writer。
+3. Refresh 对新 schema 执行 Replay→Reserve→重新认证/AuthVersion→签发→加密响应→Commit；任何 Reserve 后失败都按 reservation owner/fencing 释放。
+4. Logout/Kick 以精确 token hash 做原子条件删除；Devices 同时支持受控迁移读，完成后移除 legacy path。
+5. HTTP/Redis IT 覆盖真实旧数据、迁移中断、并发刷新、提交结果未知、响应丢失、logout/kick 与 refresh 竞争。
+
+PR #1604 的最新 CI Run 未从当前 SHA 的 workflow-run 列表中取得可确认记录；不把旧 Run #9732 的 queued 误归属到新 SHA。当前 SHA `1ec70048778ab2c010d61c9dfb2e47b655770176` 测试状态记为 NOT_VERIFIED，等待关联 CI。
