@@ -256,3 +256,11 @@ https://github.com/jake1012wj/onevue-admin/issues/435
 - 新 pull_request workflow：Run #2985 / ID `48468293849`，frontend-ci，首次查询状态 PENDING。
 - Run #2985 尚无 Job 级结果；新 SHA 的 typecheck/build/单测/AI Chat E2E 全部暂记 NOT_RUN / NOT_VERIFIED，不能继承 Run #2984 的结果。
 - Run #2984 的 AI Dev Job `148883623523` 在最新刷新时仍 IN_PROGRESS，当前步骤已推进至 `Run AI Dev requirement analysis review E2E`；导航/配置/MCP grant 步骤已结束，但 Job 最终结论尚未给出，不能推断成功。
+
+
+## 2026-12-10：Run #2985 与并行 AI Dev 状态再次刷新
+
+- PR #436 修复 SHA `a70c1ecaed42968e1534538aa0a9f11fe17d3b3c` 关联 Run #2985 / ID `48468293849`：最新 Jobs API 仍返回空数组；状态保持 PENDING / 尚无 Job，不判定为失败，也不将旧 SHA 的 SUCCESS 继承到新 SHA。
+- Run #2984 / ID `48466817092` 的 AI Dev Job `148883623523` 仍 IN_PROGRESS。最新步骤：`Run AI Dev navigation, configuration and MCP grant E2E` 已结束但结论为 CANCELLED；`Run AI Dev requirement analysis review E2E` 正在执行；proposal/request race 尚未开始。该取消步骤不计 PASS，AI Dev Job 也不能判整体成功。
+- 新 Run #2985 仍无 Job 时，不再追加无证据的测试代码改动，以免不断改变待验收 SHA；先等调度和真实 Job 证据。下一次刷新重点取 Run #2985 Jobs，以及 Run #2984 AI Dev Job 完成后的日志/Playwright 报告。
+- Mobile Refresh Issue #1600 仍 OPEN。Backend Run #9738 在 exact source SHA `608899c194e80187daccdfd7dbf3546e803937c5` 的全部三个 Job 已 SUCCESS，但其 Mobile Rotation Redis IT 仅覆盖 Store，不等于 Controller 全链路完成；不重复执行已通过测试。
