@@ -1,0 +1,106 @@
+# 认证版本 Outbox 跨基础设施验收方案
+
+> 建立日期：2026-12-10  
+> 状态：测试设计已核实；新增跨基础设施测试尚未实施，运行状态为 `NOT_RUN`。  
+> 基线：Backend main `608899c194e80187daccdfd7dbf3546e803937c5`。
+
+## 一、目标与禁止重复项
+
+目标不是再次证明单个 Store、Repository、Worker 或 Filter 的局部逻辑，而是验证以下真实链路：
+
+1. 业务授权变更、用户 `auth_version` 递增、Outbox 插入在同一个 PostgreSQL 响应式事务中提交或回滚。
+2. Worker 使用真实 PostgreSQL Repository 与真实 Redis ProjectionStore 投影版本；PostgreSQL ACK 失败后，事件可重领、重复投影幂等、最终 Delivered。
+3. 授权版本变化经 Worker 投影后，Gateway 对旧 JWT 实际拒绝；Redis 不可用时 API fail-closed。
+
+已有测试，不重复新增同类测试：
+
+| 已有测试 | 已覆盖内容 | 不能替代 |
+|---|---|---|
+| `MobileRefreshTokenRotationStoreIT`（16 项） | Redis Refresh Token Store Lua 状态机、Reserve/Commit/Replay、fencing、并发、TTL | Controller/client HTTP 全链路 |
+| `AuthVersionOutboxRepositoryPostgresIT`（7 项） | PostgreSQL claim、retry、fencing、lease、认领事务回滚 | 业务 Service + Producer 原子事务 |
+| `AuthVersionOutboxWorkerTest` | mock projection/Repository 的 Worker 逻辑；包括 ACK 抛错后调用 markRetry | 真实 PG + Redis Worker 组合 |
+| `AuthVersionFilterTest` | Filter 对缺失 claim、版本不匹配、Redis unavailable 的单测 | Gateway + JWT + Redis 跨服务集成 |
+| `AuthVersionOutboxProducerTest` | Producer 参数校验、空用户列表等 mock 测试 | 真实 PostgreSQL commit/rollback |
+
+## 二、场景 A：授权关系 + auth_version + Outbox 同事务
+
+### 真实调用路径
+
+- 使用 Spring 响应式事务代理获取 `RoleService`，调用实际 `RoleServiceImpl.assignPermissions`。
+- 使用真实 R2DBC PostgreSQL Repository 和真实 `AuthVersionOutboxProducer`，不 mock Producer。
+- 测试连接必须使用专用隔离数据库 `ONEVUE_IT_DB_URL`、独立 app/admin 凭据；禁止指向生产或共享开发库。
+- 初始化租户角色、角色成员、已有权限关系及用户 auth_version；记录测试拥有的 role/user/event 标识，只清理本测试创建的数据。
+
+### 成功断言
+
+同一次业务操作后同时满足：
+
+1. `onevue_role_permission` 关系已替换为目标权限集合。
+2. 受影响用户的 `auth_version` 按预期递增。
+3. 对应 `onevue_auth_version_outbox` 事件存在且为 `PENDING`，user、tenant、event_type、aggregate_key 与业务变更一致。
+4. 在相同事务观察点之外，不出现只有权限关系提交但 Outbox 缺失的中间状态。
+
+### 故障回滚断言
+
+- 通过仅对本测试专属 aggregate key 生效的 PostgreSQL 故障注入，使 Outbox insert 失败；优先使用测试管理员连接建立受限 trigger，或使用等价的事务内故障注入。
+- 断言业务调用失败后，角色权限关系恢复原状、用户 auth_version 不增加、没有对应 Outbox 事件。
+- 故障注入必须按测试唯一标识严格限定，并在 finally/AfterEach 中清理 trigger/function 与测试数据。
+- 如果隔离 DB 权限不允许创建 trigger，则测试应显式标记 `NOT_RUN` 并记录环境阻塞，不得退化成 mock 测试后声称原子性 PASS。
+
+## 三、场景 B：真实 PostgreSQL + Redis Worker ACK 故障恢复
+
+### 真实组件
+
+- 真实 PostgreSQL `AuthVersionOutboxRepository`。
+- 真实 Redis `AuthVersionProjectionStore`。
+- 真实 `AuthVersionOutboxWorker`。
+- Redis 使用 `ONEVUE_TEST_REDIS_ENABLED=true`、`ONEVUE_TEST_REDIS_HOST`、`ONEVUE_TEST_REDIS_PORT`，并为本测试 userId 使用唯一 key。
+- PostgreSQL 使用现有隔离集成库环境变量及应用/管理员独立凭据。
+
+### 测试步骤
+
+1. 插入本测试专属 Outbox PENDING 事件，目标 auth_version 为一个确定的正整数。
+2. 执行 Worker 一轮；Redis 投影必须真实成功。
+3. 对该事件的 PostgreSQL `markDelivered` 做一次性故障注入。注入只针对指定 event_id、只在状态变更为 DELIVERED 时触发；RETRY 更新不得被触发器拦截。
+4. 验证事件进入 RETRY，记录 `OUTBOX_ACK_FAILED`，claim owner/token/lease 已清除；Redis 中目标 auth_version 已存在。
+5. 使 retry 到期并再次执行 Worker；真实 Redis 投影再次执行，因当前值已等于目标值而幂等返回；随后真实 PostgreSQL ACK 成功。
+6. 验证事件最终 DELIVERED、Redis 版本不下降且等于目标版本；旧 claim token 不能确认新租约。
+
+### 关键安全断言
+
+- Redis 投影失败时绝不 ACK。
+- PostgreSQL ACK 失败时不能丢事件；重试可重复执行 Redis 投影。
+- 版本投影只增不减。
+- 租约失效或旧 claim token 不得确认事件。
+- 故障注入只影响本测试 event_id，不能污染其他 worker 事件。
+
+## 四、场景 C：Gateway 旧 JWT 撤权跨服务验收
+
+1. 通过真实认证签发包含 `userId` 和 `authVersion=N` 的 JWT。
+2. Redis 初始投影为 N，Gateway 受保护 API 应允许请求通过。
+3. 使用真实 PostgreSQL 业务授权事务将用户版本递增至 N+1，并插入 Outbox。
+4. 执行真实 Worker，确认 Redis 投影为 N+1。
+5. 使用原 JWT 再访问真实 Gateway 受保护 API，必须被拒绝，且下游业务 Handler 不执行。
+6. 使用重新签发的 `authVersion=N+1` JWT，验证请求可通过。
+7. 关闭/隔离 Redis 后再次访问受保护 API，验证 Gateway 返回服务不可用并 fail-closed，而不是放行。
+
+已有 `AuthVersionFilterTest` 覆盖过滤器单测，不重复其 mock 场景；此处验收重点是签发、事务、Worker、Redis、Gateway 的真实连接。
+
+## 五、执行门禁与证据
+
+- 每个集成场景必须记录精确 Backend commit SHA、测试类/方法、环境开关是否满足、实际命令、退出码、测试总数/通过/失败/跳过、失败断言和日志位置。
+- 只读检查、源码存在、mock 单测通过，均不能标记真实跨基础设施集成 PASS。
+- 环境变量或隔离数据库/Redis 不可用时记 `NOT_RUN`，不能降级为 mock PASS。
+- 运行中、未取得完整结果记 `IN_PROGRESS` 或 `NOT_VERIFIED`。
+- 不重复运行已经在同一 commit、同一环境契约下 PASS 的已有单测；跨基础设施新场景是新的验收面。
+- 未经授权不执行生产数据库操作、不清理共享 Redis key、不修改线上 JWT 策略。
+
+## 六、当前状态
+
+| 场景 | 状态 |
+|---|---|
+| A：真实业务事务 + Producer 提交/回滚 | NOT_RUN |
+| B：真实 PG + Redis Worker ACK 故障恢复 | NOT_RUN |
+| C：旧 JWT 经 Worker 投影后由 Gateway 拒绝 | NOT_RUN |
+
+当前已确认的源码/测试基线与禁止重复项见同目录 2026-12-10 并行跟进记录。
