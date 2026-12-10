@@ -175,3 +175,10 @@
 - 同类风险也存在于 AI Dev Job 的三个独立 Playwright 命令：navigation/config/MCP、requirement analysis、proposal/race。后续 invocation 会覆盖先前批次 trace；最后一个批次的 trace 又因 Actions artifact storage quota hit 未能上传。
 - 建议修复（尚未实施）：给每个 Playwright invocation 指定唯一输出目录，例如 `--output=test-results/ai-chat-picker`、`test-results/video-retry`、`test-results/ai-dev-navigation`、`test-results/ai-dev-requirement`、`test-results/ai-dev-race`；最终统一上传 `test-results/`。每个批次单独保存，避免后续 run 清理前序证据。另需处理 artifact quota：降低保留周期、缩小上传范围，并由管理员清理旧 artifacts；不擅自删除仓库 artifacts。
 - AI Dev Job 148904829523 已从 QUEUED 转为 IN_PROGRESS；当前 navigation/config/MCP grant 第一个 E2E 批次仍 IN_PROGRESS。尚未取得其新测试结果。
+
+
+## 十二、2026-12-10 12:48：Run #2986 AI Studio Job 终态更新
+
+- AI Studio/video Job 148904829580 已 COMPLETED / FAILURE。AI Chat picker 单项 1 failed，120s 等待 `GET /ai/v1/chat/providers/chat-local/models` 无 response；视频片段 retry 单独 1 passed / 2.2s；其余后续步骤 skipped。Job cleanup 完成，Preserve evidence step 执行但找不到 playwright-report/test-results 文件，artifacts API 为空。此前发现的同 outputDir 多次 invocation 清理 trace 是此次无证据文件的根因。
+- AI Dev Job 148904829523 仍 IN_PROGRESS；navigation/config/MCP grant 批次仍在执行，requirement/race 两批尚未开始。
+- Run #2986 整体 IN_PROGRESS；三个基础 Job SUCCESS。不能因 AI Studio 已失败就把 AI Dev 尚未执行的步骤提前判失败。
