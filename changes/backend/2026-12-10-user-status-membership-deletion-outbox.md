@@ -46,3 +46,16 @@
 3. 验证 Cookie Session revoke 失败与 DB 回滚边界；独立设计持久化 Session revoke 补偿，不能用 JWT Outbox 替代。
 4. 所有未执行测试继续标记 NOT_RUN；未验证的部署配置和撤权 SLA 继续标记 NOT_VERIFIED。
 5. 不创建 PR、不合并、不修改 main，等待明确授权及本地 exact-head 验收证据。
+
+
+## 后续增补：Producer 事务传播与最终删除事件 PostgreSQL IT
+
+- 新增测试：`onevue-auth/src/test/java/com/onevue/auth/outbox/AuthVersionOutboxProducerPostgresIT.java`。
+- 测试提交：`383766e6a4f3a937e91e0deb5aa1b61129860a0b`（后续清理修正：`f28147c677f29078fb9dbcc8eec6794b321e1775`、`a2bb01973e4ece85469dc19d96d0556685d85573)、`6f5ac2f3984ee305614fa987d4adb33e74a10d9b`）。
+- 用例 A：预置同一用户下一版本的唯一键冲突，在外层业务事务中更新用户状态并调用 Producer；预期 Producer 插入失败时，状态和 auth_version 一起回滚，预置事件保留。
+- 用例 B：成功调用 Producer 后，断言 auth_version 与 PENDING Outbox 事件同一提交可见。
+- 用例 C：写入 USER_DELETION 后删除用户行，断言 Outbox 事件仍保留。
+- 清理只按本测试随机生成的 user_id 删除该用户的事件及用户行，避免清理其他集成数据。
+- 静态读取 V290 Migration 确认 outbox.user_id 没有声明指向 onevue_user 的外键；最终删除事件不会因用户行删除而被 FK cascade 删除。仍保留真实 PostgreSQL IT 作为运行门禁。
+- 当前测试代码已静态复核无残留 eventIds 字段引用；但尚未执行 Maven 或 PostgreSQL，本组测试状态仍为 NOT_RUN，不能写 PASS。
+- Backend 分支当前 compare：ahead 7 / behind 0，基线仍为 `c2a1a22b22fa35e1ba4566c969fbdb8f02a28fde`；未创建 PR、未合并、未修改 main。
