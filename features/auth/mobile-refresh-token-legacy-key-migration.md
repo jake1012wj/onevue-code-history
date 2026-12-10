@@ -609,3 +609,17 @@ PR #1603 Run #9722 / ID `48457512765`（旧 SHA `98ed70619c989d9940ac2ba6a2078e3
 - 当前精确 HEAD 对应 Run #9725 / ID `48457787928` 为 pending，Jobs API 暂无 jobs；当前 SHA 测试 NOT_RUN。此前 #9722/#9724 都是更早 SHA，不可继承。
 - PR #1602 的 Run #9721 / ID `48456025900` 仍在执行：Alert security smoke completed/success；PostgreSQL job in_progress，其中 `Mobile Refresh Token rotation Redis IT` step 29 completed/success；Unit tests queued。Redis IT 的这个 SUCCESS 仅属于 PR #1602 SHA `e8beba001cd0a902429942391993769ecd6ec893`，不能外推到 PR #1603。
 - 当前未获取 Surefire 测试计数或完整日志，故不报告测试数量；PR #1603 尚未本地 Maven 验证。
+
+
+### 2026-12-10：PR #1602 合并状态刷新
+
+后续再次刷新 GitHub 时发现 PR #1602 已由 GitHub 记录为 merged：
+
+- merge commit：`866a299b8b596832bad681ef8357a1e8dbfafae6`
+- PR #1602 head：`e8beba001cd0a902429942391993769ecd6ec893`
+- 合并时间：`2026-12-10T02:34:13Z`
+- 本轮没有执行合并操作；这是刷新时观察到的远端状态。
+- 合并时关联 Run #9721 / `48456025900` 仍在运行：Alert security smoke SUCCESS；PostgreSQL job IN_PROGRESS，其中 Mobile Refresh Token rotation Redis IT step 29 SUCCESS；Unit tests queued。不能将整体 workflow 标记 SUCCESS，合并动作本身也不能替代剩余 job 结果。
+- PR #1603 已将 base 从已合并的 PR 分支切换到 `main`，保持仅 3 个 keyring 文件变更；HEAD `083ed94213f1690a052336001a35c8e02aa84784`，Run #9725 / `48457787928` pending，Jobs API 暂无 jobs。
+
+Issue #1600 仍 OPEN。PR #1602 合并仅交付 Store 防护/Redis IT，不代表 Controller HTTP 全链路和客户端响应丢失恢复完成。
