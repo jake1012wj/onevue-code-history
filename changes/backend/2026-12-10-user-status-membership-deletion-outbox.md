@@ -59,3 +59,16 @@
 - 静态读取 V290 Migration 确认 outbox.user_id 没有声明指向 onevue_user 的外键；最终删除事件不会因用户行删除而被 FK cascade 删除。仍保留真实 PostgreSQL IT 作为运行门禁。
 - 当前测试代码已静态复核无残留 eventIds 字段引用；但尚未执行 Maven 或 PostgreSQL，本组测试状态仍为 NOT_RUN，不能写 PASS。
 - Backend 分支当前 compare：ahead 7 / behind 0，基线仍为 `c2a1a22b22fa35e1ba4566c969fbdb8f02a28fde`；未创建 PR、未合并、未修改 main。
+
+
+## 继续增补：Producer 并发版本分配与批量原子回滚
+
+- Backend 分支新增提交：`a2a6912959d34c4757c328e61ead9609eaa77af3`。
+- 扩展 `AuthVersionOutboxProducerPostgresIT`，增加两项真实 PostgreSQL 用例：
+  1. 同一用户并发提交两种授权变更，验证 PostgreSQL 行锁串行化版本递增，最终版本从 1 到 3，且版本 2、3 各有且仅有一个事件。
+  2. 一次批量事件先处理有效用户、后处理不存在用户，验证 Producer 内部事务回滚前一个用户的版本递增与 Outbox 插入，不留下半批数据。
+- 测试类目前共 5 个用例：外层业务事务回滚、Producer 独立成功提交、并发版本分配、批量中途失败回滚、最终删除事件保留。
+- 本轮精确 HEAD：`a2a6912959d34c4757c328e61ead9609eaa77af3`；compare main：ahead 8 / behind 0，base 仍为 `c2a1a22b22fa35e1ba4566c969fbdb8f02a28fde`。
+- 静态复核：测试文件 223 行、5 个 `@Test`，新增两项用例存在；commit diff 仅增加测试代码。
+- Maven 编译、PostgreSQL IT、本地 Runner 仍 NOT_RUN；对应 Push workflow 查询为空，不能将测试源代码视为 PASS。
+- 未创建 PR、未合并、未修改 Backend main；Admin PR #436 仍 CLOSED / NOT MERGED，不重开、不创建替代 PR。
