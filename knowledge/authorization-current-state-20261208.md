@@ -168,3 +168,20 @@ Admin #386 下一批准确工作：
 5. 不删除旧 permission 表、不改变旧鉴权行为、不把机构授权硬塞为菜单子节点。
 
 本轮仅静态源码读取；未运行 PostgreSQL、API、前端构建或 Playwright。
+
+## 2026-12-10：Admin MenuPage 读取状态再次纠偏（Admin main）
+
+本轮按 Admin main HEAD `b48bb799e09e4ba4f8a2633bb5197e1ea0057d77` 复核：
+- `src/pages/admin/MenuPage.tsx` blob `0669aa68732ef1a0aae965286f24a7d60d1af19f`
+- `src/api/admin.ts` blob `e31f1e3689f84690596a8c826c1eae66aa153ff9`
+- `src/pages/admin/menuResourceCatalog.mjs` blob `a4e2e43fd862e0b86d49acbe4ea75cec7c19d6fb`
+
+更正本文件前文“修复 MenuPage 重复拉取菜单数据”的待办：**当前 MenuManagement 已只调用 `fetchAuthorizationResourceCatalog()` 一次**，并从同一响应读取 menus 与 menuDataPolicySummaries；根节点分页和完整子树由 `filterAndPageMenuRoots` 处理。不得继续把旧版 `fetchAllMenusPage + fetchAllMenus` 双请求列为当前缺陷。
+
+仍未完成：
+1. MenuPage 根组件仍用 Tabs 分开菜单管理与 PermissionPage；独立权限目录 CRUD 尚未迁移。
+2. 未映射权限仍需要兼容；不能删除旧 permission 入口或历史授权数据。
+3. RolePage 角色授权读取复用 `fetchRoleAuthorizationTree(roleId)` 并缓存/合并并发请求；但菜单、权限码、机构授权写入仍是多个独立命令。
+4. DATA_SCOPE 资源节点、revision + 原子授权写入、领域 PEP 执行、当前用户有效授权快照仍是不同后续工作。
+
+Admin main Push Run #2982 / `48383335470`：Typecheck/build、Admin page standard unit tests、Changed admin page standard 三项 SUCCESS；两组认证 E2E FAILED。具体证据见 `changes/parallel/2026-12-09-admin-e2e-failure-isolation.md` 的 2026-12-10 记录。
