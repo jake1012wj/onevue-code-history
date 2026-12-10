@@ -64,3 +64,20 @@
 ### 本轮执行边界
 
 本轮读取远程 main 源码、Outbox Producer、Issue/PR 和 Actions Job 元数据；没有修改产品代码，没有本地 Maven/Playwright/Redis/PostgreSQL 执行。历史文档旧版中“assignRoles/saveUserDataPermissions 尚无 outbox”的表述已被本节纠正：它们已在当前 main 有实现；下一步集中解决角色权限码变更路径。
+
+## 三、2026-12-10：角色权限 Outbox 入口复核纠错（以 main 源码为准）
+
+此前“AdminServiceImpl.assignRolePermissions 没有写入 ROLE_PERMISSION Outbox”的结论不完整，现已基于 RoleServiceImpl 与真实 PostgreSQL 集成测试纠正，避免重复修复：
+
+- AdminServiceImpl.assignRolePermissions 调用 roleService.assignPermissions(...)；不能只在 AdminService 方法体内搜索 Producer 调用就判定缺失。
+- RoleServiceImpl.assignPermissions（blob 359b87de56f66cf471202054466d5901ddcdc04f）具有 @Transactional(transactionManager = "transactionManager")。当角色权限码集合确实发生变化时，在删除/插入角色权限关系后调用 recordRoleAuthorizationMemberChanges(role, tenantId, "ROLE_PERMISSION")；清空权限集合的变更路径也调用同一事件生产方法。无变化时不产生 Outbox。
+- recordRoleAuthorizationMemberChanges 对租户角色查询该租户内角色成员，对 GLOBAL 角色查询全部成员，再调用 AuthVersionOutboxProducer.recordUserChanges(..., "ROLE_PERMISSION", "role:" + roleId)。因此角色权限关系、受影响用户 DB auth_version bump 与 Outbox 插入位于 RoleService 响应式事务中。
+- 专项真实 PostgreSQL 测试 RoleServiceAuthVersionOutboxPostgresIT（blob 17f9431320f2394eb615f28cc8eeda3837603815）覆盖：权限关系变更、用户 auth_version 递增、PENDING Outbox 事件同事务提交；以及 Outbox 插入失败时，角色权限关系与 auth_version 一起回滚，且不留下事件。
+- PR #1609 的 Run #9753 / 48491248464 PostgreSQL Job 148962405842 中，步骤“RBAC 角色授权与认证版本 Outbox 同事务 PostgreSQL 集成测试”已报告 SUCCESS。该步骤级结果仅说明该专项测试通过；整个 PostgreSQL Job 当时仍 IN_PROGRESS，不能将整组 Run 提前标为 PASS。
+
+### 修正后的剩余风险（不是重复修复项）
+
+- AdminServiceImpl.assignRolePermissions 在 RoleService 事务完成后仍串行执行 BFF sessionRevoker.revokeAll。JWT 的持久化版本失效已有 Outbox 路径；但 BFF Session revoke 仍是事务外补充动作，必须明确失败时的重试/补偿语义，不能把 JWT Outbox 等同于 BFF Session 已撤销。
+- RoleServiceImpl.findUserIds(roleId, tenantId, platformAdmin) 按当前 tenant 查询；而 GLOBAL 角色的 Outbox helper 使用全局成员查询。需确认 BFF session revoke 是否有意只撤销当前租户上下文，还是应覆盖 GLOBAL 角色全部成员的会话。
+- auth_version / Redis key 仍为 user-global。即使租户角色变更只选取本租户角色成员，具有同一 userId 的其他租户会话也可能因版本递增而被一并撤销。跨租户语义仍待明确。
+- 本轮没有修改产品代码；以上是基于 main 精确源码与 PR #1609 CI 步骤的静态/远端证据纠错。
