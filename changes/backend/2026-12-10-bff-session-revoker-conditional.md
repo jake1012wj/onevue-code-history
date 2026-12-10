@@ -14,7 +14,7 @@ Auth 服务的 `InternalSessionController` 通过 `@ConditionalOnProperty(name =
 
 分支：`fix/system-bff-session-revoker-conditional`
 
-HEAD：`d36f9a64969b6610c779e032739394bf26d14833`
+HEAD：`38a8239ca5d812078d30a5f78540ee36acff7687`
 
 - `AuthSessionRevoker` 仅在 `onevue.auth.bff.enabled=true` 时注册。
 - 新增 `DisabledBffSessionRevoker`，在 BFF=false 或开关缺失时提供无操作实现；此时 Auth 不会创建 Cookie Session，也不会注册内部撤销端点。
@@ -24,7 +24,7 @@ HEAD：`d36f9a64969b6610c779e032739394bf26d14833`
 ## 验收
 
 - Backend main：`c2a1a22b22fa35e1ba4566c969fbdb8f02a28fde`。
-- Compare：ahead 5 / behind 0。
+- Compare：ahead 6 / behind 0。
 - exact-head Push workflow：0。
 - Maven/单测：NOT_RUN。
 - 本地/Nacos 实际 BFF 开关：NOT_VERIFIED。
