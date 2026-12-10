@@ -130,3 +130,26 @@
 - `deleteUsers` 仍通过 `Flux.fromIterable(ids).concatMap(this::deleteUser).then()` 保持批次事务。重构必须先对整个目标集合做事务外预检/撤权，再由单一批量事务重新锁定、校验并原子写入，不得拆成多个逐用户事务。
 - 当前主线 `AdminService.updateUser`、`deleteUser` 接口注释尚未明确真实调用位置；实现类 `updateUser` 注释也未写调用链。后续必须从实际 Controller 路由确认后补齐，不能猜测 Controller 类名或路径。
 - 本轮可确认的后端比较基线是 #1619 合入提交 `031ca35ca46d3b15ea6ff4557484a990f5115f2e`。文件读取返回的 SHA 是文件 blob SHA，不得误记为 main commit SHA。
+
+
+## 10. 本轮验收状态复核（2026-12-11 后续）
+
+### 10.1 后端 PR #1620 的精确证据
+
+- 后端 main 当前提交仍为 `031ca35ca46d3b15ea6ff4557484a990f5115f2e`；PR #1620 head 为 `1d29233a12cdff4d5de2d83e3e735f17dd3157b3`，compare 明确为 `diverged`，ahead=5 / behind=9，merge base 为 `e18dc165bc878e44c133d079a037d8b65d4ab272`。不得按旧基线合入。
+- Run `48620003717`，event=`pull_request`，head SHA 精确为 `1d29233a12cdff4d5de2d83e3e735f17dd3157b3`。Run 元数据接口仍返回 `queued`，但 attempt 1 的 jobs 明细已显示 PostgreSQL integration job `149415358092` 为 `completed/failure`；其余 Alert adapter security smoke `149415358288` 与 Unit tests `149415358567` 仍为 `queued`。因此整体状态记录为 **PARTIAL_FAILURE + REMAINING_QUEUED**，不得简化为全体 queued 或 PASS。
+- 失败 job 的步骤证据：Runner/Docker 诊断、依赖启动、schema 初始化、remaining schema migrations、内置 admin seed 均 success；步骤 `Flyway empty/upgrade IT`（step 16）failure，后续认证持久化、MFA、租户隔离、RBAC、Outbox、Redis 等 PostgreSQL IT 均 skipped。Run-level 元数据与 job-level 明细状态不一致，需以 job 明细记录实际失败步骤，同时保留 run API 的 queued 状态并继续核对。
+- 当前可访问的 jobs 输出没有失败日志正文，artifact 列表为空；根因仍为 `NOT_VERIFIED`。不得把“remaining schema migrations”误报为失败，该步骤实际 success。
+- Local Runner：`NOT_RUN`；真实 PostgreSQL/Redis 独立环境：`NOT_RUN`；Independent Review：`PENDING`。旧 head 的任何结果不得转记到变基后的新 SHA。
+
+### 10.2 仍在并行的其他验收项
+
+- Code History PR #40 当前 head `921b73d17fff22cdafac3b9532b51a426ff60319`，相对 Code History main `fe377257a5d1b053b0ff66407d37a36f9bddce05` ahead=1 / behind=0；Draft，mergeable=true。本文此次更新需产生新 head，并重新核对 PR 和 workflow。
+- Ops Run `48595849642`，head `3b5a4eb34c3151fb7a656dbc43cd89242d3bf0fb`，四个 job 均明确 completed/failure：Python 编译、Bash 部署脚本回归、JSON Schema 校验、Python 单元测试。当前 job API 未返回步骤或日志，先记录四项失败，根因 `NOT_VERIFIED`；不得盲目重跑并声称修复。
+- 后端主线当前可确认提交为 `031ca35ca46d3b15ea6ff4557484a990f5115f2e`。本轮没有执行本地 Maven、数据库或 Redis 测试。
+
+### 10.3 开发执行边界
+
+- PR #1620 需要在包含 #1619 的最新 main 上重建/变基；合并 `PasswordResetPersistenceService` 与 `OwnPasswordChangePersistenceService` 两个构造依赖，并检查所有直接构造 `AdminServiceImpl` 的测试。不能只更新 PR base 字段冒充 rebase。
+- `Flyway empty/upgrade IT` 失败根因日志不可见，先补齐可观测日志/获取原始 Runner 日志，再判断是迁移兼容性、空库初始化还是测试断言问题；不能根据 step 名推断根因。
+- `updateUser`、`deleteUser/deleteUsers` 的事务边界仍是独立开发线；批量删除保留单一事务。调用方必须从真实 Controller 路由核实后再补注释；未核实前不写猜测路径。
