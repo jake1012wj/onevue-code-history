@@ -124,3 +124,14 @@
 - AI Studio Job logs 在 04:36:41Z 可读取；日志 RequestId 6f12011c-701e-0068-7260-8805d4000000 是后续 BlobNotFound 尝试的外部日志服务问题，但步骤详情与 Job log 本身可用。
 - Run #2985 当前整体 E2E 尚需刷新 Job final conclusion；AI Dev 已 FAILURE；AI Studio picker 已 FAILURE；video retry 单独 SUCCESS。
 - Run #2986 仍 queued / pending，head SHA 3b4cee781c28c63e3d44fc4c29fc2abb36dc4f7a；PR #436 closed / not merged，不能宣称并发修复通过。
+
+
+## 九、2026-12-10 12:40：Run #2985 最终状态确认
+
+- Run #2985 ID 48468293849 最终 COMPLETED / FAILURE，head a70c1ecaed42968e1534538aa0a9f11fe17d3b3c。
+- 基础三个 Job 全部 SUCCESS；AI Dev Job 148888379057 FAILURE；AI Studio/video Job 148888378892 FAILURE。
+- AI Dev：第 9 步 17 failed / 7 passed / 2 skipped；第 10 步 1 failed；第 11 步 15 failed / 1 skipped。具体 fixture/permission/request-trigger failures 已在上一节归档。
+- AI Studio：picker 1 failed，provider models GET response 120s timeout；video retry 1 passed / 2.4s；其余后续步骤 skipped。
+- Run artifacts 仍为空：AI Dev upload 因 GitHub Actions artifact storage quota hit；AI Studio upload 因路径无文件，trace 无可下载产物。
+- Run #2986 ID 48469179527 仍 QUEUED，head 3b4cee781c28c63e3d44fc4c29fc2abb36dc4f7a；未生成 Jobs。PR #436 closed / not merged，不擅自 reopen。
+- 结论：Run #2985 workflow FAILURE。不能将三个基础 Job PASS 覆盖 E2E 失败，也不能将 video retry 独立 PASS 解释成 AI Studio/video E2E PASS。
