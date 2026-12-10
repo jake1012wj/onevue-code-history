@@ -1,0 +1,48 @@
+# 2026-12-10：用户停用与租户成员删除接入认证版本 Outbox
+
+## 任务与基线
+
+- 关联：Backend #1559（P0 授权变更后的 JWT / Session 撤权传播）。
+- 仓库：`jake1012wj/onevue-webflux`。
+- 基线：`main` / `c2a1a22b22fa35e1ba4566c969fbdb8f02a28fde`。
+- 分支：`fix/password-reset-auth-version-outbox`。
+- 本节记录提交：`b2b92cfcb631e345f61c7e78e329fd80d0e0c545`。
+- 分支当前相对 main：ahead 3 / behind 0；未创建 PR，未修改 main。
+
+## 本轮代码变更
+
+文件：`onevue-system/src/main/java/com/onevue/system/admin/service/impl/AdminServiceImpl.java`
+
+1. `updateUser()`
+   - 加入 `@Transactional(transactionManager = "transactionManager")`，使用户状态更新、关联员工/Profile 更新和授权版本 Outbox 写入处于同一主库事务。
+   - 仅当状态真实变化时写 `USER_STATUS`。
+   - 仅在真实转换为停用状态时调用 Cookie Session revoke，避免普通资料更新或重复停用无意义地反复撤销。
+   - Outbox 写入位于业务更新链末尾；若 Outbox 失败，事务应回滚业务状态（需集成测试确认）。
+
+2. `deleteUser()`
+   - 加入同一主库事务。
+   - 删除当前租户成员关系后检查用户剩余租户成员数。
+   - 若仍有其他租户成员，写 `TENANT_MEMBERSHIP`。
+   - 若已无租户成员，先在用户行仍存在时写 `USER_DELETION`（Producer 需要更新 `onevue_user.auth_version`），再删除用户行。
+   - 继续保留原有先撤销 Cookie Session、撤销失败则不执行删除的 fail-closed 顺序。
+
+3. Producer 现有事件白名单已包含 `USER_STATUS`、`TENANT_MEMBERSHIP`、`USER_DELETION`，本轮未重复修改 Producer。
+
+## 验证与限制
+
+- GitHub commit diff 静态检查：PASS（确认只改上述 AdminServiceImpl 文件，改动点与预期一致）。
+- 分支 compare：PASS（ahead 3 / behind 0，base SHA 与本节基线一致）。
+- Push workflow 查询：未返回记录；不能作为测试通过证据。
+- Maven compile / unit tests / PostgreSQL rollback + Outbox integration tests / Redis Session integration tests / 本地 Runner：NOT_RUN。
+- 生产配置、Outbox Worker 实际启用状态、Redis 投影与撤权 SLA：NOT_VERIFIED。
+- 事务注解与 Producer 使用同一 `transactionManager` 是代码层接线；Reactive 事务传播、真实 Flyway schema、最终删除时 Outbox 事件保留语义仍需 PostgreSQL 集成测试验证。
+- Cookie Session Redis revoke 仍是事务外部副作用：若 Session 删除成功而后续 DB 事务失败，会产生安全侧 fail-closed 的提前登出；这不等于跨系统原子，也不等于 durable revoke compensation 已闭环。
+- `auth_version` 当前为 user-global。移除单个租户成员会使该用户其他租户的旧 JWT 也失效，这是现有全局版本语义下的预期过度撤权成本，尚未改为 tenant-scoped。
+
+## 下一步门禁
+
+1. 为三个密码变更入口、用户状态变更、成员移除和最终删除补 PostgreSQL 集成测试：验证 Outbox 插入失败时业务变更回滚、最终删除事件保留、无状态变化不写重复事件。
+2. 增加并发状态更新/并发成员删除测试，确认事件不会因竞态误写或漏写。
+3. 验证 Cookie Session revoke 失败与 DB 回滚边界；独立设计持久化 Session revoke 补偿，不能用 JWT Outbox 替代。
+4. 所有未执行测试继续标记 NOT_RUN；未验证的部署配置和撤权 SLA 继续标记 NOT_VERIFIED。
+5. 不创建 PR、不合并、不修改 main，等待明确授权及本地 exact-head 验收证据。
