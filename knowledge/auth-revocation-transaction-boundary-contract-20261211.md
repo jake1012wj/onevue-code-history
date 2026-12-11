@@ -261,3 +261,6 @@
 - Unit tests Job `149671390355`：in_progress，当前步骤 `Verify AI domain and database boundaries`。
 - Run API 总状态仍 `in_progress`；结论为 PostgreSQL partial failure + Alert success + Unit in progress。已在 PR #1622 更新描述和评论。
 - 失败日志仍 BlobNotFound，artifact list 暂为空；不做猜测性代码修改。等待 Unit 完成并尝试再次获取 PostgreSQL diagnostics/artifacts。
+
+
+- 再次轮询：Unit Job `149671390355` 已进入 `Run unit tests`，仍 in_progress；PostgreSQL failure 和 Alert success 状态未变。Run #9790 仍 in_progress，artifact total_count=0。
