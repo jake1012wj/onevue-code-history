@@ -1839,3 +1839,12 @@ Ops main 仍为 `3b5a4eb34c3151fb7a656dbc43cd89242d3bf0fb`。历史 Run `4859584
 
 - Ops Run `48595849642` attempt 4 completed/failure；四 Job 无可用 steps/logs，日志下载仍 BlobNotFound。根因 NOT_VERIFIED，不归因源码、不盲目 rerun。
 - 当前没有本地 Local Runner、DSH、Maven、Playwright 执行证据。
+
+
+## 79. 新增 PR 的 CI 排队复核（2026-12-11）
+
+- Backend PR #1646（调用方注释补齐）Head `dd7e8afa4b95a86361c2d2144a1f18ac68e9feaa`，Run `48728908006`（Backend CI #9869）queued。
+- Admin PR #439（Provider catalog 分层诊断）Head `b1aa31aa88110f78b3603da91615e91c4985b69c`，Run `48727117578`（Frontend CI #2989）queued。
+- Backend main 合入 PR #1645 后的 Run `48727538318`（Backend CI #9868）为 pending；Job API 仍未返回可执行 Job 列表，ACK 不确定提交集成测试尚未得到执行证据。
+- Admin main Run `48726542622` 的三个 Job 仍 queued。
+- 以上 CI 队列状态不等于测试失败，也不等于通过；保持 QUEUED/PENDING，等待实际步骤和日志。Local Runner/Maven/Playwright 本轮仍 NOT_RUN。
