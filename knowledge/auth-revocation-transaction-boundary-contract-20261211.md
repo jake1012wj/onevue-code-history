@@ -824,3 +824,23 @@ Unit、security smoke、PostgreSQL 三个 Job 的 Artifact 上传均因 GitHub s
 - 当前 PR Head NOT_VERIFIED，Local Runner NOT_RUN；没有 PR 评论或 Review thread。
 - PR 描述已补充三个精确 Job ID。
 - main Run #9804 的三个 Job completed/success，但仅对应 SHA `24425be...`，不替代 PR #1628 的新 Head 验收。
+
+
+## 36. PR #1628 第二批 AdminService 调用位置补齐（2026-12-11）
+
+本轮基于 PR #1628 原分支继续审查 AdminService 接口，不新建与当前工作重复的分支。
+
+- 在 `AdminService.java` 为 36 个原先缺少“调用位置”的方法补充 Controller 方法、完整 HTTP 路径和对应 Service 方法。
+- 覆盖角色列表/分页/统计/保存/删除、权限目录、租户、员工、系统参数、在线会话、操作审计、安全审计、仪表盘等管理接口。
+- 路径依据 `AdminController` 的类级 `@RequestMapping("/system")`、方法级 Mapping 和实际 `adminService.*` 调用核对。
+- 只增加 Javadoc，不改变任何业务逻辑、SQL、事务、权限判断或 API 行为。
+- 后端 PR #1628 新 Head：`a3187a8a06549c485826fe361d14c5e85bef01fb`；Base：`8988923aed5a69e54e44543ad2790a611415742a`；compare ahead=10 / behind=0。
+- 变更仍为 4 个 Java 文件；PR #1628 Open / Draft，不合并。
+
+## 37. PR #1628 最新 Head 的验收隔离（2026-12-11）
+
+- 最新 Head `a3187a8a06549c485826fe361d14c5e85bef01fb` 对应 backend-ci Run `48705390569`（#9817），当前状态 Pending；Jobs API 当前返回空数组。
+- 旧 Head `66049d2d3b496ebc9573e6a5ffe5f259a896a601` 对应 Run `48704322519`（#9815），旧三个 Job 仍 queued；不得将旧 Head 运行状态当作最新 Head 验收。
+- PR #1628 描述已更新为最新 Head、ahead/behind、变更范围及 Run ID。
+- 最新 PR Head：NOT_VERIFIED；Local Runner：NOT_RUN；未收到 PR 评论、Review 或 Review Thread。
+- 任何其他 SHA 的 main/PR 测试结果均不替代本 Head 的验收。
