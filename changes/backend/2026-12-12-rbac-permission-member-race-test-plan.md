@@ -76,6 +76,15 @@
 - Alert smoke 的原始日志显示，测试结果发布后上传 Artifact 遇到 GitHub Actions storage quota exceeded；Job 最终仍为 `SUCCESS`。这表示检查步骤通过，但本次 Artifact 上传没有成功，诊断文件不可依赖该 Artifact 获取。
 - 以上状态均属于 Hosted Actions；Local Runner 仍为 `NOT_RUN`。本次成功项不覆盖 RBAC 权限替换与成员替换双向 PostgreSQL 竞态测试缺口。
 
+## 2026-12-12 PostgreSQL Job 启动后进展
+
+- Backend main Run `48827071212` 的 PostgreSQL integration tests Job `150146262697` 已由仅有 `Set up job` 的状态推进到 53 个可见步骤。
+- 已成功完成：Job setup、checkout、PostgreSQL suite coverage 检查、Runner/Docker diagnostics、run-scoped Compose 清理、CI dependencies 启动、动态端口导出、文件存储 fixture 准备、Java setup、空数据库核验、初始 schema 初始化。
+- 当前第 14 步 `Apply remaining schema migrations to onevue_it_ci` 为 `IN_PROGRESS`；尚未进入后续测试套件执行。
+- 后续待执行步骤明确列出 RBAC 用户授权、角色授权与认证版本 Outbox 同事务、机构授权、菜单数据策略、Outbox 状态机与仓储并发、Worker 故障恢复、权限仓储行锁并发等 PostgreSQL suites。它们当前均为 `PENDING`，不能据此声称 RBAC 竞态已通过。
+- Job 日志下载仍返回 `BlobNotFound`；以可见的 GitHub Job step 状态作为当前证据，不推断迁移成功。
+- 同一 Run 的 Unit tests 与 Alert adapter security smoke 均为 `SUCCESS`；Admin 功能 Job 仍 `QUEUED`；Ops 四个旧 Job 仍 `FAIL` 且缺少步骤证据。Local Runner 仍为 `NOT_RUN`。
+
 ## 执行与验收门禁
 
 - 必须使用两个独立 PostgreSQL 事务/连接；不能以 Mockito 或线程启动顺序代替数据库锁等待证据。
