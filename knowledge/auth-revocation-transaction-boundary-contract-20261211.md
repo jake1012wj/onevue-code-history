@@ -624,3 +624,34 @@ Controller 实际调用语句已核对；没有根据方法名猜测调用方。
 ### 25.3 后续规则
 
 新增/修改接口方法时，Javadoc 或 Swagger 注解上方必须标明真实调用方、路由或上游服务调用链。后续存量接口按权限、认证、用户管理等高风险链路优先逐步补齐；文档注释改动与业务事务改造分开提交，避免混合验收。
+
+
+## 26. 权限服务调用链第二批补齐（2026-12-11）
+
+### 26.1 扩展范围
+
+在 PR #1627 原四处注释基础上，继续从真实 Controller 调用语句核对角色授权链路，扩展到以下服务方法：
+
+- AdminService / AdminServiceImpl：角色菜单读取与分配、角色权限码读取、角色机构范围读取与分配、角色用户读取与分配、用户角色读取与分配、用户级数据权限读取。
+- RoleService / RoleServiceImpl：当前用户角色编码查询、角色菜单快照、菜单读取与分配、角色权限码读取、角色机构范围读取与分配、角色用户读取与分配。
+- 所有调用链使用已核对的 Controller 路由或上游服务方法；没有从方法名臆造调用方。
+
+### 26.2 顺手修正的注释错误
+
+在 `RoleServiceImpl.findPermissionCodes` 上发现复制粘贴遗留的 Javadoc 描述为“删除角色”，与实际方法不符。本次更正为“查询角色权限码”，并补齐调用链。只改注释，不改变方法行为。
+
+### 26.3 PR #1627 最新状态
+
+- PR：`https://github.com/jake1012wj/onevue-webflux/pull/1627`。
+- Base：`24425be246e707882ec26f4c661980a960864aaf`。
+- Latest Head：`5a343f4d5d6cbc91e5651c2c88e60e12ee8da7c9`。
+- Compare：ahead=8 / behind=0。
+- Changed files：4 个 Java 文件，全部是 Javadoc；本轮没有业务代码、SQL、事务或权限策略变更。
+- PR Open / Draft / mergeable=true；截至检查时没有 PR 评论和 review thread。
+- 最新 workflow Run：`48701978130`（backend-ci #9808），status=pending，Jobs API 暂无 Job 条目。
+- main Run #9804 的三个 Job 仍 queued。
+- Local Runner NOT_RUN；当前 Head 的 CI NOT_VERIFIED。
+
+### 26.4 继续分批策略
+
+PR #1627 当前覆盖角色/用户授权主链路。后续按权限影响面继续检查 AdminService 其余接口（权限目录、用户生命周期、会话管理、租户/机构管理），每批从最新 main 建立分支，先核实真实 Controller/上游调用方，再只补注释并单独验收；不把全接口一次性机械替换，避免错误调用链污染文档。
