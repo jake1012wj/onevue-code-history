@@ -49,3 +49,26 @@
 ## 验收纪律
 
 Hosted 与 Local 两条泳道独立。Queued 不等于执行，步骤成功不等于整个 job 成功，部分suite成功不等于全套通过。所有未实际执行的新修复测试保持 `NOT_RUN`；不重跑同一 SHA 已成功的共享检查，除非差异路径或环境专属覆盖要求。
+
+
+## 2026-12-12 后续推进：AI Chat Provider 生产诊断与请求断言双轨 PR
+
+以 Admin main `67ef6902465fb991aa70fdfe77ea8ad1dd39a809` 为共同基线，新增两条独立 Draft PR：
+
+1. **PR #444 — E2E 请求可观测性**  
+   https://github.com/jake1012wj/onevue-admin/pull/444  
+   Head: `ee62f6fc5de0abfef9f8c323a725aaa65afc92a6`  
+   仅修改 `e2e/ai-chat-per-conversation-model-picker.spec.ts`。分别记录并断言 Provider registry `/ai/v1/chat/providers` 与 model catalog `/ai/v1/chat/providers/chat-local/models` 请求的命中次数、mock状态和pathname。其目的是将页面可见但模型选项超时拆分为可定位的请求层级；不代表请求已在CI实际命中。
+
+2. **PR #445 — 生产前端失败可见化**  
+   https://github.com/jake1012wj/onevue-admin/pull/445  
+   Head: `b989ba4f27747346480f248200e9a26ff5c30417`  
+   修改 `src/pages/admin/AiAssistantPage.tsx`：Provider registry失败不再静默清空选项；单个供应商模型目录失败时记录供应商名称，保留默认模型（如有）并显示部分失败提示。没有改变API、权限语义或模型选择回退。
+
+### CI 与边界
+
+- PR #444 Hosted Run `48839878518`：查询时三个Job均为 `queued`（Admin page standard unit tests、Typecheck and build、Changed admin page standard）。
+- PR #445 Hosted Run `48840279211`：查询时同样三个Job均为 `queued`。
+- 两条PR均未合并、未获得测试PASS；Local Runner仍为 `NOT_RUN`。
+- 两条PR分开是为了让请求链路断言与生产错误可见性各自可审查；不能把#445的错误提示视为Provider后端故障已经修复，也不能把#444的mock请求断言视为真实服务端集成验证。
+- 下一步：待CI真正执行后，先按registry请求是否命中、model catalog请求是否命中、页面options是否生成分层定位；再补充registry失败、单Provider模型目录失败的组件/E2E覆盖。若UI文案纳入i18n，应在独立差异中补齐中英文资源，避免硬编码文案扩散。
