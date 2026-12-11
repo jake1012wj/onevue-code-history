@@ -869,3 +869,28 @@ Unit、security smoke、PostgreSQL 三个 Job 的 Artifact 上传均因 GitHub s
 - 旧 Head `a3187a8a06549c485826fe361d14c5e85bef01fb` 的 Run #9817 `48705390569` 仍 pending，Jobs API 返回空数组。
 - 新 Head `059c3549c0ab91fb05f839b71069f0e7b5e20284` 尚未返回新的 workflow run 记录。
 - 最新 PR Head NOT_VERIFIED；Local Runner NOT_RUN；不复用旧 SHA 的测试结果。
+
+
+## 39. PR #1628 菜单服务接口与实现调用链第七批（2026-12-11）
+
+从后端 main `8988923aed5a69e54e44543ad2790a611415742a` 核对 `MenuController` 的类级 `@RequestMapping("/system/menu")`、方法级映射及真实 Service 调用，补齐 `OnevueMenuService` 接口和 `OnevueMenuServiceImpl` 实现的调用位置：
+
+- `getAllList`：GET `/system/menu/list`。
+- `findAllList`：GET `/system/menu/findAllList`；分页端点复用同一 Service 方法：GET `/system/menu/findAllList/page`。
+- `findListByParentId`：GET `/system/menu/findListByParentId`。
+- `findListByUserId`：GET `/system/menu/findListByUserId`；分页端点复用同一 Service 方法：GET `/system/menu/findListByUserId/page`。
+- `save`：POST `/system/menu/save`。
+- `delete`：DELETE `/system/menu/{id}`。
+
+接口 Javadoc 记录 Controller → Service interface；实现 Javadoc 记录 Controller → Service interface → implementation。确认菜单删除路径为 DELETE `/system/menu/{id}`。
+
+本批仅修改两个 Java 文件的 Javadoc，不改变菜单租户可见性、GLOBAL/TENANT 作用域、权限校验、事务、SQL 或 API 行为。
+
+后端 PR #1628：
+- Base：`8988923aed5a69e54e44543ad2790a611415742a`。
+- Head：`479b3462c99e2e46fdf0e2798110d2cab8835427`。
+- Compare：ahead=14 / behind=0；6 个 Java 文件。
+- Run #9820：`48706172214`，status=pending，Jobs API 返回空数组。
+- 最新 PR Head NOT_VERIFIED；Local Runner NOT_RUN；PR 评论/Review/Review Thread 当前为空。
+
+Code History PR #44 在本轮复查时为 Closed，head `93d855647128812d79b970adc374260d4875d3ba`，base `61654c128999af36eaadf3d40a9e048869241c4d`。不在已关闭 PR 上继续追加；本次记录从最新 Code History main `579e74d88ed16e67ac79c29f2cf4ca615d604266` 建立独立分支 `docs/menu-callsite-acceptance-20261211`。
