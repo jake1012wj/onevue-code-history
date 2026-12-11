@@ -1622,3 +1622,33 @@ Ops main 仍为 `3b5a4eb34c3151fb7a656dbc43cd89242d3bf0fb`。历史 Run `4859584
 - 本轮只确认 GitHub PR/Commit/Actions 元数据与 Job 明细；没有在本会话执行 Local Runner、DSH、Maven 或真实 PostgreSQL/Redis 环境，均为 NOT_RUN。
 - 下一步并行推进：等待并追踪 main Run `48722323762` 三个 Job；对 #1586 单独补齐 PostgreSQL + Redis + Worker ACK 失败恢复测试；BFF Session generation fencing 仍需完整设计评审后再实施，不把旧 Mockito 单测当作跨组件验收。
 - Code History PR #50 当前仍 Open/Draft/Mergeable；本节更新仅记录证据，不代表 PR #50 已合并。
+
+
+## 73. 最新轮次重新验收：主线队列仍未执行（2026-12-11）
+
+### 本轮重新读取的仓库基线
+
+- Backend main：`789661b9739ec98835ada416f5e26d4675fea2ef`。
+- Admin main：`b48bb799e09e4ba4f8a2633bb5197e1ea0057d77`。
+- Ops main：`3b5a4eb34c3151fb7a656dbc43cd89242d3bf0fb`。
+- Code History main：`deb4d6ef734c35702f526107e58904b825704c80`。
+
+### Backend 最新 main Actions 取证
+
+- main push Run `48722323762`（workflow `backend-ci`，run number 9865）仍为 `queued`。
+- Jobs API 已返回三个具体 Job ID：Unit tests `149771894821`、PostgreSQL integration tests `149771894975`、Alert adapter security smoke `149771895047`；三者全部 `queued`，`steps=null`、`logs_url=null`。因此当前 main 验收为 PENDING/NOT_RUN，而不是 PASS 或 FAIL。
+- PR #1643 原 PR Run `48721312485` 仍 queued。PR #1641/#1642/#1643 均已合并；重新读取其 PR 元数据确认 merge 状态，但不将合并等同测试通过。
+- #1641 的历史 Unit Job 成功证据仍只适用于原 PR Head，不代表当前 main。
+
+### 开放变更审查
+
+- Backend 当前未检索到开放 PR；#1641、#1642、#1643 均 closed/merged。
+- Code History PR #50 仍 Open/Draft/Mergeable，Head `5427ad11de4b672806df70601dd011c47376693d`，Base `deb4d6ef734c35702f526107e58904b825704c80`，尚未合并；其当前 Head 未发现 PR workflow run。
+- 本轮没有执行 Local Runner、DSH、Maven、真实 PostgreSQL 或 Redis 测试，均为 NOT_RUN。
+
+### 并行工作决策
+
+- 验收线：继续监控三个明确 Job ID；在其仍 queued 且无 steps/logs 时，不做无依据的代码回滚或反复 rerun。
+- 开发线：#1586 的下一项有效交付必须是同一测试用例内真实连接 PostgreSQL repository、Redis projection store 与 Worker 的故障恢复测试；Mockito worker test 和 PostgreSQL-only repository IT 不得拼接成跨组件 PASS。
+- BFF Session generation fencing 仍为独立 P0 设计/实现项。先完成权威 generation、Redis Cluster hash-slot、部分写失败与迁移策略，不与 Outbox 测试混为一个验收结论。
+- 本轮只更新验收证据与下一步验收契约；没有变更核心登录、权限、Session 业务代码，没有合并或部署。
