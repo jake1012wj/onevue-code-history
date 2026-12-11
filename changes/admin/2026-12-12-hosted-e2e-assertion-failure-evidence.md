@@ -171,3 +171,24 @@ Hosted 与 Local 两条泳道独立。Queued 不等于执行，步骤成功不�
 
 ### PR #446 认证态实现校正
 进一步核对 `playwright.config.ts` 与 `e2e/ai-config.setup.ts` 后，确认 `ai-config-authenticated` project 已由独立 setup job 生成专用 `storageState`。因此PR #446最终实现不是重复登录，而是复用该隔离认证态，显式 `page.goto('/')` 进入应用Origin并等待导航栏，再使用 `navigateWithinAdmin` 完成SPA路由跳转。最新Head为 `76ec6b874b2b0ffc3ccf94f356f169cfeabdf6f1`。仍未执行CI/Playwright，保持 `NOT_VERIFIED`。
+
+
+## 2026-12-12 再次刷新：AI Dev阶段9失败、阶段10执行；PR #446已触发验收
+
+### AI Dev isolation Run `48816391891`
+Job `150128985775` 最新步骤状态：
+- 阶段9 `Run AI Dev navigation, configuration and MCP grant E2E` 已结束，结论 `failure`。
+- 阶段10 `Run AI Dev requirement analysis review E2E` 当前 `in_progress`。
+- 阶段11 `Run AI Dev proposal/request race E2E` 仍 `pending`。
+- 认证、依赖、Chromium、前端启动和登录预检均成功。
+- 本轮通过Job Logs API拉取阶段9日志返回 `BlobNotFound`，尚无可靠失败断言详情；不推断为MCP或导航生产代码缺陷。整个Job仍 `in_progress`，无最终结论。
+
+### PR #446验收
+- PR #446 Head `76ec6b874b2b0ffc3ccf94f356f169cfeabdf6f1` 已触发Run `48843431966`。
+- 三个Job（Changed admin page standard、Typecheck and build、Admin page standard unit tests）当前全部 `queued`，尚未分配Runner，故仍 `NOT_VERIFIED`。
+- PR保持Draft，Local Runner `NOT_RUN`。
+
+### AI Chat队列
+- PR #444 Run `48839878518` 三个Job仍QUEUED。
+- PR #445 Run `48841316842` 三个Job仍QUEUED。
+- 不重复派发相同SHA的检查；等队列启动后读取分层请求证据。
