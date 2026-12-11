@@ -1208,3 +1208,19 @@ Ops main 仍为 `3b5a4eb34c3151fb7a656dbc43cd89242d3bf0fb`。历史 Run `4859584
 - Alert adapter security smoke Job 149736214300 在最新复核时仍 queued。PR #1632 整体状态仍 PENDING，不得将两个已完成 Job 扩大成整个 workflow PASS。
 - PostgreSQL Job 的 Artifact 上传因 GitHub Actions storage quota hit 失败；Unit tests 日志可通过 Job log endpoint 读取。Artifacts API 对该 Run 返回空列表。
 - Local Runner/DSH 本机验收仍 NOT_RUN。
+
+
+## 57. 后续轮次 CI 与 Ops 状态复核（2026-12-11）
+
+本轮再次对后端 main、四个 PR 的 Jobs、评论/Review/inline threads、Ops Run 和 Code History PR 进行复核：
+- 后端 main 仍为 71db10845ae50e96338ef5b3fc3d52051927a254。
+- PR #1631：Run 48711029901，Alert adapter security smoke、PostgreSQL integration、Unit tests 三项均 queued。
+- PR #1632：PostgreSQL integration Job 149736213816 completed/success；Unit tests Job 149736214206 completed/success；Alert adapter security smoke Job 149736214300 仍 queued。三个 Job 状态按独立 Job 记录，PR 整体仍 pending。
+- PR #1633：Run 48712163409，三个 Job 均 queued。
+- PR #1634：Run 48712959444，三个 Job 均 queued。
+- PR #1631–#1634 的 issue comments、reviews、inline review threads 均为 0；未发现新验收评论或 Review 阻塞。
+- 尝试获取 PR #1632 Alert adapter security smoke Job 日志返回 BlobNotFound；该 Job 仍 queued，未执行结果不可推断为失败或通过。
+- PermissionService.getPermissionsByUserId 生产调用方：本轮对接口、实现及 GitHub 搜索再次核验，仍未找到可验证调用位置。保留 NOT_VERIFIED，不补猜测注释。
+- Ops main 仍为 3b5a4eb34c3151fb7a656dbc43cd89242d3bf0fb。Run 48595849642 四个 Job 继续 completed/failure：149736452214 Bash deployment script regression、149736452578 Python unit tests、149736452653 JSON Schema、149736452679 Python compile。Jobs API 的 logs_url 与 steps 均为空，前次下载返回 BlobNotFound；根因 NOT_VERIFIED。未改 Ops 源码，未盲目重跑。
+- Code History PR #47 仍 Open/Draft；本节在其既有分支继续追加。PR #47 尚未合并。
+- Local Runner/DSH 与本地 Maven 执行仍 NOT_RUN。
