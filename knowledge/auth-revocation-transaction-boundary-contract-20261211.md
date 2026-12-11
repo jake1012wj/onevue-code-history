@@ -655,3 +655,18 @@ Controller 实际调用语句已核对；没有根据方法名猜测调用方。
 ### 26.4 继续分批策略
 
 PR #1627 当前覆盖角色/用户授权主链路。后续按权限影响面继续检查 AdminService 其余接口（权限目录、用户生命周期、会话管理、租户/机构管理），每批从最新 main 建立分支，先核实真实 Controller/上游调用方，再只补注释并单独验收；不把全接口一次性机械替换，避免错误调用链污染文档。
+
+
+## 27. PR #1627 验收描述与精确 Head 对齐（2026-12-11）
+
+复查发现 PR #1627 的 GitHub PR 描述仍停留在第一批提交 Head `397541d83f6232890624730360a32235acd66d76`，但实际分支 Head 已推进到 `5a343f4d5d6cbc91e5651c2c88e60e12ee8da7c9`。旧描述仅列出四处初始缺口，未覆盖第二批扩展范围，存在验收对象与变更清单不一致风险。
+
+本轮已将 PR 描述修正为当前精确版本：
+- Base：`24425be246e707882ec26f4c661980a960864aaf`。
+- Head：`5a343f4d5d6cbc91e5651c2c88e60e12ee8da7c9`。
+- Compare：ahead=8 / behind=0。
+- 四个 Java 文件的 Javadoc-only 修改；列出角色菜单/权限码/机构/成员、用户角色及数据权限链路。
+- 明确记录 `RoleServiceImpl.findPermissionCodes` 的错误 Javadoc 修正。
+- CI #9808 pending 且 Jobs API 暂无条目；main #9804 三个 Job queued；Local Runner NOT_RUN；所有当前 Head 测试 NOT_VERIFIED。
+
+未修改代码，不改变 PR Draft 状态，不合并。
