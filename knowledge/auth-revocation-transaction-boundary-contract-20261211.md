@@ -1237,3 +1237,36 @@ Ops main 仍为 `3b5a4eb34c3151fb7a656dbc43cd89242d3bf0fb`。历史 Run `4859584
 - PR #1635 Run 48713745614 queued；comments/reviews/inline threads 均为 0；Local Runner NOT_RUN，CI 尚未开始执行。
 - 其他 UserService 方法的调用方尚未完整追溯，不能把 createUser 的调用链补齐扩大为整个 UserService 完成。
 - PR #1632 复核：PostgreSQL Job 149736213816 与 Unit Job 149736214206 均 completed/success；Alert adapter security smoke Job 149736214300 仍 queued。PR 整体仍 pending。
+
+
+## 59. PR #1631–#1635 验收复核、Ops 日志不可恢复与 UserService 后续文档债务（2026-12-11）
+
+### 后端验收复核
+
+- 后端 main 当前仍为 `71db10845ae50e96338ef5b3fc3d52051927a254`。
+- PR #1631 Run `48711029901`：PostgreSQL integration、Unit tests、Alert adapter security smoke 三项仍 queued。
+- PR #1632 Run `48711666016`：PostgreSQL Job `149736213816` completed/success（578 tests，0 failures，0 errors，1 skipped）；Unit Job `149736214206` completed/success（2546 tests，0 failures，0 errors，5 skipped）；Alert adapter security smoke `149736214300` 仍 queued。PR 整体仍 PENDING。
+- PR #1633 Run `48712163409`：三项验收 Job 均 queued。
+- PR #1634 Run `48712959444`：三项验收 Job 均 queued。
+- PR #1635 Run `48713745614`：PostgreSQL integration `149743108007`、Unit tests `149743108344`、Alert adapter security smoke `149743108359` 均 queued。
+- PR #1631–#1635 当前均无 issue comments、reviews 或 inline review threads。PR #1635 diff 已复核：仅 UserService 与 UserServiceImpl Javadoc，package 声明完整，邮箱/手机号 Javadoc 已对齐，createUser 调用链文档已补。
+- Local Runner / DSH / 本地 Maven 对这些 PR 均 NOT_RUN；queued 不能标 PASS。
+
+### 新发现的 UserService 文档债务
+
+对后端 main 的 UserService.java 与 UserServiceImpl.java 完整源码进行静态检查，发现除 #1635 已处理的 createUser、getByPhone、getByEmail(String, Long) 外，仍有多处存量方法的调用位置未明确：`getAllUsers`、无租户条件的弃用 `getByEmail(String)`、`findByUsername`、`checkPassword`、`findById`、`touchLastLogin`、`bumpAuthVersion`、`findAuthVersion`。部分实现类 Javadoc 也存在作者标签缩进/方法文档缺失问题。
+- 已尝试通过当前 GitHub 代码搜索检索调用方，但对 `userService.<method>` 及方法名查询均未返回可用结果。
+- 不按命名推断调用链，不伪造 Controller 路由。下一批需要从认证过滤器、登录/注册、用户管理、MFA/认证版本 Outbox 的实际调用源逐一跟踪；确认后再补接口与实现注释。
+- 此轮未修改上述未核实方法，保留为 NOT_VERIFIED。
+
+### Ops 失败日志取证复核
+
+- Ops main 仍为 `3b5a4eb34c3151fb7a656dbc43cd89242d3bf0fb`。
+- Run `48595849642` 的 Bash deployment script regression `149736452214`、Python unit tests `149736452578`、JSON Schema `149736452653`、Python compile `149736452679` 均 completed/failure。
+- 本轮再次直接下载四个 Job logs，四项均返回 Azure `BlobNotFound`；Job steps 与 logs_url 仍不可用，Artifacts 无可用证据。只能确认失败状态，根因继续 NOT_VERIFIED。
+- 未盲目修改 Ops 源码或再次重复重跑；必须在本地工作区 runner 可执行环境中复现并保留完整日志。Local Runner NOT_RUN。
+
+### Code History 状态变化
+
+- 前一轮记录用 PR #47 已于本轮期间合并；merge commit `0b6c12148d32dc70b7845a3cb6b16e5cadac3e10`，Code History main 已推进到该 SHA。
+- 本节从该最新 main 新建独立分支 `docs/acceptance-status-pr1635-20261211`，不得向已合并分支追加提交。
