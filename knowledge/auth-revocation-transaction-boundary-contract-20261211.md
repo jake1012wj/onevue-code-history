@@ -1452,3 +1452,44 @@ Ops main 仍为 `3b5a4eb34c3151fb7a656dbc43cd89242d3bf0fb`。历史 Run `4859584
 ### Ops 验收故障
 
 - Ops Run #1551（48595849642）attempt 4 仍为 failure；四个 Job 在步骤启动前结束，Jobs API steps=[]，日志 BlobNotFound，Artifacts 为空。根因仍 NOT_VERIFIED，不做连续重跑或未经复现的源码修复。
+
+## 67. GLOBAL/TENANT 菜单权限目录一致性修复方案（待业务确认，不改核心代码）
+
+### 已核实的当前风险
+
+- `MenuController.save` 在保存后调用 `syncPermission(saved, tenantId)`；现有写入路径可能把 GLOBAL 菜单按钮权限同步进当前租户 `onevue_permission`，需要先定义 GLOBAL 权限目录归属规则。
+- 更新菜单时未可靠保留旧的 `type/permission/scopeType/tenantId` 快照；A→B 或 BUTTON→非 BUTTON 可能留下旧权限目录记录。
+- 删除 GLOBAL 菜单时，Controller 预查询使用 `tenant_id=:tenantId`，而 GLOBAL 菜单 `tenant_id IS NULL`，导致摘要为空，后续孤儿权限清理可能被跳过。
+- `OnevueMenuServiceImpl.delete` 有事务边界，但 Controller 在其 Publisher 完成后再做 orphan cleanup；不能据此认定菜单删除和权限目录清理处于同一事务。
+- `OperationAuditLogger.log` 会吞掉审计写入异常（onErrorResume → Mono.empty）；当前审计不是可靠持久化承诺。以上均为一致性/审计可靠性风险，尚不能据此认定为认证绕过或越权漏洞。
+
+### 实施前必须明确的语义
+
+1. GLOBAL 权限目录由平台统一维护，还是允许租户覆盖？同名 permission code 是否跨 GLOBAL/TENANT 共享？
+2. 删除菜单时，角色已有的 permission grant 应保留、自动清理还是进入待处理状态？必须明确 grant 与目录记录的生命周期关系。
+3. 平台管理员与租户管理员对 GLOBAL/TENANT 菜单的更新、删除边界是否一致？
+
+### 推荐实施顺序
+
+1. 保存前后在同一事务中捕获 old/new 的 `type`、`permission`、`scopeType`、`tenantId`，不要只用保存后的对象推断旧值。
+2. GLOBAL 查询使用 `scope_type='GLOBAL' AND tenant_id IS NULL`；TENANT 查询必须使用服务端可信 tenantId 精确限定，禁止跨租户清理。
+3. 新建/更新时按作用域写入对应权限目录；A→B、BUTTON→非 BUTTON 时，只有在同一作用域内确认没有其他有效按钮引用后，才删除旧目录记录。
+4. 菜单变更、权限目录引用检查与写入/清理应处于一个可证明的一致性边界：优先服务层事务内完成；若需要跨服务/异步副作用，采用 transactional Outbox + 幂等重试，不能把 Controller 的 then(cleanup) 当作原事务的一部分。
+5. 使用菜单树写锁与数据库行锁/唯一约束共同避免 TOCTOU：检查“无引用”与新引用写入不能并发穿透。
+6. 若审计要求强一致，审计事件与业务变更同事务写 Outbox，由 Worker 投递；不要依赖吞异常的 best-effort logger 作为审计成功证据。
+
+### 必须覆盖的验收矩阵
+
+- 平台管理员删除 GLOBAL BUTTON：GLOBAL 目录与其他引用关系保持正确。
+- 租户管理员删除 TENANT BUTTON：只影响当前 tenantId，不影响 GLOBAL 或其他租户。
+- 非平台管理员尝试修改/删除 GLOBAL：业务拒绝，且不触发任何清理副作用。
+- 同一 permission code 被同作用域多个按钮引用：删除其中一个不得误删共享目录记录。
+- A→B、BUTTON→非 BUTTON、GLOBAL 更新、TENANT 更新均验证旧值清理和新值登记。
+- 并发“新按钮引用 A”与“A→B”更新：最终目录不能缺失有效引用，也不能遗留无引用垃圾。
+- 角色仍持有该 permission code 时，验证约定的 grant 生命周期；不得静默造成权限语义漂移。
+- 目录写失败、事务回滚、Outbox 重试/重复投递、审计投递失败均验证幂等与可恢复性。
+
+### 当前处理决定
+
+- 本轮仅把风险、语义决策、事务方案与验收矩阵写入 Code History；未修改 MenuController、OnevueMenuServiceImpl、PermissionService 或数据库迁移。
+- 该改动涉及核心菜单/权限授权行为，必须先由用户确认 GLOBAL/TENANT 所有权及角色 grant 生命周期，再进入实现；不以文档 PR 或普通注释 PR 替代业务变更审批。
