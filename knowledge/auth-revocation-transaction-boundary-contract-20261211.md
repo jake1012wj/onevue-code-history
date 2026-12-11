@@ -1322,3 +1322,35 @@ Ops main 仍为 `3b5a4eb34c3151fb7a656dbc43cd89242d3bf0fb`。历史 Run `4859584
 - 上述 Controller 路由和方法调用均由后端 main 源码直接核对。未发现的 `getAllUsers`、弃用无租户 `getByEmail(String)`、`bumpAuthVersion` 仍仅标记静态检索未发现直接生产调用点，不伪造调用路径。
 - PR #1635 最新 Head 更新为 `f78ad654d2881c0d95caeacd72a68dd266d31dd4`，Base 仍为 `71db10845ae50e96338ef5b3fc3d52051927a254`，Ahead 7 / Behind 0；仅两个 UserService Java 文件的 Javadoc。接口和实现各 11 个调用位置说明，package 声明完整，联邦认证调用链已补充。
 - 最新 Head 对应 Run `48715167551` 当前 pending，尚无 Job 结果；前序 Head 的 CI 不作为最新 SHA 验收证据。PR 仍 Draft/Open，无 comments/reviews/inline threads。Local Runner/Maven NOT_RUN。
+
+
+## 62. 后端主线推进到 beaf7、旧 PR 关闭/合并状态校准与新基线 PR（2026-12-11）
+
+### Main 基线变化与 PR 状态校准
+
+- 后端 main 当前为 `beaf7c0d4b742d56525e41f37392d1c8244910c0`，相较旧基线 `71db10845ae50e96338ef5b3fc3d52051927a254` 前进 22 个提交。
+- PR #1631、#1632、#1634 的 GitHub 元数据均显示 merged=true；已进入 main。
+- PR #1633 与 #1635 的元数据均为 Closed / Unmerged。不能将它们说成 PR 合并。main 当前实际文件中已存在这两个 PR 所涉及的 I18n AdminService 调用位置文档，以及 UserService 的基础 Javadoc 修复；以 main 文件内容为准记录，不推断它们通过 PR 合并。
+- PR #1635 分支后续追加的 CAS、SSO、Alipay、QQ 联邦调用链未进入 main，故在最新 main 上新建 PR #1638 继续补齐。
+- 曾基于旧 main 建立 PR #1636；发现其 head 落后当前 main 22 个提交后，已关闭并标注由最新基线 PR #1637 替代。关闭不代表验收通过或合并。
+
+### 新基线文档开发
+
+- PR #1637：https://github.com/jake1012wj/onevue-webflux/pull/1637；Base `beaf7c0d4b742d56525e41f37392d1c8244910c0`；Head `1a1e4bbb799fb7bf31a74bf3b000632660c671cd`；Ahead 2 / Behind 0。仅修改 `AuthService.java` 与 `AuthServiceImpl.java` 的 Javadoc，补齐 authenticate / authenticateExternal 真实调用入口，旧 login 标记未发现直接生产调用点。Run `48715792369` queued。
+- PR #1638：https://github.com/jake1012wj/onevue-webflux/pull/1638；Base `beaf7c0d4b742d56525e41f37392d1c8244910c0`；Head `96d0b91d8a5dd3718377c5e1f0af8257260f47f7`；Ahead 2 / Behind 0。仅修改 `UserService.java` 与 `UserServiceImpl.java` 的 Javadoc，补齐 CAS、SSO、Alipay、QQ 以及 OAuth2 token 的调用链；修正实现类私有密码编码方法的 Javadoc 参数注释。Run `48715911766` queued。
+- 两个新 PR 均从当前 main 建立，package 声明完整，尚未有 CI job 结果；Local Runner/Maven NOT_RUN。
+
+### 本轮可确认的验收结果
+
+- PR #1631 Run `48711029901`：PostgreSQL Integration Job `149734083251` completed/success，`TOTAL: tests=578 failures=0 errors=0 skipped=1`，`AI_DEV_TOTAL: tests=123 failures=0 errors=0 skipped=1`。Unit tests 与 Alert smoke 仍 queued。PostgreSQL diagnostics Artifact 上传遇 storage quota，日志仍可读。
+- PR #1632 Run `48711666016`：PostgreSQL `149736213816` completed/success（578 tests，0 failures，0 errors，1 skipped）；Unit `149736214206` completed/success（2546 tests，0 failures，0 errors，5 skipped）；Alert smoke `149736214300` queued。
+- PR #1633 Run `48712163409`：Alert adapter security smoke Job `149737884126` completed/success，日志检出 20 PASS / 0 FAIL。覆盖 token 拒绝、DingTalk/Feishu/Jira 转发、JSON/请求体/路径/速率限制、日志脱敏、非 HTTPS 拒绝、启动令牌校验、文件权限与 SMTP TLS 防护。诊断 Artifact 上传因 storage quota 失败；Unit 与 PostgreSQL 仍 queued，PR 本身 Closed / Unmerged。
+- PR #1634 Run `48712959444`：Unit Job `149740520268` completed/success，`TOTAL: tests=2546 failures=0 errors=0 skipped=5`；Alert smoke 与 PostgreSQL 仍 queued。
+- PR #1635：PR Closed / Unmerged；main 已包含其基础 UserService Javadoc 修复，但其后续联邦调用位置补齐未合入 main，转由 PR #1638 承接。
+- PR #1636：旧基线分支已关闭，替代 PR #1637。
+- 上述 Job PASS 仅代表各自独立 Job；未完成 Job 不得推定通过，PR 整体不得据此笼统标记 PASS。
+
+### Ops 与本地验收
+
+- Ops main 仍为 `3b5a4eb34c3151fb7a656dbc43cd89242d3bf0fb`；历史 Run `48595849642` 四个失败 Job 的日志下载仍返回 BlobNotFound，根因 NOT_VERIFIED。
+- 本轮没有本地 Maven、DSH 或 Local Runner 执行记录；均为 NOT_RUN。
