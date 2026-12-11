@@ -372,3 +372,11 @@
 - 已完成一项实际代码文档修复并开 PR #1624；这不代表 `updateUser/deleteUser/deleteUsers` 事务边界问题已解决。
 - 下一业务实现仍需抽取事务外编排和独立事务写入器，事务内重新锁定并校验用户/租户成员关系；批量删除必须保留一个独立主事务。
 - 本轮没有修改用户更新/删除业务逻辑；未运行 Maven、本地 Runner、PostgreSQL 或 Redis 测试。
+
+
+## 18. CI 队列后续轮询（2026-12-11）
+
+- PR #1623 精确 Head `3c3d3379f3310b3b5b1475f9f45b33480fa24183` 的 Run `48693469815`（backend-ci #9793）在本轮后续轮询中已发布 3 个 Jobs，均为 queued：Alert adapter security smoke `149679725090`、Unit tests `149679725415`、PostgreSQL integration tests `149679725625`。这修正了本节 17.1 首次查询时 Jobs API 空数组的瞬时状态；目前仍没有开始执行的 Job 证据，不能记 PASS。
+- PR #1624 精确 Head `7b1fe934d0de360cc8424e128bfe2ae606333c93` 对应 Run `48694920050`（backend-ci #9795）状态 pending；Jobs API 仍返回空数组。PR Open / Draft / mergeable=true，评论与 Review Threads 为空。
+- Code History PR #41 当前 head `33a0994f5a0fc4865cf8bc876027f1747b33106d`，相对 main `15234a043d440406acc73e7cc0a92fdb25dfc5bb` ahead=10 / behind=0；该精确 head 尚未发现 workflow run。PR 继续保持 Draft。
+- Local Runner 对上述 PR 均 NOT_RUN；独立 PostgreSQL/Redis NOT_RUN；Independent Review PENDING。所有 queued/pending 项保持未验收状态。
