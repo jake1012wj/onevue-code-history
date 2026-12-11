@@ -83,3 +83,45 @@ V5 DDL 已存在不代表运行时已使用这些字段。
 ## 下一步顺序
 
 先解决物理 Schema 契约并建立 PostgreSQL 集成测试，再实现 V5 执行器分页/快照/租约/恢复，最后才进行运行时切换。不得把静态源码存在或 CI pending 标记为通过。
+
+
+## 2026-12-12 主干增量复核：分页/租约构件已出现，但生产入口仍未接通
+
+最新静态基线：Backend `main` SHA `cc8cfa7fcbc46610bd57bce72bc29e483cc974`。
+
+### 已新增的实现构件（修正旧文档过时描述）
+
+- `ProviderMigrationExecutor.inspectSourceSnapshot(int)` 已在只读 `REPEATABLE_READ` 源事务中调用 keyset 分页并增量计算快照摘要；分页大小限定 1..1000。
+- `sourcePageSql` 使用 `(tenant_id, provider_key, id)` 字典序游标和 `LIMIT`，不使用 OFFSET。
+- `ProviderMigrationLeaseStore` 已有 lease owner、epoch fencing、heartbeat、页提交 CAS、attempt audit 和终态检查点 SQL。
+- `writePage`、`migrateOneWithinTargetTransaction`、`ProviderMigrationPageCommit` 已提供页内业务写入和统一事务组合构件。
+- 对应单测源码已存在：`ProviderMigrationExecutorBoundaryTest`、`ProviderMigrationPageCommitTest`、`ProviderMigrationLeaseStoreBoundaryTest`、`ProviderMigrationFingerprintTest`。
+
+### 仍未闭环的生产路径（关键）
+
+- `ProviderMigrationExecutor.migrate()` 仍执行源表 `SELECT ... ORDER BY ...` → `.all()` → `.collectList()` → `migrateSnapshot(List)`。
+- `migrateSnapshot` 仍将全量快照排序、计算整体checksum并逐条调用 `migrateOne`；每条记录独立目标事务。
+- `inspectSourceSnapshot` 的源码注释明确说明它只用于迁移前快照核验，生产迁移入口尚未切换。
+- 主迁移入口尚未调用 `ProviderMigrationLeaseStore`、`writePage` 或 `ProviderMigrationPageCommit`。因此不能把“分页、租约和页提交类已存在”描述成“生产迁移已分页且可断点恢复”。
+
+### 新增源码证据
+
+| 文件 | blob SHA | 证据 |
+|---|---|---|
+| `onevue-ai-config/src/main/java/com/onevue/ai/config/migration/ProviderMigrationExecutor.java` | `9299de56749a98f70c90f3786c5acd2f8f026995` | `migrate()` 全量 collectList；分页摘要辅助方法；页写入辅助方法 |
+| `onevue-ai-config/src/main/java/com/onevue/ai/config/migration/ProviderMigrationLeaseStore.java` | 需按当前 main 再核对 | lease/fencing/checkpoint/audit SQL |
+| `onevue-ai-config/src/main/java/com/onevue/ai/config/migration/ProviderMigrationPageCommit.java` | 需按当前 main 再核对 | 页提交事务组合 |
+| `onevue-ai-config/src/test/java/com/onevue/ai/config/migration/ProviderMigrationExecutorBoundaryTest.java` | `4189176813e154c0a93126aaf39c045ae0d789b3` | keyset SQL、schema约束、默认关闭等边界 |
+| `onevue-ai-config/src/test/java/com/onevue/ai/config/migration/ProviderMigrationPageCommitTest.java` | `6d20aca568ada1b3287e67084343ebaba7d79a9c` | commit成功后才输出页结果、失败不输出 |
+| `onevue-ai-config/src/test/java/com/onevue/ai/config/migration/ProviderMigrationLeaseStoreBoundaryTest.java` | `52992309839b5ce5a047dcef66aabf99593600aa` | lease epoch、owner、checkpoint CAS、终态约束 |
+
+### 状态修正与下一步
+
+- 分页读取、快照摘要、租约存储、页事务：`IMPLEMENTATION_COMPONENTS_PRESENT`（仅静态源码核验）。
+- 生产入口接通：`NOT_IMPLEMENTED / NOT_VERIFIED`。
+- 大数据量内存有界性：当前生产入口仍全量载入，故不能认定满足。
+- 可恢复性：尚未证明从中断批次恢复时重验源快照、续租、fencing 和 checkpoint 能在真实双 PostgreSQL 环境完整工作。
+- 测试执行：本轮未运行 Maven、PostgreSQL 或 Redis；所有运行测试仍 `NOT_RUN`。
+- 迁移开关仍默认关闭；不得启用生产切换。
+
+下一代码切片应把 `migrate()` 主入口改为受控的批次协调器：创建/读取批次 → 固定源快照身份 → 获取租约 → 读取有界页 → 在同一目标事务内写 Provider/Mapping/Conflict + CAS checkpoint + audit → heartbeat/续租 → 完成批次；并在故障恢复时校验 checksum/算法版本。此切片需与真实 PostgreSQL 集成测试一起交付，不应再单独新增一套重复分页或租约工具类。
