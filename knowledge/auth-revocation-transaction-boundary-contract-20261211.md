@@ -1068,3 +1068,14 @@ Code History PR #44 在本轮复查时为 Closed，head `93d855647128812d79b970a
 - 接口声明和实现类均明确标记各自上游调用位置；仅增加 Javadoc，不改角色保存、删除、租户作用域、事务和授权行为。
 - 后端 PR #1629 最新 Head：`b80bc6423f49b784113258669cb8b44fbf4a0004`；Base `50cd2abaaefb02cdedcd54cd042fb6b104fce0ba`；ahead=6 / behind=0；4 个 Java 文件。
 - 最新 Head 对应 PR Run `48709203500`，status=pending；Local Runner `NOT_RUN`。未执行编译或测试，不标 PASS。
+
+
+## 46. 角色保存/删除底层接口调用注释复核（2026-12-11）
+
+对后端 main `50cd2abaaefb02cdedcd54cd042fb6b104fce0ba` 再次逐方法核对后，发现上一轮只在 `AdminService` / `AdminServiceImpl` 增加调用说明还不够：`RoleService.save/delete` 接口和 `RoleServiceImpl.save/delete` 实现仍缺少各自的上游调用位置。本轮已在后端 PR #1629 同一分支补齐：
+- `RoleService.save`：`AdminServiceImpl.saveRole -> RoleService.save`。
+- `RoleService.delete`：`AdminServiceImpl.deleteRole -> RoleService.delete`。
+- `RoleServiceImpl.save`：完整标记 `AdminServiceImpl.saveRole -> RoleService.save -> RoleServiceImpl.save`。
+- `RoleServiceImpl.delete`：完整标记 `AdminServiceImpl.deleteRole -> RoleService.delete -> RoleServiceImpl.delete`。
+- 最新后端 PR #1629 Head：`e06fe1723d3b5f9020a73c00a7d604fd54c5cca6`，Base 仍为 `50cd2abaaefb02cdedcd54cd042fb6b104fce0ba`，ahead=8 / behind=0，涉及 4 个 Java 文件。
+- 对应 Run `48709745983` 为 pending，Jobs API 暂无结果；Local Runner NOT_RUN。未执行编译/测试，不标 PASS。
