@@ -935,3 +935,26 @@ Code History PR #44 在本轮复查时为 Closed，head `93d855647128812d79b970a
 - 发现级别：待修复 / 需代码评审。
 - 生产代码本轮未改；未执行测试；不得标记 PASS。
 - 需要先确认 GLOBAL 菜单按钮的跨租户权限目录生命周期，再按完整方案实施。
+
+
+## 41. AdminService 调用位置复核与 PR #1628 关闭状态（2026-12-11）
+
+### 本轮开发复核
+- 发现 `AdminService.countRoles` Javadoc 存在重复 `@return` 标签，已删除重复项。
+- 补充动态排序重载 `listPostsPage(int page, int size, String sortField, String sortOrder)` 的调用位置：`PostController.page`，GET `/system/post/page`。
+- 补充动态排序重载 `listRolesPage(int page, int size, String sortField, String sortOrder)` 的调用位置：`AdminController.rolePage`，GET `/system/role/page`。
+- 补充 `deletePermissions(List<Long> ids)` 的调用位置：`AdminController.deletePermissions`，POST `/system/permission/batch-delete`。
+- 上述 3 个方法均在 `AdminService` 接口和 `AdminServiceImpl` 实现中补充调用链注释；仅 Javadoc 变更。
+
+### 精确 Git 状态
+- 后端 main：`8988923aed5a69e54e44543ad2790a611415742a`。
+- 后端工作分支：`docs/user-service-callers-latest-main-20261211`。
+- 最新分支 Head：`6ce4b9c4fc406bb18bc5bedaa2ae72fcb36648cd`。
+- Compare：ahead=17 / behind=0；6 个 Java 文件。
+- PR #1628 当前为 Closed、merged=false，关闭时间 `2026-12-11T03:38:27Z`。不擅自重新打开，也不另建重复 PR；分支上的新增提交保留，等待明确后续处置。
+- 最新 Head 的 Run #9822：`48707265837`，pending；Jobs API 为空数组；最新 Head NOT_VERIFIED；Local Runner NOT_RUN。
+- PR #1628 当前无 comments/reviews/review threads。
+
+### 验收边界
+- 本轮只做远程源码/Javadoc 检查和提交；未在本地执行 Maven、编译或单元测试。
+- Run #9822 没有可检查 Job，不可标记 PASS。
