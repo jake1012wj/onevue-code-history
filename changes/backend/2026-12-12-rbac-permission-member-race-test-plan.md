@@ -84,8 +84,12 @@ Backend Run `48827071212` / PostgreSQL Job `150146262697` 的后续步骤已刷�
 - `Auth persistence and MFA concurrency IT`：SUCCESS
 - `Tenant role isolation IT`：SUCCESS
 - `PostgreSQL routing IT`：SUCCESS
-- `RBAC 用户授权 PostgreSQL 集成测试`：IN_PROGRESS
-- 后续 RBAC 角色授权与认证版本 Outbox 同事务、机构授权、菜单数据策略、Outbox 状态机/仓储并发/Worker故障恢复、权限仓储行锁并发仍需等待各自步骤实际结束。
+- `RBAC 用户授权 PostgreSQL 集成测试`：SUCCESS
+- `RBAC 角色授权与认证版本 Outbox 同事务 PostgreSQL 集成测试`：SUCCESS
+- `RBAC 机构授权 PostgreSQL 集成测试`：SUCCESS
+- `RBAC 菜单数据策略 PostgreSQL 集成测试`：SUCCESS
+- `授权版本 Outbox PostgreSQL 状态机集成测试`：IN_PROGRESS
+- 后续 Outbox R2DBC 仓储并发、Worker + Redis 故障恢复、权限仓储行锁并发及 Gateway JWT/Redis 过滤器测试仍为 PENDING。
 - 以上只记录当前已完成的CI步骤；不得外推为所有RBAC链路或角色成员双向竞态已通过。Local Runner仍为NOT_RUN。
 
 ## 2026-12-12 PostgreSQL Job 启动后进展
