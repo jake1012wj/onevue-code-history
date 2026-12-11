@@ -1429,3 +1429,26 @@ Ops main 仍为 `3b5a4eb34c3151fb7a656dbc43cd89242d3bf0fb`。历史 Run `4859584
 - PostgreSQL Job 全部 52 个步骤成功，无失败步骤；日志未检出测试错误。Artifact 列表为空，但 Job 日志可读取，测试结果有直接日志证据。
 - 限定：PR #1633 本身仍为 Closed / Unmerged，基线是旧 main 71db108...，所以这些结果只证明该旧 PR Head SHA 的三个独立 Job，不代表当前 main 或新 PR #1637–#1640 已验收通过。
 - Ops Run #1551 attempt 4 仍失败，四个 Job steps=[]，不能从源代码层面定位失败；保持基础设施前置失败、根因 NOT_VERIFIED，不继续自动重跑。
+
+
+## 66. PR #1637–#1641 主线变化、CI 排队与 Repository 注释清理（2026-12-11）
+
+### 后端主线与 PR 状态
+
+- 后端 main 当前 SHA：8056b0115a87d9b618ef50ff02bde83f237d2a0d；本轮检查时 Ops main 仍为 3b5a4eb34c3151fb7a656dbc43cd89242d3bf0fb。
+- PR #1637 已由仓库所有者合并，merge commit f116532750cf6845e346e26de02aca5c8f57d06d；PR #1638 已合并，merge commit c9db9f4ec906435539299d881dda842585572c44；PR #1639 已合并，merge commit e246fe589afa83564d303a515bade8c24b627e77。
+- PR #1640 已关闭但未合并（closed_at 2026-12-11T05:11:11Z）；不得把它计为主线已合入的 PR，也不自动重开。
+- PR #1637/#1638/#1639 对应的 Actions runs 48717184088、48717195689、48718025553 在本轮仍为 pending；主线 push run 48718752048 也 pending。没有 Job 结果，不能据 PR 合并状态推断测试 PASS。
+- PR #1640 的 run 48718632484 仍 pending，且 PR 已关闭未合并；不将该 run 视为验收证据。
+- 后端 main 的上述 pending workflow 均未能提供可读取 Job 记录；Local Runner/Maven 未在本会话执行。
+
+### 新发现的 Repository Javadoc 清理
+
+- 审查 main 上 PermissionRepositoty.getPermissionsByUserId，发现旧的“查询用户权限码”Javadoc 与新增详细调用位置 Javadoc 连续重复；详细文档已在 @Query 注解前，但旧注释成为孤立重复块。
+- 已新增 PR #1641：https://github.com/jake1012wj/onevue-webflux/pull/1641；Head 8582a50d61264beafcc33f8c1aaa6e1885657956，Base 8056b0115a87d9b618ef50ff02bde83f237d2a0d，Ahead 1 / Behind 0，单文件、仅删除 4 行重复 Javadoc。
+- #1641 当前 Open/Draft/Mergeable，评论/Review/Inline threads 为 0；Run 48719049515 queued。方法签名、SQL、权限逻辑均未改变。
+- RoleRepositoty.findRoleCodesByUserId 在当前 main 已有唯一详细 Javadoc，位于 @Query 前；#1640 虽关闭未合并，但不能仅据此认定其变更入主线，后续以 main 源码为准。
+
+### Ops 验收故障
+
+- Ops Run #1551（48595849642）attempt 4 仍为 failure；四个 Job 在步骤启动前结束，Jobs API steps=[]，日志 BlobNotFound，Artifacts 为空。根因仍 NOT_VERIFIED，不做连续重跑或未经复现的源码修复。
