@@ -185,3 +185,39 @@ Admin #386 下一批准确工作：
 4. DATA_SCOPE 资源节点、revision + 原子授权写入、领域 PEP 执行、当前用户有效授权快照仍是不同后续工作。
 
 Admin main Push Run #2982 / `48383335470`：Typecheck/build、Admin page standard unit tests、Changed admin page standard 三项 SUCCESS；两组认证 E2E FAILED。具体证据见 `changes/parallel/2026-12-09-admin-e2e-failure-isolation.md` 的 2026-12-10 记录。
+
+## 2026-12-12：角色权限分配接口的额外撤权副作用（待方案批准）
+
+复核基线：Backend `main` SHA `cc8cfa7fcbc46610bd57bce72bc29e483cc974`。
+
+### 源码证据
+
+- `onevue-system/src/main/java/com/onevue/system/admin/service/impl/AdminServiceImpl.java`，blob `92200a29f87f0eb677bd4229a857afce9839545f`，约 4057-4065 行：
+  - `assignRolePermissions` 先调用 `roleService.findUserIds(...)` 获取成员。
+  - 再调用 `roleService.assignPermissions(...)`。
+  - 无论角色权限集合是否实际变化，随后都对先前读取的成员列表执行 `concatMap(sessionRevoker::revokeAll)`。
+  - 该方法本身未声明 `@Transactional`；不能据此认定成员读取、角色权限写入和远程撤销属于一个原子事务。
+- `onevue-common/onevue-common-database/src/main/java/com/onevue/database/service/impl/RoleServiceImpl.java`，blob `c974291fc029f0f57fdfaa404856a96b2a587fb9`，约 431-486 行：
+  - `assignPermissions` 使用主 PostgreSQL `transactionManager`。
+  - 权限码集合与已有集合相同则返回 `Mono.empty()`，不重复写关系，也不重复调用 `recordRoleAuthorizationMemberChanges`。
+  - 真实变化才写角色授权成员变更 Outbox。
+- `onevue-system/src/main/java/com/onevue/system/controller/admin/AdminController.java`，blob `64f74f13f14527947e9ffe655734d3fd3b4a856f`，约 293-315 行：
+  - HTTP PUT `/role/{id}/permissions` 由 `AdminController.assignRolePermissions` 调用 AdminService。
+  - 注释和 Swagger 已注明 Admin RolePage 的真实调用方。
+
+### 可确认的问题与不可越界推断
+
+1. 可确认：角色权限无变化时，底层 RoleService 不写授权变更 Outbox；但上层 AdminService 仍无条件对已查询成员执行远程 session revoke，存在不必要的重复撤权副作用。
+2. 可确认：RoleService 的角色权限写入事务与 AdminService 随后的远程 revoke 不构成同一原子事务；远程 revoke 失败时，接口可能报错，但数据库权限变更可能已经提交。
+3. 尚未确认：这是否造成用户可感知的持续登录中断、实际请求失败率或安全窗口；需要运行日志/故障注入与端到端验证，不能静态推断。
+4. 不能简单删除同步 revoke：必须先确认 Outbox 对 ROLE_PERMISSION 事件的成员快照、Worker 开关、BFF 启用/关闭、JWT authVersion 校验及旧客户端兼容边界，避免出现撤权延迟或回退到不安全状态。
+
+### 建议修复方案（待批准，不是当前实现）
+
+- 先将角色权限更新结果显式表达为 `UNCHANGED` / `CHANGED`，并由同一 PostgreSQL 事务完成权限关系更新与成员 authVersion Outbox 记录。
+- 让上层接口基于明确结果处理副作用；避免通过“先查询成员、再执行写入”形成过期成员快照。
+- 评估并明确同步 BFF revoke 与异步 Outbox revoke 的职责边界；若保留同步撤销，必须定义失败响应语义和可恢复性；若移除，必须证明 Outbox Worker 在所有部署模式下持续启用且 JWT 路径有可靠版本投影。
+- 补充真实 PostgreSQL + Redis + BFF 场景：无变化提交不产生新事件/不重复 revoke；真实变化所有受影响成员都撤权；Outbox 插入失败整体回滚；Worker 延迟/失败重试；BFF 开关矩阵；成员关系并发变化时不漏撤权。
+- 任何运行时行为调整均须先完成影响评估、迁移/回滚策略和验收矩阵，并获得批准。
+
+当前状态：`SOURCE_REVIEWED`；运行影响 `NOT_VERIFIED`；新增测试 `NOT_RUN`；运行时修复 `NOT_STARTED`。
