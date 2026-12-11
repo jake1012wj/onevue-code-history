@@ -301,3 +301,49 @@
 - 额外增强 `AdminServiceRoleIsolationIT.invalidOwnPasswordChangeHasNoSideEffects`：清理 writer mock 调用记录，并明确断言旧密码错误时 `persistOwnPasswordChange` 从未调用。避免继续用 `userRepository.save` 的旧路径断言新实现。
 - 最新 head 对应 Run `48693469815`（backend-ci #9793，pull_request）已创建，当前 pending；Job 列表尚未发布。先前 head `a70c1e4...` 的 Run #9792 不能作为新 head 证据。
 - 旧 PR #1622 已追加评论说明新 PR #1623 supersedes 其过期基线；旧 PR 保留 open 作为历史记录，不再叠加提交。
+
+
+## 16. 本轮精确基线复核与本人改密写入器审查（2026-12-11）
+
+### 16.1 后端当前主线与 PR #1623 验收状态
+
+- 本轮重新查询后端最近提交，当前可确认 main 最新 SHA 仍为 f3764161cd1e3e1d1f4071bf9d615039dbe81d3d（fix(auth): wire admin user service call sites (#1621)）。
+- PR #1623：base f3764161cd1e3e1d1f4071bf9d615039dbe81d3d，head 3c3d3379f3310b3b5b1475f9f45b33480fa24183，open / Draft / mergeable；compare ahead=4 / behind=0。
+- 精确 head 对应 Run 48693469815（backend-ci #9793，event=pull_request），Run API 状态 pending；Jobs API 返回空数组。不能推断 Job 已开始执行，也不能将此状态记为 PASS。
+- 本轮重新读取 PR 评论与 review threads，均为空；Independent Review 仍 PENDING。
+- Local Runner NOT_RUN；独立 PostgreSQL/Redis NOT_RUN。旧 PR #1622 的失败不能转记到 #1623。
+
+### 16.2 OwnPasswordChangePersistenceService 静态审查
+
+本轮读取 main 上 OwnPasswordChangePersistenceService.java，blob SHA 266c7d74aedc3c05900b4a9d3def62e437cd8dfc：
+
+- 写入器独立标注 @Transactional(transactionManager = "transactionManager")，入口参数校验后通过 SQL 条件更新 onevue_user，同时匹配 id 与调用前读取的旧密码哈希。
+- 仅当条件更新影响行数为 1 时，才继续写密码历史和 PASSWORD_CHANGE auth-version Outbox；影响行数不是 1 时返回 ADMIN-PASSWORD-CHANGED-RETRY。
+- 该条件更新可阻止两个并发请求都基于同一旧哈希成功覆盖；密码、密码历史与 Outbox 依赖该独立事务原子提交。
+- 静态检查未发现该写入器内部访问 Redis/BFF/远程 session 服务；事务隔离边界在代码层面明确。
+- 但 PR #1623 的 RoleIsolation IT 主要通过 mock 写入器验证调用顺序，不能证明真实 Spring R2DBC 事务代理、SQL 条件更新、密码历史和 Outbox 回滚在真实 PostgreSQL 上正确。必须补充/确认真实写入器集成测试，至少覆盖：旧哈希匹配成功、旧哈希已变化返回重试错误、Outbox 写入失败时密码和历史回滚、并发双改密仅一个成功。
+- 上述为静态审查结论，不是数据库运行验证；不得将其标记为测试 PASS。
+
+### 16.3 updateUser / deleteUser / deleteUsers 当前代码事实
+
+本轮重新读取 main 的 AdminServiceImpl.java（文件 blob SHA ca5c85b85c413ec62214ed4bdca71161ae55531e）及 AdminService.java（blob SHA 1eca1caa7a0d07bd55fbc8088f7efcf18c218674）：
+
+- updateUser 仍标注主事务。停用状态变化时在事务链中调用 sessionRevoker.revokeAll(id)，随后写用户、员工、租户成员角色、扩展资料和 USER_STATUS Outbox；远程撤权仍未从数据库事务中拆出。
+- deleteUser 仍标注主事务，远程撤权后删除当前租户员工与成员关系，查询剩余租户成员数，再写 TENANT_MEMBERSHIP 或 USER_DELETION Outbox；最后成员时清理密码历史并删除用户主体。
+- deleteUsers 仍以单个主事务包裹 Flux.concatMap(this::deleteUser)。批次原子性依赖外层事务；内部同类调用不应被误判为重新经过 Spring 事务代理。
+- AdminService.deleteUser 接口注释已写明 UserController.delete（DELETE /{id}），但实现类 AdminServiceImpl.deleteUser 注释目前只写批量调用链，漏掉直接单删路径。后续实现应同步修正实现类注释，避免接口与实现文档不一致。
+- Controller 源码路径已核实为 com.onevue.system.controller.UserController，类级路由 /system/user；不得再猜测调用方或路径。
+
+### 16.4 下一实现批次的验收门槛
+
+1. updateUser 采用事务外编排 + 独立事务写入器；事务内重新锁定并校验用户、租户成员关系及目标状态。用户字段、员工档案、成员角色、扩展资料、auth_version 和 Outbox 保持单事务。
+2. deleteUser 和 deleteUsers 共用经过验证的批量删除事务服务；批量先稳定去重并完成全量预检/撤权，再由单一事务重新锁定并校验关系，原子完成删除、最后成员判断和 Outbox 写入。
+3. 保留同步 fail-closed 撤权，直到 Outbox Worker 到 BFF session 清理的投影、ACK/retry/dead 闭环有独立验收证据。
+4. 新增真实 PostgreSQL 集成测试，覆盖并发关系变化、最后租户成员竞争、重复 userId、批量中单目标校验失败、Outbox 失败回滚及远程撤权部分成功后的安全重试语义。
+5. 每个接口方法注释或 Swagger 注解上方必须明确调用位置/调用方；实现类注释也需与接口声明和实际 Controller 路由一致。
+
+### 16.5 本轮执行状态
+
+- 本轮完成 GitHub 最新主线/PR/CI/review 查询及上述源代码静态复核。
+- 未修改后端业务代码；未运行本地 Runner、Maven、PostgreSQL 或 Redis 测试。
+- 本节仅更新验收事实、风险和后续门槛，不代表后端修复完成或测试通过。
