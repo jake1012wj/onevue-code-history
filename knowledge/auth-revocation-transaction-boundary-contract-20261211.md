@@ -1387,3 +1387,34 @@ Ops main 仍为 `3b5a4eb34c3151fb7a656dbc43cd89242d3bf0fb`。历史 Run `4859584
 - 追踪 #1633 PostgreSQL 剩余 RBAC、AuthVersion Outbox、Redis、AI Dev、AI Studio 等测试套件最终结果。
 - 跟进 #1637/#1638/#1639 最新 SHA 对应的三项验收；避免把旧 SHA 结果复用。
 - 继续扫描 PermissionService 其余未补调用说明的方法，并以源码追踪为准。
+
+
+## 64. 认证调用链漏项复核：补齐 WeChat 与角色编码服务（2026-12-11）
+
+### 新发现与修正
+
+- 本轮把 onevue-auth 下全部 20 个 Controller 路径纳入静态审查，发现此前 AuthService / UserService / PermissionService 调用说明遗漏 WeChatOAuthController.callback（GET /auth/wechat/callback）。
+- 已直接核对 WeChatOAuthController 类级 @RequestMapping("/auth/wechat")、@GetMapping("/callback") 和 authService.authenticateExternal(...) 调用；并非根据相邻接口推测。
+- 已将 WeChat callback 同步补入 PR #1637（AuthService.java / AuthServiceImpl.java）、PR #1638（UserService.java / UserServiceImpl.java 中 findById / findAuthVersion 的外部认证入口）、PR #1639（PermissionService.java / PermissionServiceImpl.java 的权限加载调用说明）。
+- PR #1638 另修正 UserServiceImpl.findByUsername 的 Javadoc 参数名拼写：@param usernamer → @param username。
+- 复核发现 RoleService.findRoleCodesByUserId 原调用说明仅列出 UserController.detail，遗漏 AuthServiceImpl 的密码登录和外部认证调用；已新增 PR #1640，并同步给 RoleServiceImpl 与 RoleRepositoty.findRoleCodesByUserId 添加调用位置。
+- #1640 调用链：UserController.detail（GET /system/user/info）；AuthServiceImpl.authenticate（AuthController /auth/login、MobileLoginController /auth/mobile/login）；AuthServiceImpl.authenticateExternal（SMS、Mobile refresh、Passwordless、WeChat、CAS、SSO、Alipay、QQ）。
+- 本次仅修改 Javadoc，未修改认证、权限、SQL 或事务行为。
+
+### 当前 PR 基线与验收
+
+- 后端 main 仍为 beaf7c0d4b742d56525e41f37392d1c8244910c0。
+- PR #1637：Head 61cbdcf5529a975c387e835e7ce9e81d34091c22，Ahead 4 / Behind 0；Run 48717184088 pending，Jobs 尚未生成。
+- PR #1638：Head 344605c74701c99e23b47bee132211a399ace700，Ahead 5 / Behind 0；Run 48717195689 pending，Jobs 尚未生成。
+- PR #1639：Head 1380e25e29548de71cea0cda0d4f1b72fd8fb570，Ahead 5 / Behind 0；Run 48717202457 pending，Jobs 尚未生成。
+- PR #1640：https://github.com/jake1012wj/onevue-webflux/pull/1640；Head e616a4fb8965717dc717a346173f3a9055bb14bf，Ahead 3 / Behind 0；Run 48717294946，Unit / PostgreSQL / Alert Security 三项 queued。
+- 四个 PR 均 open/draft/mergeable，评论、Reviews、Inline threads 均 0。均基于最新 main；Local Runner/Maven NOT_RUN。
+- PR #1633 Run 48712163409：Unit Job 149737884478 已 completed/success，TOTAL: tests=2546 failures=0 errors=0 skipped=5；Alert Security Job 149737884126 为 20 PASS / 0 FAIL；PostgreSQL Job 149737884532 仍 in_progress，当前已通过 Flyway、Ollama lifecycle，Auth persistence/MFA suite 正在运行，剩余 suite 未完成。
+- PR #1631/#1632/#1634 已完成 Job 证据按第 62 节保留；未完成 Job 仍不可推定 PASS。
+
+### Ops Run #1551 四次前置失败证据
+
+- Ops Run 48595849642 为 main push，Head 3b5a4eb34c3151fb7a656dbc43cd89242d3bf0fb，attempt 1–3 的四个 Job 都在约 2 秒内结束 failure，GitHub Jobs API 每个 Job 的 steps=[]，日志 BlobNotFound。
+- 基于“所有 Job 在第一步之前同时失败”的证据，本轮只对该 Run 的失败 Job 执行一次 targeted rerun（attempt 4），不是盲目重复全量运行。
+- Attempt 4 的四个 Job（Schema、Compile、Unit、Bash）仍在约 2–3 秒内结束 failure，steps=[]；日志/Artifact 仍无法取得。故可判定失败发生在 Job steps 启动前，但具体是 Runner 分配、GitHub Actions 服务或其他基础设施原因仍 NOT_VERIFIED；不能归咎于 Python/Bash/schema 源码，也不能把 Ops 代码改动作为未经复现的修复。
+- 不再连续重跑。下一步优先恢复 Actions 日志/Runner 证据，或在用户本地按 Ops acceptance profile 执行对应命令；本会话未执行本地 Runner。
