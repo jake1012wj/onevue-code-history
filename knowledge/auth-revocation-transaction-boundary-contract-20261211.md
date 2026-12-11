@@ -293,3 +293,11 @@
 - `deleteUsers` 使用单个主事务包裹 `concatMap(this::deleteUser)`；批量原子性不能被拆成逐用户事务。
 - 实现注释中 `deleteUser` 只写了 batchDelete 调用路径，但它也由 `UserController.delete（DELETE /{id}）` 直接调用。下一次修改应同时修正调用方注释，明确单删和批删两条路径。
 - 尚未实施 update/delete 的事务边界拆分；当前是待开发事实，不是通过项。
+
+
+### 15.4 PR #1623 最新测试增强与验收触发
+
+- PR #1623 head 已更新为 `3c3d3379f3310b3b5b1475f9f45b33480fa24183`，相对 main `f3764161...` ahead=4 / behind=0，PR open Draft、mergeable=true。
+- 额外增强 `AdminServiceRoleIsolationIT.invalidOwnPasswordChangeHasNoSideEffects`：清理 writer mock 调用记录，并明确断言旧密码错误时 `persistOwnPasswordChange` 从未调用。避免继续用 `userRepository.save` 的旧路径断言新实现。
+- 最新 head 对应 Run `48693469815`（backend-ci #9793，pull_request）已创建，当前 pending；Job 列表尚未发布。先前 head `a70c1e4...` 的 Run #9792 不能作为新 head 证据。
+- 旧 PR #1622 已追加评论说明新 PR #1623 supersedes 其过期基线；旧 PR 保留 open 作为历史记录，不再叠加提交。
