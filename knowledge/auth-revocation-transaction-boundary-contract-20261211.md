@@ -496,3 +496,12 @@
 - 代码回滚通过回退事务编排器/写入器接线提交；保留已写入 Outbox 事件，由兼容 Worker 消费，不删除或逆向清理已提交的 auth_version。
 - 分阶段：A. #1625 本人改密真实验收；B. updateUser 写入器与服务测试；C. 单删/批删共用写入器和原子性测试；D. BFF/Redis Worker 端到端验证；E. 小流量验证后再考虑移除同步撤销。
 - 本方案涉及核心用户/权限数据写入和会话撤销语义。完成方案评审前不修改 `updateUser/deleteUser/deleteUsers` 生产逻辑；当前只进行证据补齐、测试修复和文档化。
+
+
+## 21. PR #1625 最新测试夹具补充（2026-12-11）
+
+- PR #1625 最新 Head 更新为 `d764f5c7c2133088bf630c08a5cf16f26c5b1049`，Base `a5e711e11b8a30c6785197105adbabb80da7d440`，ahead=5 / behind=0。
+- 追加修正 RoleIsolation IT 的 `clearInvocations`：同样必须对 `AopTestUtils.getUltimateTargetObject(ownPasswordChangePersistenceService)` 执行，不能对 Spring 事务代理直接清理调用记录。
+- 旧 Head `83a29c053111afcabdafc97cfe94b0ac11222530` 的 Run `48698284787`（backend-ci #9800）不适用于当前 Head；本轮对精确 Head `d764f5c7...` 尚未查到新的 workflow run。旧 Run 的三个 queued Jobs 不可计入新 Head 的验收。
+- 当前 PR 仍 Open / Draft / mergeable=true；Local Runner NOT_RUN；Independent Review PENDING。
+- 本轮仅继续修复测试夹具，没有改变改密业务逻辑；真实 PostgreSQL 事务原子性仍未验证。
