@@ -1830,7 +1830,7 @@ Ops main 仍为 `3b5a4eb34c3151fb7a656dbc43cd89242d3bf0fb`。历史 Run `4859584
 ### 新增接口调用方注释渐进补齐 PR #1646
 
 - PR：https://github.com/jake1012wj/onevue-webflux/pull/1646。
-- Base：`70fbfc1ba6473de564c630c06402e0d3606ac8c8`；Head：`dd7e8afa4b95a86361c2d2144a1f18ac68e9feaa`；Ahead 1 / Behind 0。
+- Base：`70fbfc1ba6473de564c630c06402e0d3606ac8c8`；Head：`2b7e962191de0e594945daa606b7f91b382e2a7c`；Ahead 2 / Behind 0。
 - 仅修改 `AuthorizationResourceCatalogController.java` 的两个 API 方法 Javadoc 与 OpenAPI description，明确 MenuPage → `fetchAuthorizationResourceCatalog()`、RolePage → `fetchRoleAuthorizationTree(roleId)` 的实际调用链。
 - 不改权限决策、租户隔离、SQL、事务和运行时行为。Backend compile/test 与 OpenAPI 检查待执行；本地 Maven/DSH NOT_RUN。
 - 这是存量接口调用方说明的第一批增量补齐，后续应按真实前端 API 和页面调用链继续补齐，不能猜测调用方。
@@ -1843,7 +1843,7 @@ Ops main 仍为 `3b5a4eb34c3151fb7a656dbc43cd89242d3bf0fb`。历史 Run `4859584
 
 ## 79. 新增 PR 的 CI 排队复核（2026-12-11）
 
-- Backend PR #1646（调用方注释补齐）Head `dd7e8afa4b95a86361c2d2144a1f18ac68e9feaa`，Run `48728908006`（Backend CI #9869）queued。
+- Backend PR #1646（调用方注释补齐）Head `2b7e962191de0e594945daa606b7f91b382e2a7c`，Run `48729179952`（Backend CI #9870）pending，Job 尚未创建/可读取。
 - Admin PR #439（Provider catalog 分层诊断）Head `b1aa31aa88110f78b3603da91615e91c4985b69c`，Run `48727117578`（Frontend CI #2989）queued。
 - Backend main 合入 PR #1645 后的 Run `48727538318`（Backend CI #9868）为 pending；Job API 仍未返回可执行 Job 列表，ACK 不确定提交集成测试尚未得到执行证据。
 - Admin main Run `48726542622` 的三个 Job 仍 queued。
