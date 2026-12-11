@@ -4,8 +4,8 @@
 
 - Backend main 基线：`474887ef1ca3c8233e55fd3c6824d47954675960`
 - 验收测试 PR：[onevue-webflux#1656](https://github.com/jake1012wj/onevue-webflux/pull/1656)
-- 当前 head：`37cab1b9757d06302561d7c8916f70a04e7e45f3`
-- PR 状态：Draft；Hosted Run `48846555754` pending，尚未取得 Job 执行结果。
+- 当前 head：`23720f8b66542d4856914d1024fb7c8e2f9c43d0`
+- PR 状态：Draft / OPEN；最新 Hosted Run `48847310972` 已完成，三个 Job 均 success。
 - Local Runner：NOT_RUN。
 
 ## 为什么要补这项测试
@@ -31,7 +31,7 @@ CI 已将 `RolePermissionMembershipRacePostgresIT` 加入既有 RBAC PostgreSQL 
 - 真实 Outbox Producer 的数据库原子写入由现有 `RoleServiceAuthVersionOutboxPostgresIT` 等测试独立覆盖。
 - 尚需增加本竞态测试与真实 Outbox 表联合的版本/事件集合断言，并覆盖 Outbox 插入失败时角色权限与成员事务回滚。
 - 还需独立验证 JWT authVersion、Outbox Worker、Redis故障恢复、Gateway fail-closed 与 BFF Session revoke；不能将 BFF Session 撤销等同于旧 JWT 撤销。
-- PR 未执行完毕前，状态为 NOT_VERIFIED；Local Runner NOT_RUN。
+- PR 仍为 Draft / OPEN，未合并；本次 Hosted CI SUCCESS 不代表整个权限模块完成验收。
 
 
 ## CI 首轮覆盖门禁修复
@@ -41,3 +41,23 @@ CI 已将 `RolePermissionMembershipRacePostgresIT` 加入既有 RBAC PostgreSQL 
 - 最新 head：`d15e34d307e7ab14b94c00e3433ddc72d5065bd8`。
 - 最新 Run `48846956038`：Unit tests IN_PROGRESS；PostgreSQL integration tests QUEUED；Alert adapter security smoke QUEUED。最新SHA尚无完整验收结论。
 - 不将首轮覆盖门禁失败记为竞态测试FAIL，也不将后续排队记为PASS。
+
+
+## 最新 CI 结果（2026-12-12）
+
+- Backend PR head：`23720f8b66542d4856914d1024fb7c8e2f9c43d0`。
+- Run：`48847310972`，workflow `backend-ci`，结论 SUCCESS。
+- PostgreSQL integration tests Job：`150205051917`，SUCCESS；Unit tests Job：`150205052524`，SUCCESS；Alert adapter security smoke Job：`150205052209`，SUCCESS。
+- Job checkout 的 PR merge ref SHA：`5c7e2c14c79031824e77f2adf80f5176ba7f8c5b`，该 merge ref 包含上述 PR head。
+- CI coverage gate 输出：Java 测试类 520、PostgreSQL 测试类 34、CI 显式声明测试类 61、`SUITE_COVERAGE=COMPLETE`。
+- RBAC suite summary 明确报告：`RolePermissionMembershipRacePostgresIT: tests=2 failures=0 errors=0 skipped=0`；`RoleServiceAuthVersionOutboxPostgresIT: tests=2 failures=0 errors=0 skipped=0`；`RoleRepositoryUserScopePostgresIT: tests=4 failures=0 errors=0 skipped=0`。
+- PostgreSQL Job 中 RBAC 用户授权、角色授权与认证版本 Outbox 同事务、Outbox Worker PostgreSQL + Redis 故障恢复、角色仓储行锁并发、Gateway JWT/Redis 认证版本过滤器等步骤均 SUCCESS。
+- CI 最终 Job 结论 SUCCESS，但诊断 artifact 上传阶段遇到 GitHub Actions artifact storage quota，诊断包未上传；已通过 Job logs 核对 suite summary。该存储问题不改变已完成测试步骤的结果，但降低了可下载诊断材料的留存。
+- 本轮没有本地执行记录，Local Runner 仍为 NOT_RUN；Hosted CI PASS 不等于 Local PASS。
+
+## 后续补强
+
+- 当前新增竞态测试使用 Mockito Outbox Producer 闸门，断言生产服务传入 `recordUserChanges` 的 `ROLE_PERMISSION` 用户集合；不是实际 Outbox 表、Worker、Redis、Gateway 的端到端测试。
+- 真实 Outbox Producer 的数据库原子写入由现有 `RoleServiceAuthVersionOutboxPostgresIT` 等测试独立覆盖；本次 suite summary 该类 2 个测试通过，但没有证明新增双向竞态中的 Outbox 表事件与成员快照一致。
+- 下一批补本竞态与真实 Outbox 表联合的版本/事件集合断言，并覆盖 Outbox 插入失败时角色权限与成员事务回滚。
+- 继续独立验证 JWT authVersion、Outbox Worker、Redis故障恢复、Gateway fail-closed 与 BFF Session revoke；不能将 BFF Session 撤销等同于旧 JWT 撤销。
