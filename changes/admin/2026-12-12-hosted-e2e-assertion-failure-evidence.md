@@ -202,3 +202,21 @@ Job `150128985775` 最新步骤状态：
 - 修复将断言调整为始终检查“统一模型中心”和“Ollama 模型”清单；若下载Card实际存在则继续检查其可见性；保留原有视口宽度/滚动检查。
 - 仅测试断言修复，不改变生产权限或页面功能。
 - 当前PR为Draft，Head SHA没有关联Hosted Run；Playwright/Local Runner均未执行，NOT_VERIFIED/NOT_RUN。
+
+
+## 2026-12-12：AI Studio 两项验收修复与Hosted Run
+
+### PR #447 — 只读模型中心布局断言
+- [Admin PR #447](https://github.com/jake1012wj/onevue-admin/pull/447)，head `adfde9566adc6fbec009c40a2503fb768cbb5438`。
+- 根因：`AiStudioModelCenterPage` 的“Ollama 模型下载”卡片由 `canWrite && ...` 控制，只读用户不会看到；E2E布局测试却无条件要求该卡片。
+- 修复：始终检查统一模型中心和Ollama模型清单；下载卡片存在时再验证可见性，保留布局尺寸断言。
+- Hosted Run `48845015180`：3个Job均QUEUED，未分配Runner；NOT_VERIFIED。Local NOT_RUN。
+
+### PR #448 — ComfyUI disabled 时跳过节点元数据请求
+- [Admin PR #448](https://github.com/jake1012wj/onevue-admin/pull/448)，head `409736e5ad3b0a9d3d29625915473d8c47889ace`。
+- 根因：`AiStudioWorkflowsPage.load()` 原先无条件并发请求13类ComfyUI节点元数据；Backend `ComfyUiProviderClientImpl.objectInfo()` 在Provider disabled时返回错误，触发菜单HTTP health观测到的5xx。
+- 修复：先查询Provider status，仅当 `enabled && reachable` 时请求节点元数据；Provider disabled/unreachable或状态读取失败时，保留内置节点规格、将动态选择项置空；新增E2E回归，disabled状态下节点元数据请求数必须为0。
+- Backend status/client和Admin page调用链均已静态核验；本次只改Admin前端，不改变后端执行或授权语义。
+- Hosted Run `48845502894`：3个Job均QUEUED，未分配Runner；NOT_VERIFIED。Local NOT_RUN。
+
+两项PR均保持Draft，等待Hosted checks完成后再按实际结果修复；不得把QUEUED当PASS。
