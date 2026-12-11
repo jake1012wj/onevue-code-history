@@ -97,3 +97,51 @@ Hosted 与 Local 两条泳道独立。Queued 不等于执行，步骤成功不�
 - 等待两条独立 Run 实际启动，先检查 #445 TypeScript/build 与页面标准测试；若失败，仅针对失败 Job 和精确 SHA 诊断。
 - 补充 Provider registry 失败、单Provider model catalog失败的组件级测试，断言 alert 文案、默认模型保留及部分失败行为。
 - Local Runner 未执行前继续保持 `NOT_RUN`。
+
+
+## 2026-12-12 后续推进：AI Configuration E2E 前置缺陷已形成独立修复 PR
+
+### 新日志证据
+重新读取 Admin Run `48816391891` 的 AI Studio/video Job `150128985926` 完整日志，补充确认：
+- `e2e/ai-configuration-menu.spec.ts:12` 在尚未导航到应用 Origin 的页面上执行相对路径 `fetch('/api/system/menu/findListByUserId')`，报 `Failed to parse URL`。
+- 同文件 `:136`、`:259`、`:331` 调用未定义的 `navigateWithinAdmin`，报 `ReferenceError`。
+- 因此这部分 AI Configuration E2E 失败首先属于测试登录/路由准备缺陷，不能直接归因于生产菜单或权限代码。
+
+### 已提交的测试修复
+- Draft PR #446: https://github.com/jake1012wj/onevue-admin/pull/446
+- Branch: `fix/ai-configuration-e2e-auth-navigation-20261212`
+- Head: `56d22f0dbc2a289ea64db08c48510f71aa16ff9e`
+- Base: Admin main `67ef6902465fb991aa70fdfe77ea8ad1dd39a809`
+- 为 AI Configuration 测试增加显式登录，确保相对URL在应用Origin中解析；补齐统一的 `navigateWithinAdmin` SPA导航helper，并在配置路由、本地环境扫描和ComfyUI/Studio交叉验证前建立登录上下文。
+- 仅改E2E文件，不改生产组件、API或权限语义。
+- PR创建后未发现对应CI Run；保持 Draft / `NOT_VERIFIED`，Local仍 `NOT_RUN`。
+
+## 2026-12-12 后续推进：AI Studio/Video 失败按类别拆分
+
+从 Job `150128985926` 日志进一步确认：
+1. **AI Chat模型选择**：`e2e/ai-chat-per-conversation-model-picker.spec.ts:120` 等待 `Local Ollama · qwen3.5:latest` 120秒超时。不是AI Configuration helper缺失可解释的全部问题；PR #444 的registry/model catalog请求观测仍待执行，PR #445错误可见化也待执行。
+2. **视频末帧续接**：`e2e/ai-studio-video-last-frame-continuation.spec.ts:181` 的 `calls.preview` 对多个媒体样例均为0。需确认前端交互是否触发、请求URL/方法是否改变及计数器监听目标，不能简单扩大超时。
+3. **AI Studio HTTP健康**：`e2e/ai-studio-menu-http-health.spec.ts:56` 明确发现5xx；现有摘要未能提取所有失败URL和状态码，尚不能指定生产根因。
+4. **模型中心**：`ai-studio-menu-layout.spec.ts:213` 找不到 `qwen3.5:latest`；同文件 `:289` 的旧文案断言与当前“统一模型中心”不一致，需分别核验运行时Ollama可用性和测试文案契约。
+5. **AI配置菜单测试**：除前述已由PR #446修复的测试准备缺陷外，不能把PR未执行说成修复通过。
+6. **版本恢复**：`ai-studio-version-restore.spec.ts` 多个恢复结果元素不可见，需先核对页面路由、列表和恢复动作是否成功，再判断后续断言是否级联失败。
+7. **快速T2I**：`ai-studio-quick-t2i-sampler-scheduler.spec.ts:316` 点击超时，`:342` 按钮仍disabled；需要检查模型/ComfyUI依赖就绪与前端禁用条件。
+8. **图像编辑**：出现 `/tmp/e2e_ref.png`、`/tmp/e2e_inpaint.png` 不存在；另有测试期望 `AI_STUDIO_INPUT_ASSET_UNAVAILABLE`，实际返回 `AI_STUDIO_MODEL_DEPENDENCY_NOT_READY`。这至少包含fixture缺失和错误契约/依赖优先级两类问题，不能合并成一个根因。
+9. **AI route guard / 顶层导航**：route guard 的 `intercepted=false`，top navigation测试要求的可剥离 `/ai` 根节点在实际菜单中不存在；应先核对真实菜单契约与测试fixture，不应擅自更改权限策略。
+10. **视频播放能力**：同一日志中普通视频Range和大视频Range请求出现HTTP 206及有效Content-Range记录；这只证明该次视频播放Range用例路径有成功证据，不代表末帧续接成功。
+
+### AI Dev 独立验收状态修正
+- Run `48816391891` 的 AI Dev isolation Job `150128985775` 已从排队转为 `IN_PROGRESS`。
+- 已成功完成凭据检查、依赖安装、Chromium安装、PR前端启动和登录页预检。
+- 当前停留在 `Run AI Dev navigation, configuration and MCP grant E2E`；需求分析评审与proposal/request race步骤仍为 `pending`，尚无最终结果。
+- AI Studio/video Job `150128985926` 已结束，最终 `cancelled`；其中多个测试断言失败，图像编辑后续步骤被取消，Wan及视频恢复/重试专项跳过。
+- 同Run的Typecheck/build、Changed admin page standard、Admin page standard unit tests仍为各自Job级Hosted PASS，不可外推到E2E。
+- PR #444 Run `48839878518` 与PR #445 Run `48841316842` 最新刷新时各自三个Job仍QUEUED、无Runner分配。
+- Local Runner仍 `NOT_RUN`；Artifacts API为空，日志明确Artifact存储配额耗尽，不能声称trace已归档可下载。
+
+### 后续执行顺序
+- 先让PR #446获得一次真实CI执行，验证测试登录和路由准备修复。
+- AI Chat按registry请求、model catalog请求、options组装分层诊断。
+- AI Studio把末帧续接、5xx具体接口、模型/ComfyUI依赖、版本恢复、图像编辑fixture拆成独立验收项。
+- 继续跟进AI Dev当前Job，待第9步完成后读取需求分析和竞态专项结果。
+- 不因基础Job成功、日志有Range 206、或某一测试准备修复而将整个AI Studio/AI Dev标记PASS。
