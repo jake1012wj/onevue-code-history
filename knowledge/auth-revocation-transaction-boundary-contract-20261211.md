@@ -1059,3 +1059,42 @@ Code History PR #44 在本轮复查时为 Closed，head `93d855647128812d79b970a
 ### 当前状态
 - 通过源码静态审查确认存在潜在孤儿目录路径；影响等级和关联授权语义待进一步验证。
 - 生产代码未修改；未执行测试；状态 NOT_VERIFIED。
+
+## 45. 角色服务保存/删除调用链文档补齐（2026-12-11）
+
+基于后端 main `50cd2abaaefb02cdedcd54cd042fb6b104fce0ba`，核对 `AdminController`、`AdminService`、`AdminServiceImpl`、`RoleService`、`RoleServiceImpl` 的实际调用路径。本轮在后端 PR #1629 同一 fresh-main 分支补充 Javadoc：
+- `AdminController.saveRole`（POST `/system/role/save`）→ `AdminService.saveRole` → `AdminServiceImpl.saveRole` → `RoleService.save` → `RoleServiceImpl.save`。
+- `AdminController.deleteRole`（DELETE `/system/role/{id}`）→ `AdminService.deleteRole` → `AdminServiceImpl.deleteRole` → `RoleService.delete` → `RoleServiceImpl.delete`。
+- 接口声明和实现类均明确标记各自上游调用位置；仅增加 Javadoc，不改角色保存、删除、租户作用域、事务和授权行为。
+- 后端 PR #1629 最新 Head：`b80bc6423f49b784113258669cb8b44fbf4a0004`；Base `50cd2abaaefb02cdedcd54cd042fb6b104fce0ba`；ahead=6 / behind=0；4 个 Java 文件。
+- 最新 Head 对应 PR Run `48709203500`，status=pending；Local Runner `NOT_RUN`。未执行编译或测试，不标 PASS。
+
+
+## 46. 角色保存/删除底层接口调用注释复核（2026-12-11）
+
+对后端 main `50cd2abaaefb02cdedcd54cd042fb6b104fce0ba` 再次逐方法核对后，发现上一轮只在 `AdminService` / `AdminServiceImpl` 增加调用说明还不够：`RoleService.save/delete` 接口和 `RoleServiceImpl.save/delete` 实现仍缺少各自的上游调用位置。本轮已在后端 PR #1629 同一分支补齐：
+- `RoleService.save`：`AdminServiceImpl.saveRole -> RoleService.save`。
+- `RoleService.delete`：`AdminServiceImpl.deleteRole -> RoleService.delete`。
+- `RoleServiceImpl.save`：完整标记 `AdminServiceImpl.saveRole -> RoleService.save -> RoleServiceImpl.save`。
+- `RoleServiceImpl.delete`：完整标记 `AdminServiceImpl.deleteRole -> RoleService.delete -> RoleServiceImpl.delete`。
+- 最新后端 PR #1629 Head：`e06fe1723d3b5f9020a73c00a7d604fd54c5cca6`，Base 仍为 `50cd2abaaefb02cdedcd54cd042fb6b104fce0ba`，ahead=8 / behind=0，涉及 4 个 Java 文件。
+- 对应 Run `48709745983` 为 pending，Jobs API 暂无结果；Local Runner NOT_RUN。未执行编译/测试，不标 PASS。
+
+
+## 47. 后端 PR #1629 第二轮角色持久化接口调用注释补齐（2026-12-11）
+
+本轮对后端 main 再做逐方法 Javadoc 扫描，发现 `RoleService.save/delete` 与 `RoleServiceImpl.save/delete` 在上一批提交后仍未包含调用位置；已在同一个 fresh-main PR #1629 中补齐接口和实现类的四处注释。此项仅补充文档，不触碰角色事务、GLOBAL/TENANT 判定、授权差异写入或 Outbox。
+- 最新后端 Head：`e06fe1723d3b5f9020a73c00a7d604fd54c5cca6`；Base：`50cd2abaaefb02cdedcd54cd042fb6b104fce0ba`；ahead=8 / behind=0。
+- PR Run：`48709745983` pending；Jobs API 暂无任务记录；Local Runner NOT_RUN。
+- PR #1629 当前仍为 Open / Draft；无评论、无 review、无 inline thread。
+- Code History PR #46 本轮同步追加本节；该 PR 从最新 main 建立，当前 ahead=2 / behind=0。
+
+
+## 48. 后端角色调用链文档 PR 关闭隔离与最新基线重建（2026-12-11）
+
+本轮重新检查发现旧后端 PR #1629 已关闭且未合并，后端 main 已推进到 `71db10845ae50e96338ef5b3fc3d52051927a254`。未重开旧 PR，也未将旧 PR 的 pending CI 结果继承为新 PR 结论。
+- 从上述最新 main 新建分支 `docs/role-callers-fresh-main-20261211`，重新应用角色保存/删除调用位置 Javadoc。
+- 新建后端 PR #1630：`https://github.com/jake1012wj/onevue-webflux/pull/1630`。
+- Base：`71db10845ae50e96338ef5b3fc3d52051927a254`；Head：`8567b0e40a9de4d8d828a349944158d2a1c3a3d5`；创建时基于最新 main。
+- 涉及 `AdminServiceImpl.java`、`RoleService.java`、`RoleServiceImpl.java` 三个文件，均为 Javadoc；无业务逻辑改动。
+- 新 PR 的 CI 尚待首次读取；Local Runner NOT_RUN。必须以 PR #1630 自身 SHA 和实际任务结果验收。
