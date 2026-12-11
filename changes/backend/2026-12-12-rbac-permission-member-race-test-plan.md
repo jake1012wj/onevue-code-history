@@ -67,6 +67,15 @@
 - 事务取消/连接中断：锁释放后另一事务可继续，不产生半提交关系。
 - no-op 权限替换：不写授权 Outbox、不撤销 Session。
 
+## 2026-12-12 后续 Hosted 验收进展
+
+- Backend main Run `48827071212`：
+  - Unit tests Job `150146262075`：`SUCCESS`；包含单元测试、OneVue model Agent tests、WAL retention regression 和诊断发布步骤。
+  - Alert adapter security smoke Job `150146262727`：`SUCCESS`；`Alert adapter and render smoke`、`Publish alert smoke result`、`Preserve alert diagnostics` 均为成功。
+  - PostgreSQL integration tests Job `150146262697`：已从 `QUEUED` 进入 `IN_PROGRESS`，当前可见步骤仍处于 `Set up job`；尚未看到测试命令步骤，日志下载返回 `BlobNotFound`。因此不能认定 PostgreSQL IT 已执行或通过。
+- Alert smoke 的原始日志显示，测试结果发布后上传 Artifact 遇到 GitHub Actions storage quota exceeded；Job 最终仍为 `SUCCESS`。这表示检查步骤通过，但本次 Artifact 上传没有成功，诊断文件不可依赖该 Artifact 获取。
+- 以上状态均属于 Hosted Actions；Local Runner 仍为 `NOT_RUN`。本次成功项不覆盖 RBAC 权限替换与成员替换双向 PostgreSQL 竞态测试缺口。
+
 ## 执行与验收门禁
 
 - 必须使用两个独立 PostgreSQL 事务/连接；不能以 Mockito 或线程启动顺序代替数据库锁等待证据。
