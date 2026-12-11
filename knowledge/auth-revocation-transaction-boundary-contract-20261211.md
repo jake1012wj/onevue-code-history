@@ -347,3 +347,28 @@
 - 本轮完成 GitHub 最新主线/PR/CI/review 查询及上述源代码静态复核。
 - 未修改后端业务代码；未运行本地 Runner、Maven、PostgreSQL 或 Redis 测试。
 - 本节仅更新验收事实、风险和后续门槛，不代表后端修复完成或测试通过。
+
+
+## 17. 本轮并行推进：#1623 精确验收复核与 #1624 调用方注释修复（2026-12-11）
+
+### 17.1 PR #1623 再次复核
+
+- 后端 main 仍为 `f3764161cd1e3e1d1f4071bf9d615039dbe81d3d`。
+- PR #1623 仍为 Open / Draft；Base `f3764161cd1e3e1d1f4071bf9d615039dbe81d3d`，Head `3c3d3379f3310b3b5b1475f9f45b33480fa24183`，ahead=4 / behind=0。
+- Run `48693469815`（backend-ci #9793，pull_request）仍 pending；Jobs API 返回空数组；commit combined status 无状态项；PR 评论与 review threads 在本轮查询时均为空（随后已新增验收评论 `7607178766`）。
+- Local Runner NOT_RUN；独立 PostgreSQL/Redis NOT_RUN；Independent Review PENDING。
+- mock writer 调用顺序测试不能证明真实事务代理和数据库原子性；真实 PostgreSQL 并发双改密、Outbox 故障回滚仍 NOT_VERIFIED。
+
+### 17.2 后端权限代码注释修复 PR #1624
+
+- 新建分支 `docs/auth-delete-user-callers-20261211`，精确从 main `f3764161cd1e3e1d1f4071bf9d615039dbe81d3d` 创建。
+- 修正 `AdminServiceImpl.deleteUser` Javadoc，明确单删 `UserController.delete（DELETE /{id}）-> AdminService.deleteUser` 与批删 `UserController.batchDelete（POST /batch-delete）-> AdminService.deleteUsers -> 本方法`。
+- PR #1624：Open / Draft；Head 已更新为 `7b1fe934d0de360cc8424e128bfe2ae606333c93`，Base `f3764161cd1e3e1d1f4071bf9d615039dbe81d3d`，ahead=2 / behind=0，mergeable=true。
+- 精确 Head 本轮尚未发现 workflow run；Local Runner NOT_RUN；Review PENDING。PR 保持 Draft，不合并。
+- 变更仅为 Javadoc；没有改动事务逻辑。最终 diff 仍需关注 EOF 换行格式，避免无关格式变化。
+
+### 17.3 本轮开发边界
+
+- 已完成一项实际代码文档修复并开 PR #1624；这不代表 `updateUser/deleteUser/deleteUsers` 事务边界问题已解决。
+- 下一业务实现仍需抽取事务外编排和独立事务写入器，事务内重新锁定并校验用户/租户成员关系；批量删除必须保留一个独立主事务。
+- 本轮没有修改用户更新/删除业务逻辑；未运行 Maven、本地 Runner、PostgreSQL 或 Redis 测试。
