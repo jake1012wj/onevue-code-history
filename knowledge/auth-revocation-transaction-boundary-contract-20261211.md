@@ -1878,3 +1878,13 @@ Ops main 仍为 `3b5a4eb34c3151fb7a656dbc43cd89242d3bf0fb`。历史 Run `4859584
 - Backend PR #1647：https://github.com/jake1012wj/onevue-webflux/pull/1647；Base c0de713b551666df88fdf15af0cf85edc1ab2e7e；Head 64a358bc845cae41fac0fab0b02664263391a8fb；Ahead 1 / Behind 0；为 8 个经 RolePage 实际调用链核对的角色 API 方法补充 Javadoc + OpenAPI 调用方说明。Backend CI Run 48730009206 三个 Job queued，尚无测试结果。
 - Backend main Run 48729699804 pending，Job API 暂无可读执行记录；Ops Run 48595849642 四个 Job 已完成但均失败，步骤和日志仍不可用，根因 NOT_VERIFIED。
 - 所有 queued/pending 保持非通过状态；本地 Playwright、Maven、DSH 仍 NOT_RUN。
+
+
+## 84. Backend Javadoc 自定义标签纠正、角色 API 文档 PR 与 AI Chat 请求链路复核（2026-12-11）
+
+- 重新读取 Backend main `c0de713b551666df88fdf15af0cf85edc1ab2e7e` 后发现 `AuthorizationResourceCatalogController.resourceCatalog(roleId)` 的 Javadoc 仍残留未注册的 `@api` block tag；此前“已清除”的历史记录不准确，已以主线源码为准纠正。
+- 新建 Backend PR #1648：https://github.com/jake1012wj/onevue-webflux/pull/1648；Base `c0de713b551666df88fdf15af0cf85edc1ab2e7e`；Head `b44c54dcbae928912939ada10f3538768044692b`；Ahead 1 / Behind 0；仅将自定义 `@api` 改为普通“调用方：”描述，不改运行时行为。Backend CI Run `48730549638` 三个 Job 均 queued，未执行。
+- Backend PR #1647：https://github.com/jake1012wj/onevue-webflux/pull/1647；Base `c0de713b551666df88fdf15af0cf85edc1ab2e7e`；Head `64a358bc845cae41fac0fab0b02664263391a8fb`；Ahead 1 / Behind 0。已复核 diff：8 个角色 API 方法分别有 Javadoc 调用方行，OpenAPI Operation description 同步对应前端调用处理函数；改动仅文档。CI Run `48730009206` 的 Unit、PostgreSQL integration、Alert security smoke 均 queued，尚无测试证据。
+- Admin PR #439 已关闭未合并；关闭原因称 E2E 未观察到 Provider registry 请求。重新核对 Admin main：`AiAssistantPage.tsx` 的 `useEffect` 明确调用 `fetchAiChatProviders()`，API 实际请求 `/api/ai/v1/chat/providers`，随后逐个调用 Provider models endpoint；`AdminLayout.tsx` 将 `aiAssistant` 映射到该页面，路由监听 `popstate`，E2E helper 的 pushState + 手动 PopStateEvent 与路由订阅相符。静态链路完整，但不证明浏览器运行时实际发出了请求；下一步需 Playwright trace/HAR/console 和请求 URL 证据，不能猜测产品根因。
+- Admin main Run `48726542622` 三个 Job仍 queued；Backend main Run `48729699804` pending；Ops Run `48595849642` 四个 Job失败但 steps/logs 缺失，根因 NOT_VERIFIED。
+- 本地 Maven、Playwright、DSH 仍 NOT_RUN；不得把 queued/pending 或静态代码检查当作 PASS。
