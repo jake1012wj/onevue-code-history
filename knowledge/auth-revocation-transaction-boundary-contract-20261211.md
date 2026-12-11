@@ -894,3 +894,44 @@ Unit、security smoke、PostgreSQL 三个 Job 的 Artifact 上传均因 GitHub s
 - 最新 PR Head NOT_VERIFIED；Local Runner NOT_RUN；PR 评论/Review/Review Thread 当前为空。
 
 Code History PR #44 在本轮复查时为 Closed，head `93d855647128812d79b970adc374260d4875d3ba`，base `61654c128999af36eaadf3d40a9e048869241c4d`。不在已关闭 PR 上继续追加；本次记录从最新 Code History main `579e74d88ed16e67ac79c29f2cf4ca615d604266` 建立独立分支 `docs/menu-callsite-acceptance-20261211`。
+
+
+## 40. 菜单 GLOBAL 按钮删除的权限目录清理缺陷（2026-12-11，待修复）
+
+### 发现依据（后端 main：`8988923aed5a69e54e44543ad2790a611415742a`）
+
+在 `onevue-system/.../MenuController.java` 核对以下实际代码路径：
+
+1. `save(...)` 在菜单保存后调用 `syncPermission(saved, tenantId)`。该方法将按钮权限目录写入当前租户的 `onevue_permission`，即使菜单自身的 `scopeType=GLOBAL`、`onevue_menu.tenant_id IS NULL`，权限目录仍以当前租户 ID 保存。
+2. `delete(...)` 删除前读取菜单摘要的 SQL 使用 `WHERE id = :id AND tenant_id = :tenantId AND is_deleted = 0`。
+3. 因此，GLOBAL 菜单（租户列为 NULL）无法被这条摘要查询命中，`defaultIfEmpty(new MenuBrief(null, null))` 产生空摘要。
+4. 后续 `removeOrphanPermission` 因摘要 type/permission 为空直接返回，不清理该租户下不再被引用的按钮权限目录记录。
+
+### 影响与边界
+
+- 平台管理员删除 GLOBAL 类型按钮菜单时，菜单服务本身允许删除，但控制器侧的孤立权限目录清理可能被跳过，留下当前租户 `onevue_permission` 残留记录。
+- 这是资源清理一致性缺陷；本轮未证明它可绕过授权检查，也未观察到登录认证链被影响。
+- 不能直接把 GLOBAL 菜单关联的权限目录改为全局删除：权限目录当前按 tenant_id 存储，同一权限码可能被多个菜单/租户引用。必须先确认跨租户引用模型和业务约束。
+
+### 建议修复方案（待评审，不在本轮直接修改生产逻辑）
+
+- 删除前通过可信租户上下文与菜单 ID 读取摘要，允许 `scope_type='GLOBAL' AND tenant_id IS NULL` 或当前租户 TENANT 菜单两种合法归属；不要仅用 `tenant_id=:tenantId` 限定菜单本身。
+- 摘要读取必须与 Service 删除的作用域校验保持一致，避免对无权删除的记录执行清理。
+- 仅在菜单删除成功后，按当前租户 permission 记录检查同租户是否仍存在引用；保留其他菜单仍引用的权限码。
+- 对 GLOBAL 按钮需明确其权限目录的租户复制/创建策略；本次只清理当前租户下本次保存流程实际创建/维护的记录，不跨租户批量删除。
+- 事务一致性需确认：菜单删除、孤儿权限清理、审计写入当前是否处于同一数据库事务；失败时应保持可恢复且不产生半完成状态。
+
+### 必须补充的验收用例
+
+1. 平台管理员删除 GLOBAL 按钮菜单：菜单删除成功，当前租户下无其他引用时清理对应权限目录。
+2. 当前租户仍有另一个按钮引用相同权限码：删除目标菜单后权限目录必须保留。
+3. 删除 TENANT 按钮菜单：保持现有行为。
+4. 非平台管理员删除 GLOBAL 菜单：拒绝，且不删除权限目录。
+5. 其他租户同权限码记录不受影响。
+6. 摘要读取失败、菜单删除失败或权限目录清理失败时，验证事务边界与审计行为。
+
+### 状态
+
+- 发现级别：待修复 / 需代码评审。
+- 生产代码本轮未改；未执行测试；不得标记 PASS。
+- 需要先确认 GLOBAL 菜单按钮的跨租户权限目录生命周期，再按完整方案实施。
