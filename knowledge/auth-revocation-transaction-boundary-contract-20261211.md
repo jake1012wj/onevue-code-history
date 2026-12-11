@@ -1516,3 +1516,258 @@ Ops main 仍为 `3b5a4eb34c3151fb7a656dbc43cd89242d3bf0fb`。历史 Run `4859584
 - #1641 Run `48719049515` 三个 Job 均 queued；#1642 Run `48720357103` queued；后端 main push Run `48718752048` 仍 pending 且 Jobs API 未返回可执行步骤。所有这些都保持 PENDING/NOT_VERIFIED，不得用旧 PR #1633 测试结果替代。
 - Ops Run #1551 Attempt 4 四个 Job 均 failure，Job steps 为空；本轮没有可验证的执行日志或 artifacts。根因仍 NOT_VERIFIED，不做无证据的源代码归因，也不继续盲目 rerun。
 - 当前会话无法执行用户 Mac 上的 DSH/Local Runner。需要本地执行：`python3 onevue-ops/scripts/acceptance_branch_scan.py --workspace /Users/davey/backserver --once`，并保存 queue 与 scan JSON；本会话未声称执行该命令。
+
+## 69. 2026-12-11 最新主线 P0 撤权源码复核与验收状态
+
+### 精确基线
+
+- Backend main：`8056b0115a87d9b618ef50ff02bde83f237d2a0d`；Admin main：`b48bb799e09e4ba4f8a2633bb5197e1ea0057d77`；Ops main：`3b5a4eb34c3151fb7a656dbc43cd89242d3bf0fb`；本次 Code History main：`deb4d6ef734c35702f526107e58904b825704c80`。
+- 本节只记录本轮精确读取的 main 源码与 Actions 证据；Issue 中更早 SHA 只作为历史线索。
+
+### #1559 当前代码纠偏
+
+- `AdminServiceImpl.saveUserDataPermissions`（blob `92200a29f87f0eb677bd4229a857afce9839545f`）当前有 `@Transactional(transactionManager="transactionManager")`；用户数据范围变更与 `authVersionOutboxProducer.recordUserChanges(..., "USER_DATA_SCOPE", ...)` 在同一服务事务 Publisher 内执行。
+- `AdminServiceImpl.assignRoles` 通过 `replaceRolesAndRecord`：用户行 `FOR UPDATE`、比较旧/新角色列表，只有变化时执行关系替换并写 `USER_ROLE_ASSIGNMENT` Outbox。需以实际代理事务和集成测试验证，不把静态链路等同运行 PASS。
+- `RoleServiceImpl.assignPermissions`（blob `c974291fc029f0f57fdfaa404856a96b2a587fb9`）有事务，角色权限变更后调用 `recordRoleAuthorizationMemberChanges(..., "ROLE_PERMISSION")`。`AdminServiceImpl.assignRolePermissions` 仍在 RoleService 完成后逐用户执行同步 `sessionRevoker.revokeAll`；该同步副作用与 RoleService 事务分离，后续需结合 Outbox Worker 的 BFF revoke 覆盖与重复撤销成本评估，不得贸然移除。
+- `AuthVersionStore`（blob `f509fc5efd25c61bbfb0914bc24f88be583548c0`）的登录版本写入已使用 `AuthVersionProjectionStore.advance` 单调投影；`AuthVersionFilter`（blob `f87061b4f0855650e3e42a9ed6105c17d353f9f8`）要求普通 API JWT 同时具有 userId/authVersion，Redis miss 拒绝、Redis 异常 503。仍需真实 Gateway/Redis 运行验收。
+- `AuthVersionOutboxWorker`（blob `ada80364437b9b8d1498bc44701b4839e344bc93`）的 `recordFailure` 之前丢弃 `markRetry/markDead` 返回的 Boolean；租约/token fencing 拒绝更新时 Worker 静默完成，无法区分 RETRY/DEAD 已写入还是 lease 已失效。
+
+### 新增修复 PR #1643
+
+- PR：https://github.com/jake1012wj/onevue-webflux/pull/1643；branch `fix/auth-version-outbox-fencing-observability-20261211`。
+- Base `8056b0115a87d9b618ef50ff02bde83f237d2a0d`；Head `f75ec8c67178ece1ce571e31d29a615c25e35106`；Ahead 2 / Behind 0；两个文件：Worker 与 WorkerTest。
+- `markRetry` 或 `markDead` 返回 false 时增加 WARN，记录 eventId、workerId、errorCode、attemptCount；不记录 claimToken，不改变 SQL fencing 条件或授权语义。
+- 新增两条 Worker 单测覆盖 RETRY/DEAD 状态迁移被拒绝的情况；本地 Maven/Local Runner NOT_RUN，CI Run `48721312485` queued。PR Open/Draft/Mergeable，尚无评论/Review/Inline threads。
+
+### PR #1641 / #1642 最新验收
+
+- #1641 Run `48719049515` 的 Unit tests Job `149760653357` 已完成 SUCCESS，16 steps 全部成功；日志汇总 `TOTAL: tests=2546 failures=0 errors=0 skipped=5`。这是精确 PR Head `8582a50d61264beafcc33f8c1aaa6e1885657956` 的 Unit Job 证据，不代表整个 PR PASS。
+- #1641 的 Alert adapter security smoke 与 PostgreSQL integration tests 仍 queued；Run 整体仍 queued。
+- #1642 Run `48720357103` 的 Unit、PostgreSQL、Alert Security 三个 Job 仍 queued。
+- Backend main push Run `48718752048` 状态 pending，Jobs API 未返回 Job；不得将 PR #1641 Unit 成功外推到 main。
+
+### Ops
+
+- Ops Run #1551（`48595849642`）Attempt 4 仍整体 failure，四个 Job 均 completed/failure；之前取证的 Job steps 为空、日志 BlobNotFound，根因仍 NOT_VERIFIED。
+- 本轮没有执行本地 DSH/Local Runner；不得声称本地验收已执行。
+
+### 仍待真实跨组件验收
+
+- Issue #1586 仍需真实 PostgreSQL + Redis + Worker 测试：投影成功、ACK 故障、重试、重复投影不回退、崩溃恢复及 ACK 不确定提交。现有 Worker Mockito 单测与 Repository PostgreSQL IT 不等同于跨组件恢复 PASS。
+- #1559 仍 OPEN；P0 退出条件包括完整授权写入→DB auth_version/Outbox→Redis 投影→Gateway 旧 JWT 拒绝、BFF Session generation fencing、租户语义、故障恢复和独立安全审查。
+
+## 70. BFF Session 全量撤销与并发创建竞态（2026-12-11 精确源码复核）
+
+### 当前实现证据
+
+- `AuthSessionStore` blob `8ab6b5c91eb809c83315dc9604c13634ccaa0e6d` 暴露 `save/find/delete/deleteAllByUserId/findAll`，没有 user-level generation/fencing API。
+- `RedisAuthSessionStore` blob `9004e30efbe4b8a19a6dfc7fc9915fc1a62a472f`：`save` 依次执行 session key SET、user session index SADD、index EXPIRE；三个 Redis 操作不是一个原子操作。
+- 同一实现的 `deleteAllByUserId` 先读取 user index members，再逐个删除 session key 并发布 WebSocket revoke，最后删除 user index；该过程与并发 save/refresh 没有共同 generation CAS 或原子屏障。
+- 可复现的竞态序列：新 session 先 SET session key；全量撤销读取旧 index members（尚无新 session）；撤销删除旧会话并删除 user index；新 session 随后 SADD 到 user index 并完成 TTL。新 session key 未被撤销且重新进入索引。另一个顺序中，新 session 可能在 members 快照后被创建、随后 index 被删除，留下无法通过 user index 定位的 session key。
+- `AuthSession.version` blob `07eec90e9db6f078fa7f77c41a738de0fb0b73e5` 是单个 Session 记录字段，`touch/withInternalJwt/withSessionId` 均沿用原 version；当前没有用户级 generation 对它进行读取校验，不能把它当作全用户撤权 epoch。
+- Outbox Worker 的 `deleteAllByUserId` 成功后 ACK，只能证明当时执行的 Redis 删除 Publisher 成功；没有 generation fence 时，不能证明与并发创建/刷新之间建立了严格顺序屏障。
+
+### 修复前必须完成的设计
+
+1. 明确 user-level generation 的权威来源（优先持久化可恢复事实），并定义与 DB `auth_version`、每个 `AuthSession.version` 的不同职责；不得复用不同版本域。
+2. 定义 create/save、refresh/rotation、find/read 与 revoke-all 的 CAS/原子协议：新会话必须绑定当前 generation；撤权推进 generation 后，旧 generation 会话必须在读取/下游代理前 fail-closed。
+3. 明确 Redis Cluster hash-slot 约束。当前 session key 与 user index key 不保证同 slot；不可未经设计直接使用跨 slot Lua 脚本。考虑按用户 hash tag 的新键布局、迁移/双读窗口及 Redis 重建。
+4. 定义索引丢失、Redis 重启、部分写成功、发布 WebSocket tombstone 失败、generation projection 延迟/乱序、重试与重复事件的恢复语义。
+5. 保留 BFF Cookie Session generation 与 Bearer JWT `auth_version` 两个独立版本域；一个成功不能替代另一个成功。
+
+### 必须覆盖的验收矩阵
+
+- 并发 login/save 与 revoke-all：撤权确认后，任何旧 generation session 均不可 find/代理；不得出现未被索引的有效 session。
+- 并发 refresh/rotation 与 revoke-all：旧 refresh family 和新 session 均按协议失效；不得刷新复活。
+- 多实例同时 save、refresh、revoke：CAS/fencing 保证单调 generation，旧 worker 不得覆盖新状态。
+- Redis 部分失败（SET 成功但 index 写失败、generation 推进成功但 tombstone 发布失败）后，重试能修复且不会放行旧 session。
+- Redis key 丢失/重建与 Outbox 重放：generation 不回退；缺失权威值时 fail-closed 或按明确恢复流程处理。
+- Outbox ACK 失败/不确定提交/租约失效：重复执行幂等，已 DELIVERED 事件不能降级。
+
+### 当前状态
+
+- 本轮只做精确 SHA 静态审查并记录竞态序列与修复/验收方案；没有修改 `AuthSessionStore`、`RedisAuthSessionStore`、Cookie 登录/刷新链或数据库结构。
+- BFF generation fencing 仍为 P0 未完成项（STATICALLY_CONFIRMED_RACE / IMPLEMENTATION_NOT_STARTED / RUNTIME_NOT_RUN）；在完整方案、跨 Redis 拓扑设计及用户授权前，不直接修改核心会话语义。
+
+## 71. PR #1643 已合并及后续验收排队状态（2026-12-11）
+
+- Backend main 最新 SHA：`789661b9739ec98835ada416f5e26d4675fea2ef`。main commit message：`fix(auth): expose rejected outbox retry transitions (#1643)`；merge commit `e847e1959e6f78e02126657e267c51de0740c2c6`，parents 为原 main `861f475515bb290f872c245507532444bdf118bc` 和 PR head `f75ec8c67178ece1ce571e31d29a615c25e35106`。
+- PR #1643 已于 `2026-12-11T05:39:36Z` 合并。再次从最新 main 读取 `AuthVersionOutboxWorker.java` 与 `AuthVersionOutboxWorkerTest.java`，确认 WARN 诊断和 RETRY/DEAD 两条测试均已包含。
+- 合并前曾在 main 快速推进期间创建替代 PR #1644；确认 #1643 已合并后，#1644 作为重复副本关闭（未合并）。不要将 #1644 计为交付。
+- PR #1643 的原 PR workflow Run `48721312485` 仍 queued；main push Run `48722323762` 也 queued。PR 合并不等于 CI PASS，两个 Run 当前均无 Job 执行结果。
+- 旧 PR #1641 / #1642 已合并；其历史 Unit Run `48719049515` 曾有 2546 tests、0 failures、0 errors、5 skipped 的 Unit Job 成功，但对应 PostgreSQL 与 Alert Security Job 长期 queued。该 Unit 结果不能替代最新 main 的完整验收。
+- Ops Run #1551 Attempt 4 仍 failure，四个 Job 均失败；现有 Job steps 无执行步骤、日志不可取，原因 NOT_VERIFIED。Ops `.github/workflows/ci.yml` 当前仅声明 GitHub-hosted ubuntu-latest 作业，未发现可据此证明源码步骤执行的日志。不要把基础设施失败归咎于源代码，也不要继续盲目重跑。
+- 本轮未执行 Local Runner、DSH 或 Maven；状态 NOT_RUN。验收应继续并行：跟踪 PR/main queued jobs；Ops runner 故障独立诊断；功能开发不等待这些队列。
+
+
+## 72. 2026-12-11 后端 PR 合并后的最新 Actions 证据复核
+
+### 精确主线与合并状态
+
+- Backend main 当前已确认提交：`789661b9739ec98835ada416f5e26d4675fea2ef`，提交说明 `fix(auth): expose rejected outbox retry transitions (#1643)`；PR #1643 merge commit `e847e1959e6f78e02126657e267c51de0740c2c6`。
+- PR #1641 已合并，merge commit `c4f6b45a14de881ed7d8fc086e809dfa775b813e`；PR #1642 已合并，merge commit `7f3c0150a3813c144da66a3ba939dff7c2f38e67`；PR #1643 已合并。三项均可计入源码主线，不代表其完整验收通过。
+- PR #1643 的 PR workflow Run `48721312485` 仍 queued；三个 Job（Unit、PostgreSQL integration、Alert adapter security）均 queued，尚无执行步骤/日志。
+- Backend main push Run `48722323762` 仍 queued；Unit、PostgreSQL integration、Alert adapter security 三个 Job 均 queued，尚无执行步骤/日志。
+
+### 逐 PR Job 证据（按精确 Head）
+
+- PR #1641 Head `8582a50d61264beafcc33f8c1aaa6e1885657956`：Run `48719049515` 的 Unit Job `149760653357` 已 completed/success，27 个步骤中实际执行步骤均成功；历史日志汇总为 tests=2546、failures=0、errors=0、skipped=5。PostgreSQL Job `149760653847` 与 Security Job `149760653749` 仍 queued。因此仅 Unit Job = PASS，PR 全量验收仍 INCOMPLETE。
+- PR #1642 Head `8235c4f41886ed2ddc87204f95e5115ac515d27e`：Run `48720357103` 的 Unit、PostgreSQL、Security 三个 Job 均 queued。
+- PR #1643 Head `f75ec8c67178ece1ce571e31d29a615c25e35106`：Run `48721312485` 的 Unit、PostgreSQL、Security 三个 Job 均 queued。
+- 上述 PR 已合并，故旧 PR Head 的测试证据只用于说明各自提交的历史执行情况；必须继续以当前 main SHA 的 Run `48722323762` 完成主线验收，不得将旧 Head 的 Unit PASS 转记为当前 main 全量 PASS。
+
+### 本轮结论与剩余工作
+
+- 当前主线已包含 Repository Javadoc 清理、UserService 参数名修正、Outbox RETRY/DEAD fencing 拒绝诊断及两条单测。
+- 本轮只确认 GitHub PR/Commit/Actions 元数据与 Job 明细；没有在本会话执行 Local Runner、DSH、Maven 或真实 PostgreSQL/Redis 环境，均为 NOT_RUN。
+- 下一步并行推进：等待并追踪 main Run `48722323762` 三个 Job；对 #1586 单独补齐 PostgreSQL + Redis + Worker ACK 失败恢复测试；BFF Session generation fencing 仍需完整设计评审后再实施，不把旧 Mockito 单测当作跨组件验收。
+- Code History PR #50 当前仍 Open/Draft/Mergeable；本节更新仅记录证据，不代表 PR #50 已合并。
+
+
+## 73. 最新轮次重新验收：主线队列仍未执行（2026-12-11）
+
+### 本轮重新读取的仓库基线
+
+- Backend main：`789661b9739ec98835ada416f5e26d4675fea2ef`。
+- Admin main：`b48bb799e09e4ba4f8a2633bb5197e1ea0057d77`。
+- Ops main：`3b5a4eb34c3151fb7a656dbc43cd89242d3bf0fb`。
+- Code History main：`deb4d6ef734c35702f526107e58904b825704c80`。
+
+### Backend 最新 main Actions 取证
+
+- main push Run `48722323762`（workflow `backend-ci`，run number 9865）仍为 `queued`。
+- Jobs API 已返回三个具体 Job ID：Unit tests `149771894821`、PostgreSQL integration tests `149771894975`、Alert adapter security smoke `149771895047`；三者全部 `queued`，`steps=null`、`logs_url=null`。因此当前 main 验收为 PENDING/NOT_RUN，而不是 PASS 或 FAIL。
+- PR #1643 原 PR Run `48721312485` 仍 queued。PR #1641/#1642/#1643 均已合并；重新读取其 PR 元数据确认 merge 状态，但不将合并等同测试通过。
+- #1641 的历史 Unit Job 成功证据仍只适用于原 PR Head，不代表当前 main。
+
+### 开放变更审查
+
+- Backend 当前未检索到开放 PR；#1641、#1642、#1643 均 closed/merged。
+- Code History PR #50 仍 Open/Draft/Mergeable，Head `5427ad11de4b672806df70601dd011c47376693d`，Base `deb4d6ef734c35702f526107e58904b825704c80`，尚未合并；其当前 Head 未发现 PR workflow run。
+- 本轮没有执行 Local Runner、DSH、Maven、真实 PostgreSQL 或 Redis 测试，均为 NOT_RUN。
+
+### 并行工作决策
+
+- 验收线：继续监控三个明确 Job ID；在其仍 queued 且无 steps/logs 时，不做无依据的代码回滚或反复 rerun。
+- 开发线：#1586 的下一项有效交付必须是同一测试用例内真实连接 PostgreSQL repository、Redis projection store 与 Worker 的故障恢复测试；Mockito worker test 和 PostgreSQL-only repository IT 不得拼接成跨组件 PASS。
+- BFF Session generation fencing 仍为独立 P0 设计/实现项。先完成权威 generation、Redis Cluster hash-slot、部分写失败与迁移策略，不与 Outbox 测试混为一个验收结论。
+- 本轮只更新验收证据与下一步验收契约；没有变更核心登录、权限、Session 业务代码，没有合并或部署。
+
+
+## 74. Admin 主线真实 E2E 失败集合复核（2026-12-11）
+
+### 精确验收身份
+
+- Admin main SHA：`b48bb799e09e4ba4f8a2633bb5197e1ea0057d77`。
+- Workflow Run `48383335470`（frontend-ci，run number 2982）completed/failure。
+- Typecheck and build Job `148587020298`：completed/success，包含 TypeScript project references、full repository lint、Vite build 等步骤。
+- Changed admin page standard Job `148587020771`：completed/success。
+- Admin page standard unit tests Job `148587021020`：completed/success。
+- Authenticated AI Development Workbench isolation E2E Job `148618779991`：completed/failure；Authenticated AI Studio and video E2E Job `148618780109`：completed/failure。
+- 本节证据来自精确 workflow job logs；不是当前未确认 SHA 的推断。
+
+### AI Dev E2E 失败集合
+
+- Job `148618779991` 的导航/配置/MCP 授权 E2E 发生多项 locator click 120 秒超时（至少 17 failed）；不能只修最后一个断言。
+- Requirement analysis review E2E 等待 `initial requirement analysis` 365 秒仍未观察到请求：`dispatched=[]`、`requestFailed=[]`。日志明确建议先检查 AI Dev 容器到 Provider 的 HTTP 路径；当前只能确认浏览器没有观察到请求，不能据此断言 Provider 服务端故障。
+- Proposal/request race E2E 至少 15 项失败，多个用例在导航至 `aiDevPlans` 后找不到 fixture task（如 `Proposal detail race fixture`、`Old project planning task`、`Parallel pause task one`）。多个用例在相同 fixture 预置/列表加载断点失败，应先核查 E2E seed/API 结果、项目/会话上下文和页面列表过滤，再检查各竞态断言；不可把 15 个重复 fixture 缺失误判成 15 个独立竞态产品缺陷。
+- 日志还包含独立用例中 locator click timeout，需按导航/菜单、配置、MCP grant 和 fixture 类别分别归因；修复时保留完整失败集合。
+
+### AI Studio / AI Chat E2E 失败
+
+- Job `148618780109` 的 AI Chat per-conversation model picker 用例在 120 秒超时；等待选项 `Local Ollama · qwen3.5:latest` 未出现。
+- 同一 Job 的 video segment retry 用例独立通过（1 passed）；不能把整个 Job 标记 PASS，也不能因前一个用例失败而丢弃该成功证据。
+- 应先核查 E2E 环境中 provider/model seed、模型可见性 API、用户授权和 selector 数据契约，再判断是环境缺少配置还是前端选项渲染/筛选缺陷。不能仅扩大 timeout 作为修复。
+
+### 并行修复顺序与验收要求
+
+1. AI Dev：先对 E2E fixture setup、seed API 响应、项目/会话 scope 和任务列表过滤做逐段证据核对；修复共同前置原因后重跑整个 proposal/request race spec，而不是逐个跳过失败用例。
+2. AI Dev requirement analysis：抓取请求 dispatch 点、容器到 Provider 的连通性与服务端日志，定位请求未发出的前端拦截/条件分支或网络层原因；`requestFailed=[]` 表示当前浏览器侧未观测到失败事件，不等于请求成功。
+3. AI Studio/AI Chat：核对 provider/model seed 和 API response，再修复模型选择器；保留 per-conversation persistence/restore 全流程断言。
+4. 对修复 PR 当前 head SHA 并行执行 Typecheck/Build、完整相关 E2E 和独立审查；未跑的 Local Runner 标 NOT_RUN，CI 的旧 SHA 结果不得继承。
+5. 该 Run 是 Admin main SHA 的历史验收证据。新 PR 必须从届时最新 Admin main 创建并绑定新 head SHA；不基于旧 main 直接建修复 PR。
+
+### 本轮执行边界
+
+- 已读取两个失败 Job 的原始 Actions 日志并提取完整失败类别；本轮没有在本地执行 Playwright/Local Runner，也没有修改前端产品代码。
+- 结论：Typecheck/Build/页面规范单测为 PASS（各自 Job）；AI Dev E2E 与 AI Studio/AI Chat E2E 为 FAIL；Video segment retry 子用例为 PASS。整体 frontend-ci 为 FAIL。
+- 该失败集合成为下一轮 Admin 开发线的优先修复对象；与 Backend Outbox 队列故障分轨并行，不互相阻塞。
+
+
+## 75. Admin E2E 独立套件继续执行修复 PR #438（2026-12-11）
+
+### 变更身份与基线
+
+- Admin main：`b48bb799e09e4ba4f8a2633bb5197e1ea0057d77`（已通过 repository 最近提交列表重新确认）。
+- PR #438：https://github.com/jake1012wj/onevue-admin/pull/438。
+- Branch：`fix/ci-run-independent-e2e-after-failure-20261211`。
+- Head：`840db4a738867d00371d40e8177a9e732a788931`；Base：`b48bb799e09e4ba4f8a2633bb5197e1ea0057d77`；Compare Ahead 1 / Behind 0。
+- 仅修改 `.github/workflows/frontend-ci.yml`；PR Open/Draft/Mergeable，未合并。
+
+### 已定位的验收编排缺陷
+
+- Admin main Run `48383335470` 的 AI Studio/video Job 中，首个 AI Chat per-conversation model picker E2E 失败后，后续 last-frame、AI Studio 菜单/视频、AI Configuration、workflow restore、T2I/I2I、image editor、Wan scheduler、video live refresh 等步骤因 Actions 默认隐式 `success()` 条件而被跳过。
+- AI Dev Job 的后续 requirement analysis 与 proposal race 步骤原先使用 `always()`，虽然可在前序测试失败后继续，但没有显式要求前端服务启动和登录预检成功；服务启动/登录预检失败时可能仍继续执行无意义测试。
+- 该问题会减少同一次 Run 的诊断覆盖率，不能通过单独修复首个模型选择器来解决。
+
+### PR #438 实施内容
+
+- 为两个 E2E Job 的前端启动和登录预检步骤分别增加 step id。
+- 后续独立 E2E 步骤显式使用 `!cancelled()`，同时要求相应 frontend start 与 login preflight 的 outcome 均为 success。
+- AI Studio/video Job 的各独立套件不会因前一 Playwright 命令失败而被默认跳过；AI Dev navigation、requirement analysis、proposal race 同理。
+- 保留每个 Playwright 命令原始非零退出码，因此任何 suite 失败仍使 Job 失败；不吞错、不把失败改成通过。
+- 不更改产品业务逻辑、认证行为或测试断言。
+
+### PR 当前验收状态
+
+- PR workflow Run `48724524971` 已创建并开始排队；当前已返回的 Job：Changed admin page standard `149778708906` in_progress；Admin page standard unit tests `149778709288` queued；Typecheck and build `149778709373` queued。
+- 该次查询时尚未返回两个 authenticated E2E Job；不能提前声称 E2E workflow 已验证修复。
+- Backend main Run `48722323762` 的 Unit `149771894821`、PostgreSQL integration `149771894975`、Alert security `149771895047` 仍 queued，未开始执行。
+- PR #438 comments/reviews/inline threads 当前均为 0。
+- 本轮没有执行本地 YAML lint、Playwright、Local Runner；CI 当前 Job 的实际结果以其各自后续完成状态为准。
+
+### 后续验收要求
+
+1. 确认 PR #438 所有 E2E Job 都创建并运行；即使 AI Chat 首套件失败，也必须看到后续独立 suite steps 被执行，而不是 skipped。
+2. 验证 frontend start 或 login preflight 失败时，所有 gated E2E suite 均 skipped，避免服务未就绪时产生噪声。
+3. 任一独立 suite 失败必须保留非零 Job conclusion；其它独立 suite 继续提供 PASS/FAIL 证据。
+4. 修复 PR #438 只解决验收编排缺陷；AI Chat 模型选择器、AI Dev fixture 与 Provider 请求问题仍是独立产品缺陷调查项，不得视为已修复。
+
+
+## 76. 真实跨组件 Outbox 测试覆盖纠偏与 ACK 不确定提交补强（2026-12-11）
+
+### 现有主线测试覆盖纠偏
+
+- Backend main：`789661b9739ec98835ada416f5e26d4675fea2ef`。
+- 主线已经存在 `onevue-auth/src/test/java/com/onevue/auth/outbox/AuthVersionOutboxWorkerRedisPostgresIT.java`，并非尚未建立跨组件测试。
+- 该测试真实连接 PostgreSQL/R2DBC、Redis Lua ProjectionStore、RedisAuthSessionStore 与 AuthVersionOutboxWorker；不是 Mockito 拼接。
+- 现有场景注入第一次 ACK 提交前故障，验证事件进入 RETRY、错误码为 `OUTBOX_ACK_FAILED`，Redis auth-version 投影已推进、BFF Session key 已删除、user index 已清理、WebSocket tombstone 已写入；第二轮重领后幂等收敛为 DELIVERED。
+- `.github/workflows/backend-ci.yml` 已包含独立步骤“授权版本 Outbox Worker PostgreSQL + Redis 故障恢复集成测试”，执行 `AuthVersionOutboxWorkerRedisPostgresIT`。该步骤位于 integration Job 中。
+- 因此 #1586 的“跨组件测试不存在”判断应纠正为：基础 ACK 前失败/重试/幂等收敛测试已经存在；尚需真实 CI 执行证据以及更完整故障矩阵，不得重复建设同一场景。
+
+### 新增 ACK 已提交但响应丢失场景 PR #1645
+
+- PR：https://github.com/jake1012wj/onevue-webflux/pull/1645。
+- Branch：`test/outbox-ack-uncertain-commit-20261211`。
+- Base：`789661b9739ec98835ada416f5e26d4675fea2ef`；Head：`a9b39180e58f4717e4a50aaa79d6eb0a888536c2`；Ahead 1 / Behind 0。
+- 仅修改 `AuthVersionOutboxWorkerRedisPostgresIT.java`，新增真实 Repository ACK 已提交但客户端响应丢失的故障注入场景。
+- 测试验证 Worker 后续尝试 markRetry 时不能越过状态/token fencing；DELIVERED 不降级为 RETRY；Redis 投影、BFF Session 删除、索引和 WebSocket tombstone 保持收敛；再次 poll 不增加 attempt_count。
+- PR Open/Draft/Mergeable，未合并。PR Run `48725838171` 的 Unit、PostgreSQL integration、Alert Security Jobs 当前均 queued；该集成测试尚未运行。本地 Maven/DSH NOT_RUN。
+
+### Admin PR #438 验收编排修复实证
+
+- PR：https://github.com/jake1012wj/onevue-admin/pull/438；Head `840db4a738867d00371d40e8177a9e732a788931`；Base `b48bb799e09e4ba4f8a2633bb5197e1ea0057d77`。
+- Run `48724524971`：Changed admin page standard Job `149778708906` PASS；Admin page standard unit tests Job `149778709288` PASS；Typecheck and build Job `149778709373` PASS（TypeScript project references、full repository lint、ESLint、admin guard tests、BFF session expiry contract、Vite build 均完成成功）。
+- Unit Job 的 Admin 全页面 inventory 是 `continue-on-error: true` 的非阻塞迁移报告；日志中发现 61 个列表页仅 5 个标准入口、1 个特殊例外，其余待迁移是技术债报告，不是该 Job 的失败。
+- 诊断 artifact 上传遭遇 GitHub Actions storage quota exceeded，但上传步骤配置 `continue-on-error: true`，未覆盖上述实际测试结论。
+- Authenticated AI Studio/video Job `149780663698` 已实际执行：AI Chat model picker step 失败、video last-frame continuation step 失败；在这两步失败后，“Run authenticated AI Studio and video E2E” 仍已启动执行。AI Configuration、workflow restore、T2I/I2I、image editor、Wan scheduler、video live refresh、独立 video retry 等后续步骤当时仍 pending。
+- AI Dev isolation E2E Job `149780663687` 当时 queued。
+- 这已实证 PR #438 的核心目标：独立 suite 失败后后续套件继续执行。它不代表任何 E2E 套件通过；当前 Admin Run 仍 in_progress，最终结论未产生。
+- 历史 main 上模型选择器测试失败的明确断言是找不到 `Local Ollama · qwen3.5:latest`，定位在测试选择器 option 的步骤；仅此日志不足以断言前端 Provider API 或组件哪一侧有缺陷。需要在后续 Run 完成后取得完整日志/trace 再修产品。
+- 本轮查询时两个失败 E2E step 的 job log endpoint 返回 BlobNotFound；不以此猜测具体根因。
+
+### Backend main 与 Ops 验收状态
+
+- Backend main Run `48722323762`：Unit `149771894821`、PostgreSQL integration `149771894975`、Alert security `149771895047` 仍 queued，steps=null；没有 main 全量 PASS。
+- Ops Run `48595849642` 仍 completed/failure，四 Job 无 steps/可用日志；根因 NOT_VERIFIED，不归因源码。
+- 本节为源码与 workflow 静态复核及 Actions 元数据证据；未声称本地 Maven、Playwright、DSH 已执行。
