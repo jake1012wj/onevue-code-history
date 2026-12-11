@@ -1237,3 +1237,195 @@ Ops main 仍为 `3b5a4eb34c3151fb7a656dbc43cd89242d3bf0fb`。历史 Run `4859584
 - PR #1635 Run 48713745614 queued；comments/reviews/inline threads 均为 0；Local Runner NOT_RUN，CI 尚未开始执行。
 - 其他 UserService 方法的调用方尚未完整追溯，不能把 createUser 的调用链补齐扩大为整个 UserService 完成。
 - PR #1632 复核：PostgreSQL Job 149736213816 与 Unit Job 149736214206 均 completed/success；Alert adapter security smoke Job 149736214300 仍 queued。PR 整体仍 pending。
+
+
+## 59. PR #1631–#1635 验收复核、Ops 日志不可恢复与 UserService 后续文档债务（2026-12-11）
+
+### 后端验收复核
+
+- 后端 main 当前仍为 `71db10845ae50e96338ef5b3fc3d52051927a254`。
+- PR #1631 Run `48711029901`：PostgreSQL integration、Unit tests、Alert adapter security smoke 三项仍 queued。
+- PR #1632 Run `48711666016`：PostgreSQL Job `149736213816` completed/success（578 tests，0 failures，0 errors，1 skipped）；Unit Job `149736214206` completed/success（2546 tests，0 failures，0 errors，5 skipped）；Alert adapter security smoke `149736214300` 仍 queued。PR 整体仍 PENDING。
+- PR #1633 Run `48712163409`：三项验收 Job 均 queued。
+- PR #1634 Run `48712959444`：三项验收 Job 均 queued。
+- PR #1635 Run `48713745614`：PostgreSQL integration `149743108007`、Unit tests `149743108344`、Alert adapter security smoke `149743108359` 均 queued。
+- PR #1631–#1635 当前均无 issue comments、reviews 或 inline review threads。PR #1635 diff 已复核：仅 UserService 与 UserServiceImpl Javadoc，package 声明完整，邮箱/手机号 Javadoc 已对齐，createUser 调用链文档已补。
+- Local Runner / DSH / 本地 Maven 对这些 PR 均 NOT_RUN；queued 不能标 PASS。
+
+### 新发现的 UserService 文档债务
+
+对后端 main 的 UserService.java 与 UserServiceImpl.java 完整源码进行静态检查，发现除 #1635 已处理的 createUser、getByPhone、getByEmail(String, Long) 外，仍有多处存量方法的调用位置未明确：`getAllUsers`、无租户条件的弃用 `getByEmail(String)`、`findByUsername`、`checkPassword`、`findById`、`touchLastLogin`、`bumpAuthVersion`、`findAuthVersion`。部分实现类 Javadoc 也存在作者标签缩进/方法文档缺失问题。
+- 已尝试通过当前 GitHub 代码搜索检索调用方，但对 `userService.<method>` 及方法名查询均未返回可用结果。
+- 不按命名推断调用链，不伪造 Controller 路由。下一批需要从认证过滤器、登录/注册、用户管理、MFA/认证版本 Outbox 的实际调用源逐一跟踪；确认后再补接口与实现注释。
+- 此轮未修改上述未核实方法，保留为 NOT_VERIFIED。
+
+### Ops 失败日志取证复核
+
+- Ops main 仍为 `3b5a4eb34c3151fb7a656dbc43cd89242d3bf0fb`。
+- Run `48595849642` 的 Bash deployment script regression `149736452214`、Python unit tests `149736452578`、JSON Schema `149736452653`、Python compile `149736452679` 均 completed/failure。
+- 本轮再次直接下载四个 Job logs，四项均返回 Azure `BlobNotFound`；Job steps 与 logs_url 仍不可用，Artifacts 无可用证据。只能确认失败状态，根因继续 NOT_VERIFIED。
+- 未盲目修改 Ops 源码或再次重复重跑；必须在本地工作区 runner 可执行环境中复现并保留完整日志。Local Runner NOT_RUN。
+
+### Code History 状态变化
+
+- 前一轮记录用 PR #47 已于本轮期间合并；merge commit `0b6c12148d32dc70b7845a3cb6b16e5cadac3e10`，Code History main 已推进到该 SHA。
+- 本节从该最新 main 新建独立分支 `docs/acceptance-status-pr1635-20261211`，不得向已合并分支追加提交。
+
+
+## 60. UserService 调用链全量复核、PR #1635 扩展与 PR #1633 安全 Smoke 结果（2026-12-11）
+
+### UserService 调用位置追踪
+
+本轮使用后端 main 的递归 Git tree 获取完整 Java 源文件路径，并沿真实 Controller/Service 源码逐一跟踪，不再仅依赖此前无结果的代码搜索：
+- `createUser`：`UserController.createUser`（POST `/system/user/save`） -> `AdminService.createUser` -> `AdminServiceImpl.createUser` -> `UserService.createUser`。
+- `getByEmail(String, Long))：`UserController.getByEmail`（GET `/system/user/email/{email}`） -> `UserService.getByEmail`。
+- `getByPhone(String, Long))：`SmsLoginController.login`（POST `/auth/sms/login`） -> `UserService.getByPhone` -> `AuthService.authenticateExternal`。
+- `findByUsername`：`AuthController.login`（POST `/auth/login`）与 `MobileLoginController.login`（POST `/auth/mobile/login`）经 `AuthService.authenticate` -> `AuthServiceImpl.authenticate`；兼容入口 `LoginController.login`（POST `/system/login`）及 `PasswordlessLoginController.login`（POST `/internal/auth/passwordless`）也直接调用。
+- `checkPassword`：标准 Auth/Mobile 登录经 `AuthServiceImpl.authenticate`；兼容 `LoginController.login` 直接调用。
+- `touchLastLogin`：标准 Auth/Mobile 登录经 `AuthServiceImpl.authenticate`。
+- `findById`：`UserController.detail`（GET `/system/user/info`）；以及由 SMS 登录、移动端 refresh（POST `/auth/mobile/refresh`）和无密码登录触发的 `AuthServiceImpl.authenticateExternal`。
+- `findAuthVersion`：`AuthServiceImpl.authenticateExternal`，入口为 SMS 登录、移动端 refresh 和无密码登录。
+- `getAllUsers`、弃用的无租户 `getByEmail(String)`、`bumpAuthVersion`：当前 main 基线的静态调用点检索未发现直接生产调用方。文档明确标注“未发现直接调用点/待确认”，不虚构调用路由；特别是 `bumpAuthVersion` 不应凭命名假设它已被 MFA reset 流程调用。
+
+### PR #1635 文档扩展
+
+- 更新 PR #1635：https://github.com/jake1012wj/onevue-webflux/pull/1635，仍为 Draft/Open，Base `71db10845ae50e96338ef5b3fc3d52051927a254`，最新 Head `8461f9dfeb0172eab8490680ceffd0200f1559ff`，Ahead 5 / Behind 0。
+- 仍仅修改 `UserService.java` 与 `UserServiceImpl.java` 的 Javadoc；没有业务代码、SQL、认证版本或密码逻辑改动。
+- 两文件 package 声明均完整；接口与实现分别包含 11 处调用位置说明；方法参数/返回说明已补齐，修复了实现类密码校验 Javadoc 的作者标签错位。
+- 真实调用链已标注到用户、认证、移动端、短信及无密码登录 Controller；对未发现调用方的三个方法保留明确待确认标记。
+- 更新后最新 CI Run `48714893177` 当前 pending，Job 尚未出现；前一版 Head 的 Run `48714728281` 不作为最新 Head 的验收证据。Local Runner/Maven NOT_RUN。
+
+### PR #1633 安全 Smoke 实际结果
+
+- PR #1633 Head `a2f0c22f0f89808d8575fe3fae8f62049d162bcd`，Run `48712163409`。
+- Alert adapter security smoke Job `149737884126` completed/success；日志解析出 20 个 `[PASS]`、0 个 `[FAIL]`。覆盖无令牌/错误令牌拒绝、钉钉/飞书/Jira 转发、非法 JSON、请求体上限、未知路径、速率限制、日志脱敏、非 HTTPS 目标拒绝、缺少令牌启动失败、渲染文件/目录权限及 SMTP TLS 防护等检查。
+- Job 最终为 success；诊断 Artifact 上传在结束阶段因 GitHub Actions storage quota hit 失败。这是证据 Artifact 留存问题，不改变 Job 的 completed/success 结论；日志本身可读。
+- PR #1633 的 Unit tests Job `149737884478` 与 PostgreSQL Integration Job `149737884532` 仍 queued，故 PR 整体仍 PENDING。
+
+### 当前验收状态补充
+
+- PR #1631：三个 Job queued。
+- PR #1632：PostgreSQL 与 Unit tests 两项 completed/success；Alert adapter security smoke queued。
+- PR #1633：Security Smoke completed/success（20 PASS / 0 FAIL）；Unit 与 PostgreSQL queued。
+- PR #1634：三个 Job queued。
+- PR #1635：最新 Head `8461f9dfeb0172eab8490680ceffd0200f1559ff` 的 Run `48714893177` pending，Jobs 尚未生成。
+- 本轮没有执行本地 Maven、DSH 或 Local Runner；远端 Job 不等于本地验收。
+
+
+## 61. UserService 联邦认证调用方补充核验（2026-12-11）
+
+继续按完整 Java tree 检查认证 Controller，发现此前调用链还遗漏联邦登录入口，已在后端 PR #1635 补齐：
+- `findByUsername` 除 Auth/Mobile 登录、兼容 LoginController、Passwordless 外，还由 `CasLoginController.callback`（GET `/auth/cas/callback`）和 `SsoLoginController.login`（POST `/auth/sso/login`）直接调用。
+- `AuthServiceImpl.authenticateExternal` 除 SMS、Mobile refresh、Passwordless 外，还由 CAS callback、SSO login、`AlipayOAuthController.callback`（GET `/auth/oauth2/alipay/callback`）和 `QqOAuthController.callback`（GET `/auth/oauth2/qq/callback`）触发。
+- `UserService.findById` 还被 `OAuth2Controller.token`（POST `/auth/oauth2/token`）直接调用。
+- 对应 `findAuthVersion` 通过 `AuthServiceImpl.authenticateExternal` 同样覆盖 CAS、SSO、支付宝和 QQ 回调入口。
+- 上述 Controller 路由和方法调用均由后端 main 源码直接核对。未发现的 `getAllUsers`、弃用无租户 `getByEmail(String)`、`bumpAuthVersion` 仍仅标记静态检索未发现直接生产调用点，不伪造调用路径。
+- PR #1635 最新 Head 更新为 `f78ad654d2881c0d95caeacd72a68dd266d31dd4`，Base 仍为 `71db10845ae50e96338ef5b3fc3d52051927a254`，Ahead 7 / Behind 0；仅两个 UserService Java 文件的 Javadoc。接口和实现各 11 个调用位置说明，package 声明完整，联邦认证调用链已补充。
+- 最新 Head 对应 Run `48715167551` 当前 pending，尚无 Job 结果；前序 Head 的 CI 不作为最新 SHA 验收证据。PR 仍 Draft/Open，无 comments/reviews/inline threads。Local Runner/Maven NOT_RUN。
+
+
+## 62. 后端主线推进到 beaf7、旧 PR 关闭/合并状态校准与新基线 PR（2026-12-11）
+
+### Main 基线变化与 PR 状态校准
+
+- 后端 main 当前为 `beaf7c0d4b742d56525e41f37392d1c8244910c0`，相较旧基线 `71db10845ae50e96338ef5b3fc3d52051927a254` 前进 22 个提交。
+- PR #1631、#1632、#1634 的 GitHub 元数据均显示 merged=true；已进入 main。
+- PR #1633 与 #1635 的元数据均为 Closed / Unmerged。不能将它们说成 PR 合并。main 当前实际文件中已存在这两个 PR 所涉及的 I18n AdminService 调用位置文档，以及 UserService 的基础 Javadoc 修复；以 main 文件内容为准记录，不推断它们通过 PR 合并。
+- PR #1635 分支后续追加的 CAS、SSO、Alipay、QQ 联邦调用链未进入 main，故在最新 main 上新建 PR #1638 继续补齐。
+- 曾基于旧 main 建立 PR #1636；发现其 head 落后当前 main 22 个提交后，已关闭并标注由最新基线 PR #1637 替代。关闭不代表验收通过或合并。
+
+### 新基线文档开发
+
+- PR #1637：https://github.com/jake1012wj/onevue-webflux/pull/1637；Base `beaf7c0d4b742d56525e41f37392d1c8244910c0`；Head `1a1e4bbb799fb7bf31a74bf3b000632660c671cd`；Ahead 2 / Behind 0。仅修改 `AuthService.java` 与 `AuthServiceImpl.java` 的 Javadoc，补齐 authenticate / authenticateExternal 真实调用入口，旧 login 标记未发现直接生产调用点。Run `48715792369` queued。
+- PR #1638：https://github.com/jake1012wj/onevue-webflux/pull/1638；Base `beaf7c0d4b742d56525e41f37392d1c8244910c0`；Head `96d0b91d8a5dd3718377c5e1f0af8257260f47f7`；Ahead 2 / Behind 0。仅修改 `UserService.java` 与 `UserServiceImpl.java` 的 Javadoc，补齐 CAS、SSO、Alipay、QQ 以及 OAuth2 token 的调用链；修正实现类私有密码编码方法的 Javadoc 参数注释。Run `48715911766` queued。
+- 两个新 PR 均从当前 main 建立，package 声明完整，尚未有 CI job 结果；Local Runner/Maven NOT_RUN。
+
+### 本轮可确认的验收结果
+
+- PR #1631 Run `48711029901`：PostgreSQL Integration Job `149734083251` completed/success，`TOTAL: tests=578 failures=0 errors=0 skipped=1`，`AI_DEV_TOTAL: tests=123 failures=0 errors=0 skipped=1`。Unit tests 与 Alert smoke 仍 queued。PostgreSQL diagnostics Artifact 上传遇 storage quota，日志仍可读。
+- PR #1632 Run `48711666016`：PostgreSQL `149736213816` completed/success（578 tests，0 failures，0 errors，1 skipped）；Unit `149736214206` completed/success（2546 tests，0 failures，0 errors，5 skipped）；Alert smoke `149736214300` queued。
+- PR #1633 Run `48712163409`：Alert adapter security smoke Job `149737884126` completed/success，日志检出 20 PASS / 0 FAIL。覆盖 token 拒绝、DingTalk/Feishu/Jira 转发、JSON/请求体/路径/速率限制、日志脱敏、非 HTTPS 拒绝、启动令牌校验、文件权限与 SMTP TLS 防护。诊断 Artifact 上传因 storage quota 失败；Unit 与 PostgreSQL 仍 queued，PR 本身 Closed / Unmerged。
+- PR #1634 Run `48712959444`：Unit Job `149740520268` completed/success，`TOTAL: tests=2546 failures=0 errors=0 skipped=5`；Alert smoke 与 PostgreSQL 仍 queued。
+- PR #1635：PR Closed / Unmerged；main 已包含其基础 UserService Javadoc 修复，但其后续联邦调用位置补齐未合入 main，转由 PR #1638 承接。
+- PR #1636：旧基线分支已关闭，替代 PR #1637。
+- 上述 Job PASS 仅代表各自独立 Job；未完成 Job 不得推定通过，PR 整体不得据此笼统标记 PASS。
+
+### Ops 与本地验收
+
+- Ops main 仍为 `3b5a4eb34c3151fb7a656dbc43cd89242d3bf0fb`；历史 Run `48595849642` 四个失败 Job 的日志下载仍返回 BlobNotFound，根因 NOT_VERIFIED。
+- 本轮没有本地 Maven、DSH 或 Local Runner 执行记录；均为 NOT_RUN。
+
+
+## 63. PermissionService 调用链补齐、UserService 注释修正与验收增量（2026-12-11）
+
+### 最新主线与开发 PR
+
+- 后端 main 复查仍为 `beaf7c0d4b742d56525e41f37392d1c8244910c0`，Ops main 仍为 `3b5a4eb34c3151fb7a656dbc43cd89242d3bf0fb`。
+- PR #1637：Head `1a1e4bbb799fb7bf31a74bf3b000632660c671cd`，Base `beaf7c0d4b742d56525e41f37392d1c8244910c0`，Ahead 2 / Behind 0；仍 open/draft/mergeable，三个 CI Job 均 queued。
+- PR #1638：最新 Head `74c28c55ec75932025c85c4c31e49909377f9835`，Base `beaf7c0d4b742d56525e41f37392d1c8244910c0`，Ahead 3 / Behind 0；仍 open/draft/mergeable。补齐 UserService CAS/SSO/Alipay/QQ 调用位置，并修正 `UserServiceImpl.findByUsername` Javadoc 的 `@param usernamer` 拼写为 `@param username`。最新 Run `48716602940` 为 pending；此前 head 的 CI 结果不替代最新 SHA 验收。
+- PR #1639：https://github.com/jake1012wj/onevue-webflux/pull/1639；Head `58fd6731a3c26fa1caf2736ff25507dc84b75134`，Base `beaf7c0d4b742d56525e41f37392d1c8244910c0`，Ahead 3 / Behind 0；open/draft/mergeable，评论/Review/Inline threads 均 0。只改三个文件的 Javadoc：
+  - `PermissionService.getPermissionsByUserId` 补齐调用位置与参数返回说明。
+  - `PermissionServiceImpl.getPermissionsByUserId` 补齐服务实现调用位置。
+  - `PermissionRepositoty.getPermissionsByUserId` 补齐仓储调用位置。
+- #1639 调用链已从 main 源码核对：`UserController.detail`（GET `/system/user/info`）直接调用；`AuthServiceImpl.authenticate` 被 AuthController（POST `/auth/login`）和 MobileLoginController（POST `/auth/mobile/login`）调用；`AuthServiceImpl.authenticateExternal` 覆盖 SMS、Mobile refresh、Passwordless、CAS、SSO、Alipay、QQ 入口；Repository 方法由 PermissionServiceImpl 调用。无 SQL、业务逻辑或权限判断变更。
+- 三个 PR 的 package 声明完整，均无用户 Review/行内意见。Local Runner/Maven NOT_RUN。
+
+### CI 验收增量
+
+- PR #1637 Run `48715792369`：Unit、PostgreSQL、Alert Security 三个 Job 均 queued。
+- PR #1638 最新 Run `48716602940`：workflow pending，尚未生成可读取 Job 结果。
+- PR #1639 Run `48716694014`：PostgreSQL、Unit、Alert Security 三个 Job 均 queued。
+- PR #1633 Run `48712163409`：
+  - Alert adapter security smoke `149737884126` completed/success，20 PASS / 0 FAIL。
+  - Unit `149737884478` completed/success，`TOTAL: tests=2546 failures=0 errors=0 skipped=5`。
+  - PostgreSQL integration `149737884532` 已进入 in_progress；当前 Flyway、Ollama lifecycle 与数据库启动步骤已成功，Auth persistence/MFA concurrency IT 正在运行，其余 suites pending。不可提前记为完整通过。
+- PR #1631、#1632、#1634 的已通过 Job 状态仍按第 62 节分别记录；未运行 Job 不得推定通过。
+- Ops Run `48595849642` 的四个 Job 仍 completed/failure，logs_url 为空，下载继续 BlobNotFound，Artifacts 为空；失败根因 NOT_VERIFIED。未盲目重跑。
+
+### 后续
+
+- 追踪 #1633 PostgreSQL 剩余 RBAC、AuthVersion Outbox、Redis、AI Dev、AI Studio 等测试套件最终结果。
+- 跟进 #1637/#1638/#1639 最新 SHA 对应的三项验收；避免把旧 SHA 结果复用。
+- 继续扫描 PermissionService 其余未补调用说明的方法，并以源码追踪为准。
+
+
+## 64. 认证调用链漏项复核：补齐 WeChat 与角色编码服务（2026-12-11）
+
+### 新发现与修正
+
+- 本轮把 onevue-auth 下全部 20 个 Controller 路径纳入静态审查，发现此前 AuthService / UserService / PermissionService 调用说明遗漏 WeChatOAuthController.callback（GET /auth/wechat/callback）。
+- 已直接核对 WeChatOAuthController 类级 @RequestMapping("/auth/wechat")、@GetMapping("/callback") 和 authService.authenticateExternal(...) 调用；并非根据相邻接口推测。
+- 已将 WeChat callback 同步补入 PR #1637（AuthService.java / AuthServiceImpl.java）、PR #1638（UserService.java / UserServiceImpl.java 中 findById / findAuthVersion 的外部认证入口）、PR #1639（PermissionService.java / PermissionServiceImpl.java 的权限加载调用说明）。
+- PR #1638 另修正 UserServiceImpl.findByUsername 的 Javadoc 参数名拼写：@param usernamer → @param username。
+- 复核发现 RoleService.findRoleCodesByUserId 原调用说明仅列出 UserController.detail，遗漏 AuthServiceImpl 的密码登录和外部认证调用；已新增 PR #1640，并同步给 RoleServiceImpl 与 RoleRepositoty.findRoleCodesByUserId 添加调用位置。
+- #1640 调用链：UserController.detail（GET /system/user/info）；AuthServiceImpl.authenticate（AuthController /auth/login、MobileLoginController /auth/mobile/login）；AuthServiceImpl.authenticateExternal（SMS、Mobile refresh、Passwordless、WeChat、CAS、SSO、Alipay、QQ）。
+- 本次仅修改 Javadoc，未修改认证、权限、SQL 或事务行为。
+
+### 当前 PR 基线与验收
+
+- 后端 main 仍为 beaf7c0d4b742d56525e41f37392d1c8244910c0。
+- PR #1637：Head 61cbdcf5529a975c387e835e7ce9e81d34091c22，Ahead 4 / Behind 0；Run 48717184088 pending，Jobs 尚未生成。
+- PR #1638：Head 344605c74701c99e23b47bee132211a399ace700，Ahead 5 / Behind 0；Run 48717195689 pending，Jobs 尚未生成。
+- PR #1639：Head 1380e25e29548de71cea0cda0d4f1b72fd8fb570，Ahead 5 / Behind 0；Run 48717202457 pending，Jobs 尚未生成。
+- PR #1640：https://github.com/jake1012wj/onevue-webflux/pull/1640；Head e616a4fb8965717dc717a346173f3a9055bb14bf，Ahead 3 / Behind 0；Run 48717294946，Unit / PostgreSQL / Alert Security 三项 queued。
+- 四个 PR 均 open/draft/mergeable，评论、Reviews、Inline threads 均 0。均基于最新 main；Local Runner/Maven NOT_RUN。
+- PR #1633 Run 48712163409：Unit Job 149737884478 已 completed/success，TOTAL: tests=2546 failures=0 errors=0 skipped=5；Alert Security Job 149737884126 为 20 PASS / 0 FAIL；PostgreSQL Job 149737884532 仍 in_progress，当前已通过 Flyway、Ollama lifecycle，Auth persistence/MFA suite 正在运行，剩余 suite 未完成。
+- PR #1631/#1632/#1634 已完成 Job 证据按第 62 节保留；未完成 Job 仍不可推定 PASS。
+
+### Ops Run #1551 四次前置失败证据
+
+- Ops Run 48595849642 为 main push，Head 3b5a4eb34c3151fb7a656dbc43cd89242d3bf0fb，attempt 1–3 的四个 Job 都在约 2 秒内结束 failure，GitHub Jobs API 每个 Job 的 steps=[]，日志 BlobNotFound。
+- 基于“所有 Job 在第一步之前同时失败”的证据，本轮只对该 Run 的失败 Job 执行一次 targeted rerun（attempt 4），不是盲目重复全量运行。
+- Attempt 4 的四个 Job（Schema、Compile、Unit、Bash）仍在约 2–3 秒内结束 failure，steps=[]；日志/Artifact 仍无法取得。故可判定失败发生在 Job steps 启动前，但具体是 Runner 分配、GitHub Actions 服务或其他基础设施原因仍 NOT_VERIFIED；不能归咎于 Python/Bash/schema 源码，也不能把 Ops 代码改动作为未经复现的修复。
+- 不再连续重跑。下一步优先恢复 Actions 日志/Runner 证据，或在用户本地按 Ops acceptance profile 执行对应命令；本会话未执行本地 Runner。
+
+
+## 65. PR #1633 旧基线验收三项全部结束（2026-12-11）
+
+- PR #1633 Run 48712163409 的三个独立 Job 现均 completed/success：
+  - Alert adapter security smoke Job 149737884126：20 PASS / 0 FAIL。
+  - Unit tests Job 149737884478：TOTAL tests=2546 failures=0 errors=0 skipped=5。
+  - PostgreSQL integration Job 149737884532：TOTAL tests=578 failures=0 errors=0 skipped=1；AI_DEV_TOTAL tests=123 failures=0 errors=0 skipped=1。
+- PostgreSQL Job 全部 52 个步骤成功，无失败步骤；日志未检出测试错误。Artifact 列表为空，但 Job 日志可读取，测试结果有直接日志证据。
+- 限定：PR #1633 本身仍为 Closed / Unmerged，基线是旧 main 71db108...，所以这些结果只证明该旧 PR Head SHA 的三个独立 Job，不代表当前 main 或新 PR #1637–#1640 已验收通过。
+- Ops Run #1551 attempt 4 仍失败，四个 Job steps=[]，不能从源代码层面定位失败；保持基础设施前置失败、根因 NOT_VERIFIED，不继续自动重跑。
