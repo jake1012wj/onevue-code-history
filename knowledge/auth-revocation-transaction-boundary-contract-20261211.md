@@ -1059,3 +1059,12 @@ Code History PR #44 在本轮复查时为 Closed，head `93d855647128812d79b970a
 ### 当前状态
 - 通过源码静态审查确认存在潜在孤儿目录路径；影响等级和关联授权语义待进一步验证。
 - 生产代码未修改；未执行测试；状态 NOT_VERIFIED。
+
+## 45. 角色服务保存/删除调用链文档补齐（2026-12-11）
+
+基于后端 main `50cd2abaaefb02cdedcd54cd042fb6b104fce0ba`，核对 `AdminController`、`AdminService`、`AdminServiceImpl`、`RoleService`、`RoleServiceImpl` 的实际调用路径。本轮在后端 PR #1629 同一 fresh-main 分支补充 Javadoc：
+- `AdminController.saveRole`（POST `/system/role/save`）→ `AdminService.saveRole` → `AdminServiceImpl.saveRole` → `RoleService.save` → `RoleServiceImpl.save`。
+- `AdminController.deleteRole`（DELETE `/system/role/{id}`）→ `AdminService.deleteRole` → `AdminServiceImpl.deleteRole` → `RoleService.delete` → `RoleServiceImpl.delete`。
+- 接口声明和实现类均明确标记各自上游调用位置；仅增加 Javadoc，不改角色保存、删除、租户作用域、事务和授权行为。
+- 后端 PR #1629 最新 Head：`b80bc6423f49b784113258669cb8b44fbf4a0004`；Base `50cd2abaaefb02cdedcd54cd042fb6b104fce0ba`；ahead=6 / behind=0；4 个 Java 文件。
+- 最新 Head 对应 PR Run `48709203500`，status=pending；Local Runner `NOT_RUN`。未执行编译或测试，不标 PASS。
