@@ -670,3 +670,29 @@ PR #1627 当前覆盖角色/用户授权主链路。后续按权限影响面继�
 - CI #9808 pending 且 Jobs API 暂无条目；main #9804 三个 Job queued；Local Runner NOT_RUN；所有当前 Head 测试 NOT_VERIFIED。
 
 未修改代码，不改变 PR Draft 状态，不合并。
+
+
+## 28. 公司与机构管理服务调用方注释第三批（2026-12-11）
+
+### 28.1 核对范围
+
+以 main `24425be246e707882ec26f4c661980a960864aaf` 为基线，读取 OfficeController、CompanyController 的真实方法路由和 Service 调用语句，补齐 AdminService 与 AdminServiceImpl 的调用链：
+
+- 机构：`GET /system/office/list`、`POST /system/office/save`、`PUT /system/office/{code}/status`、`GET /system/office/export`、`POST /system/office/import`、`DELETE /system/office/{code}`。
+- 公司：`GET /system/company/list`、`POST /system/company/save`、`PUT /system/company/{code}/status`、`DELETE /system/company/{code}`。
+
+本批只修改 Javadoc，不改机构/公司业务逻辑、租户边界、SQL、事务或 API。
+
+### 28.2 精确 Head 与验收状态
+
+- PR #1627：`https://github.com/jake1012wj/onevue-webflux/pull/1627`。
+- Base：`24425be246e707882ec26f4c661980a960864aaf`。
+- Current Head：`8c224e4733bfa0f7daec24062b89fbe7ce71f3eb`。
+- Compare：ahead=10 / behind=0；4 个 Java 文件，Javadoc-only。
+- 最新 PR workflow Run：`48702574807`（backend-ci #9810），status=pending。
+- 旧 Head Run #9808 `48701978130` 不可代替当前 Head 验收；main Run #9804 `48700202601` 三个 Job 仍 queued。
+- Local Runner NOT_RUN；当前 Head 测试 NOT_VERIFIED；PR 保持 Open / Draft，不合并。
+
+### 28.3 PR 描述同步
+
+已将 PR 描述同步为三批完整范围与精确 Head，防止旧描述只列初始四处注释造成审查对象不一致。
