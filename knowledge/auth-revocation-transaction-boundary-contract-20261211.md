@@ -869,3 +869,193 @@ Unit、security smoke、PostgreSQL 三个 Job 的 Artifact 上传均因 GitHub s
 - 旧 Head `a3187a8a06549c485826fe361d14c5e85bef01fb` 的 Run #9817 `48705390569` 仍 pending，Jobs API 返回空数组。
 - 新 Head `059c3549c0ab91fb05f839b71069f0e7b5e20284` 尚未返回新的 workflow run 记录。
 - 最新 PR Head NOT_VERIFIED；Local Runner NOT_RUN；不复用旧 SHA 的测试结果。
+
+
+## 39. PR #1628 菜单服务接口与实现调用链第七批（2026-12-11）
+
+从后端 main `8988923aed5a69e54e44543ad2790a611415742a` 核对 `MenuController` 的类级 `@RequestMapping("/system/menu")`、方法级映射及真实 Service 调用，补齐 `OnevueMenuService` 接口和 `OnevueMenuServiceImpl` 实现的调用位置：
+
+- `getAllList`：GET `/system/menu/list`。
+- `findAllList`：GET `/system/menu/findAllList`；分页端点复用同一 Service 方法：GET `/system/menu/findAllList/page`。
+- `findListByParentId`：GET `/system/menu/findListByParentId`。
+- `findListByUserId`：GET `/system/menu/findListByUserId`；分页端点复用同一 Service 方法：GET `/system/menu/findListByUserId/page`。
+- `save`：POST `/system/menu/save`。
+- `delete`：DELETE `/system/menu/{id}`。
+
+接口 Javadoc 记录 Controller → Service interface；实现 Javadoc 记录 Controller → Service interface → implementation。确认菜单删除路径为 DELETE `/system/menu/{id}`。
+
+本批仅修改两个 Java 文件的 Javadoc，不改变菜单租户可见性、GLOBAL/TENANT 作用域、权限校验、事务、SQL 或 API 行为。
+
+后端 PR #1628：
+- Base：`8988923aed5a69e54e44543ad2790a611415742a`。
+- Head：`479b3462c99e2e46fdf0e2798110d2cab8835427`。
+- Compare：ahead=14 / behind=0；6 个 Java 文件。
+- Run #9820：`48706172214`，status=pending，Jobs API 返回空数组。
+- 最新 PR Head NOT_VERIFIED；Local Runner NOT_RUN；PR 评论/Review/Review Thread 当前为空。
+
+Code History PR #44 在本轮复查时为 Closed，head `93d855647128812d79b970adc374260d4875d3ba`，base `61654c128999af36eaadf3d40a9e048869241c4d`。不在已关闭 PR 上继续追加；本次记录从最新 Code History main `579e74d88ed16e67ac79c29f2cf4ca615d604266` 建立独立分支 `docs/menu-callsite-acceptance-20261211`。
+
+
+## 40. 菜单 GLOBAL 按钮删除的权限目录清理缺陷（2026-12-11，待修复）
+
+### 发现依据（后端 main：`8988923aed5a69e54e44543ad2790a611415742a`）
+
+在 `onevue-system/.../MenuController.java` 核对以下实际代码路径：
+
+1. `save(...)` 在菜单保存后调用 `syncPermission(saved, tenantId)`。该方法将按钮权限目录写入当前租户的 `onevue_permission`，即使菜单自身的 `scopeType=GLOBAL`、`onevue_menu.tenant_id IS NULL`，权限目录仍以当前租户 ID 保存。
+2. `delete(...)` 删除前读取菜单摘要的 SQL 使用 `WHERE id = :id AND tenant_id = :tenantId AND is_deleted = 0`。
+3. 因此，GLOBAL 菜单（租户列为 NULL）无法被这条摘要查询命中，`defaultIfEmpty(new MenuBrief(null, null))` 产生空摘要。
+4. 后续 `removeOrphanPermission` 因摘要 type/permission 为空直接返回，不清理该租户下不再被引用的按钮权限目录记录。
+
+### 影响与边界
+
+- 平台管理员删除 GLOBAL 类型按钮菜单时，菜单服务本身允许删除，但控制器侧的孤立权限目录清理可能被跳过，留下当前租户 `onevue_permission` 残留记录。
+- 这是资源清理一致性缺陷；本轮未证明它可绕过授权检查，也未观察到登录认证链被影响。
+- 不能直接把 GLOBAL 菜单关联的权限目录改为全局删除：权限目录当前按 tenant_id 存储，同一权限码可能被多个菜单/租户引用。必须先确认跨租户引用模型和业务约束。
+
+### 建议修复方案（待评审，不在本轮直接修改生产逻辑）
+
+- 删除前通过可信租户上下文与菜单 ID 读取摘要，允许 `scope_type='GLOBAL' AND tenant_id IS NULL` 或当前租户 TENANT 菜单两种合法归属；不要仅用 `tenant_id=:tenantId` 限定菜单本身。
+- 摘要读取必须与 Service 删除的作用域校验保持一致，避免对无权删除的记录执行清理。
+- 仅在菜单删除成功后，按当前租户 permission 记录检查同租户是否仍存在引用；保留其他菜单仍引用的权限码。
+- 对 GLOBAL 按钮需明确其权限目录的租户复制/创建策略；本次只清理当前租户下本次保存流程实际创建/维护的记录，不跨租户批量删除。
+- 事务一致性需确认：菜单删除、孤儿权限清理、审计写入当前是否处于同一数据库事务；失败时应保持可恢复且不产生半完成状态。
+
+### 必须补充的验收用例
+
+1. 平台管理员删除 GLOBAL 按钮菜单：菜单删除成功，当前租户下无其他引用时清理对应权限目录。
+2. 当前租户仍有另一个按钮引用相同权限码：删除目标菜单后权限目录必须保留。
+3. 删除 TENANT 按钮菜单：保持现有行为。
+4. 非平台管理员删除 GLOBAL 菜单：拒绝，且不删除权限目录。
+5. 其他租户同权限码记录不受影响。
+6. 摘要读取失败、菜单删除失败或权限目录清理失败时，验证事务边界与审计行为。
+
+### 状态
+
+- 发现级别：待修复 / 需代码评审。
+- 生产代码本轮未改；未执行测试；不得标记 PASS。
+- 需要先确认 GLOBAL 菜单按钮的跨租户权限目录生命周期，再按完整方案实施。
+
+
+## 41. AdminService 调用位置复核与 PR #1628 关闭状态（2026-12-11）
+
+### 本轮开发复核
+- 发现 `AdminService.countRoles` Javadoc 存在重复 `@return` 标签，已删除重复项。
+- 补充动态排序重载 `listPostsPage(int page, int size, String sortField, String sortOrder)` 的调用位置：`PostController.page`，GET `/system/post/page`。
+- 补充动态排序重载 `listRolesPage(int page, int size, String sortField, String sortOrder)` 的调用位置：`AdminController.rolePage`，GET `/system/role/page`。
+- 补充 `deletePermissions(List<Long> ids)` 的调用位置：`AdminController.deletePermissions`，POST `/system/permission/batch-delete`。
+- 上述 3 个方法均在 `AdminService` 接口和 `AdminServiceImpl` 实现中补充调用链注释；仅 Javadoc 变更。
+
+### 精确 Git 状态
+- 后端 main：`8988923aed5a69e54e44543ad2790a611415742a`。
+- 后端工作分支：`docs/user-service-callers-latest-main-20261211`。
+- 最新分支 Head：`6ce4b9c4fc406bb18bc5bedaa2ae72fcb36648cd`。
+- Compare：ahead=17 / behind=0；6 个 Java 文件。
+- PR #1628 当前为 Closed、merged=false，关闭时间 `2026-12-11T03:38:27Z`。不擅自重新打开，也不另建重复 PR；分支上的新增提交保留，等待明确后续处置。
+- 最新 Head 的 Run #9822：`48707265837`，pending；Jobs API 为空数组；最新 Head NOT_VERIFIED；Local Runner NOT_RUN。
+- PR #1628 当前无 comments/reviews/review threads。
+
+### 验收边界
+- 本轮只做远程源码/Javadoc 检查和提交；未在本地执行 Maven、编译或单元测试。
+- Run #9822 没有可检查 Job，不可标记 PASS。
+
+
+## 42. GLOBAL 菜单删除缺陷的事务边界复核与基线刷新（2026-12-11）
+
+### 最新后端基线
+- 后端 main 已更新为 `50cd2abaaefb02cdedcd54cd042fb6b104fce0ba`。
+- 旧调用链文档分支 Head `6ce4b9c4fc406bb18bc5bedaa2ae72fcb36648cd` 相对新 main：ahead=3 / behind=1。不得将旧 PR #1628 的旧基线当作最新验收基线。
+- PR #1628 仍为 Closed / merged=false；不擅自重开或重复建 PR。
+- 最新 main push Run #9823：`48707302009`，pending；未获得 Jobs 结果，不作为 PASS 证据。
+
+### 进一步确认的真实事务顺序
+基于最新 main 的 `onevue-system/src/main/java/com/onevue/system/controller/MenuController.java` 与 `OnevueMenuServiceImpl.java`：
+1. `MenuController.delete` 先读取菜单摘要。
+2. 调用 `onevueMenuService.delete(...)`。
+3. `OnevueMenuServiceImpl.delete` 标注 `@Transactional(transactionManager = "transactionManager")`，在该服务方法的 reactive publisher 内获取菜单树写锁、校验 GLOBAL/TENANT 权限并删除菜单。
+4. 服务删除 publisher 完成后，Controller 才继续 `removeOrphanPermission(...)`。
+5. 最后再执行 `auditLogger.log("MENU_DELETE", ...)`。
+
+因此，菜单删除事务与 Controller 后续的孤儿权限目录清理/审计不是天然同一个事务边界。即使把 GLOBAL 摘要查询修正确，清理或审计后续失败仍可能造成菜单已删除、权限目录未清理或审计未写入的部分完成状态。修复方案必须明确跨服务事务边界，不能只改查询条件。
+
+### 方案评审约束（不等于批准实施）
+- 先确认 `auditLogger` 与主 PostgreSQL 的写入机制，以及是否支持事务内写入/可靠 Outbox。
+- 将菜单删除、权限目录引用检查与清理收敛到同一明确的事务服务边界；如果审计不能参与同一事务，采用事务 Outbox 或明确的补偿/重试机制。
+- GLOBAL 菜单行通过 `scope_type='GLOBAL' AND tenant_id IS NULL` 定位；TENANT 菜单必须精确匹配可信 tenantId。
+- 删除前快照、权限校验和真正删除必须针对同一菜单记录；禁止先对未授权目标执行副作用。
+- 权限目录仅限当前租户；删除前检查同租户其他有效按钮引用。跨租户记录不得误删。
+- 对并发菜单编辑/删除，复用菜单树写锁或提供等价锁策略，避免引用检查与删除之间竞态。
+- 不触碰登录认证流程；不改用户生命周期或其他核心授权写入路径。
+
+### 追加验收要求
+在第 40 节 6 项用例之外增加：
+7. 菜单删除成功后模拟权限目录清理失败，验证事务回滚或可靠补偿，不能静默遗留半完成状态。
+8. 菜单删除成功后模拟审计失败，验证审计事务/outbox 语义和重试恢复。
+9. 并发删除/新增同权限码按钮时，引用检查不会误删仍被引用的权限目录。
+
+### 当前状态
+- 发现已由最新 main 源码再次确认；影响定性仍是资源一致性/事务完整性，不是已证实的认证绕过。
+- 生产代码未修改；测试未执行；状态 NOT_VERIFIED。
+- 需先完成事务与审计方案评审，再按完整计划实现。
+
+
+## 43. 后端新基线调用链 PR #1629 与 Ops 验收证据刷新（2026-12-11）
+
+### 后端调用链文档 PR
+旧 PR #1628 已 Closed / merged=false，旧分支相对新 main behind=1。为避免旧基线直接进入验收，本轮从最新 main `50cd2abaaefb02cdedcd54cd042fb6b104fce0ba` 新建独立分支 `docs/admin-callers-fresh-main-20261211` 和 Draft PR #1629：
+- PR：`https://github.com/jake1012wj/onevue-webflux/pull/1629`
+- Base SHA：`50cd2abaaefb02cdedcd54cd042fb6b104fce0ba`
+- Head SHA：`2b0f67c1a3da3fe33ae9c9e15817c79f2d6e318d`
+- ahead=2 / behind=0；2 个 Java 文件，12 行 Javadoc additions。
+- 补齐接口和实现的动态排序 `listPostsPage`、动态排序 `listRolesPage`、`deletePermissions` 调用位置。
+- Run #9824：`48708045539`，queued；PR Head NOT_VERIFIED，Local Runner NOT_RUN。
+- PR comments/reviews/review threads 均为 0。Draft 保持，不合并。
+
+### Ops CI #1551 的证据状态
+- Ops main：`3b5a4eb34c3151fb7a656dbc43cd89242d3bf0fb`。
+- Run #1551：`48595849642`，completed / failure。
+- 四个失败 Job：Compile Python sources `149390934106`；Bash deployment script regression `149390934805`；Validate JSON schemas `149390934816`；Python unit tests `149390934950`。
+- Jobs API 没有 logs_url；逐项下载日志返回 BlobNotFound；Run artifacts 为空。
+- 工作流定义和 23 个相关脚本/测试/文档路径存在，不能据此推断语法或单元测试通过。
+- 根因 NOT_VERIFIED；不盲目 rerun，不声称已修复。
+- DSH 本机扫描、Local Runner 均 NOT_RUN；需从 Mac 本地补取 exact SHA 的执行日志和 queue/profile 证据。
+
+### 本轮验收边界
+- 后端 PR #1629 仅 Javadoc；没有本地 Maven/编译/测试执行。
+- GLOBAL 菜单事务缺陷仅完成源码审查和方案补充，生产代码未改。
+- 所有未执行或缺日志项维持 NOT_RUN / NOT_VERIFIED，不标 PASS。
+
+
+## 44. 菜单按钮权限码变更/类型变更的旧权限目录残留（2026-12-11）
+
+### 最新 main 源码证据
+基于后端 main `50cd2abaaefb02cdedcd54cd042fb6b104fce0ba`：
+- `MenuController.save` 调用 `onevueMenuService.save(...)`，随后只执行 `syncPermission(saved, tenantId)`。
+- `syncPermission` 仅在保存后的菜单仍为 `type == 3` 且 permission 非空时，对新 permission code 执行当前租户目录 UPDATE/INSERT。
+- `OnevueMenuServiceImpl.update` 会复制请求中的新 permission 字段，也会在输入 type 非空时更新 type；它没有返回旧菜单的 type/permission 变更快照给 Controller。
+- 因此，原按钮节点从权限码 A 改为 B，或按钮节点 type=3 改为非按钮类型时，Controller 只同步 B（或直接跳过），不会清理 A。旧权限目录记录可能成为孤儿。
+- 该缺陷与第 40/42 节的 GLOBAL 删除摘要查询和事务边界问题相关，但属于独立触发路径：菜单更新，而非删除。
+
+### 影响与边界
+- 当前证据支持“权限目录资源残留/授权配置噪声”，不支持直接认定为权限提升或认证绕过。
+- 若旧权限码仍被角色授予，残留目录是否继续可被授权、是否影响有效权限计算，需沿权限查询和数据模型进一步确认；在确认前不夸大影响。
+- GLOBAL 菜单同步到 tenant-scoped `onevue_permission` 的复制/归属语义仍需单独明确，不能通过简单 DELETE 清理全局权限码。
+
+### 评审方案（未批准实施）
+1. 在菜单更新的同一事务边界内保留 old/new `type`、`permission`、`scopeType`、`tenantId` 快照。
+2. 新权限目录同步与旧权限码孤儿检查/清理应作为同一一致性单元；或写入事务 Outbox 并定义可靠重试。
+3. 旧权限码仅在当前租户没有其他有效按钮引用时清理；GLOBAL/TENANT 作用域及平台管理员上下文必须明确。
+4. 并发菜单更新/新增引用必须受同一菜单树锁或等价数据库锁保护，避免 TOCTOU。
+5. 若旧权限码仍关联角色授权，先定义授权关联的删除/保留规则，不得静默级联删除角色授权。
+
+### 新增验收用例
+10. 按钮权限码 A 改为 B：B 目录正确同步；A 有其他菜单引用则保留，无引用才按规则清理。
+11. 按钮 type=3 改为目录/菜单类型：旧权限码无引用时清理，有引用时保留。
+12. 非按钮节点更新普通字段：不误删任何权限目录。
+13. GLOBAL 按钮更新权限码：不跨租户误删或创建错误租户归属的权限目录。
+14. 并发新增另一个引用 A 的按钮与当前菜单 A→B 更新：不得误删 A。
+15. 旧权限码仍有关联角色授权时，验证既定授权清理/保留策略。
+
+### 当前状态
+- 通过源码静态审查确认存在潜在孤儿目录路径；影响等级和关联授权语义待进一步验证。
+- 生产代码未修改；未执行测试；状态 NOT_VERIFIED。
