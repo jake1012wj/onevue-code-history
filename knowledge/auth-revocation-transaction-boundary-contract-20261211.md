@@ -264,3 +264,32 @@
 
 
 - 再次轮询：Unit Job `149671390355` 已进入 `Run unit tests`，仍 in_progress；PostgreSQL failure 和 Alert success 状态未变。Run #9790 仍 in_progress，artifact total_count=0。
+
+
+## 15. 当前主线漂移与本人改密修复重新基线（2026-12-11）
+
+### 15.1 后端主线与旧 PR #1622 处置
+
+- 后端 main 已前进到 `f3764161cd1e3e1d1f4071bf9d615039dbe81d3d`，提交标题 `fix(auth): wire admin user service call sites (#1621)`；该提交的第二父提交为 #1621 head `053eed2f17ddbabb3198988f6bfbf7428491a6f8`。
+- GitHub PR #1621 元数据当前为 closed、merged=false；不要写成 PR 已合并。可确认的是该 head SHA 已成为当前 main 的父提交。
+- 旧 PR #1622 head `08edaebaf1fbb0312dea5d05d6f97f46d6accec9` 相对新 main `f3764161...` compare 为 diverged：ahead=5 / behind=3。旧 Run `48692351312` 最终 PostgreSQL failure（Tenant role isolation IT）、Alert success、Unit success；具体 PostgreSQL 失败日志 BlobNotFound、artifact 0，根因 NOT_VERIFIED。旧分支不可作为新基线直接验收。
+
+### 15.2 新 PR #1623
+
+- PR：`https://github.com/jake1012wj/onevue-webflux/pull/1623`
+- Branch：`fix/auth-own-password-mainline-20261211`
+- Base：`f3764161cd1e3e1d1f4071bf9d615039dbe81d3d`
+- Head：`a70c1e4fcbb73c241e685f8e5d1622842503feaa`
+- Compare：ahead=3 / behind=0；PR open Draft、mergeable=true。
+- 重新移植本人改密入口事务外编排，保留旧密码哈希条件更新栅栏，委托 main 已有 `OwnPasswordChangePersistenceService` 在主 PostgreSQL 事务内更新密码、历史、auth_version 和 Outbox。
+- 两个构造器测试夹具补齐新依赖；RoleIsolation IT writer mock 默认返回空 Mono，并断言撤权失败不调用 writer、写入失败不报告成功、成功路径调用 writer。
+- 新 Run `48693290872`（backend-ci #9792，pull_request，精确 head 同上）当前 queued；3 个 Job：Unit `149673943588`、PostgreSQL `149673944003`、Alert `149673944013` 均 queued。尚无新 head 测试结果。
+- Local Runner `NOT_RUN`；独立 PostgreSQL/Redis `NOT_RUN`；Independent Review `PENDING`。不得沿用旧 PR #1622 的 CI 结果为新 PR 结论。
+
+### 15.3 权限用户变更下一阶段静态事实
+
+- `updateUser` 当前仍有主事务注解，并在事务链中执行 `sessionRevoker.revokeAll(id)`；后续还更新用户主体、员工档案、租户成员角色、扩展资料及 `USER_STATUS` Outbox。
+- `deleteUser` 当前仍有主事务注解，并在事务链中执行远程撤权、删除当前租户员工/成员关系、统计剩余租户、写 `TENANT_MEMBERSHIP/USER_DELETION` Outbox，必要时清理密码历史并删除用户主体。
+- `deleteUsers` 使用单个主事务包裹 `concatMap(this::deleteUser)`；批量原子性不能被拆成逐用户事务。
+- 实现注释中 `deleteUser` 只写了 batchDelete 调用路径，但它也由 `UserController.delete（DELETE /{id}）` 直接调用。下一次修改应同时修正调用方注释，明确单删和批删两条路径。
+- 尚未实施 update/delete 的事务边界拆分；当前是待开发事实，不是通过项。
