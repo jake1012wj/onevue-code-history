@@ -533,3 +533,40 @@
 - PR #1626 只有一行测试夹具修复；不能宣称本人改密真实 PostgreSQL 并发、Outbox 失败回滚或 BFF/Redis 撤权已验收。
 - PR #1623 旧 Run #9793 的 PostgreSQL Job 失败证据只适用于旧 Head；主线当前版本与 #1626 必须按各自精确 SHA 重新核验。
 - CI 队列不阻塞后续独立权限开发，但未执行测试不能标记 PASS。
+
+
+## 23. CI 排队根因证据与本地 Runner 恢复动作（2026-12-11）
+
+### 23.1 Runner 约束已从工作流配置确认
+
+后端 main 的 `.github/workflows/backend-ci.yml`（blob `c5f435bc91936e6edd6a7e2f1841c083d9db71bf`）中三个主要 Job 的 `runs-on` 均为：
+
+```yaml
+runs-on: [self-hosted, macOS, ARM64, onevue-mac]
+```
+
+位置：workflow 第 30、185、250 行。当前 CI 不是 GitHub 托管 Runner，而是依赖已注册且在线的 onevue-mac 自托管 Runner。
+
+### 23.2 PR #1626 队列证据
+
+Run `48699473739`（backend-ci #9803）对应精确 Head `89697042337c432b18cd2e2f1bdffd1a130c6b13`。Jobs API 返回 3 个 Job：
+
+| Job | Job ID | 状态 | Runner |
+|---|---:|---|---|
+| Alert adapter security smoke | 149695116830 | queued | self-hosted / macOS / ARM64 / onevue-mac |
+| Unit tests | 149695117221 | queued | self-hosted / macOS / ARM64 / onevue-mac |
+| PostgreSQL integration tests | 149695117283 | queued | self-hosted / macOS / ARM64 / onevue-mac |
+
+三个 Job 的 `runner_id=0`、`runner_name=""`，且尚无 steps。Run 状态 queued。该证据说明当前验收阻塞在自托管 Runner 分配阶段，而不是测试失败；但仅凭此证据不能断言 Runner 进程退出或主机故障。
+
+### 23.3 可执行恢复与验收动作
+
+在用户 Mac mini 的 runner 主机执行并留存原始输出：
+
+1. 确认 Actions Runner 服务/进程处于在线状态，标签包含 `self-hosted`、`macOS`、`ARM64`、`onevue-mac`。
+2. 确认 runner 工作目录磁盘空间、网络连通、runner diagnostic 日志和服务日志。
+3. 不要通过改成 GitHub 托管 Runner 来绕过项目当前本地验收环境要求；如要改 Runner 策略，应单独评估本地依赖、密钥和 PostgreSQL 环境。
+4. Runner 恢复后让原 Run 自行领取队列；如 GitHub 已将其取消或超时，按 PR 精确 Head 重跑，并记录 run ID、Job ID、SHA、命令、退出码、测试统计和日志路径。
+5. 继续并行推进不依赖该 Runner 的代码审查与文档工作；不得将 queued 记为 PASS，也不得把 Local Runner NOT_RUN 改成已执行。
+
+当前结论：PR #1626 的 CI 为 `QUEUED_WAITING_FOR_SELF_HOSTED_RUNNER`；Local Runner 实际执行证据仍为 `NOT_RUN`。
