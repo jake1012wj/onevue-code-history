@@ -1493,3 +1493,26 @@ Ops main 仍为 `3b5a4eb34c3151fb7a656dbc43cd89242d3bf0fb`。历史 Run `4859584
 
 - 本轮仅把风险、语义决策、事务方案与验收矩阵写入 Code History；未修改 MenuController、OnevueMenuServiceImpl、PermissionService 或数据库迁移。
 - 该改动涉及核心菜单/权限授权行为，必须先由用户确认 GLOBAL/TENANT 所有权及角色 grant 生命周期，再进入实现；不以文档 PR 或普通注释 PR 替代业务变更审批。
+
+## 68. 用户服务参数命名修复与最新验收复核（2026-12-11）
+
+### 后端 main 与 PR 状态
+
+- 后端 main 复核仍为 `8056b0115a87d9b618ef50ff02bde83f237d2a0d`；Admin main `b48bb799e09e4ba4f8a2633bb5197e1ea0057d77`；Ops main `3b5a4eb34c3151fb7a656dbc43cd89242d3bf0fb`；Code History main `b2fe43a89043d8882f8eb8e967ffaf4bbb47bd57`。
+- #1641 仍 Open/Draft/Mergeable，Head `8582a50d61264beafcc33f8c1aaa6e1885657956`，Ahead 1 / Behind 0；Run `48719049515` 的 Unit、PostgreSQL、Alert Security 三个 Job 仍 queued，未执行。
+- 新 PR #1642：https://github.com/jake1012wj/onevue-webflux/pull/1642；Head `8235c4f41886ed2ddc87204f95e5115ac515d27e`，Base `8056b0115a87d9b618ef50ff02bde83f237d2a0d`，Ahead 1 / Behind 0，单文件 `UserServiceImpl.java`。Run `48720357103` queued。
+- #1642 修正 `UserServiceImpl.findByUsername(String usernamer)` 与接口/Javadoc 参数命名不一致的问题，统一为 `username`，并同步方法体唯一引用。该改动仅改变实现方法参数局部变量名，不改变 JVM 方法签名、SQL 或认证逻辑。静态检查确认无残留 `usernamer`。
+- #1642 当前 Open/Draft/Mergeable，评论、Review、Inline threads 均为 0。不得在 CI 尚未执行时标记 PASS。
+- PR #1640 仍关闭未合并；RoleService / RoleRepositoty 当前 main 已独立复核到调用位置 Javadoc，不应把 #1640 计入主线合并记录。
+
+### 当前服务调用位置审查
+
+- AuthService 接口与实现的三个方法（login、authenticate、authenticateExternal）均已具有调用位置说明；UserService 接口和实现方法均已具备调用位置说明；PermissionService 与 RoleService 接口方法也已具备调用位置说明。
+- 发现 UserServiceImpl.findByUsername 实现参数名残留为 `usernamer`，已由 #1642 单独修复，避免接口/Javadoc 与实现参数名不一致。
+- 当前静态审查未执行编译或单元测试；Javadoc/代码规范检查仍需由 PR 当前 Head 的 CI 或 Local Runner 提供真实证据。
+
+### 验收现状与处理原则
+
+- #1641 Run `48719049515` 三个 Job 均 queued；#1642 Run `48720357103` queued；后端 main push Run `48718752048` 仍 pending 且 Jobs API 未返回可执行步骤。所有这些都保持 PENDING/NOT_VERIFIED，不得用旧 PR #1633 测试结果替代。
+- Ops Run #1551 Attempt 4 四个 Job 均 failure，Job steps 为空；本轮没有可验证的执行日志或 artifacts。根因仍 NOT_VERIFIED，不做无证据的源代码归因，也不继续盲目 rerun。
+- 当前会话无法执行用户 Mac 上的 DSH/Local Runner。需要本地执行：`python3 onevue-ops/scripts/acceptance_branch_scan.py --workspace /Users/davey/backserver --once`，并保存 queue 与 scan JSON；本会话未声称执行该命令。
