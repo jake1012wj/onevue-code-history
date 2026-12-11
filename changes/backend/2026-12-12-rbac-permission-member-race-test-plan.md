@@ -88,8 +88,11 @@ Backend Run `48827071212` / PostgreSQL Job `150146262697` 的后续步骤已刷�
 - `RBAC 角色授权与认证版本 Outbox 同事务 PostgreSQL 集成测试`：SUCCESS
 - `RBAC 机构授权 PostgreSQL 集成测试`：SUCCESS
 - `RBAC 菜单数据策略 PostgreSQL 集成测试`：SUCCESS
-- `授权版本 Outbox PostgreSQL 状态机集成测试`：IN_PROGRESS
-- 后续 Outbox R2DBC 仓储并发、Worker + Redis 故障恢复、权限仓储行锁并发及 Gateway JWT/Redis 过滤器测试仍为 PENDING。
+- `授权版本 Outbox PostgreSQL 状态机集成测试`：SUCCESS
+- `授权版本 Outbox R2DBC 仓储 PostgreSQL 并发集成测试`：SUCCESS
+- `授权版本 Outbox Worker PostgreSQL + Redis 故障恢复集成测试`：SUCCESS
+- `权限仓储行锁 PostgreSQL 并发集成测试`：IN_PROGRESS（当前活动步骤）。
+- 即使行锁套件通过，也需核对其测试体是否真实交错执行生产 `assignPermissionsAndReportChange` 与 `assignUsers`；单纯证明同一行锁互斥不足以替代双向业务竞态、Outbox成员集合和回滚断言。
 - 以上只记录当前已完成的CI步骤；不得外推为所有RBAC链路或角色成员双向竞态已通过。Local Runner仍为NOT_RUN。
 
 ## 2026-12-12 PostgreSQL Job 启动后进展
