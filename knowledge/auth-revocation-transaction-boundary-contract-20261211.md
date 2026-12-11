@@ -195,3 +195,15 @@
 - Ops Run `48595849642` 四个 job 均 completed/failure：Python 编译 `149390934106`、Bash 回归 `149390934805`、JSON Schema `149390934816`、Python 单测 `149390934950`。
 - 本轮四份 job-log 下载均返回 Azure BlobNotFound（404），根因仍 NOT_VERIFIED；不能凭 Job 名称推断修复。
 - 需从 Runner 本机历史日志/归档恢复证据或有针对性地重新执行本地检查；远程 CI 失败不阻塞权限模块开发。
+
+
+## 13. PR #1622 第二轮 PostgreSQL IT 失败与下一轮修复
+
+- PR #1622 head `a827c5b6671c776bef499d211656271103f28e11`，Run `48691945743`（backend-ci #9788）。
+- Alert Job `149669321016` success；PostgreSQL Job `149669321526` failure；Unit Job `149669321438` 在最后一次读取时 in_progress。
+- PostgreSQL 的 Flyway empty/upgrade IT、Ollama lifecycle、Postgres auth persistence（5 tests）、AI Studio input asset/probe authority 等前序套件 success。失败发生在 `AdminServiceRoleIsolationIT`：15 tests 中 1 failure + 1 error：
+  - `saveFailureAfterRevokeDoesNotReportSuccess` 仍模拟旧的 `userRepository.save` 失败路径；新实现已改为调用 `OwnPasswordChangePersistenceService`。
+  - `changingOwnPasswordRevokesAllSessions` 使用未配置返回值的 writer mock，导致 `Mono.defer` 得到 null 并抛 NPE。
+- 已在 PR #1622 当前分支修正该集成测试配置：将 writer mock 提升为 Spring 测试 Bean，默认返回 `Mono.empty()`；写入失败测试改为 mock writer 抛出 `DB-WRITE-FAILED` 并验证调用；成功路径验证 writer 调用；撤权失败路径验证 writer 从未调用。
+- 当前 PR #1622 head `08edaebaf1fbb0312dea5d05d6f97f46d6accec9`，compare ahead=5/behind=0。该精确 head 的新 Run `48692351312`（backend-ci #9790，pull_request）已创建，状态 pending，尚未返回 jobs；旧 Run 的失败不得转记到新 head。
+- Local Runner NOT_RUN；Independent Review PENDING。当前 PR 仍 Draft。
