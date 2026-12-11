@@ -1771,3 +1771,80 @@ Ops main 仍为 `3b5a4eb34c3151fb7a656dbc43cd89242d3bf0fb`。历史 Run `4859584
 - Backend main Run `48722323762`：Unit `149771894821`、PostgreSQL integration `149771894975`、Alert security `149771895047` 仍 queued，steps=null；没有 main 全量 PASS。
 - Ops Run `48595849642` 仍 completed/failure，四 Job 无 steps/可用日志；根因 NOT_VERIFIED，不归因源码。
 - 本节为源码与 workflow 静态复核及 Actions 元数据证据；未声称本地 Maven、Playwright、DSH 已执行。
+
+
+## 77. PR #438 合入、AI Chat Provider 目录诊断 PR #439 与并行验收状态（2026-12-11）
+
+### Admin E2E 编排修复已合入
+
+- PR #438 已合入 Admin main，merge commit：`ca291947a147a01e90df10a52daf3c0cec810148`。
+- 原 PR head：`840db4a738867d00371d40e8177a9e732a788931`，base：`b48bb799e09e4ba4f8a2633bb5197e1ea0057d77`。
+- PR #438 Run `48724524971` 的基础三个 Job 均 PASS：页面规范、页面规范单测、TypeScript/lint/ESLint/Vite build。
+- 认证 AI Studio/video E2E 中，AI Chat picker、video last-frame、AI Studio 综合、AI Configuration、workflow restore、quick T2I/I2I 等套件失败后，后续套件仍继续执行；在查询时 image editor round-trip 仍运行，Wan/video recovery 后续步骤待执行。
+- Job log endpoint 返回 BlobNotFound，不能由此推断每个失败用例的底层根因。PR #438 只证明编排继续执行，不证明 E2E 全部通过。
+
+### Admin PR #439：AI Chat Provider catalog 诊断补强
+
+- PR：https://github.com/jake1012wj/onevue-admin/pull/439。
+- Base：`ca291947a147a01e90df10a52daf3c0cec810148`（PR #438 最新合并后的 main）；Head：`b1aa31aa88110f78b3603da91615e91c4985b69c`；Ahead 2 / Behind 0。
+- 只修改 `e2e/ai-chat-per-conversation-model-picker.spec.ts`。
+- 新增 Provider registry 请求计数、Provider model catalog 请求 URL 观测；将单一 Qwen option timeout 拆成 registry 请求、catalog 请求、UI option 三个独立断言，便于在 CI 可读日志中精确区分故障层。
+- 不修改产品页面/API/Provider 配置，不宣称模型目录根因已修复。
+- PR Open/Draft；frontend-ci Run `48727117578` 当前 queued。评论、review、inline threads 均为空；本地 Playwright NOT_RUN。
+
+### Backend PR #1645 ACK 不确定提交测试
+
+- PR：https://github.com/jake1012wj/onevue-webflux/pull/1645。
+- Base：`789661b9739ec98835ada416f5e26d4675fea2ef`；Head：`a9b39180e58f4717e4a50aaa79d6eb0a888536c2`；Ahead 1 / Behind 0。
+- 新增真实 PostgreSQL + Redis Outbox Worker 集成测试：真实 `markDelivered` 提交成功后模拟客户端响应丢失，验证 Worker 随后尝试 `markRetry` 不能把已提交 DELIVERED 降级为 RETRY；同时验证 auth-version projection、BFF session/index 删除、WebSocket tombstone 保持收敛。
+- PR Open/Draft；backend-ci Run `48725838171` 的 Unit、PostgreSQL integration、Alert security jobs 当前 queued；测试尚未执行。本地 Maven/DSH NOT_RUN。
+
+### 主线和 Ops 当前验收
+
+- Admin main `ca291947a147a01e90df10a52daf3c0cec810148` 的 push Run `48726542622` 当前 queued。
+- Backend main `789661b9739ec98835ada416f5e26d4675fea2ef` 的 push Run `48722323762` 当前 queued。
+- Ops main `3b5a4eb34c3151fb7a656dbc43cd89242d3bf0fb` 的 Run `48595849642` completed/failure；四个 Job 均无 steps，日志不可用，根因 NOT_VERIFIED，不盲目 rerun。
+- 本轮没有本地 Maven、Playwright、DSH 或用户 Mac Local Runner 执行证据。
+
+
+## 78. Outbox ACK 不确定提交测试合入、AI Chat Provider 诊断等待执行与接口调用方注释补齐（2026-12-11）
+
+### Backend PR #1645 已合入，但验收尚未结束
+
+- PR #1645 已于 2026-12-11 合入 Backend main，merge commit / 最新 main SHA：`70fbfc1ba6473de564c630c06402e0d3606ac8c8`。
+- 新增集成场景 `committedAckWithLostResponseMustRemainDeliveredAndMustNotBeDowngradedToRetry`：真实 PostgreSQL Repository 的 `markDelivered` 完成事务提交后，再模拟响应丢失；Worker 进入失败处理时，状态/claim-token fencing 阻止 `markRetry` 修改已完成事件；Redis auth-version 投影、BFF Session、用户索引、WebSocket tombstone 继续保持撤销收敛。
+- 代码路径静态复核：`markDelivered` 与 `markRetry` 均只允许当前 CLAIMED 状态、workerId、claimToken 和有效 lease 更新；已提交的 DELIVERED 不满足 markRetry 的 WHERE 条件。
+- PR 旧 Run `48725838171` 的 Unit、PostgreSQL integration、Alert security jobs 一直 queued，未见实际测试执行。
+- 合并触发 main Run `48727538318`（Backend CI #9868，HEAD `70fbfc1...`），Run 状态 pending；Job API 暂时返回空 jobs。故此场景已合入，但测试执行状态仍 NOT_VERIFIED，不能标记 PASS。
+- 本地 Maven/DSH NOT_RUN。
+
+### Admin PR #439 Provider 目录诊断仍排队
+
+- PR：https://github.com/jake1012wj/onevue-admin/pull/439。
+- Head：`b1aa31aa88110f78b3603da91615e91c4985b69c`；Base：`ca291947a147a01e90df10a52daf3c0cec810148`；Ahead 2 / Behind 0。
+- 只修改 `e2e/ai-chat-per-conversation-model-picker.spec.ts`，增加 Provider registry 请求计数、模型目录请求 URL 观测、Qwen 选项断言，区分 registry 请求、catalog 请求和 UI 渲染。
+- PR Run `48727117578`（Frontend CI #2989）三个 Job 均 queued：Admin page standard unit tests、Changed admin page standard、Typecheck and build。评论/reviews/inline threads 均为空；本地 Playwright NOT_RUN。
+- Admin main `ca291947a147a01e90df10a52daf3c0cec810148` push Run `48726542622` 三个 Job 也 queued，未获得新的 main E2E 结论。
+- Admin 页面源码复核：AI Chat 先调用 `fetchAiChatProviders()`，并行请求各 Provider 的 `fetchAiChatProviderModels(providerKey)`；catalog 失败时仅回退到 Provider.defaultModel。新诊断测试正是区分这两个请求和最终 option 是否渲染，不能先认定后端 Provider 故障。
+
+### 新增接口调用方注释渐进补齐 PR #1646
+
+- PR：https://github.com/jake1012wj/onevue-webflux/pull/1646。
+- Base：`70fbfc1ba6473de564c630c06402e0d3606ac8c8`；Head：`2b7e962191de0e594945daa606b7f91b382e2a7c`；Ahead 2 / Behind 0。
+- 仅修改 `AuthorizationResourceCatalogController.java` 的两个 API 方法 Javadoc 与 OpenAPI description，明确 MenuPage → `fetchAuthorizationResourceCatalog()`、RolePage → `fetchRoleAuthorizationTree(roleId)` 的实际调用链。
+- 不改权限决策、租户隔离、SQL、事务和运行时行为。Backend compile/test 与 OpenAPI 检查待执行；本地 Maven/DSH NOT_RUN。
+- 这是存量接口调用方说明的第一批增量补齐，后续应按真实前端 API 和页面调用链继续补齐，不能猜测调用方。
+
+### Ops 与本地验收
+
+- Ops Run `48595849642` attempt 4 completed/failure；四 Job 无可用 steps/logs，日志下载仍 BlobNotFound。根因 NOT_VERIFIED，不归因源码、不盲目 rerun。
+- 当前没有本地 Local Runner、DSH、Maven、Playwright 执行证据。
+
+
+## 79. 新增 PR 的 CI 排队复核（2026-12-11）
+
+- Backend PR #1646（调用方注释补齐）Head `2b7e962191de0e594945daa606b7f91b382e2a7c`，Run `48729179952`（Backend CI #9870）pending，Job 尚未创建/可读取。
+- Admin PR #439（Provider catalog 分层诊断）Head `b1aa31aa88110f78b3603da91615e91c4985b69c`，Run `48727117578`（Frontend CI #2989）queued。
+- Backend main 合入 PR #1645 后的 Run `48727538318`（Backend CI #9868）为 pending；Job API 仍未返回可执行 Job 列表，ACK 不确定提交集成测试尚未得到执行证据。
+- Admin main Run `48726542622` 的三个 Job 仍 queued。
+- 以上 CI 队列状态不等于测试失败，也不等于通过；保持 QUEUED/PENDING，等待实际步骤和日志。Local Runner/Maven/Playwright 本轮仍 NOT_RUN。
