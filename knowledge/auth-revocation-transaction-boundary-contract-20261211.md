@@ -812,3 +812,15 @@ PostgreSQL 日志中的 macOS Netty DNS native provider 加载告警回退到系
 Unit、security smoke、PostgreSQL 三个 Job 的 Artifact 上传均因 GitHub storage quota exceeded 报错；Job 结论仍为 success。Artifact 上传未成功，不能描述为产物归档成功。
 
 以上三项 PASS 只适用于 main SHA `24425be...`，不能代替后续 PR #1628 Head `66049d2...` 的独立验收。
+
+
+## 35. PR #1628 当前 Head 验收 Job 已排队（2026-12-11）
+
+- PR #1628 精确 Head：`66049d2d3b496ebc9573e6a5ffe5f259a896a601`，Base：`8988923aed5a69e54e44543ad2790a611415742a`，ahead=8 / behind=0。
+- Run `48704322519`（backend-ci #9812）已返回三个 Job，均 queued：
+  - Alert adapter security smoke：`149711519221`。
+  - Unit tests：`149711519659`。
+  - PostgreSQL integration tests：`149711519747`。
+- 当前 PR Head NOT_VERIFIED，Local Runner NOT_RUN；没有 PR 评论或 Review thread。
+- PR 描述已补充三个精确 Job ID。
+- main Run #9804 的三个 Job completed/success，但仅对应 SHA `24425be...`，不替代 PR #1628 的新 Head 验收。
