@@ -595,3 +595,32 @@ Run `48699473739`（backend-ci #9803）对应精确 Head `89697042337c432b18cd2e
 - PR #1626 已关闭，原因是修复已在 main，不需要重复合并。
 - 原 PR #1626 branch 保留用于审计；任何后续新修复必须从最新 main `24425be246e707882ec26f4c661980a960864aaf` 创建分支。
 - 真实 PostgreSQL 并发改密、Outbox 故障回滚、BFF/Redis 多实例撤权仍 NOT_VERIFIED。
+
+
+## 25. 权限服务调用方注释补齐 PR #1627（2026-12-11）
+
+### 25.1 发现的存量注释缺口
+
+按新增规则检查权限服务接口与实现，发现以下方法原先缺少明确调用位置/调用方：
+
+- `AdminService.assignRolePermissions`：实际入口为 `AdminController.assignRolePermissions`，路由 `PUT /role/{id}/permissions`。
+- `AdminService.saveUserDataPermissions`：实际入口为 `UserController.saveDataPermissions`，路由 `PUT /{id}/data-permissions`。
+- `RoleService.assignPermissions`：由 `AdminServiceImpl.assignRolePermissions` 调用，属于服务内部调用链。
+
+Controller 实际调用语句已核对；没有根据方法名猜测调用方。
+
+### 25.2 文档注释 PR #1627
+
+- PR：`https://github.com/jake1012wj/onevue-webflux/pull/1627`。
+- Base：`24425be246e707882ec26f4c661980a960864aaf`。
+- Head：`397541d83f6232890624730360a32235acd66d76`。
+- Compare：ahead=4 / behind=0。
+- 仅修改四个 Java 文件的 Javadoc：AdminService、AdminServiceImpl、RoleService、RoleServiceImpl；无业务逻辑、SQL、权限策略、事务或接口行为改动。
+- PR Open / Draft / mergeable=true；当前没有 review、inline thread 或 PR 评论。
+- Run `48701147579`（backend-ci #9805）已创建，三个 Job（Alert adapter security smoke、PostgreSQL integration tests、Unit tests）均 queued。
+- main Run `48700202601`（backend-ci #9804）三个 Job 也仍 queued；两者都等待 `self-hosted / macOS / ARM64 / onevue-mac` Runner。
+- Local Runner NOT_RUN；CI NOT_VERIFIED（queued，不是失败，也不是通过）。
+
+### 25.3 后续规则
+
+新增/修改接口方法时，Javadoc 或 Swagger 注解上方必须标明真实调用方、路由或上游服务调用链。后续存量接口按权限、认证、用户管理等高风险链路优先逐步补齐；文档注释改动与业务事务改造分开提交，避免混合验收。
