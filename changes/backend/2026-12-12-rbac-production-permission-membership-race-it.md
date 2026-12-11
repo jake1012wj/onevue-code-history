@@ -32,3 +32,12 @@ CI 已将 `RolePermissionMembershipRacePostgresIT` 加入既有 RBAC PostgreSQL 
 - 尚需增加本竞态测试与真实 Outbox 表联合的版本/事件集合断言，并覆盖 Outbox 插入失败时角色权限与成员事务回滚。
 - 还需独立验证 JWT authVersion、Outbox Worker、Redis故障恢复、Gateway fail-closed 与 BFF Session revoke；不能将 BFF Session 撤销等同于旧 JWT 撤销。
 - PR 未执行完毕前，状态为 NOT_VERIFIED；Local Runner NOT_RUN。
+
+
+## CI 首轮覆盖门禁修复
+
+- 初始测试文件提交 head `1ebab7f2f7103292f23a5922ee3173f00b7948a7` 的 Run `48846404283` 在 PostgreSQL Job 的 `Verify PostgreSQL suite coverage` 失败，报告 `MISSING RolePermissionMembershipRacePostgresIT`。这是新测试类尚未加入 workflow 显式 `-Dtest` 列表导致的覆盖门禁失败，不是测试断言失败；数据库测试步骤均被跳过。
+- 已将该类加入 `.github/workflows/backend-ci.yml` 的 RBAC 用户授权 PostgreSQL 测试命令。
+- 最新 head：`d15e34d307e7ab14b94c00e3433ddc72d5065bd8`。
+- 最新 Run `48846956038`：Unit tests IN_PROGRESS；PostgreSQL integration tests QUEUED；Alert adapter security smoke QUEUED。最新SHA尚无完整验收结论。
+- 不将首轮覆盖门禁失败记为竞态测试FAIL，也不将后续排队记为PASS。
