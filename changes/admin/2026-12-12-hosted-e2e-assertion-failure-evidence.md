@@ -72,3 +72,28 @@ Hosted 与 Local 两条泳道独立。Queued 不等于执行，步骤成功不�
 - 两条PR均未合并、未获得测试PASS；Local Runner仍为 `NOT_RUN`。
 - 两条PR分开是为了让请求链路断言与生产错误可见性各自可审查；不能把#445的错误提示视为Provider后端故障已经修复，也不能把#444的mock请求断言视为真实服务端集成验证。
 - 下一步：待CI真正执行后，先按registry请求是否命中、model catalog请求是否命中、页面options是否生成分层定位；再补充registry失败、单Provider模型目录失败的组件/E2E覆盖。若UI文案纳入i18n，应在独立差异中补齐中英文资源，避免硬编码文案扩散。
+
+
+## 2026-12-12 后续推进：AI Chat Provider 错误提示国际化
+
+### Admin PR #445 最新变更
+- PR: https://github.com/jake1012wj/onevue-admin/pull/445
+- 当前 head: `9693a622dc83da6784cfa0b13f0a14de56b2faaa`
+- 生产页面 Provider registry / model catalog 加载失败提示继续保留在 `role=alert`。
+- 已将部分 Provider 模型目录失败提示和 registry 整体失败提示分别接入：
+  - `src/i18n/locales/zh-CN.ts`
+  - `src/i18n/locales/en-US.ts`
+- 页面使用 `useI18n().t` 与参数插值，不再硬编码中文错误文案。
+- PR 描述同步更新了国际化范围和验收状态。
+
+### 验收状态（本次刷新）
+- Hosted Run `48841316842`: `pending`。
+- Jobs：Changed admin page standard、Admin page standard unit tests、Typecheck and build 均 `queued`。
+- 尚无 Hosted PASS/FAIL 结论；Local Runner `NOT_RUN`。
+- PR #444 head `ee62f6fc5de0abfef9f8c323a725aaa65afc92a6` 的 Run `48839878518` 仍 `queued`，三个 Job 仍排队。
+- 不将排队、PR可合并状态或代码提交视为测试通过。
+
+### 下一步
+- 等待两条独立 Run 实际启动，先检查 #445 TypeScript/build 与页面标准测试；若失败，仅针对失败 Job 和精确 SHA 诊断。
+- 补充 Provider registry 失败、单Provider model catalog失败的组件级测试，断言 alert 文案、默认模型保留及部分失败行为。
+- Local Runner 未执行前继续保持 `NOT_RUN`。
