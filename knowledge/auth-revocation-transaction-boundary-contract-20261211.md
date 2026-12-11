@@ -1418,3 +1418,14 @@ Ops main 仍为 `3b5a4eb34c3151fb7a656dbc43cd89242d3bf0fb`。历史 Run `4859584
 - 基于“所有 Job 在第一步之前同时失败”的证据，本轮只对该 Run 的失败 Job 执行一次 targeted rerun（attempt 4），不是盲目重复全量运行。
 - Attempt 4 的四个 Job（Schema、Compile、Unit、Bash）仍在约 2–3 秒内结束 failure，steps=[]；日志/Artifact 仍无法取得。故可判定失败发生在 Job steps 启动前，但具体是 Runner 分配、GitHub Actions 服务或其他基础设施原因仍 NOT_VERIFIED；不能归咎于 Python/Bash/schema 源码，也不能把 Ops 代码改动作为未经复现的修复。
 - 不再连续重跑。下一步优先恢复 Actions 日志/Runner 证据，或在用户本地按 Ops acceptance profile 执行对应命令；本会话未执行本地 Runner。
+
+
+## 65. PR #1633 旧基线验收三项全部结束（2026-12-11）
+
+- PR #1633 Run 48712163409 的三个独立 Job 现均 completed/success：
+  - Alert adapter security smoke Job 149737884126：20 PASS / 0 FAIL。
+  - Unit tests Job 149737884478：TOTAL tests=2546 failures=0 errors=0 skipped=5。
+  - PostgreSQL integration Job 149737884532：TOTAL tests=578 failures=0 errors=0 skipped=1；AI_DEV_TOTAL tests=123 failures=0 errors=0 skipped=1。
+- PostgreSQL Job 全部 52 个步骤成功，无失败步骤；日志未检出测试错误。Artifact 列表为空，但 Job 日志可读取，测试结果有直接日志证据。
+- 限定：PR #1633 本身仍为 Closed / Unmerged，基线是旧 main 71db108...，所以这些结果只证明该旧 PR Head SHA 的三个独立 Job，不代表当前 main 或新 PR #1637–#1640 已验收通过。
+- Ops Run #1551 attempt 4 仍失败，四个 Job steps=[]，不能从源代码层面定位失败；保持基础设施前置失败、根因 NOT_VERIFIED，不继续自动重跑。
