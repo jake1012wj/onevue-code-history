@@ -505,3 +505,194 @@
 - 旧 Head `83a29c053111afcabdafc97cfe94b0ac11222530` 的 Run `48698284787`（backend-ci #9800）不适用于当前 Head；本轮对精确 Head `d764f5c7...` 尚未查到新的 workflow run。旧 Run 的三个 queued Jobs 不可计入新 Head 的验收。
 - 当前 PR 仍 Open / Draft / mergeable=true；Local Runner NOT_RUN；Independent Review PENDING。
 - 本轮仅继续修复测试夹具，没有改变改密业务逻辑；真实 PostgreSQL 事务原子性仍未验证。
+
+
+## 22. 最新 main 与 PR #1626 测试代理清理修复（2026-12-11）
+
+### 22.1 后端基线重新核对
+
+- 后端 main 最新 SHA：`8d87bf4ca6e94200c5bf8a9411f995bca5f91dae`。
+- main 已包含本人改密生产代码、事务写入器接线及此前大部分代理 Mock 测试修复；旧 PR #1625 从原 base `a5e711e11b8a30c6785197105adbabb80da7d440` 落后 9 个提交并与 main 分叉。
+- 逐文件对比发现 main 的 `AdminServiceRoleIsolationIT.invalidOwnPasswordChangeHasNoSideEffects` 仍将 Spring 事务代理本身传给 `Mockito.clearInvocations`；同类 stub/verify/clear 均应使用 `AopTestUtils.getUltimateTargetObject` 返回的底层 mock。
+- 旧 PR #1625 已关闭并由 #1626 替代；不删除旧分支、不将旧 Run 结果转记新 Head。
+
+### 22.2 最小修复 PR #1626
+
+- PR：`https://github.com/jake1012wj/onevue-webflux/pull/1626`。
+- 分支：`test/auth-password-proxy-clear-latest-main-20261211`。
+- Base：`8d87bf4ca6e94200c5bf8a9411f995bca5f91dae`。
+- Head：`89697042337c432b18cd2e2f1bdffd1a130c6b13`。
+- Compare：ahead=1 / behind=0；只改 `AdminServiceRoleIsolationIT.java` 一行，将 clearInvocations 的第三个参数替换为 `ownPasswordChangePersistenceServiceMock()`。
+- PR Open / Draft；最新查询 mergeable=true；没有 review、inline thread 或 PR 评论。
+- Run `48699473739`（backend-ci #9803）已创建，Alert adapter security smoke Job `149695116830`、Unit tests Job `149695117221`、PostgreSQL integration tests Job `149695117283` 均 queued。尚无执行结果。
+- 后端 main push Run `48698863582`（backend-ci #9802）仍 pending，Jobs API 尚无 Job 记录。
+- Local Runner NOT_RUN；独立 PostgreSQL/Redis NOT_RUN；Independent Review PENDING。
+
+### 22.3 验收纪律
+
+- PR #1626 只有一行测试夹具修复；不能宣称本人改密真实 PostgreSQL 并发、Outbox 失败回滚或 BFF/Redis 撤权已验收。
+- PR #1623 旧 Run #9793 的 PostgreSQL Job 失败证据只适用于旧 Head；主线当前版本与 #1626 必须按各自精确 SHA 重新核验。
+- CI 队列不阻塞后续独立权限开发，但未执行测试不能标记 PASS。
+
+
+## 23. CI 排队根因证据与本地 Runner 恢复动作（2026-12-11）
+
+### 23.1 Runner 约束已从工作流配置确认
+
+后端 main 的 `.github/workflows/backend-ci.yml`（blob `c5f435bc91936e6edd6a7e2f1841c083d9db71bf`）中三个主要 Job 的 `runs-on` 均为：
+
+```yaml
+runs-on: [self-hosted, macOS, ARM64, onevue-mac]
+```
+
+位置：workflow 第 30、185、250 行。当前 CI 不是 GitHub 托管 Runner，而是依赖已注册且在线的 onevue-mac 自托管 Runner。
+
+### 23.2 PR #1626 队列证据
+
+Run `48699473739`（backend-ci #9803）对应精确 Head `89697042337c432b18cd2e2f1bdffd1a130c6b13`。Jobs API 返回 3 个 Job：
+
+| Job | Job ID | 状态 | Runner |
+|---|---:|---|---|
+| Alert adapter security smoke | 149695116830 | queued | self-hosted / macOS / ARM64 / onevue-mac |
+| Unit tests | 149695117221 | queued | self-hosted / macOS / ARM64 / onevue-mac |
+| PostgreSQL integration tests | 149695117283 | queued | self-hosted / macOS / ARM64 / onevue-mac |
+
+三个 Job 的 `runner_id=0`、`runner_name=""`，且尚无 steps。Run 状态 queued。该证据说明当前验收阻塞在自托管 Runner 分配阶段，而不是测试失败；但仅凭此证据不能断言 Runner 进程退出或主机故障。
+
+### 23.3 可执行恢复与验收动作
+
+在用户 Mac mini 的 runner 主机执行并留存原始输出：
+
+1. 确认 Actions Runner 服务/进程处于在线状态，标签包含 `self-hosted`、`macOS`、`ARM64`、`onevue-mac`。
+2. 确认 runner 工作目录磁盘空间、网络连通、runner diagnostic 日志和服务日志。
+3. 不要通过改成 GitHub 托管 Runner 来绕过项目当前本地验收环境要求；如要改 Runner 策略，应单独评估本地依赖、密钥和 PostgreSQL 环境。
+4. Runner 恢复后让原 Run 自行领取队列；如 GitHub 已将其取消或超时，按 PR 精确 Head 重跑，并记录 run ID、Job ID、SHA、命令、退出码、测试统计和日志路径。
+5. 继续并行推进不依赖该 Runner 的代码审查与文档工作；不得将 queued 记为 PASS，也不得把 Local Runner NOT_RUN 改成已执行。
+
+当前结论：PR #1626 的 CI 为 `QUEUED_WAITING_FOR_SELF_HOSTED_RUNNER`；Local Runner 实际执行证据仍为 `NOT_RUN`。
+
+
+## 24. 最新 main 已吸收测试代理修复，旧验收 PR 关闭（2026-12-11）
+
+### 24.1 最新主线状态
+
+- 后端 main 最新 SHA：`24425be246e707882ec26f4c661980a960864aaf`。
+- 主线包含提交 `d764f5c7c2133088bf630c08a5cf16f26c5b1049`（`test(auth): clear writer mock through transaction proxy target`），将 `invalidOwnPasswordChangeHasNoSideEffects` 的 `clearInvocations` 参数恢复为 `ownPasswordChangePersistenceServiceMock()`。
+- 此提交已进入 main，但 PR #1625 API 状态仍为 Closed / merged=false；不得错误描述为 PR #1625 正式合并。应以 main 中的精确提交 SHA 作为代码事实。
+- PR #1626 因修复已进入 main，已于 2026-12-11 关闭，merged=false；分支保留，不删除。
+
+### 24.2 当前 main CI
+
+- Main push Run：`48700202601`（backend-ci #9804），Head 为 `24425be246e707882ec26f4c661980a960864aaf`。
+- Jobs：Unit tests `149697933222`、Alert adapter security smoke `149697933716`、PostgreSQL integration tests `149697933733`，目前全部 queued。
+- 旧 PR #1626 Run `48699473739` 对应旧 Head `89697042337c432b18cd2e2f1bdffd1a130c6b13`，不作为当前 main 验收结果。
+- 旧 PR #1625 Run `48698851364` jobs API 当前无 Job 记录，不作为 PASS 证据。
+- backend-ci workflow 的三个主要 Job 使用自托管标签 `[self-hosted, macOS, ARM64, onevue-mac]`；当前 main 验收仍等待该 Runner 分配。
+- Local Runner 实际执行仍为 NOT_RUN；不能将 queued 记录成 PASS。
+
+### 24.3 分支处置规则
+
+- PR #1626 已关闭，原因是修复已在 main，不需要重复合并。
+- 原 PR #1626 branch 保留用于审计；任何后续新修复必须从最新 main `24425be246e707882ec26f4c661980a960864aaf` 创建分支。
+- 真实 PostgreSQL 并发改密、Outbox 故障回滚、BFF/Redis 多实例撤权仍 NOT_VERIFIED。
+
+
+## 25. 权限服务调用方注释补齐 PR #1627（2026-12-11）
+
+### 25.1 发现的存量注释缺口
+
+按新增规则检查权限服务接口与实现，发现以下方法原先缺少明确调用位置/调用方：
+
+- `AdminService.assignRolePermissions`：实际入口为 `AdminController.assignRolePermissions`，路由 `PUT /role/{id}/permissions`。
+- `AdminService.saveUserDataPermissions`：实际入口为 `UserController.saveDataPermissions`，路由 `PUT /{id}/data-permissions`。
+- `RoleService.assignPermissions`：由 `AdminServiceImpl.assignRolePermissions` 调用，属于服务内部调用链。
+
+Controller 实际调用语句已核对；没有根据方法名猜测调用方。
+
+### 25.2 文档注释 PR #1627
+
+- PR：`https://github.com/jake1012wj/onevue-webflux/pull/1627`。
+- Base：`24425be246e707882ec26f4c661980a960864aaf`。
+- Head：`397541d83f6232890624730360a32235acd66d76`。
+- Compare：ahead=4 / behind=0。
+- 仅修改四个 Java 文件的 Javadoc：AdminService、AdminServiceImpl、RoleService、RoleServiceImpl；无业务逻辑、SQL、权限策略、事务或接口行为改动。
+- PR Open / Draft / mergeable=true；当前没有 review、inline thread 或 PR 评论。
+- Run `48701147579`（backend-ci #9805）已创建，三个 Job（Alert adapter security smoke、PostgreSQL integration tests、Unit tests）均 queued。
+- main Run `48700202601`（backend-ci #9804）三个 Job 也仍 queued；两者都等待 `self-hosted / macOS / ARM64 / onevue-mac` Runner。
+- Local Runner NOT_RUN；CI NOT_VERIFIED（queued，不是失败，也不是通过）。
+
+### 25.3 后续规则
+
+新增/修改接口方法时，Javadoc 或 Swagger 注解上方必须标明真实调用方、路由或上游服务调用链。后续存量接口按权限、认证、用户管理等高风险链路优先逐步补齐；文档注释改动与业务事务改造分开提交，避免混合验收。
+
+
+## 26. 权限服务调用链第二批补齐（2026-12-11）
+
+### 26.1 扩展范围
+
+在 PR #1627 原四处注释基础上，继续从真实 Controller 调用语句核对角色授权链路，扩展到以下服务方法：
+
+- AdminService / AdminServiceImpl：角色菜单读取与分配、角色权限码读取、角色机构范围读取与分配、角色用户读取与分配、用户角色读取与分配、用户级数据权限读取。
+- RoleService / RoleServiceImpl：当前用户角色编码查询、角色菜单快照、菜单读取与分配、角色权限码读取、角色机构范围读取与分配、角色用户读取与分配。
+- 所有调用链使用已核对的 Controller 路由或上游服务方法；没有从方法名臆造调用方。
+
+### 26.2 顺手修正的注释错误
+
+在 `RoleServiceImpl.findPermissionCodes` 上发现复制粘贴遗留的 Javadoc 描述为“删除角色”，与实际方法不符。本次更正为“查询角色权限码”，并补齐调用链。只改注释，不改变方法行为。
+
+### 26.3 PR #1627 最新状态
+
+- PR：`https://github.com/jake1012wj/onevue-webflux/pull/1627`。
+- Base：`24425be246e707882ec26f4c661980a960864aaf`。
+- Latest Head：`5a343f4d5d6cbc91e5651c2c88e60e12ee8da7c9`。
+- Compare：ahead=8 / behind=0。
+- Changed files：4 个 Java 文件，全部是 Javadoc；本轮没有业务代码、SQL、事务或权限策略变更。
+- PR Open / Draft / mergeable=true；截至检查时没有 PR 评论和 review thread。
+- 最新 workflow Run：`48701978130`（backend-ci #9808），status=pending，Jobs API 暂无 Job 条目。
+- main Run #9804 的三个 Job 仍 queued。
+- Local Runner NOT_RUN；当前 Head 的 CI NOT_VERIFIED。
+
+### 26.4 继续分批策略
+
+PR #1627 当前覆盖角色/用户授权主链路。后续按权限影响面继续检查 AdminService 其余接口（权限目录、用户生命周期、会话管理、租户/机构管理），每批从最新 main 建立分支，先核实真实 Controller/上游调用方，再只补注释并单独验收；不把全接口一次性机械替换，避免错误调用链污染文档。
+
+
+## 27. PR #1627 验收描述与精确 Head 对齐（2026-12-11）
+
+复查发现 PR #1627 的 GitHub PR 描述仍停留在第一批提交 Head `397541d83f6232890624730360a32235acd66d76`，但实际分支 Head 已推进到 `5a343f4d5d6cbc91e5651c2c88e60e12ee8da7c9`。旧描述仅列出四处初始缺口，未覆盖第二批扩展范围，存在验收对象与变更清单不一致风险。
+
+本轮已将 PR 描述修正为当前精确版本：
+- Base：`24425be246e707882ec26f4c661980a960864aaf`。
+- Head：`5a343f4d5d6cbc91e5651c2c88e60e12ee8da7c9`。
+- Compare：ahead=8 / behind=0。
+- 四个 Java 文件的 Javadoc-only 修改；列出角色菜单/权限码/机构/成员、用户角色及数据权限链路。
+- 明确记录 `RoleServiceImpl.findPermissionCodes` 的错误 Javadoc 修正。
+- CI #9808 pending 且 Jobs API 暂无条目；main #9804 三个 Job queued；Local Runner NOT_RUN；所有当前 Head 测试 NOT_VERIFIED。
+
+未修改代码，不改变 PR Draft 状态，不合并。
+
+
+## 28. 公司与机构管理服务调用方注释第三批（2026-12-11）
+
+### 28.1 核对范围
+
+以 main `24425be246e707882ec26f4c661980a960864aaf` 为基线，读取 OfficeController、CompanyController 的真实方法路由和 Service 调用语句，补齐 AdminService 与 AdminServiceImpl 的调用链：
+
+- 机构：`GET /system/office/list`、`POST /system/office/save`、`PUT /system/office/{code}/status`、`GET /system/office/export`、`POST /system/office/import`、`DELETE /system/office/{code}`。
+- 公司：`GET /system/company/list`、`POST /system/company/save`、`PUT /system/company/{code}/status`、`DELETE /system/company/{code}`。
+
+本批只修改 Javadoc，不改机构/公司业务逻辑、租户边界、SQL、事务或 API。
+
+### 28.2 精确 Head 与验收状态
+
+- PR #1627：`https://github.com/jake1012wj/onevue-webflux/pull/1627`。
+- Base：`24425be246e707882ec26f4c661980a960864aaf`。
+- Current Head：`8c224e4733bfa0f7daec24062b89fbe7ce71f3eb`。
+- Compare：ahead=10 / behind=0；4 个 Java 文件，Javadoc-only。
+- 最新 PR workflow Run：`48702574807`（backend-ci #9810），status=pending。
+- 旧 Head Run #9808 `48701978130` 不可代替当前 Head 验收；main Run #9804 `48700202601` 三个 Job 仍 queued。
+- Local Runner NOT_RUN；当前 Head 测试 NOT_VERIFIED；PR 保持 Open / Draft，不合并。
+
+### 28.3 PR 描述同步
+
+已将 PR 描述同步为三批完整范围与精确 Head，防止旧描述只列初始四处注释造成审查对象不一致。
