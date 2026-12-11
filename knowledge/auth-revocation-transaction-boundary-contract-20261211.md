@@ -1732,3 +1732,42 @@ Ops main 仍为 `3b5a4eb34c3151fb7a656dbc43cd89242d3bf0fb`。历史 Run `4859584
 2. 验证 frontend start 或 login preflight 失败时，所有 gated E2E suite 均 skipped，避免服务未就绪时产生噪声。
 3. 任一独立 suite 失败必须保留非零 Job conclusion；其它独立 suite 继续提供 PASS/FAIL 证据。
 4. 修复 PR #438 只解决验收编排缺陷；AI Chat 模型选择器、AI Dev fixture 与 Provider 请求问题仍是独立产品缺陷调查项，不得视为已修复。
+
+
+## 76. 真实跨组件 Outbox 测试覆盖纠偏与 ACK 不确定提交补强（2026-12-11）
+
+### 现有主线测试覆盖纠偏
+
+- Backend main：`789661b9739ec98835ada416f5e26d4675fea2ef`。
+- 主线已经存在 `onevue-auth/src/test/java/com/onevue/auth/outbox/AuthVersionOutboxWorkerRedisPostgresIT.java`，并非尚未建立跨组件测试。
+- 该测试真实连接 PostgreSQL/R2DBC、Redis Lua ProjectionStore、RedisAuthSessionStore 与 AuthVersionOutboxWorker；不是 Mockito 拼接。
+- 现有场景注入第一次 ACK 提交前故障，验证事件进入 RETRY、错误码为 `OUTBOX_ACK_FAILED`，Redis auth-version 投影已推进、BFF Session key 已删除、user index 已清理、WebSocket tombstone 已写入；第二轮重领后幂等收敛为 DELIVERED。
+- `.github/workflows/backend-ci.yml` 已包含独立步骤“授权版本 Outbox Worker PostgreSQL + Redis 故障恢复集成测试”，执行 `AuthVersionOutboxWorkerRedisPostgresIT`。该步骤位于 integration Job 中。
+- 因此 #1586 的“跨组件测试不存在”判断应纠正为：基础 ACK 前失败/重试/幂等收敛测试已经存在；尚需真实 CI 执行证据以及更完整故障矩阵，不得重复建设同一场景。
+
+### 新增 ACK 已提交但响应丢失场景 PR #1645
+
+- PR：https://github.com/jake1012wj/onevue-webflux/pull/1645。
+- Branch：`test/outbox-ack-uncertain-commit-20261211`。
+- Base：`789661b9739ec98835ada416f5e26d4675fea2ef`；Head：`a9b39180e58f4717e4a50aaa79d6eb0a888536c2`；Ahead 1 / Behind 0。
+- 仅修改 `AuthVersionOutboxWorkerRedisPostgresIT.java`，新增真实 Repository ACK 已提交但客户端响应丢失的故障注入场景。
+- 测试验证 Worker 后续尝试 markRetry 时不能越过状态/token fencing；DELIVERED 不降级为 RETRY；Redis 投影、BFF Session 删除、索引和 WebSocket tombstone 保持收敛；再次 poll 不增加 attempt_count。
+- PR Open/Draft/Mergeable，未合并。PR Run `48725838171` 的 Unit、PostgreSQL integration、Alert Security Jobs 当前均 queued；该集成测试尚未运行。本地 Maven/DSH NOT_RUN。
+
+### Admin PR #438 验收编排修复实证
+
+- PR：https://github.com/jake1012wj/onevue-admin/pull/438；Head `840db4a738867d00371d40e8177a9e732a788931`；Base `b48bb799e09e4ba4f8a2633bb5197e1ea0057d77`。
+- Run `48724524971`：Changed admin page standard Job `149778708906` PASS；Admin page standard unit tests Job `149778709288` PASS；Typecheck and build Job `149778709373` PASS（TypeScript project references、full repository lint、ESLint、admin guard tests、BFF session expiry contract、Vite build 均完成成功）。
+- Unit Job 的 Admin 全页面 inventory 是 `continue-on-error: true` 的非阻塞迁移报告；日志中发现 61 个列表页仅 5 个标准入口、1 个特殊例外，其余待迁移是技术债报告，不是该 Job 的失败。
+- 诊断 artifact 上传遭遇 GitHub Actions storage quota exceeded，但上传步骤配置 `continue-on-error: true`，未覆盖上述实际测试结论。
+- Authenticated AI Studio/video Job `149780663698` 已实际执行：AI Chat model picker step 失败、video last-frame continuation step 失败；在这两步失败后，“Run authenticated AI Studio and video E2E” 仍已启动执行。AI Configuration、workflow restore、T2I/I2I、image editor、Wan scheduler、video live refresh、独立 video retry 等后续步骤当时仍 pending。
+- AI Dev isolation E2E Job `149780663687` 当时 queued。
+- 这已实证 PR #438 的核心目标：独立 suite 失败后后续套件继续执行。它不代表任何 E2E 套件通过；当前 Admin Run 仍 in_progress，最终结论未产生。
+- 历史 main 上模型选择器测试失败的明确断言是找不到 `Local Ollama · qwen3.5:latest`，定位在测试选择器 option 的步骤；仅此日志不足以断言前端 Provider API 或组件哪一侧有缺陷。需要在后续 Run 完成后取得完整日志/trace 再修产品。
+- 本轮查询时两个失败 E2E step 的 job log endpoint 返回 BlobNotFound；不以此猜测具体根因。
+
+### Backend main 与 Ops 验收状态
+
+- Backend main Run `48722323762`：Unit `149771894821`、PostgreSQL integration `149771894975`、Alert security `149771895047` 仍 queued，steps=null；没有 main 全量 PASS。
+- Ops Run `48595849642` 仍 completed/failure，四 Job 无 steps/可用日志；根因 NOT_VERIFIED，不归因源码。
+- 本节为源码与 workflow 静态复核及 Actions 元数据证据；未声称本地 Maven、Playwright、DSH 已执行。
