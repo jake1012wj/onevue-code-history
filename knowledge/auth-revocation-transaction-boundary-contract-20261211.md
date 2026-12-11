@@ -1098,3 +1098,28 @@ Code History PR #44 在本轮复查时为 Closed，head `93d855647128812d79b970a
 - Base：`71db10845ae50e96338ef5b3fc3d52051927a254`；Head：`8567b0e40a9de4d8d828a349944158d2a1c3a3d5`；创建时基于最新 main。
 - 涉及 `AdminServiceImpl.java`、`RoleService.java`、`RoleServiceImpl.java` 三个文件，均为 Javadoc；无业务逻辑改动。
 - 新 PR 的 CI 尚待首次读取；Local Runner NOT_RUN。必须以 PR #1630 自身 SHA 和实际任务结果验收。
+
+## 49. 后端 PR #1630 编译失败根因、源码恢复与干净 PR #1631（2026-12-11）
+
+对 PR #1630 的真实 PostgreSQL Integration job 日志 `149731790423` 做了逐段检查，发现前一轮文档编辑的插入位置计算错误，把 Javadoc 片段写进三个 Java 文件的 package 声明中，导致源文件首行被截断，中文文档落在注释外。这是本轮编辑造成的真实回归，必须明确记录，不能归因于 CI 环境：
+- 编译器明确报错：`RoleService.java:[1,25] ';' expected`，随后报中文冒号/句号非法字符；`RoleServiceImpl.java:[1,25] ';' expected`。Maven 在 `onevue-common-database` 的 compile 阶段失败，`onevue-framework` 和 `onevue-system` 被跳过。
+- 同一 job 的 PostgreSQL suite 汇总为 `tests=0 failures=0 errors=0 skipped=0`，因此集成测试并未实际执行，不能计为 PASS。
+- 日志另显示报告 Artifact 上传因 GitHub Actions storage quota hit 失败；这是证据留存问题，不是 Maven 编译失败根因。
+- 已在旧分支恢复三个文件为最新 main 源码并修复，但旧 PR #1630 已关闭且未合并。为避免把错误提交历史带入当前验收，未重开旧 PR。
+- 从后端 main `71db10845ae50e96338ef5b3fc3d52051927a254` 新建干净分支 `docs/role-callers-clean-20261211`，仅以精确字符串替换方式补充 Javadoc，验证三份文件首行均为正确 package 声明。
+- 新建 PR #1631：`https://github.com/jake1012wj/onevue-webflux/pull/1631`。Base `71db10845ae50e96338ef5b3fc3d52051927a254`，Head `9fa03f2cf8a065eb3e001a233b93c1e391d5b4c2`，ahead=3 / behind=0，变更 3 个 Java 文件；仅 Javadoc。
+- 新 PR Run `48711029901` queued。必须以此 PR 的 run/job 实际结果验收；旧 #1630 的失败不会转移为新 PR 的验收结论，也不能被忽略。
+- 本地 Runner 未执行；本轮没有本地 Maven 编译/测试。PR #1631 当前 Open / Draft，尚无评论、review 或 inline thread。
+
+## 50. 菜单权限目录清理/审计链路第二次源码核验（后端 main 71db108，2026-12-11）
+
+直接核对 `onevue-system/.../controller/MenuController.java`、`onevue-common/.../OnevueMenuServiceImpl.java` 和 `OperationAuditLogger.java` 后，确认以下风险点仍需作为权限模块计划项，不应通过单点查询修复后直接宣称完成：
+1. 删除 GLOBAL 菜单时，Controller 的摘要查询仍使用 `WHERE id=:id AND tenant_id=:tenantId AND is_deleted=0`。GLOBAL 行的 `tenant_id IS NULL`，因此摘要为空并落入 `MenuBrief(null,null)`；后续孤儿权限清理直接跳过。Service 层却是按 `findById` + `canAccess` + 平台管理员检查处理 GLOBAL/TENANT，Controller 与 Service 的作用域选择不一致。
+2. `OnevueMenuServiceImpl.delete` 的事务只包裹菜单删除服务 publisher；Controller 在 `onevueMenuService.delete(...).then(removeOrphanPermission(...))` 后执行权限目录清理，清理并不天然处于该服务事务内。
+3. `OperationAuditLogger.log` 对审计写入异常使用 `onErrorResume(error -> Mono.empty())`，其契约是失败不阻断业务。因此审计不是强一致事务的一部分，也不能作为删除成功的可靠审计保证；若要强一致，应评估事务内 Outbox / 可重试审计，而不是简单把 logger 放进事务链。
+4. `MenuController.save` 保存菜单后只调用 `syncPermission(saved, tenantId)`。更新路径没有向 Controller 提供旧 type/permission 快照，旧按钮权限码 A 改成 B 或按钮转为非按钮时，旧目录记录可能残留；GLOBAL 菜单同步也以当前 tenantId 写入租户权限目录，必须先明确 GLOBAL/TENANT 兼容权限目录归属，不能直接删 GLOBAL code。
+5. 当前菜单分页测试只覆盖 pageBounds 的边界/正常区间；没有看到覆盖上述 Controller 权限目录清理、GLOBAL/TENANT、审计失败与并发引用竞争的对应测试。
+
+风险定位不等于已证明认证绕过或权限提升；目前是权限配置目录一致性、审计可靠性和跨作用域清理缺陷。生产逻辑未修改，未执行测试，状态 NOT_VERIFIED。
+
+下一步完整方案应先明确目录归属/引用语义，再将菜单树锁、旧新权限快照、引用检查和目录变更放进同一个一致性边界；审计若需可靠留存则用事务 Outbox。验收覆盖 GLOBAL/TENANT 删除、共享引用保留、A→B、按钮→非按钮、跨租户同码、非平台管理员拒绝、并发新增引用、清理失败回滚/重试和审计失败。未经完整影响分析与用户确认，不改核心菜单/授权业务。
