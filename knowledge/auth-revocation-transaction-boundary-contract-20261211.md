@@ -252,3 +252,12 @@
 - 失败 Job 日志下载返回 Azure BlobNotFound；Run artifact API 返回 total_count=0。失败测试名、断言、异常堆栈不可用，根因保持 `NOT_VERIFIED`。不能沿用上一轮两个测试的推断，也不能凭 suite 名称猜测失败原因。
 - 已更新 PR #1622 描述并新增评论，要求恢复 Runner 本机原始 Maven 日志与 Surefire XML；恢复证据前不作猜测性代码修改。PR 仍 Draft，head `08edaebaf1fbb0312dea5d05d6f97f46d6accec9`，ahead=5/behind=0。
 - Local Runner `NOT_RUN`；Independent Review `PENDING`；独立 PostgreSQL/Redis `NOT_RUN`。
+
+
+#### 14.6 Run #9790 后续轮询
+
+- PostgreSQL Job `149671389549`：completed/failure，唯一报告的失败步骤仍为 `Tenant role isolation IT`；该 Job 前面的 Schema、migration、Flyway、Ollama、Auth persistence/MFA suites success。
+- Alert adapter security smoke Job `149671390231`：completed/success。
+- Unit tests Job `149671390355`：in_progress，当前步骤 `Verify AI domain and database boundaries`。
+- Run API 总状态仍 `in_progress`；结论为 PostgreSQL partial failure + Alert success + Unit in progress。已在 PR #1622 更新描述和评论。
+- 失败日志仍 BlobNotFound，artifact list 暂为空；不做猜测性代码修改。等待 Unit 完成并尝试再次获取 PostgreSQL diagnostics/artifacts。
