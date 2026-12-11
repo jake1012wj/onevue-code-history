@@ -236,3 +236,79 @@ Backend 精确主干：`cc8cfa7fcbc46610bd57bce72bc29e483cc974`。本节只记�
 - Gateway/HTTP/E2E：`NOT_RUN`。
 - Worker/BFF各环境部署开关：`NOT_VERIFIED`。
 - Phase 0：`OPEN`；不切生产 PDP/PEP，不改授权语义，不删历史表。
+## 2026-12-12：authVersion Outbox / Gateway / BFF 撤权链最新主干复核
+
+本节以 Backend `main` 精确 HEAD `cc8cfa7fcbc46610bd57bce72bc29e483cc974` 为准，覆盖此前 2026-12-08 的旧判断；历史段落保留用于追溯，不再作为当前状态依据。
+
+### 关键源码证据（路径 + blob SHA）
+
+| 层次 | 源码 | Blob SHA | 当前静态确认 |
+| --- | --- | --- | --- |
+| 事件生产 | `onevue-common/onevue-common-database/src/main/java/com/onevue/database/service/AuthVersionOutboxProducer.java` | `26a3c87c4d3db0090d472eba979ad958bafc563c` | DB auth_version 递增并插入持久化 Outbox 事件 |
+| Worker | `onevue-auth/src/main/java/com/onevue/auth/outbox/AuthVersionOutboxWorker.java` | `9e5cd02d1648f1d3984b3654ac0588a2f7190309` | 认领批次、租约续期/心跳、Redis 投影与会话撤销成功后 ACK；失败重试/死信 |
+| Redis 投影 | `onevue-auth/src/main/java/com/onevue/auth/outbox/AuthVersionProjectionStore.java` | `0a42ecce55f43c5392222f6641637f808abee4c7` | 使用单调 advance，拒绝非法 userId/authVersion，投影结果为空时失败 |
+| Gateway 校验 | `onevue-gateway/src/main/java/com/onevue/gateway/filter/AuthVersionFilter.java` | `f87061b4f0855650e3e42a9ed6105c17d353f9f8` | 普通 API JWT 缺 userId/authVersion 不放行；Redis key 缺失不放行；Redis 故障映射错误，不静默放行 |
+| BFF 会话撤销客户端 | `onevue-system/src/main/java/com/onevue/system/admin/client/AuthSessionRevoker.java` | `8d52255a0a2a8484533998639e0f67183b5f238c` | 通过内部接口撤销指定用户会话 |
+| 管理服务 | `onevue-system/src/main/java/com/onevue/system/admin/service/impl/AdminServiceImpl.java` | `92200a29f87f0eb677bd4229a857afce9839545f` | 用户角色分配、数据范围更新及若干用户状态路径已有 Outbox producer 接线；角色权限更新仍附加同步会话撤销 |
+
+### 当前调用链与纠偏
+
+1. 用户角色分配路径（AdminServiceImpl）在替换角色关系后调用 `recordUserChanges(..., "USER_ROLE_ASSIGNMENT", ...)`。
+2. 用户数据范围变更路径在事务内替换范围关系后调用 `recordUserChanges(..., "USER_DATA_SCOPE", ...)`。
+3. Outbox Worker 先认领并续租事件，再推进 Redis authVersion；按配置执行 BFF 会话撤销；上述副作用成功后才 ACK PostgreSQL 事件。失败进入 retry，达到上限进入 dead-letter。
+4. Gateway 对普通 API JWT 强制要求 userId/authVersion，并将 Redis 缺键视为校验失败；Redis 故障不是静默放行。
+5. 因此不能继续沿用“角色分配/数据范围变更完全没有 Outbox 接线”这一旧结论；但静态接线不等于跨层运行验收。
+6. authVersion Redis key 仍是 user-global（`onevue:auth:user:auth-version:<userId>`）；跨租户过度撤权语义仍需在 Phase 0 决策，不可未经迁移设计直接改 tenant-scoped。
+
+### 已存在的跨层测试源码（未据此声称本轮执行）
+
+- `onevue-common/onevue-common-database/src/test/java/com/onevue/database/service/impl/RoleServiceAuthVersionOutboxPostgresIT.java`，blob `17f9431320f2394eb615f28cc8eeda3837603815`：真实 PostgreSQL 角色权限关系 + auth_version + Outbox 同事务提交/失败回滚场景。
+- `onevue-auth/src/test/java/com/onevue/auth/outbox/AuthVersionOutboxWorkerRedisPostgresIT.java`，blob `f32bf6936f551760ea61c5ec5c839d2cc1d747ad`：真实 PostgreSQL + Redis 投影、会话撤销、ACK 失败后重领幂等恢复场景。
+- `onevue-system/src/test/java/com/onevue/system/migration/AuthVersionOutboxPostgresIT.java`：迁移结构集成测试。
+- 上述文件存在仅证明测试已编写；必须读取 exact-HEAD Workflow Job 的实际执行结果，才可标记对应 Hosted suite 成功。本次未执行本地 Maven、PostgreSQL、Redis、Gateway/API 或 E2E，Local = NOT_RUN。
+
+### 仍需优先核实的风险与验收边界
+
+- Producer 与业务关系变更的实际事务代理/事务管理器是否在所有调用入口一致；角色权限 PostgreSQL IT 已覆盖部分原子性，但仍需按 exact HEAD 复核执行结果。
+- Outbox Worker 的租约竞争、进程崩溃、Redis 成功而 ACK 失败、重试耗尽/DLQ 告警与恢复操作，需要真实 Redis + PostgreSQL 套件结果。
+- Gateway 缺失 claim / Redis 缺键 / Redis 故障分支需 WebFlux/Gateway 集成证据；不能仅凭源码断言运行行为已验收。
+- BFF Session 撤销与 JWT authVersion 投影是两个不同副作用；需要分别验证开关启停、失败重试与可观测性。
+- GLOBAL/TENANT 角色成员集合、user-global 版本粒度和平台管理员切换语义仍需矩阵化验证。
+- 不能把上述已有测试重复设计为同层 mock 测试；新增工作应聚焦缺失的 Gateway/API 端到端与真实多租户场景，先核对现有覆盖再补。
+
+本节是精确主干源码静态复核；未执行测试，不能标记 PASS。
+## 2026-12-12：角色权限分配接口的额外撤权副作用（待方案批准）
+
+复核基线：Backend `main` SHA `cc8cfa7fcbc46610bd57bce72bc29e483cc974`。
+
+### 源码证据
+
+- `onevue-system/src/main/java/com/onevue/system/admin/service/impl/AdminServiceImpl.java`，blob `92200a29f87f0eb677bd4229a857afce9839545f`，约 4057-4065 行：
+  - `assignRolePermissions` 先调用 `roleService.findUserIds(...)` 获取成员。
+  - 再调用 `roleService.assignPermissions(...)`。
+  - 无论角色权限集合是否实际变化，随后都对先前读取的成员列表执行 `concatMap(sessionRevoker::revokeAll)`。
+  - 该方法本身未声明 `@Transactional`；不能据此认定成员读取、角色权限写入和远程撤销属于一个原子事务。
+- `onevue-common/onevue-common-database/src/main/java/com/onevue/database/service/impl/RoleServiceImpl.java`，blob `c974291fc029f0f57fdfaa404856a96b2a587fb9`，约 431-486 行：
+  - `assignPermissions` 使用主 PostgreSQL `transactionManager`。
+  - 权限码集合与已有集合相同则返回 `Mono.empty()`，不重复写关系，也不重复调用 `recordRoleAuthorizationMemberChanges`。
+  - 真实变化才写角色授权成员变更 Outbox。
+- `onevue-system/src/main/java/com/onevue/system/controller/admin/AdminController.java`，blob `64f74f13f14527947e9ffe655734d3fd3b4a856f`，约 293-315 行：
+  - HTTP PUT `/role/{id}/permissions` 由 `AdminController.assignRolePermissions` 调用 AdminService。
+  - 注释和 Swagger 已注明 Admin RolePage 的真实调用方。
+
+### 可确认的问题与不可越界推断
+
+1. 可确认：角色权限无变化时，底层 RoleService 不写授权变更 Outbox；但上层 AdminService 仍无条件对已查询成员执行远程 session revoke，存在不必要的重复撤权副作用。
+2. 可确认：RoleService 的角色权限写入事务与 AdminService 随后的远程 revoke 不构成同一原子事务；远程 revoke 失败时，接口可能报错，但数据库权限变更可能已经提交。
+3. 尚未确认：这是否造成用户可感知的持续登录中断、实际请求失败率或安全窗口；需要运行日志/故障注入与端到端验证，不能静态推断。
+4. 不能简单删除同步 revoke：必须先确认 Outbox 对 ROLE_PERMISSION 事件的成员快照、Worker 开关、BFF 启用/关闭、JWT authVersion 校验及旧客户端兼容边界，避免出现撤权延迟或回退到不安全状态。
+
+### 建议修复方案（待批准，不是当前实现）
+
+- 先将角色权限更新结果显式表达为 `UNCHANGED` / `CHANGED`，并由同一 PostgreSQL 事务完成权限关系更新与成员 authVersion Outbox 记录。
+- 让上层接口基于明确结果处理副作用；避免通过“先查询成员、再执行写入”形成过期成员快照。
+- 评估并明确同步 BFF revoke 与异步 Outbox revoke 的职责边界；若保留同步撤销，必须定义失败响应语义和可恢复性；若移除，必须证明 Outbox Worker 在所有部署模式下持续启用且 JWT 路径有可靠版本投影。
+- 补充真实 PostgreSQL + Redis + BFF 场景：无变化提交不产生新事件/不重复 revoke；真实变化所有受影响成员都撤权；Outbox 插入失败整体回滚；Worker 延迟/失败重试；BFF 开关矩阵；成员关系并发变化时不漏撤权。
+- 任何运行时行为调整均须先完成影响评估、迁移/回滚策略和验收矩阵，并获得批准。
+
+当前状态：`SOURCE_REVIEWED`；运行影响 `NOT_VERIFIED`；新增测试 `NOT_RUN`；运行时修复 `NOT_STARTED`。
