@@ -1088,3 +1088,13 @@ Code History PR #44 在本轮复查时为 Closed，head `93d855647128812d79b970a
 - PR Run：`48709745983` pending；Jobs API 暂无任务记录；Local Runner NOT_RUN。
 - PR #1629 当前仍为 Open / Draft；无评论、无 review、无 inline thread。
 - Code History PR #46 本轮同步追加本节；该 PR 从最新 main 建立，当前 ahead=2 / behind=0。
+
+
+## 48. 后端角色调用链文档 PR 关闭隔离与最新基线重建（2026-12-11）
+
+本轮重新检查发现旧后端 PR #1629 已关闭且未合并，后端 main 已推进到 `71db10845ae50e96338ef5b3fc3d52051927a254`。未重开旧 PR，也未将旧 PR 的 pending CI 结果继承为新 PR 结论。
+- 从上述最新 main 新建分支 `docs/role-callers-fresh-main-20261211`，重新应用角色保存/删除调用位置 Javadoc。
+- 新建后端 PR #1630：`https://github.com/jake1012wj/onevue-webflux/pull/1630`。
+- Base：`71db10845ae50e96338ef5b3fc3d52051927a254`；Head：`8567b0e40a9de4d8d828a349944158d2a1c3a3d5`；创建时基于最新 main。
+- 涉及 `AdminServiceImpl.java`、`RoleService.java`、`RoleServiceImpl.java` 三个文件，均为 Javadoc；无业务逻辑改动。
+- 新 PR 的 CI 尚待首次读取；Local Runner NOT_RUN。必须以 PR #1630 自身 SHA 和实际任务结果验收。
