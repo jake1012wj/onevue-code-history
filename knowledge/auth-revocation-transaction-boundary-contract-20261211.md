@@ -380,3 +380,119 @@
 - PR #1624 精确 Head `7b1fe934d0de360cc8424e128bfe2ae606333c93` 对应 Run `48694920050`（backend-ci #9795）状态 pending；Jobs API 仍返回空数组。PR Open / Draft / mergeable=true，评论与 Review Threads 为空。
 - Code History PR #41 当前 head `33a0994f5a0fc4865cf8bc876027f1747b33106d`，相对 main `15234a043d440406acc73e7cc0a92fdb25dfc5bb` ahead=10 / behind=0；该精确 head 尚未发现 workflow run。PR 继续保持 Draft。
 - Local Runner 对上述 PR 均 NOT_RUN；独立 PostgreSQL/Redis NOT_RUN；Independent Review PENDING。所有 queued/pending 项保持未验收状态。
+
+
+## 19. 本人改密 PR #1623 的真实 CI 失败定位与修复移植（2026-12-11）
+
+### 19.1 最新主线与 PR 基线变化
+
+- 后端 main 已由 PR #1624 推进到 `a5e711e11b8a30c6785197105adbabb80da7d440`；提交标题 `fix(auth): clarify direct and batch user deletion callers (#1624)`。
+- PR #1624 已合并；其精确 Run `48694920050`（backend-ci #9795）Alert、PostgreSQL、Unit 三个 Job 均 success。
+- Code History PR #41 已合并，merge commit `24705999ad9924587fab2a19f091b3bb7e3abc20`；本文件后续更新必须基于该最新 main 新建分支。
+
+### 19.2 PR #1623 旧 Head 的 CI 失败证据
+
+- 原 PR #1623 Head `3c3d3379f3310b3b5b1475f9f45b33480fa24183`，Run `48693469815`（backend-ci #9793）。
+- Alert Job `149679725090` success；Unit Job `149679725415` success；PostgreSQL Job `149679725625` failure。
+- PostgreSQL Job 原始日志已成功下载，测试类 `AdminServiceRoleIsolationIT`：15 tests、1 failure、3 errors、0 skipped。
+- 具体失败：
+  - `revokeFailureDoesNotSavePassword` 中对 Spring 事务代理执行 Mockito verify，matcher 未被目标 mock 消费。
+  - `saveFailureAfterRevokeDoesNotReportSuccess` 中对事务代理执行 Mockito doReturn/stub，触发 `InvalidUseOfMatchersException`。
+  - 后续 `savingOfficeWithoutCodeReturnsTheExistingBusinessError` 和 `userStatusChangeRecordsAuthVersionEventOnlyWhenStatusChanges` 分别受到 matcher 残留和 unfinished stubbing 污染。
+  - `changingOwnPasswordRevokesAllSessions` 最终在 Spring ReactiveTransactionSupport 路径出现 NPE；这是未配置 mock 返回 Publisher 的级联表现，不是 PostgreSQL 服务启动失败。
+- 同 Job 中 FlywayMigrationIT、OllamaModelLifecyclePostgresIT、PostgresAuthPersistenceIT、AI Studio authority IT 均通过；不能把失败扩大解释为整个 PostgreSQL 环境故障。
+- 原始日志明确报告 artifact upload 因 GitHub Actions artifact storage quota exceeded 失败；但日志已直接取回，失败细节不再是 NOT_VERIFIED。
+
+### 19.3 已提交修复与最新 PR #1625
+
+- 旧 PR #1623 已关闭并标记由 #1625 替代；保留旧分支和失败 Run 作为历史证据，不合并、不删除分支。
+- 新分支 `fix/auth-own-password-latest-main-20261211` 从最新 main `a5e711e11b8a30c6785197105adbabb80da7d440` 创建。
+- 新 PR：`https://github.com/jake1012wj/onevue-webflux/pull/1625`。
+- Head `83a29c053111afcabdafc97cfe94b0ac11222530`，Base `a5e711e11b8a30c6785197105adbabb80da7d440`，ahead=4 / behind=0，Open / Draft / mergeable=true。
+- 修复内容：
+  1. RoleIsolation IT 用 `AopTestUtils.getUltimateTargetObject` 对 Spring 事务代理解包后再执行 Mockito stub/verify。
+  2. `AdminService` 测试 Bean 显式注入同一个 `OwnPasswordChangePersistenceService` Bean，避免服务实例与测试断言引用不同对象。
+  3. 每次测试前清理 writer mock invocations，防止 PER_CLASS 生命周期下调用记录污染后续用例。
+  4. `OwnPasswordChangePersistenceServiceTransactionalTest` 启用密码历史写入，验证 UPDATE、密码历史 INSERT/DELETE SQL 路径；新增 Outbox 失败时 Reactive 事务代理调用 rollback 且不 commit 的用例。
+- 新 PR 精确 Head 的 Run `48698284787`（backend-ci #9800）已创建，查询时为 queued；尚无测试结果。Local Runner NOT_RUN；Independent Review PENDING。
+- 新增 Outbox rollback 测试使用 mock `ReactiveTransactionManager` 和 `DatabaseClient`，证明事务代理在 Outbox 异常时请求 rollback，不等同真实 PostgreSQL 的数据回滚证明。真实并发双改密与 Outbox 失败回滚仍需 PostgreSQL 集成验收。
+
+## 20. updateUser / deleteUser / deleteUsers 事务边界完整实施方案（待确认后改核心业务）
+
+### 20.1 当前问题和范围
+
+本方案针对后端 `AdminServiceImpl.updateUser/deleteUser/deleteUsers`，不扩大到登录、JWT 结构、MFA 或全局认证协议：
+
+- `updateUser` 当前在主数据库事务链内调用 `sessionRevoker.revokeAll`，之后更新用户、员工、租户成员角色、扩展资料及 `USER_STATUS` Outbox。
+- `deleteUser` 当前在主事务链内调用远程会话撤销，然后删除当前租户员工记录和成员关系，计算剩余租户成员，写 `TENANT_MEMBERSHIP/USER_DELETION` Outbox；最后一个租户成员时清理密码历史并删除用户主体。
+- `deleteUsers` 当前以一个主事务包裹 `Flux.concatMap(this::deleteUser)`。必须保留整批 all-or-nothing，不能拆成逐用户事务。
+- 影响范围：用户资料、停用状态、员工档案、租户成员角色、租户成员关系、密码历史、auth_version、Outbox、BFF/AuthSession 撤权。目标是事务边界和重试语义调整，不改变 RBAC 权限模型或前端 API 路由。
+
+### 20.2 目标架构
+
+采用“事务外编排器 + 独立事务写入器 + 提交后会话撤销”的边界：
+
+1. **事务外编排器**：读取当前租户上下文，规范化请求，做入口级权限和参数检查；不持有数据库事务，不在事务内部调用 Redis/BFF/SessionRevoker。
+2. **独立事务写入器**：仅执行 PostgreSQL 读写和 Outbox 写入，显式使用 `@Transactional(transactionManager = "transactionManager")`；不调用远程会话服务。
+3. **提交后撤销**：数据库事务提交后，编排器再调用 `sessionRevoker.revokeAll`。Outbox 中的 auth_version 事件是持久化撤权信号；同步撤销继续保留，直到 Outbox Worker 到 BFF session 清理的投影、ACK/retry/dead 闭环通过独立验收。
+4. **幂等和重试**：用户状态/成员关系写入和 Outbox 先持久化。提交后同步撤销失败时，不能声称数据库回滚；必须返回明确的可重试错误/结果，并确保重复请求仍会触发撤销，不能只在“状态刚好发生变化”时才撤销。Outbox Worker 负责最终重放，不能依赖进程内补偿。
+5. **无远程副作用入事务**：禁止在任何写入器或事务回调中执行 SessionRevoker、Redis 删除、HTTP/BFF 调用。
+
+### 20.3 updateUser 实施步骤
+
+- 新增 `UserUpdatePersistenceService`（命名可在实现前统一），入参包括 tenantId、userId、规范化后的请求和预期版本/状态快照；返回实际变更与是否需要撤销会话的结果。
+- 写入器在单事务中按稳定顺序锁定 `onevue_user` 行（`FOR UPDATE`），重新校验用户存在、租户成员关系和目标可操作性；不能信任事务外预检结果。
+- 在锁内重新读取员工档案与租户成员角色，按现有 PATCH/空值语义合并 nickname/email/phone/status、安全问题、员工姓名/机构/公司/岗位/电话、成员角色、扩展资料。
+- 用户、员工、租户角色、扩展资料、auth_version 和 `USER_STATUS` Outbox 必须同事务提交；Outbox 失败时全部回滚。
+- 对停用请求，即使数据库状态已是停用，也必须保留幂等的会话撤销重试路径；不能因 `statusChanged=false` 而跳过尚未成功的会话清理。
+- 事务提交后再执行同步 `revokeAll(userId)`。远程撤销失败时明确记录“数据库变更已提交、会话撤销待重试”，并由持久化 Outbox Worker 继续清理；不能返回会让调用方误以为数据库未变更的普通回滚语义。
+
+### 20.4 deleteUser / deleteUsers 实施步骤
+
+- 单删和批删共用一个批量写入器；单删只是传入单元素集合，不能通过同类内部调用 `this::deleteUser` 拼装事务。
+- 编排器先校验 ID 集合非空、去除重复并按数值稳定排序，确认当前租户和目标权限；批量目标必须全量预检，不能边删边发现无权目标。
+- 写入器在一个主 PostgreSQL 事务中按 userId 升序锁定所有目标用户行及对应租户成员关系，重新校验每个目标仍属于当前租户且可删除；任一目标校验失败则整批不产生变更。
+- 对每个用户删除当前租户员工记录与成员关系，计算剩余租户成员数；仍有其他租户时写 `TENANT_MEMBERSHIP` 事件，最后一个租户成员时先写 `USER_DELETION` Outbox，再清理密码历史并删除用户主体。Outbox 无用户外键这一既有前提必须保持。
+- 所有用户的成员关系删除、最后成员判断、用户主体清理和 Outbox 写入必须在同一个事务提交；不能拆成 N 个独立事务。
+- 事务提交后，对去重后的用户 ID 集合执行同步 `revokeAll`；部分远程失败时汇总失败对象并返回明确的可重试结果。重试必须幂等，不能因成员关系已删除就完全失去再次触发会话撤销的入口；持久化 Outbox Worker 是最终恢复路径。
+
+### 20.5 事务一致性、并发与失败处理
+
+- 锁顺序固定为 userId 升序，再锁 tenant membership，避免批量交叉请求死锁。
+- 用户更新与删除竞争时，以同一用户行锁串行化；删除事务拿锁后重新检查状态和租户关系，不能依赖事务外快照。
+- 两个并发请求删除同一用户/租户成员关系时，一个成功，另一个按明确幂等策略返回已删除或目标不存在；不得重复产生不一致的 Outbox。
+- 多租户用户删除其中一个租户时，不得误删其他租户员工/成员数据；只有最后成员删除才删除用户主体和密码历史。
+- Outbox 失败必须回滚所有相关数据库写入；远程撤销失败发生在 commit 后，不能伪装为数据库 rollback。
+- 需要检查现有 Outbox 去重键唯一约束与 `recordUserChanges` 语义；若无法支持安全重试，先提出 operationId/receipt 的最小扩展方案和迁移回滚计划，不得直接猜测并引入新表。
+
+### 20.6 分层验收矩阵
+
+**单元/服务测试**
+- 请求规范化、重复 ID、空 ID、租户上下文缺失、权限拒绝。
+- 事务写入器不调用 SessionRevoker/Redis/HTTP。
+- 编排器保证远程撤销在事务提交后执行。
+- 同状态停用/删除重试仍能重新触发会话撤销。
+
+**真实 PostgreSQL 集成测试**
+- updateUser 的用户/员工/租户角色/扩展资料/Outbox 原子提交与 Outbox 故障回滚。
+- updateUser 与 deleteUser 并发竞争及行锁重检。
+- 单删保留其他租户成员；最后成员删除用户主体和密码历史，并正确写 `USER_DELETION`。
+- 批量去重、任一目标无权/不存在时整批无变更、Outbox 中途失败整批回滚。
+- 并发删除最后两个租户成员时只有一个事务正确执行最终用户删除。
+- 验证提交后远程撤销；远程撤销失败后重复调用和 Outbox 重放可以恢复。
+
+**Redis/BFF 与跨实例验收**
+- auth_version projection 先推进，再清除 AuthSessionStore，再 ACK。
+- Redis 故障、BFF 不可用、Worker lease 过期、重复事件、retry/dead 和多实例并发。
+- 在 Worker 独立验收前，同步 fail-closed 撤销不得移除。
+
+**接口与文档验收**
+- `UserController.update（PUT /system/user/{id}）`、`delete（DELETE /system/user/{id}）`、`batchDelete（POST /system/user/batch-delete）` 调用链注释与 Swagger 注解保持准确。
+- 每个新增/修改接口方法注释上方写清调用方；实现类和接口文档一致。
+
+### 20.7 影响、回滚和分阶段发布
+
+- 首选不新增数据库表或修改 JWT/登录协议；若 Outbox 幂等键不足以支持提交后撤销重试，必须先单独提交 schema/迁移方案，不与业务重构混在同一 PR。
+- 代码回滚通过回退事务编排器/写入器接线提交；保留已写入 Outbox 事件，由兼容 Worker 消费，不删除或逆向清理已提交的 auth_version。
+- 分阶段：A. #1625 本人改密真实验收；B. updateUser 写入器与服务测试；C. 单删/批删共用写入器和原子性测试；D. BFF/Redis Worker 端到端验证；E. 小流量验证后再考虑移除同步撤销。
+- 本方案涉及核心用户/权限数据写入和会话撤销语义。完成方案评审前不修改 `updateUser/deleteUser/deleteUsers` 生产逻辑；当前只进行证据补齐、测试修复和文档化。
