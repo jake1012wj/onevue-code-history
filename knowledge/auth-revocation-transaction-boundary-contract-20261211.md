@@ -696,3 +696,32 @@ PR #1627 当前覆盖角色/用户授权主链路。后续按权限影响面继�
 ### 28.3 PR 描述同步
 
 已将 PR 描述同步为三批完整范围与精确 Head，防止旧描述只列初始四处注释造成审查对象不一致。
+
+
+## 29. 授权资源目录与数据策略调用链第四批（2026-12-11）
+
+### 29.1 真实调用链核对与注释范围
+
+从 main `24425be246e707882ec26f4c661980a960864aaf` 核对 Controller 类级路径、方法路由和调用语句，补齐：
+
+- `AuthorizationResourceTreeService.loadCatalog/load`：由 `AuthorizationResourceCatalogController` 的资源目录和角色资源树查询接口调用。
+- `DataPolicyService.get/save`：由 `DataPolicyController` 的 GET/PUT `/system/data-policy` 调用。
+- `MenuDataPolicyService.get/save`：由 `MenuDataPolicyController` 的菜单数据策略 GET/PUT 接口调用。
+- `MenuDataPolicyService.summaries`：由 `AuthorizationResourceTreeService.loadCatalog` 内部调用。
+- `MetadataQueryService.query`：由 `MetadataQueryController.query`（GET `/system/metadata/query`）调用。
+
+本批仅修改 4 个服务类的 Javadoc，共 8 处调用位置注释。没有修改业务逻辑、SQL、权限策略、事务或 API 行为。
+
+### 29.2 语义边界
+
+菜单数据策略仍是配置管理，不得将本次文档工作描述为策略已接入业务查询或已生效。资源目录与数据策略的既有租户边界不变。
+
+### 29.3 精确版本与验收
+
+- PR #1627 Base：`24425be246e707882ec26f4c661980a960864aaf`。
+- Current Head：`78a56166e8826c07b38ee565351ce7451d71a8c4`。
+- Compare：ahead=14 / behind=0；总计 8 个 Java 文件，Javadoc-only。
+- 最新 PR workflow Run：`48702884567`（backend-ci #9811），status=pending。
+- 旧 Head Run #9810 `48702574807` 不可代替当前 Head 验收；main Run #9804 `48700202601` 仍 queued。
+- Local Runner NOT_RUN；当前 Head 单元测试、PostgreSQL、security smoke 均 NOT_VERIFIED。
+- PR 描述已同步本批范围与精确 Head；保持 Open / Draft，不合并。
