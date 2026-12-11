@@ -696,3 +696,176 @@ PR #1627 当前覆盖角色/用户授权主链路。后续按权限影响面继�
 ### 28.3 PR 描述同步
 
 已将 PR 描述同步为三批完整范围与精确 Head，防止旧描述只列初始四处注释造成审查对象不一致。
+
+
+## 29. 授权资源目录与数据策略调用链第四批（2026-12-11）
+
+### 29.1 真实调用链核对与注释范围
+
+从后端 main `24425be246e707882ec26f4c661980a960864aaf` 核对 Controller 类级路径、方法路由和调用语句，补齐：
+
+- `AuthorizationResourceTreeService.loadCatalog/load`：由 `AuthorizationResourceCatalogController` 的资源目录和角色资源树查询接口调用。
+- `DataPolicyService.get/save`：由 `DataPolicyController` 的 GET/PUT `/system/data-policy` 调用。
+- `MenuDataPolicyService.get/save`：由 `MenuDataPolicyController` 的菜单数据策略 GET/PUT 接口调用。
+- `MenuDataPolicyService.summaries`：由 `AuthorizationResourceTreeService.loadCatalog` 内部调用。
+- `MetadataQueryService.query`：由 `MetadataQueryController.query`（GET `/system/metadata/query`）调用。
+
+本批仅修改 4 个服务类的 Javadoc，共 8 处调用位置注释。没有修改业务逻辑、SQL、权限策略、事务或 API 行为。
+
+### 29.2 语义边界
+
+菜单数据策略仍是配置管理，不得将本次文档工作描述为策略已接入业务查询或已生效。资源目录与数据策略的既有租户边界不变。
+
+### 29.3 精确版本与验收
+
+- PR #1627 Base：`24425be246e707882ec26f4c661980a960864aaf`。
+- Current Head：`78a56166e8826c07b38ee565351ce7451d71a8c4`。
+- Compare：ahead=14 / behind=0；总计 8 个 Java 文件，Javadoc-only。
+- 最新 PR workflow Run：`48702884567`（backend-ci #9811），status=pending；当前 PR Head jobs 暂无条目。
+- Main Run #9804 `48700202601` 对应 main SHA `24425be...`：Unit tests Job `149697933222` completed/success，Maven log contains BUILD SUCCESS and module summaries `748 tests / 0 failures` and `746 tests / 0 failures / 5 skipped`; security smoke Job `149697933716` in_progress；PostgreSQL Job `149697933733` queued。
+- Unit Job 的 Artifact 上传步骤因 GitHub storage quota 报错，但 Job conclusion 为 success；上传步骤未成功。
+- Local Runner NOT_RUN；main 的 Unit PASS 不替代当前 PR Head 验收；PR 保持 Open / Draft。
+
+## 30. Code History PR #43 关闭状态与后续记录分支（2026-12-11）
+
+- Code History main 当前 SHA：`61654c128999af36eaadf3d40a9e048869241c4d`，其文件内容已包含此前章节至第 28 节。
+- PR #43 当前为 Closed，`merged=false`，`merged_at=null`；不把它描述为 GitHub merged PR，也不重新打开。
+- 章节 29 及本轮验收增量从当前 Code History main 创建新分支 `docs/auth-acceptance-followup-20261211`，避免在已关闭 PR #43 上继续追加提交。
+- 新分支只新增本节验收事实与第 29 节调用链记录；后续单独 PR，保持审计边界。
+
+
+## 31. Main Run #9804 单元与安全冒烟完成，PostgreSQL 集成继续执行（2026-12-11）
+
+精确 main SHA：`24425be246e707882ec26f4c661980a960864aaf`；Run：`48700202601`。
+
+### 31.1 Unit tests
+- Job `149697933222` completed / success。
+- 日志有 Maven `BUILD SUCCESS`；模块级汇总包含 `748 tests / 0 failures / 0 errors`、`746 tests / 0 failures / 0 errors / 5 skipped` 等。
+- Artifact upload 步骤报 GitHub storage quota exceeded；Job conclusion 仍为 success。测试执行结果与 Artifact 上传结果分开记录。
+
+### 31.2 Alert adapter security smoke
+- Job `149697933716` completed / success。
+- 日志共出现 20 条 `[PASS]` 记录（其中最后两个断言在诊断归档阶段重复输出），未发现 `[FAIL]`。
+- 覆盖无令牌/错误令牌拒绝、钉钉/飞书/Jira 转发、非法 JSON、超大请求体、未知路径、限流、日志不泄露令牌、非 HTTPS 目标拒绝、缺少令牌拒绝启动、渲染文件/目录权限及邮件/TLS 配置约束。
+- Artifact upload 同样遇到 storage quota exceeded；Job conclusion 为 success。
+
+### 31.3 PostgreSQL integration tests
+- Job `149697933733` 当前 in_progress。
+- 依赖启动、数据库空库检查、Schema 初始化、Flyway empty/upgrade IT 已完成。
+- Ollama model lifecycle、Auth persistence/MFA concurrency、Tenant role isolation、PostgreSQL routing、RBAC 用户/角色/机构授权、Outbox 同事务/状态机/仓储并发/Worker 故障恢复、权限仓储行锁等前序 suite 已 completed / success。
+- `Auth Redis session multi-instance IT` 正在执行；后续 Gateway JWT/Redis、限流、Refresh Token、AI Studio、AI Dev、Provider migration 等多个 suite 仍 pending。
+- 当前不能把 PostgreSQL 整体 Job 标记为 PASS；最终结果待 Job 完成与日志。
+
+### 31.4 PR #1627 当前 Head 的隔离原则
+- PR #1627 Head `78a56166e8826c07b38ee565351ce7451d71a8c4` 的 Run #9811 `48702884567` 仍 pending，Jobs API 暂无条目。
+- 上述 Run #9804 的单元和 security smoke 成功仅对应 main SHA `24425be...`，不替代 PR #1627 当前 Head 的测试。
+- Local Runner NOT_RUN；PR #1627 保持 Open / Draft。
+
+## 32. Ops 旧失败 Run 日志再次核验（2026-12-11）
+
+Ops Run `48595849642` 四个 Job 仍为 completed / failure：Python sources compile、Bash deployment script regression、JSON schema validation、Python unit tests。再次尝试下载四份 Job 日志，全部返回 Azure Blob `BlobNotFound`（HTTP 404）。因此失败根因仍 NOT_VERIFIED；不盲目重跑，不将其改记为修复完成。Ops main 最新已知 SHA 仍为 `3b5a4eb34c3151fb7a656dbc43cd89242d3bf0fb`，当前无 open Ops PR。
+
+
+## 33. 用户生命周期与账号安全服务调用链第五批（2026-12-11）
+
+### 33.1 变更范围
+
+后端 main 已推进到 `8988923aed5a69e54e44543ad2790a611415742a`。从该 SHA 新建后端分支 `docs/user-service-callers-latest-main-20261211`，并创建 PR #1628：
+
+- PR：`https://github.com/jake1012wj/onevue-webflux/pull/1628`。
+- Base：`8988923aed5a69e54e44543ad2790a611415742a`。
+- Head：`66049d2d3b496ebc9573e6a5ffe5f259a896a601`。
+- Compare：ahead=8 / behind=0。
+- 4 个 Java 文件：AdminService、AdminServiceImpl、RoleService、RoleServiceImpl。
+- 补齐用户创建、列表/分页、导入/导出、状态更新、密码重置、初始密码状态、本人资料和密保更新等真实 Controller 调用链。
+- 不修改用户更新/删除/密码业务逻辑、事务、SQL、权限策略或 API 行为。
+
+### 33.2 Controller 路由前缀纠正
+
+复查发现旧 Javadoc 只写了方法级路径（如 `/{id}`、`/role/{id}/menus`），未包含 Controller 类级 `@RequestMapping`。已依据真实类级映射纠正：
+
+- UserController：`/system/user`。
+- AdminController：`/system`。
+- RoleService 当前用户角色入口：`GET /system/user/info`。
+
+避免将不完整路径留给后续开发和验收人员。
+
+### 33.3 验收状态
+
+- PR #1628 Run：`48704322519`（backend-ci #9812），queued；当前 PR Head 尚无测试结果。
+- Local Runner NOT_RUN；当前 PR Head NOT_VERIFIED。
+- main Run #9804 `48700202601` 对应 main SHA `24425be246e707882ec26f4c661980a960864aaf`，三个 Job 均 completed / success；不能替代 PR #1628 精确 Head 的验收。
+- PR #1628 Open / Draft，不合并。
+
+## 34. Main Run #9804 三类验收全部完成（2026-12-11）
+
+精确 main SHA：`24425be246e707882ec26f4c661980a960864aaf`；workflow Run：`48700202601`（backend-ci #9804）。
+
+| Job | Job ID | 结果 | 证据 |
+|---|---:|---|---|
+| Unit tests | 149697933222 | completed / success | Maven 日志出现 BUILD SUCCESS；模块汇总包含 748 tests / 0 failures 及 746 tests / 0 failures / 5 skipped |
+| Alert adapter security smoke | 149697933716 | completed / success | 20 条 PASS 日志、0 条 FAIL；末尾两个断言在诊断归档阶段重复输出 |
+| PostgreSQL integration tests | 149697933733 | completed / success | 30 个 Maven 模块汇总合计 578 tests / 0 failures / 0 errors / 1 skipped；RBAC、Outbox、Redis session、Gateway JWT、Refresh Token、AI Studio、AI Dev、Provider migration、File storage 等 suite 均完成 |
+
+PostgreSQL 日志中的 macOS Netty DNS native provider 加载告警回退到系统 DNS；测试未失败。File consistency worker 的 checksum mismatch ERROR 是测试用例触发的预期日志，所在 suite 仍以 0 failures 成功结束。
+
+Unit、security smoke、PostgreSQL 三个 Job 的 Artifact 上传均因 GitHub storage quota exceeded 报错；Job 结论仍为 success。Artifact 上传未成功，不能描述为产物归档成功。
+
+以上三项 PASS 只适用于 main SHA `24425be...`，不能代替后续 PR #1628 Head `66049d2...` 的独立验收。
+
+
+## 35. PR #1628 当前 Head 验收 Job 已排队（2026-12-11）
+
+- PR #1628 精确 Head：`66049d2d3b496ebc9573e6a5ffe5f259a896a601`，Base：`8988923aed5a69e54e44543ad2790a611415742a`，ahead=8 / behind=0。
+- Run `48704322519`（backend-ci #9812）已返回三个 Job，均 queued：
+  - Alert adapter security smoke：`149711519221`。
+  - Unit tests：`149711519659`。
+  - PostgreSQL integration tests：`149711519747`。
+- 当前 PR Head NOT_VERIFIED，Local Runner NOT_RUN；没有 PR 评论或 Review thread。
+- PR 描述已补充三个精确 Job ID。
+- main Run #9804 的三个 Job completed/success，但仅对应 SHA `24425be...`，不替代 PR #1628 的新 Head 验收。
+
+
+## 36. PR #1628 第二批 AdminService 调用位置补齐（2026-12-11）
+
+本轮基于 PR #1628 原分支继续审查 AdminService 接口，不新建与当前工作重复的分支。
+
+- 在 `AdminService.java` 为 36 个原先缺少“调用位置”的方法补充 Controller 方法、完整 HTTP 路径和对应 Service 方法。
+- 覆盖角色列表/分页/统计/保存/删除、权限目录、租户、员工、系统参数、在线会话、操作审计、安全审计、仪表盘等管理接口。
+- 路径依据 `AdminController` 的类级 `@RequestMapping("/system")`、方法级 Mapping 和实际 `adminService.*` 调用核对。
+- 只增加 Javadoc，不改变任何业务逻辑、SQL、事务、权限判断或 API 行为。
+- 后端 PR #1628 新 Head：`a3187a8a06549c485826fe361d14c5e85bef01fb`；Base：`8988923aed5a69e54e44543ad2790a611415742a`；compare ahead=10 / behind=0。
+- 变更仍为 4 个 Java 文件；PR #1628 Open / Draft，不合并。
+
+## 37. PR #1628 最新 Head 的验收隔离（2026-12-11）
+
+- 最新 Head `a3187a8a06549c485826fe361d14c5e85bef01fb` 对应 backend-ci Run `48705390569`（#9817），当前状态 Pending；Jobs API 当前返回空数组。
+- 旧 Head `66049d2d3b496ebc9573e6a5ffe5f259a896a601` 对应 Run `48704322519`（#9815），旧三个 Job 仍 queued；不得将旧 Head 运行状态当作最新 Head 验收。
+- PR #1628 描述已更新为最新 Head、ahead/behind、变更范围及 Run ID。
+- 最新 PR Head：NOT_VERIFIED；Local Runner：NOT_RUN；未收到 PR 评论、Review 或 Review Thread。
+- 任何其他 SHA 的 main/PR 测试结果均不替代本 Head 的验收。
+
+
+## 38. PR #1628 岗位管理服务调用链第六批（2026-12-11）
+
+基于后端 main `8988923aed5a69e54e44543ad2790a611415742a`，继续在 PR #1628 原分支完成岗位管理服务调用链审查：
+
+- `PostController` 类级路由前缀为 `/system/post`。
+- `listPosts`：GET `/system/post/list`。
+- `listPostsPage` 与 `countPosts`：GET `/system/post/page`。
+- `savePost`：POST `/system/post/save`。
+- `updatePostStatus`：PUT `/system/post/{code}/status`。
+- `deletePost`：DELETE `/system/post/{code}`。
+- 在 `AdminService` 与 `AdminServiceImpl` 为上述 6 个方法补充调用位置和实现链路说明；实际 Controller 调用逐一核对。
+- 只修改 Javadoc，不改变岗位授权策略、业务逻辑、SQL、事务或 API 行为。
+
+最新后端 PR #1628：
+- Base：`8988923aed5a69e54e44543ad2790a611415742a`。
+- Head：`059c3549c0ab91fb05f839b71069f0e7b5e20284`。
+- Compare：ahead=12 / behind=0。
+- 修改仍限于 4 个 Java 文件。
+
+验收：
+- 旧 Head `a3187a8a06549c485826fe361d14c5e85bef01fb` 的 Run #9817 `48705390569` 仍 pending，Jobs API 返回空数组。
+- 新 Head `059c3549c0ab91fb05f839b71069f0e7b5e20284` 尚未返回新的 workflow run 记录。
+- 最新 PR Head NOT_VERIFIED；Local Runner NOT_RUN；不复用旧 SHA 的测试结果。
