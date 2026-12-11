@@ -570,3 +570,28 @@ Run `48699473739`（backend-ci #9803）对应精确 Head `89697042337c432b18cd2e
 5. 继续并行推进不依赖该 Runner 的代码审查与文档工作；不得将 queued 记为 PASS，也不得把 Local Runner NOT_RUN 改成已执行。
 
 当前结论：PR #1626 的 CI 为 `QUEUED_WAITING_FOR_SELF_HOSTED_RUNNER`；Local Runner 实际执行证据仍为 `NOT_RUN`。
+
+
+## 24. 最新 main 已吸收测试代理修复，旧验收 PR 关闭（2026-12-11）
+
+### 24.1 最新主线状态
+
+- 后端 main 最新 SHA：`24425be246e707882ec26f4c661980a960864aaf`。
+- 主线包含提交 `d764f5c7c2133088bf630c08a5cf16f26c5b1049`（`test(auth): clear writer mock through transaction proxy target`），将 `invalidOwnPasswordChangeHasNoSideEffects` 的 `clearInvocations` 参数恢复为 `ownPasswordChangePersistenceServiceMock()`。
+- 此提交已进入 main，但 PR #1625 API 状态仍为 Closed / merged=false；不得错误描述为 PR #1625 正式合并。应以 main 中的精确提交 SHA 作为代码事实。
+- PR #1626 因修复已进入 main，已于 2026-12-11 关闭，merged=false；分支保留，不删除。
+
+### 24.2 当前 main CI
+
+- Main push Run：`48700202601`（backend-ci #9804），Head 为 `24425be246e707882ec26f4c661980a960864aaf`。
+- Jobs：Unit tests `149697933222`、Alert adapter security smoke `149697933716`、PostgreSQL integration tests `149697933733`，目前全部 queued。
+- 旧 PR #1626 Run `48699473739` 对应旧 Head `89697042337c432b18cd2e2f1bdffd1a130c6b13`，不作为当前 main 验收结果。
+- 旧 PR #1625 Run `48698851364` jobs API 当前无 Job 记录，不作为 PASS 证据。
+- backend-ci workflow 的三个主要 Job 使用自托管标签 `[self-hosted, macOS, ARM64, onevue-mac]`；当前 main 验收仍等待该 Runner 分配。
+- Local Runner 实际执行仍为 NOT_RUN；不能将 queued 记录成 PASS。
+
+### 24.3 分支处置规则
+
+- PR #1626 已关闭，原因是修复已在 main，不需要重复合并。
+- 原 PR #1626 branch 保留用于审计；任何后续新修复必须从最新 main `24425be246e707882ec26f4c661980a960864aaf` 创建分支。
+- 真实 PostgreSQL 并发改密、Outbox 故障回滚、BFF/Redis 多实例撤权仍 NOT_VERIFIED。
