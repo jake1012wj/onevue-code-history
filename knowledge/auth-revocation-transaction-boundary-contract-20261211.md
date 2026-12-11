@@ -1516,3 +1516,42 @@ Ops main 仍为 `3b5a4eb34c3151fb7a656dbc43cd89242d3bf0fb`。历史 Run `4859584
 - #1641 Run `48719049515` 三个 Job 均 queued；#1642 Run `48720357103` queued；后端 main push Run `48718752048` 仍 pending 且 Jobs API 未返回可执行步骤。所有这些都保持 PENDING/NOT_VERIFIED，不得用旧 PR #1633 测试结果替代。
 - Ops Run #1551 Attempt 4 四个 Job 均 failure，Job steps 为空；本轮没有可验证的执行日志或 artifacts。根因仍 NOT_VERIFIED，不做无证据的源代码归因，也不继续盲目 rerun。
 - 当前会话无法执行用户 Mac 上的 DSH/Local Runner。需要本地执行：`python3 onevue-ops/scripts/acceptance_branch_scan.py --workspace /Users/davey/backserver --once`，并保存 queue 与 scan JSON；本会话未声称执行该命令。
+
+## 69. 2026-12-11 最新主线 P0 撤权源码复核与验收状态
+
+### 精确基线
+
+- Backend main：`8056b0115a87d9b618ef50ff02bde83f237d2a0d`；Admin main：`b48bb799e09e4ba4f8a2633bb5197e1ea0057d77`；Ops main：`3b5a4eb34c3151fb7a656dbc43cd89242d3bf0fb`；本次 Code History main：`deb4d6ef734c35702f526107e58904b825704c80`。
+- 本节只记录本轮精确读取的 main 源码与 Actions 证据；Issue 中更早 SHA 只作为历史线索。
+
+### #1559 当前代码纠偏
+
+- `AdminServiceImpl.saveUserDataPermissions`（blob `92200a29f87f0eb677bd4229a857afce9839545f`）当前有 `@Transactional(transactionManager="transactionManager")`；用户数据范围变更与 `authVersionOutboxProducer.recordUserChanges(..., "USER_DATA_SCOPE", ...)` 在同一服务事务 Publisher 内执行。
+- `AdminServiceImpl.assignRoles` 通过 `replaceRolesAndRecord`：用户行 `FOR UPDATE`、比较旧/新角色列表，只有变化时执行关系替换并写 `USER_ROLE_ASSIGNMENT` Outbox。需以实际代理事务和集成测试验证，不把静态链路等同运行 PASS。
+- `RoleServiceImpl.assignPermissions`（blob `c974291fc029f0f57fdfaa404856a96b2a587fb9`）有事务，角色权限变更后调用 `recordRoleAuthorizationMemberChanges(..., "ROLE_PERMISSION")`。`AdminServiceImpl.assignRolePermissions` 仍在 RoleService 完成后逐用户执行同步 `sessionRevoker.revokeAll`；该同步副作用与 RoleService 事务分离，后续需结合 Outbox Worker 的 BFF revoke 覆盖与重复撤销成本评估，不得贸然移除。
+- `AuthVersionStore`（blob `f509fc5efd25c61bbfb0914bc24f88be583548c0`）的登录版本写入已使用 `AuthVersionProjectionStore.advance` 单调投影；`AuthVersionFilter`（blob `f87061b4f0855650e3e42a9ed6105c17d353f9f8`）要求普通 API JWT 同时具有 userId/authVersion，Redis miss 拒绝、Redis 异常 503。仍需真实 Gateway/Redis 运行验收。
+- `AuthVersionOutboxWorker`（blob `ada80364437b9b8d1498bc44701b4839e344bc93`）的 `recordFailure` 之前丢弃 `markRetry/markDead` 返回的 Boolean；租约/token fencing 拒绝更新时 Worker 静默完成，无法区分 RETRY/DEAD 已写入还是 lease 已失效。
+
+### 新增修复 PR #1643
+
+- PR：https://github.com/jake1012wj/onevue-webflux/pull/1643；branch `fix/auth-version-outbox-fencing-observability-20261211`。
+- Base `8056b0115a87d9b618ef50ff02bde83f237d2a0d`；Head `f75ec8c67178ece1ce571e31d29a615c25e35106`；Ahead 2 / Behind 0；两个文件：Worker 与 WorkerTest。
+- `markRetry` 或 `markDead` 返回 false 时增加 WARN，记录 eventId、workerId、errorCode、attemptCount；不记录 claimToken，不改变 SQL fencing 条件或授权语义。
+- 新增两条 Worker 单测覆盖 RETRY/DEAD 状态迁移被拒绝的情况；本地 Maven/Local Runner NOT_RUN，CI Run `48721312485` queued。PR Open/Draft/Mergeable，尚无评论/Review/Inline threads。
+
+### PR #1641 / #1642 最新验收
+
+- #1641 Run `48719049515` 的 Unit tests Job `149760653357` 已完成 SUCCESS，16 steps 全部成功；日志汇总 `TOTAL: tests=2546 failures=0 errors=0 skipped=5`。这是精确 PR Head `8582a50d61264beafcc33f8c1aaa6e1885657956` 的 Unit Job 证据，不代表整个 PR PASS。
+- #1641 的 Alert adapter security smoke 与 PostgreSQL integration tests 仍 queued；Run 整体仍 queued。
+- #1642 Run `48720357103` 的 Unit、PostgreSQL、Alert Security 三个 Job 仍 queued。
+- Backend main push Run `48718752048` 状态 pending，Jobs API 未返回 Job；不得将 PR #1641 Unit 成功外推到 main。
+
+### Ops
+
+- Ops Run #1551（`48595849642`）Attempt 4 仍整体 failure，四个 Job 均 completed/failure；之前取证的 Job steps 为空、日志 BlobNotFound，根因仍 NOT_VERIFIED。
+- 本轮没有执行本地 DSH/Local Runner；不得声称本地验收已执行。
+
+### 仍待真实跨组件验收
+
+- Issue #1586 仍需真实 PostgreSQL + Redis + Worker 测试：投影成功、ACK 故障、重试、重复投影不回退、崩溃恢复及 ACK 不确定提交。现有 Worker Mockito 单测与 Repository PostgreSQL IT 不等同于跨组件恢复 PASS。
+- #1559 仍 OPEN；P0 退出条件包括完整授权写入→DB auth_version/Outbox→Redis 投影→Gateway 旧 JWT 拒绝、BFF Session generation fencing、租户语义、故障恢复和独立安全审查。
