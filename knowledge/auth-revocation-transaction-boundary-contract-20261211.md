@@ -505,3 +505,31 @@
 - 旧 Head `83a29c053111afcabdafc97cfe94b0ac11222530` 的 Run `48698284787`（backend-ci #9800）不适用于当前 Head；本轮对精确 Head `d764f5c7...` 尚未查到新的 workflow run。旧 Run 的三个 queued Jobs 不可计入新 Head 的验收。
 - 当前 PR 仍 Open / Draft / mergeable=true；Local Runner NOT_RUN；Independent Review PENDING。
 - 本轮仅继续修复测试夹具，没有改变改密业务逻辑；真实 PostgreSQL 事务原子性仍未验证。
+
+
+## 22. 最新 main 与 PR #1626 测试代理清理修复（2026-12-11）
+
+### 22.1 后端基线重新核对
+
+- 后端 main 最新 SHA：`8d87bf4ca6e94200c5bf8a9411f995bca5f91dae`。
+- main 已包含本人改密生产代码、事务写入器接线及此前大部分代理 Mock 测试修复；旧 PR #1625 从原 base `a5e711e11b8a30c6785197105adbabb80da7d440` 落后 9 个提交并与 main 分叉。
+- 逐文件对比发现 main 的 `AdminServiceRoleIsolationIT.invalidOwnPasswordChangeHasNoSideEffects` 仍将 Spring 事务代理本身传给 `Mockito.clearInvocations`；同类 stub/verify/clear 均应使用 `AopTestUtils.getUltimateTargetObject` 返回的底层 mock。
+- 旧 PR #1625 已关闭并由 #1626 替代；不删除旧分支、不将旧 Run 结果转记新 Head。
+
+### 22.2 最小修复 PR #1626
+
+- PR：`https://github.com/jake1012wj/onevue-webflux/pull/1626`。
+- 分支：`test/auth-password-proxy-clear-latest-main-20261211`。
+- Base：`8d87bf4ca6e94200c5bf8a9411f995bca5f91dae`。
+- Head：`89697042337c432b18cd2e2f1bdffd1a130c6b13`。
+- Compare：ahead=1 / behind=0；只改 `AdminServiceRoleIsolationIT.java` 一行，将 clearInvocations 的第三个参数替换为 `ownPasswordChangePersistenceServiceMock()`。
+- PR Open / Draft；最新查询 mergeable=true；没有 review、inline thread 或 PR 评论。
+- Run `48699473739`（backend-ci #9803）已创建，Alert adapter security smoke Job `149695116830`、Unit tests Job `149695117221`、PostgreSQL integration tests Job `149695117283` 均 queued。尚无执行结果。
+- 后端 main push Run `48698863582`（backend-ci #9802）仍 pending，Jobs API 尚无 Job 记录。
+- Local Runner NOT_RUN；独立 PostgreSQL/Redis NOT_RUN；Independent Review PENDING。
+
+### 22.3 验收纪律
+
+- PR #1626 只有一行测试夹具修复；不能宣称本人改密真实 PostgreSQL 并发、Outbox 失败回滚或 BFF/Redis 撤权已验收。
+- PR #1623 旧 Run #9793 的 PostgreSQL Job 失败证据只适用于旧 Head；主线当前版本与 #1626 必须按各自精确 SHA 重新核验。
+- CI 队列不阻塞后续独立权限开发，但未执行测试不能标记 PASS。
