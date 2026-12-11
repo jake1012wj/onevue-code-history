@@ -1183,3 +1183,16 @@ Ops main 仍为 `3b5a4eb34c3151fb7a656dbc43cd89242d3bf0fb`。历史 Run `4859584
 3. 继续追溯 `PermissionService.getPermissionsByUserId` 以及 `UserService` 的实际调用方；逐方法核验 Controller/API 路由和服务调用，避免仅按命名推断。
 4. Ops 必须先恢复原始日志或由本地 Runner 复现，才进入针对性修复。
 5. GLOBAL/TENANT 菜单权限目录和审计事务仍处于方案评审阶段；未经完整影响分析与用户确认，不修改核心授权业务。
+
+
+## 55. PR #1632 PostgreSQL 集成套件完整结果与证据留存问题（2026-12-11）
+
+重新下载并解析 PR #1632 的 PostgreSQL job 原始日志，补齐此前只看 steps 无法确认的测试总数：
+- PR #1632 head SHA：fe8db0cf990692a9bab1a655b0178495cf91a112；Run 48711666016，event pull_request。
+- Job 149736213816（PostgreSQL integration tests）最终 completed/success。
+- Job 日志检出的 PR merge commit：945fcc6674d794ff17bb65b72eafeba86c6365b5，即 PR head 合入后针对 base 71db10845ae50e96338ef5b3fc3d52051927a254 的测试合并引用。
+- 日志确认 suite coverage：Java 测试类 519、PostgreSQL 测试类 33、CI 显式声明 60、SUITE_COVERAGE=COMPLETE。
+- PostgreSQL Maven 测试汇总：TOTAL: tests=578 failures=0 errors=0 skipped=1。AI Dev 专项汇总：AI_DEV_TOTAL: tests=123 failures=0 errors=0 skipped=1。Flyway empty/upgrade IT 成功；RBAC、权限仓储锁、Outbox、Redis、AI Dev、Provider migration、File staging 等列出的集成套件均无 failures/errors。
+- 因此只将 PostgreSQL Integration job 标记为 PASS；保留 1 个 skipped。日志显示诊断 Artifact 上传因 GitHub Actions storage quota hit 失败，但该上传步骤不改变 PostgreSQL Job 的 completed/success 结论；Artifacts API 当前为空，证据留存仍有缺口。
+- 同一 Run 的 Unit tests job 149736214206 仍 in_progress，Run unit tests 步骤正在执行；Alert adapter security smoke job 149736214300 仍 queued。Run 元数据接口仍回 queued，按更细粒度的 Job 状态记录实际进展。PR #1632 整体仍不能标记 PASS。
+- Local Runner 仍 NOT_RUN；该结果来自 GitHub Actions Mac runner，不应误写成本地 DSH 独立验收。
