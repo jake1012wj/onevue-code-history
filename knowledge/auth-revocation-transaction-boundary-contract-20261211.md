@@ -1857,3 +1857,13 @@ Ops main 仍为 `3b5a4eb34c3151fb7a656dbc43cd89242d3bf0fb`。历史 Run `4859584
 - Admin PR #439 的 Run `48727117578` 仍有 3 个 Job queued（Admin page standard unit tests、Changed admin page standard、Typecheck and build）；未产生可读步骤和测试结果。
 - Backend main Run `48727538318` 仍 pending，Job API 无可读执行记录。
 - 当前不能把 PR 合并状态、CI pending 或 queued 视为 PASS；本地 Maven、Playwright、DSH 仍 NOT_RUN。
+
+
+## 82. 角色管理 API 调用方批量补齐 PR #1647（2026-12-11）
+
+- Backend main 最新 SHA 已推进至 `c0de713b551666df88fdf15af0cf85edc1ab2e7e`，包含 PR #1646 的两个授权资源目录 API 调用方注释；PR #1646 在 main 提交历史中已确认合入。
+- 新建 Backend PR #1647：https://github.com/jake1012wj/onevue-webflux/pull/1647。
+- Base：`c0de713b551666df88fdf15af0cf85edc1ab2e7e`；Head：`64a358bc845cae41fac0fab0b02664263391a8fb`；Ahead 1 / Behind 0。
+- 在 `AdminController.java` 为 8 个经前端实际调用链核对的角色 API 补充调用方：分页查询、角色保存、角色删除、菜单授权、权限授权、机构授权、角色成员查询和角色成员分配；Javadoc 与 OpenAPI 描述同步记录 RolePage.tsx 的处理函数和 admin.ts API 函数。
+- 未为当前无法确认调用方的旧兼容 API 猜测调用位置；未修改权限校验、租户边界、事务、SQL 或运行时逻辑。
+- PR #1647 为 Draft；Backend CI / Javadoc doclint / OpenAPI 检查待执行，本地 Maven/DSH NOT_RUN。
