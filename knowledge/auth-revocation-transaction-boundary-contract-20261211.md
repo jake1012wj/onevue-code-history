@@ -844,3 +844,28 @@ Unit、security smoke、PostgreSQL 三个 Job 的 Artifact 上传均因 GitHub s
 - PR #1628 描述已更新为最新 Head、ahead/behind、变更范围及 Run ID。
 - 最新 PR Head：NOT_VERIFIED；Local Runner：NOT_RUN；未收到 PR 评论、Review 或 Review Thread。
 - 任何其他 SHA 的 main/PR 测试结果均不替代本 Head 的验收。
+
+
+## 38. PR #1628 岗位管理服务调用链第六批（2026-12-11）
+
+基于后端 main `8988923aed5a69e54e44543ad2790a611415742a`，继续在 PR #1628 原分支完成岗位管理服务调用链审查：
+
+- `PostController` 类级路由前缀为 `/system/post`。
+- `listPosts`：GET `/system/post/list`。
+- `listPostsPage` 与 `countPosts`：GET `/system/post/page`。
+- `savePost`：POST `/system/post/save`。
+- `updatePostStatus`：PUT `/system/post/{code}/status`。
+- `deletePost`：DELETE `/system/post/{code}`。
+- 在 `AdminService` 与 `AdminServiceImpl` 为上述 6 个方法补充调用位置和实现链路说明；实际 Controller 调用逐一核对。
+- 只修改 Javadoc，不改变岗位授权策略、业务逻辑、SQL、事务或 API 行为。
+
+最新后端 PR #1628：
+- Base：`8988923aed5a69e54e44543ad2790a611415742a`。
+- Head：`059c3549c0ab91fb05f839b71069f0e7b5e20284`。
+- Compare：ahead=12 / behind=0。
+- 修改仍限于 4 个 Java 文件。
+
+验收：
+- 旧 Head `a3187a8a06549c485826fe361d14c5e85bef01fb` 的 Run #9817 `48705390569` 仍 pending，Jobs API 返回空数组。
+- 新 Head `059c3549c0ab91fb05f839b71069f0e7b5e20284` 尚未返回新的 workflow run 记录。
+- 最新 PR Head NOT_VERIFIED；Local Runner NOT_RUN；不复用旧 SHA 的测试结果。
