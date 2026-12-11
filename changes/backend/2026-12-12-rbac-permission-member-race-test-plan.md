@@ -76,6 +76,18 @@
 - Alert smoke 的原始日志显示，测试结果发布后上传 Artifact 遇到 GitHub Actions storage quota exceeded；Job 最终仍为 `SUCCESS`。这表示检查步骤通过，但本次 Artifact 上传没有成功，诊断文件不可依赖该 Artifact 获取。
 - 以上状态均属于 Hosted Actions；Local Runner 仍为 `NOT_RUN`。本次成功项不覆盖 RBAC 权限替换与成员替换双向 PostgreSQL 竞态测试缺口。
 
+## 2026-12-12 PostgreSQL 专项套件最新进展
+
+Backend Run `48827071212` / PostgreSQL Job `150146262697` 的后续步骤已刷新：
+- `Flyway empty/upgrade IT`：SUCCESS
+- `Ollama model lifecycle PostgreSQL IT`：SUCCESS
+- `Auth persistence and MFA concurrency IT`：SUCCESS
+- `Tenant role isolation IT`：SUCCESS
+- `PostgreSQL routing IT`：SUCCESS
+- `RBAC 用户授权 PostgreSQL 集成测试`：IN_PROGRESS
+- 后续 RBAC 角色授权与认证版本 Outbox 同事务、机构授权、菜单数据策略、Outbox 状态机/仓储并发/Worker故障恢复、权限仓储行锁并发仍需等待各自步骤实际结束。
+- 以上只记录当前已完成的CI步骤；不得外推为所有RBAC链路或角色成员双向竞态已通过。Local Runner仍为NOT_RUN。
+
 ## 2026-12-12 PostgreSQL Job 启动后进展
 
 - Backend main Run `48827071212` 的 PostgreSQL integration tests Job `150146262697` 已由仅有 `Set up job` 的状态推进到 53 个可见步骤。
