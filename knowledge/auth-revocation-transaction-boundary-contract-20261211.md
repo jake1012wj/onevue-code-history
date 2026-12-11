@@ -1079,3 +1079,12 @@ Code History PR #44 在本轮复查时为 Closed，head `93d855647128812d79b970a
 - `RoleServiceImpl.delete`：完整标记 `AdminServiceImpl.deleteRole -> RoleService.delete -> RoleServiceImpl.delete`。
 - 最新后端 PR #1629 Head：`e06fe1723d3b5f9020a73c00a7d604fd54c5cca6`，Base 仍为 `50cd2abaaefb02cdedcd54cd042fb6b104fce0ba`，ahead=8 / behind=0，涉及 4 个 Java 文件。
 - 对应 Run `48709745983` 为 pending，Jobs API 暂无结果；Local Runner NOT_RUN。未执行编译/测试，不标 PASS。
+
+
+## 47. 后端 PR #1629 第二轮角色持久化接口调用注释补齐（2026-12-11）
+
+本轮对后端 main 再做逐方法 Javadoc 扫描，发现 `RoleService.save/delete` 与 `RoleServiceImpl.save/delete` 在上一批提交后仍未包含调用位置；已在同一个 fresh-main PR #1629 中补齐接口和实现类的四处注释。此项仅补充文档，不触碰角色事务、GLOBAL/TENANT 判定、授权差异写入或 Outbox。
+- 最新后端 Head：`e06fe1723d3b5f9020a73c00a7d604fd54c5cca6`；Base：`50cd2abaaefb02cdedcd54cd042fb6b104fce0ba`；ahead=8 / behind=0。
+- PR Run：`48709745983` pending；Jobs API 暂无任务记录；Local Runner NOT_RUN。
+- PR #1629 当前仍为 Open / Draft；无评论、无 review、无 inline thread。
+- Code History PR #46 本轮同步追加本节；该 PR 从最新 main 建立，当前 ahead=2 / behind=0。
