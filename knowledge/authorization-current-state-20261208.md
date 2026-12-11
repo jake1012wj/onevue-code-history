@@ -186,6 +186,56 @@ Admin #386 下一批准确工作：
 
 Admin main Push Run #2982 / `48383335470`：Typecheck/build、Admin page standard unit tests、Changed admin page standard 三项 SUCCESS；两组认证 E2E FAILED。具体证据见 `changes/parallel/2026-12-09-admin-e2e-failure-isolation.md` 的 2026-12-10 记录。
 
+## 2026-12-12 主干增量：撤权 Worker / BFF Session 的部署开关与菜单策略边界
+
+Backend 精确主干：`cc8cfa7fcbc46610bd57bce72bc29e483cc974`。本节只记录本轮重新读取的源码，不替代 PostgreSQL/Redis/Gateway 运行验收。
+
+### 1. AuthVersion Outbox Worker 的启用条件
+
+- `onevue-auth/src/main/java/com/onevue/auth/outbox/AuthVersionOutboxWorker.java` blob `9e5cd02d1648f1d3984b3654ac0588a2f7190309`。
+- Worker 使用 `@ConditionalOnProperty(prefix="onevue.auth.version.outbox.worker", name="enabled", havingValue="true")`，即默认不注册，必须显式启用。
+- Worker 构造参数读取 `onevue.auth.bff.enabled`，并通过 `ObjectProvider<AuthSessionStore>` 延迟获取 Session Store。
+- 类注释描述：Redis authVersion 投影与 BFF 全会话撤销均成功后才确认 PostgreSQL 事件；任一步失败进入租约重试/死信流程。
+- 该注释与实现意图不是部署事实。当前环境是否开启 Worker、BFF、Redis连接以及事件是否成功消费，仍需读取实际配置并运行验证。
+
+### 2. Redis BFF Session Store 的启用条件
+
+- `onevue-auth/src/main/java/com/onevue/auth/session/RedisAuthSessionStore.java` blob `9004e30efbe4b8a19a6dfc7fc9915fc1a62a472f`。
+- Store 使用 `@ConditionalOnProperty(name="onevue.auth.bff.enabled", havingValue="true")`，默认不注册。
+- 当前实现仍通过 session key、pending key、user session index 管理会话；不能把它等同于已具备用户级 generation fencing。
+- 已有 RedisAuthSessionStore 单测与 Redis/PostgreSQL IT 源码不等于 exact-main 测试已运行成功。
+
+### 3. 三处 SecurityConfig 的职责边界
+
+本轮读取以下文件：
+- `onevue-auth/src/main/java/com/onevue/auth/config/SecurityConfig.java` blob `858af50431a1c177ad2b6660c5346d4f1a79a4ed`：Auth 服务公开认证/OAuth端点、内部端点由控制器额外校验，其他请求 denyAll。
+- `onevue-gateway/src/main/java/com/onevue/gateway/config/SecurityConfig.java` blob `a1b4955e339f6b66c04e7c1944621eca1e35207c`：Gateway JWT资源服务器入口，需与 AuthVersionFilter 顺序和异常处理联合审查。
+- `onevue-system/src/main/java/com/onevue/system/config/SecurityConfig.java` blob `78020cb6a0efe7e5043655f2482757b6b2f93d9b`：System 服务认证链启用 reactive method security；仅看此类不能证明每个 Controller/Service 都有正确权限注解。
+- 不能仅凭任一 SecurityConfig 推断全系统权限覆盖完整；仍需方法注解、权限检查调用点、Gateway filter 顺序和真实API攻击测试矩阵。
+
+### 4. 菜单数据策略仍是配置管理，不是业务 PEP
+
+- `onevue-system/src/main/java/com/onevue/system/service/MenuDataPolicyService.java` blob `7884d2259cb3143939709b6188c84ac16e22e508`。
+- 类注释明确：当前只管理策略配置，不把配置注入业务查询，也不开放启用开关。
+- `summaries` 只供 `AuthorizationResourceTreeService.loadCatalog` 使用，返回轻量摘要，不返回策略正文。
+- 因此即使菜单策略 CRUD、摘要和Schema registry存在，也不能声称详情/列表/导出/统计/批量/下载已执行行级或字段级 PEP。
+
+### 5. 精确待验收项（本轮不重复创建单层 mock 测试）
+
+1. 从部署配置/Secret 管理读取 Worker 与 BFF 两个开关的各环境真实值；配置未提供时标 `NOT_VERIFIED`。
+2. 在 PostgreSQL + Redis 集成环境验证 Worker 领取、投影、BFF revoke、ACK 的完整成功路径，以及投影成功/ACK失败、Session revoke失败、租约过期、死信恢复。
+3. 在 Gateway 真实请求验证 authVersion 提升后旧 JWT 被拒绝；Redis故障按既定fail-closed行为返回，不回退放行。
+4. 对 Cookie Session 的并发 create/refresh/revoke 做 generation fencing 设计评审；未批准前不删除同步 revoke，也不改变撤权边界。
+5. 菜单数据策略维持 `MENU_CONFIGURATION_ONLY_NOT_ENFORCED`，Phase 0 未通过前不接生产 PEP/PDP。
+
+### 本轮状态
+
+- 静态源码复核：完成（仅上述六个文件/职责边界）。
+- Maven/JUnit：`NOT_RUN`。
+- PostgreSQL/Redis：`NOT_RUN`。
+- Gateway/HTTP/E2E：`NOT_RUN`。
+- Worker/BFF各环境部署开关：`NOT_VERIFIED`。
+- Phase 0：`OPEN`；不切生产 PDP/PEP，不改授权语义，不删历史表。
 ## 2026-12-12：authVersion Outbox / Gateway / BFF 撤权链最新主干复核
 
 本节以 Backend `main` 精确 HEAD `cc8cfa7fcbc46610bd57bce72bc29e483cc974` 为准，覆盖此前 2026-12-08 的旧判断；历史段落保留用于追溯，不再作为当前状态依据。
