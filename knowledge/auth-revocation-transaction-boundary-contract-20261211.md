@@ -1196,3 +1196,15 @@ Ops main 仍为 `3b5a4eb34c3151fb7a656dbc43cd89242d3bf0fb`。历史 Run `4859584
 - 因此只将 PostgreSQL Integration job 标记为 PASS；保留 1 个 skipped。日志显示诊断 Artifact 上传因 GitHub Actions storage quota hit 失败，但该上传步骤不改变 PostgreSQL Job 的 completed/success 结论；Artifacts API 当前为空，证据留存仍有缺口。
 - 同一 Run 的 Unit tests job 149736214206 仍 in_progress，Run unit tests 步骤正在执行；Alert adapter security smoke job 149736214300 仍 queued。Run 元数据接口仍回 queued，按更细粒度的 Job 状态记录实际进展。PR #1632 整体仍不能标记 PASS。
 - Local Runner 仍 NOT_RUN；该结果来自 GitHub Actions Mac runner，不应误写成本地 DSH 独立验收。
+
+
+## 56. PR #1632 单元测试完成结果（2026-12-11）
+
+继续读取 PR #1632 Run 48711666016 的 Unit tests Job 原始日志：
+- Job 149736214206 最终 completed/success。
+- 日志测试汇总：TOTAL tests=2546 failures=0 errors=0 skipped=5。
+- 包含认证过滤器、会话撤销、权限菜单资源、授权资源目录 Controller、用户分页快照、AdminService 权限撤权、密码重置/本人改密事务测试、菜单分页、数据策略和迁移回归等测试组，日志列出的失败数/错误数均为 0。
+- 因此 PR #1632 当前已完成的两个主要 Job 可分别记录为 PostgreSQL Integration PASS（578 tests，0 failures，0 errors，1 skipped）和 Unit tests PASS（2546 tests，0 failures，0 errors，5 skipped）。
+- Alert adapter security smoke Job 149736214300 在最新复核时仍 queued。PR #1632 整体状态仍 PENDING，不得将两个已完成 Job 扩大成整个 workflow PASS。
+- PostgreSQL Job 的 Artifact 上传因 GitHub Actions storage quota hit 失败；Unit tests 日志可通过 Job log endpoint 读取。Artifacts API 对该 Run 返回空列表。
+- Local Runner/DSH 本机验收仍 NOT_RUN。
