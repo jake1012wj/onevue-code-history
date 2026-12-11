@@ -1848,3 +1848,12 @@ Ops main 仍为 `3b5a4eb34c3151fb7a656dbc43cd89242d3bf0fb`。历史 Run `4859584
 - Backend main 合入 PR #1645 后的 Run `48727538318`（Backend CI #9868）为 pending；Job API 仍未返回可执行 Job 列表，ACK 不确定提交集成测试尚未得到执行证据。
 - Admin main Run `48726542622` 的三个 Job 仍 queued。
 - 以上 CI 队列状态不等于测试失败，也不等于通过；保持 QUEUED/PENDING，等待实际步骤和日志。Local Runner/Maven/Playwright 本轮仍 NOT_RUN。
+
+
+## 81. API 调用方注释修订复核与 CI 最新排队状态（2026-12-11）
+
+- Backend PR #1646 的二次源码复核发现第二个 Controller 方法仍残留自定义 Javadoc `@api` 标签；已在同一 PR 修正为普通描述文本“调用方：”，并通过分支文件复读确认两个 API 方法均有调用方说明，且文件中不再包含 `@api`。
+- PR #1646 最新 HEAD：`d94de7bf9e3cc7fd1ba7401f68b772fc382b030f`；Base main：`70fbfc1ba6473de564c630c06402e0d3606ac8c8`；Ahead 3 / Behind 0；Backend CI Run `48729514515` pending，Job 尚无执行记录。
+- Admin PR #439 的 Run `48727117578` 仍有 3 个 Job queued（Admin page standard unit tests、Changed admin page standard、Typecheck and build）；未产生可读步骤和测试结果。
+- Backend main Run `48727538318` 仍 pending，Job API 无可读执行记录。
+- 当前不能把 PR 合并状态、CI pending 或 queued 视为 PASS；本地 Maven、Playwright、DSH 仍 NOT_RUN。
