@@ -696,3 +696,39 @@ PR #1627 当前覆盖角色/用户授权主链路。后续按权限影响面继�
 ### 28.3 PR 描述同步
 
 已将 PR 描述同步为三批完整范围与精确 Head，防止旧描述只列初始四处注释造成审查对象不一致。
+
+
+## 29. 授权资源目录与数据策略调用链第四批（2026-12-11）
+
+### 29.1 真实调用链核对与注释范围
+
+从后端 main `24425be246e707882ec26f4c661980a960864aaf` 核对 Controller 类级路径、方法路由和调用语句，补齐：
+
+- `AuthorizationResourceTreeService.loadCatalog/load`：由 `AuthorizationResourceCatalogController` 的资源目录和角色资源树查询接口调用。
+- `DataPolicyService.get/save`：由 `DataPolicyController` 的 GET/PUT `/system/data-policy` 调用。
+- `MenuDataPolicyService.get/save`：由 `MenuDataPolicyController` 的菜单数据策略 GET/PUT 接口调用。
+- `MenuDataPolicyService.summaries`：由 `AuthorizationResourceTreeService.loadCatalog` 内部调用。
+- `MetadataQueryService.query`：由 `MetadataQueryController.query`（GET `/system/metadata/query`）调用。
+
+本批仅修改 4 个服务类的 Javadoc，共 8 处调用位置注释。没有修改业务逻辑、SQL、权限策略、事务或 API 行为。
+
+### 29.2 语义边界
+
+菜单数据策略仍是配置管理，不得将本次文档工作描述为策略已接入业务查询或已生效。资源目录与数据策略的既有租户边界不变。
+
+### 29.3 精确版本与验收
+
+- PR #1627 Base：`24425be246e707882ec26f4c661980a960864aaf`。
+- Current Head：`78a56166e8826c07b38ee565351ce7451d71a8c4`。
+- Compare：ahead=14 / behind=0；总计 8 个 Java 文件，Javadoc-only。
+- 最新 PR workflow Run：`48702884567`（backend-ci #9811），status=pending；当前 PR Head jobs 暂无条目。
+- Main Run #9804 `48700202601` 对应 main SHA `24425be...`：Unit tests Job `149697933222` completed/success，Maven log contains BUILD SUCCESS and module summaries `748 tests / 0 failures` and `746 tests / 0 failures / 5 skipped`; security smoke Job `149697933716` in_progress；PostgreSQL Job `149697933733` queued。
+- Unit Job 的 Artifact 上传步骤因 GitHub storage quota 报错，但 Job conclusion 为 success；上传步骤未成功。
+- Local Runner NOT_RUN；main 的 Unit PASS 不替代当前 PR Head 验收；PR 保持 Open / Draft。
+
+## 30. Code History PR #43 关闭状态与后续记录分支（2026-12-11）
+
+- Code History main 当前 SHA：`61654c128999af36eaadf3d40a9e048869241c4d`，其文件内容已包含此前章节至第 28 节。
+- PR #43 当前为 Closed，`merged=false`，`merged_at=null`；不把它描述为 GitHub merged PR，也不重新打开。
+- 章节 29 及本轮验收增量从当前 Code History main 创建新分支 `docs/auth-acceptance-followup-20261211`，避免在已关闭 PR #43 上继续追加提交。
+- 新分支只新增本节验收事实与第 29 节调用链记录；后续单独 PR，保持审计边界。
