@@ -11,7 +11,7 @@
 
 ## 断言级失败
 
-1. AI Chat per-conversation model picker：`e2e/ai-chat-per-conversation-model-picker.spec.ts:120` 等待 `Local Ollama · qwen3.5:latest` 选项，120 秒超时。后续需区分 Provider registry 请求未发出、模型目录返回空、选项映射或渲染问题。诊断PR：Admin #443。
+1. AI Chat per-conversation model picker：`e2e/ai-chat-per-conversation-model-picker.spec.ts:120` 等待 `Local Ollama · qwen3.5:latest` 选项，120 秒超时。结合 Admin #443 已关闭前的PR描述，当前最强线索是 AI Chat 页面没有发出 Provider registry 请求；#443 仅增加E2E断言、未修改生产代码，并于 2026-12-11 关闭（未合并）。因此优先追踪页面初始化/Provider catalog hook是否调用、功能开关/权限/路由是否阻断，再检查模型目录；不要把问题简化为选项渲染超时。
 2. 视频末帧续接：`e2e/ai-studio-video-last-frame-continuation.spec.ts:181` 多种样例的预期计数保持 0，10 秒超时。需先确认计数器具体监听的请求/事件，再判断服务端路径。
 3. AI 路由守卫：`e2e/ai-menu-route-guard.spec.ts:49` 的 `intercepted` 为 false；登录和菜单响应检查已通过。需检查路由拦截与监听挂载时序。
 4. AI Studio menu HTTP health：`e2e/ai-studio-menu-http-health.spec.ts:56` 发现 HTTP 5xx；现有日志摘录未给出足够完整的 URL/状态码，不能猜测具体接口。
@@ -38,7 +38,7 @@
 
 ## 下一步分流
 
-- AI Chat：等待/检查 Admin #443 的 Provider registry 与 model catalog 请求时序证据；不要仅靠增加超时掩盖目录缺失。
+- AI Chat：Admin #443 已关闭且未合并，不能再等待其CI作为诊断结果。根据PR描述“AI Chat never requests its Provider registry endpoint”，优先追踪页面初始化到Provider registry API的调用链（组件挂载、权限/功能开关、catalog hook与API client），再检查模型目录；不要仅增加超时。
 - 视频续接：检查测试监听器、端点请求与事件计数器的对应关系。
 - 菜单路由、顶层导航、菜单去重：核对fixture构造和真实菜单API契约，区分产品回归与测试前置条件失效。
 - 模型中心：先检查集成环境 Ollama/ComfyUI 健康与资产初始化，再决定页面实现或测试断言修复。
