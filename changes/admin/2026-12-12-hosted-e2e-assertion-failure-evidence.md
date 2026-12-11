@@ -110,7 +110,7 @@ Hosted 与 Local 两条泳道独立。Queued 不等于执行，步骤成功不�
 ### 已提交的测试修复
 - Draft PR #446: https://github.com/jake1012wj/onevue-admin/pull/446
 - Branch: `fix/ai-configuration-e2e-auth-navigation-20261212`
-- Head: `56d22f0dbc2a289ea64db08c48510f71aa16ff9e`
+- Head: `76ec6b874b2b0ffc3ccf94f356f169cfeabdf6f1`
 - Base: Admin main `67ef6902465fb991aa70fdfe77ea8ad1dd39a809`
 - 为 AI Configuration 测试增加显式登录，确保相对URL在应用Origin中解析；补齐统一的 `navigateWithinAdmin` SPA导航helper，并在配置路由、本地环境扫描和ComfyUI/Studio交叉验证前建立登录上下文。
 - 仅改E2E文件，不改生产组件、API或权限语义。
@@ -167,3 +167,7 @@ Hosted 与 Local 两条泳道独立。Queued 不等于执行，步骤成功不�
 - `LoadImage`
 
 这些是ComfyUI节点元数据读取接口。与同次运行中ComfyUI依赖不可用的线索相符，当前优先检查后端ComfyUI节点元数据代理、ComfyUI健康状态和异常响应处理；但尚无后端响应体/服务端日志，不能把依赖不可用当作已证实根因。应核实服务不可用时接口契约是否应返回可识别的降级/依赖未就绪错误，并让Studio工作流页显示可操作的降级提示，而不是无解释地呈现500。
+
+
+### PR #446 认证态实现校正
+进一步核对 `playwright.config.ts` 与 `e2e/ai-config.setup.ts` 后，确认 `ai-config-authenticated` project 已由独立 setup job 生成专用 `storageState`。因此PR #446最终实现不是重复登录，而是复用该隔离认证态，显式 `page.goto('/')` 进入应用Origin并等待导航栏，再使用 `navigateWithinAdmin` 完成SPA路由跳转。最新Head为 `76ec6b874b2b0ffc3ccf94f356f169cfeabdf6f1`。仍未执行CI/Playwright，保持 `NOT_VERIFIED`。
