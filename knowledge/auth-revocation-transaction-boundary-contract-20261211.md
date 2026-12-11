@@ -242,3 +242,13 @@
 - 已核实实际调用链：`UserController.update` -> `AdminService.updateUser`；`UserController.delete` -> `AdminService.deleteUser`；`UserController.batchDelete` -> `AdminService.deleteUsers`。Controller 类级路由为 `/system/user`。
 - 实施顺序应先完成独立事务写入器及事务外编排的设计与测试：用户更新先在事务外校验并按需撤权，再在事务内锁定并重检用户/租户成员关系；批量删除先对整个去重目标集合完成预检和远程撤权，再用单个独立事务重检/锁定并一次性删除、计算最后租户关系、写准确 Outbox。不得先移除 fail-closed 撤权，不得把批量删除拆成逐用户事务。
 - 本节记录的是已核实代码事实与下一实现约束；`updateUser/deleteUser/deleteUsers` 的事务边界仍未修复，不能标 PASS。
+
+
+### 14.5 PR #1622 最新失败结果：租户隔离 IT（本轮复核）
+
+- Run `48692351312` 的 PostgreSQL Job `149671389549` 已从 in_progress 进入 completed/failure；失败步骤精确为 `Tenant role isolation IT`。
+- 同一 Job 中 Schema 初始化、remaining schema migrations、Flyway empty/upgrade IT、Ollama model lifecycle PostgreSQL IT、Auth persistence and MFA concurrency IT 均 success。
+- Alert adapter security smoke Job `149671390231` 在最新轮询时 in_progress；Unit tests Job `149671390355` queued。
+- 失败 Job 日志下载返回 Azure BlobNotFound；Run artifact API 返回 total_count=0。失败测试名、断言、异常堆栈不可用，根因保持 `NOT_VERIFIED`。不能沿用上一轮两个测试的推断，也不能凭 suite 名称猜测失败原因。
+- 已更新 PR #1622 描述并新增评论，要求恢复 Runner 本机原始 Maven 日志与 Surefire XML；恢复证据前不作猜测性代码修改。PR 仍 Draft，head `08edaebaf1fbb0312dea5d05d6f97f46d6accec9`，ahead=5/behind=0。
+- Local Runner `NOT_RUN`；Independent Review `PENDING`；独立 PostgreSQL/Redis `NOT_RUN`。
