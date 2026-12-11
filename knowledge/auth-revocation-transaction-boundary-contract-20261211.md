@@ -1354,3 +1354,36 @@ Ops main 仍为 `3b5a4eb34c3151fb7a656dbc43cd89242d3bf0fb`。历史 Run `4859584
 
 - Ops main 仍为 `3b5a4eb34c3151fb7a656dbc43cd89242d3bf0fb`；历史 Run `48595849642` 四个失败 Job 的日志下载仍返回 BlobNotFound，根因 NOT_VERIFIED。
 - 本轮没有本地 Maven、DSH 或 Local Runner 执行记录；均为 NOT_RUN。
+
+
+## 63. PermissionService 调用链补齐、UserService 注释修正与验收增量（2026-12-11）
+
+### 最新主线与开发 PR
+
+- 后端 main 复查仍为 `beaf7c0d4b742d56525e41f37392d1c8244910c0`，Ops main 仍为 `3b5a4eb34c3151fb7a656dbc43cd89242d3bf0fb`。
+- PR #1637：Head `1a1e4bbb799fb7bf31a74bf3b000632660c671cd`，Base `beaf7c0d4b742d56525e41f37392d1c8244910c0`，Ahead 2 / Behind 0；仍 open/draft/mergeable，三个 CI Job 均 queued。
+- PR #1638：最新 Head `74c28c55ec75932025c85c4c31e49909377f9835`，Base `beaf7c0d4b742d56525e41f37392d1c8244910c0`，Ahead 3 / Behind 0；仍 open/draft/mergeable。补齐 UserService CAS/SSO/Alipay/QQ 调用位置，并修正 `UserServiceImpl.findByUsername` Javadoc 的 `@param usernamer` 拼写为 `@param username`。最新 Run `48716602940` 为 pending；此前 head 的 CI 结果不替代最新 SHA 验收。
+- PR #1639：https://github.com/jake1012wj/onevue-webflux/pull/1639；Head `58fd6731a3c26fa1caf2736ff25507dc84b75134`，Base `beaf7c0d4b742d56525e41f37392d1c8244910c0`，Ahead 3 / Behind 0；open/draft/mergeable，评论/Review/Inline threads 均 0。只改三个文件的 Javadoc：
+  - `PermissionService.getPermissionsByUserId` 补齐调用位置与参数返回说明。
+  - `PermissionServiceImpl.getPermissionsByUserId` 补齐服务实现调用位置。
+  - `PermissionRepositoty.getPermissionsByUserId` 补齐仓储调用位置。
+- #1639 调用链已从 main 源码核对：`UserController.detail`（GET `/system/user/info`）直接调用；`AuthServiceImpl.authenticate` 被 AuthController（POST `/auth/login`）和 MobileLoginController（POST `/auth/mobile/login`）调用；`AuthServiceImpl.authenticateExternal` 覆盖 SMS、Mobile refresh、Passwordless、CAS、SSO、Alipay、QQ 入口；Repository 方法由 PermissionServiceImpl 调用。无 SQL、业务逻辑或权限判断变更。
+- 三个 PR 的 package 声明完整，均无用户 Review/行内意见。Local Runner/Maven NOT_RUN。
+
+### CI 验收增量
+
+- PR #1637 Run `48715792369`：Unit、PostgreSQL、Alert Security 三个 Job 均 queued。
+- PR #1638 最新 Run `48716602940`：workflow pending，尚未生成可读取 Job 结果。
+- PR #1639 Run `48716694014`：PostgreSQL、Unit、Alert Security 三个 Job 均 queued。
+- PR #1633 Run `48712163409`：
+  - Alert adapter security smoke `149737884126` completed/success，20 PASS / 0 FAIL。
+  - Unit `149737884478` completed/success，`TOTAL: tests=2546 failures=0 errors=0 skipped=5`。
+  - PostgreSQL integration `149737884532` 已进入 in_progress；当前 Flyway、Ollama lifecycle 与数据库启动步骤已成功，Auth persistence/MFA concurrency IT 正在运行，其余 suites pending。不可提前记为完整通过。
+- PR #1631、#1632、#1634 的已通过 Job 状态仍按第 62 节分别记录；未运行 Job 不得推定通过。
+- Ops Run `48595849642` 的四个 Job 仍 completed/failure，logs_url 为空，下载继续 BlobNotFound，Artifacts 为空；失败根因 NOT_VERIFIED。未盲目重跑。
+
+### 后续
+
+- 追踪 #1633 PostgreSQL 剩余 RBAC、AuthVersion Outbox、Redis、AI Dev、AI Studio 等测试套件最终结果。
+- 跟进 #1637/#1638/#1639 最新 SHA 对应的三项验收；避免把旧 SHA 结果复用。
+- 继续扫描 PermissionService 其余未补调用说明的方法，并以源码追踪为准。
