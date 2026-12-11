@@ -192,3 +192,13 @@ Job `150128985775` 最新步骤状态：
 - PR #444 Run `48839878518` 三个Job仍QUEUED。
 - PR #445 Run `48841316842` 三个Job仍QUEUED。
 - 不重复派发相同SHA的检查；等队列启动后读取分层请求证据。
+
+
+## 2026-12-12：新增 AI Studio 只读账号布局验收修复 PR #447
+
+- Admin PR [#447](https://github.com/jake1012wj/onevue-admin/pull/447)，Draft，head `adfde9566adc6fbec009c40a2503fb768cbb5438`。
+- 源码核验：`src/pages/admin/AiStudioModelCenterPage.tsx` 中“Ollama 模型下载”Card被 `canWrite && ...` 包裹，仅拥有 `ai:studio:model:inventory:write` 权限的账号可见。
+- 原E2E `e2e/ai-studio-menu-layout.spec.ts` 在只读账号布局循环中无条件要求下载Card存在，与真实权限契约冲突。
+- 修复将断言调整为始终检查“统一模型中心”和“Ollama 模型”清单；若下载Card实际存在则继续检查其可见性；保留原有视口宽度/滚动检查。
+- 仅测试断言修复，不改变生产权限或页面功能。
+- 当前PR为Draft，Head SHA没有关联Hosted Run；Playwright/Local Runner均未执行，NOT_VERIFIED/NOT_RUN。
