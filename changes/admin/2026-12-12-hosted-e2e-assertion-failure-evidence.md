@@ -145,3 +145,25 @@ Hosted 与 Local 两条泳道独立。Queued 不等于执行，步骤成功不�
 - AI Studio把末帧续接、5xx具体接口、模型/ComfyUI依赖、版本恢复、图像编辑fixture拆成独立验收项。
 - 继续跟进AI Dev当前Job，待第9步完成后读取需求分析和竞态专项结果。
 - 不因基础Job成功、日志有Range 206、或某一测试准备修复而将整个AI Studio/AI Dev标记PASS。
+
+
+## 2026-12-12 后续推进：AI Studio 5xx 精确到 ComfyUI 节点元数据接口族
+
+进一步读取 Job `150128985926` 的失败上下文，`ai-studio-menu-http-health.spec.ts:56` 的 5xx 并非无差别分布：所有已展开的失败请求都发生在 `aiStudioWorkflows` 路由，路径属于：
+`/api/ai/v1/studio/providers/comfyui/nodes/{nodeClass}`。
+已看到HTTP 500的节点类型包括：
+- `IPAdapterModelLoader`
+- `ControlNetLoader`
+- `CheckpointLoaderSimple`
+- `IPAdapterUnifiedLoader`
+- `LoraLoader`
+- `DepthAnythingV2Preprocessor`
+- `CannyEdgePreprocessor`
+- `LoadWanVideoT5TextEncoder`
+- `WanVideoModelLoader`
+- `OpenposePreprocessor`
+- `WanVideoVAELoader`
+- `UpscaleModelLoader`
+- `LoadImage`
+
+这些是ComfyUI节点元数据读取接口。与同次运行中ComfyUI依赖不可用的线索相符，当前优先检查后端ComfyUI节点元数据代理、ComfyUI健康状态和异常响应处理；但尚无后端响应体/服务端日志，不能把依赖不可用当作已证实根因。应核实服务不可用时接口契约是否应返回可识别的降级/依赖未就绪错误，并让Studio工作流页显示可操作的降级提示，而不是无解释地呈现500。
