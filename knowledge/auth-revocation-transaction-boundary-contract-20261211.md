@@ -170,3 +170,28 @@
 - PR #1622 精确 head `2aceafd112c848957f00f379b304c48822a5f0c3`：Run `48624148667`（backend-ci #9787，pull_request）；PostgreSQL integration `149430150116`、Alert adapter security smoke `149430150596`、Unit tests `149430150731` 均 queued。Local Runner `NOT_RUN`，不得标 PASS。
 - PR #1621 精确 head `053eed2f17ddbabb3198988f6bfbf7428491a6f8`：Run `48623798340`（backend-ci #9786，pull_request）；Alert adapter security smoke `149428909144`、PostgreSQL integration `149428909623`、Unit tests `149428910303` 均 queued。Local Runner `NOT_RUN`，不得标 PASS。
 - Code History PR #40 新 head `e471c541c0664311f8ee9cc8ead159438cafdd55`：当前未发现对应 workflow run；Local Runner `NOT_RUN`，Independent Review `PENDING`。
+
+
+## 12. 后续 CI 日志定位与修复回合（2026-12-11）
+
+### 12.1 PR #1621：调用位置文档验收完成
+- 精确 head `053eed2f17ddbabb3198988f6bfbf7428491a6f8`，Run `48623798340`（backend-ci #9786，pull_request）整体 success。
+- Alert adapter security smoke `149428909144`、PostgreSQL integration `149428909623`、Unit tests `149428910303` 均 completed/success。
+- PostgreSQL 全部步骤（Flyway empty/upgrade、认证/MFA、租户隔离、RBAC、Outbox、Redis、AI Studio/AI Dev 等）均 success；Unit tests、Agent tests、WAL retention 均 success。
+- 仅对该文档变更 head 记录 CI PASS；Local Runner NOT_RUN，Independent Review PENDING，PR 仍 Draft。
+
+### 12.2 PR #1622：编译失败根因已确认并修复候选
+- 失败 head `2aceafd112c848957f00f379b304c48822a5f0c3`，Run `48624148667`（backend-ci #9787）。
+- PostgreSQL Job `149430150116` 和 Unit Job `149430150731` 均在 `onevue-system:testCompile` 失败：新增构造依赖 `OwnPasswordChangePersistenceService` 后，3 个直接构造 `AdminServiceImpl` 的测试 fixture 未传入该依赖：
+  - `AdminServicePermissionRevocationTest.java:42`
+  - `AdminServicePermissionRevocationTest.java:76`
+  - `AdminServiceRoleIsolationIT.java:938`
+- Alert adapter smoke `149430150596` success。Unit log 显示已执行的 479 tests failures=0/errors=0/skipped=0，但 Maven testCompile 随后失败，故 Job 仍 FAIL；不得将其标成整个 Unit Job PASS。
+- PostgreSQL 集成套件未启动执行，因此这不是 Flyway empty/upgrade 失败。Artifact 上传因 Actions storage quota 达上限失败，和 Maven 编译根因分开记录。
+- 已在 PR #1622 分支补齐上述 3 个构造器调用；新 head `a827c5b6671c776bef499d211656271103f28e11`，compare ahead=3/behind=0。
+- 新 Run `48691945743`（backend-ci #9788，pull_request）当前 queued；等待 PostgreSQL、Unit、Alert 三项完整结果。Local Runner NOT_RUN，Independent Review PENDING。
+
+### 12.3 Ops 验收日志可用性
+- Ops Run `48595849642` 四个 job 均 completed/failure：Python 编译 `149390934106`、Bash 回归 `149390934805`、JSON Schema `149390934816`、Python 单测 `149390934950`。
+- 本轮四份 job-log 下载均返回 Azure BlobNotFound（404），根因仍 NOT_VERIFIED；不能凭 Job 名称推断修复。
+- 需从 Runner 本机历史日志/归档恢复证据或有针对性地重新执行本地检查；远程 CI 失败不阻塞权限模块开发。
