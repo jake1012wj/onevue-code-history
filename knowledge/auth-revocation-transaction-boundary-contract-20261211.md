@@ -1598,3 +1598,27 @@ Ops main 仍为 `3b5a4eb34c3151fb7a656dbc43cd89242d3bf0fb`。历史 Run `4859584
 - 旧 PR #1641 / #1642 已合并；其历史 Unit Run `48719049515` 曾有 2546 tests、0 failures、0 errors、5 skipped 的 Unit Job 成功，但对应 PostgreSQL 与 Alert Security Job 长期 queued。该 Unit 结果不能替代最新 main 的完整验收。
 - Ops Run #1551 Attempt 4 仍 failure，四个 Job 均失败；现有 Job steps 无执行步骤、日志不可取，原因 NOT_VERIFIED。Ops `.github/workflows/ci.yml` 当前仅声明 GitHub-hosted ubuntu-latest 作业，未发现可据此证明源码步骤执行的日志。不要把基础设施失败归咎于源代码，也不要继续盲目重跑。
 - 本轮未执行 Local Runner、DSH 或 Maven；状态 NOT_RUN。验收应继续并行：跟踪 PR/main queued jobs；Ops runner 故障独立诊断；功能开发不等待这些队列。
+
+
+## 72. 2026-12-11 后端 PR 合并后的最新 Actions 证据复核
+
+### 精确主线与合并状态
+
+- Backend main 当前已确认提交：`789661b9739ec98835ada416f5e26d4675fea2ef`，提交说明 `fix(auth): expose rejected outbox retry transitions (#1643)`；PR #1643 merge commit `e847e1959e6f78e02126657e267c51de0740c2c6`。
+- PR #1641 已合并，merge commit `c4f6b45a14de881ed7d8fc086e809dfa775b813e`；PR #1642 已合并，merge commit `7f3c0150a3813c144da66a3ba939dff7c2f38e67`；PR #1643 已合并。三项均可计入源码主线，不代表其完整验收通过。
+- PR #1643 的 PR workflow Run `48721312485` 仍 queued；三个 Job（Unit、PostgreSQL integration、Alert adapter security）均 queued，尚无执行步骤/日志。
+- Backend main push Run `48722323762` 仍 queued；Unit、PostgreSQL integration、Alert adapter security 三个 Job 均 queued，尚无执行步骤/日志。
+
+### 逐 PR Job 证据（按精确 Head）
+
+- PR #1641 Head `8582a50d61264beafcc33f8c1aaa6e1885657956`：Run `48719049515` 的 Unit Job `149760653357` 已 completed/success，27 个步骤中实际执行步骤均成功；历史日志汇总为 tests=2546、failures=0、errors=0、skipped=5。PostgreSQL Job `149760653847` 与 Security Job `149760653749` 仍 queued。因此仅 Unit Job = PASS，PR 全量验收仍 INCOMPLETE。
+- PR #1642 Head `8235c4f41886ed2ddc87204f95e5115ac515d27e`：Run `48720357103` 的 Unit、PostgreSQL、Security 三个 Job 均 queued。
+- PR #1643 Head `f75ec8c67178ece1ce571e31d29a615c25e35106`：Run `48721312485` 的 Unit、PostgreSQL、Security 三个 Job 均 queued。
+- 上述 PR 已合并，故旧 PR Head 的测试证据只用于说明各自提交的历史执行情况；必须继续以当前 main SHA 的 Run `48722323762` 完成主线验收，不得将旧 Head 的 Unit PASS 转记为当前 main 全量 PASS。
+
+### 本轮结论与剩余工作
+
+- 当前主线已包含 Repository Javadoc 清理、UserService 参数名修正、Outbox RETRY/DEAD fencing 拒绝诊断及两条单测。
+- 本轮只确认 GitHub PR/Commit/Actions 元数据与 Job 明细；没有在本会话执行 Local Runner、DSH、Maven 或真实 PostgreSQL/Redis 环境，均为 NOT_RUN。
+- 下一步并行推进：等待并追踪 main Run `48722323762` 三个 Job；对 #1586 单独补齐 PostgreSQL + Redis + Worker ACK 失败恢复测试；BFF Session generation fencing 仍需完整设计评审后再实施，不把旧 Mockito 单测当作跨组件验收。
+- Code History PR #50 当前仍 Open/Draft/Mergeable；本节更新仅记录证据，不代表 PR #50 已合并。
