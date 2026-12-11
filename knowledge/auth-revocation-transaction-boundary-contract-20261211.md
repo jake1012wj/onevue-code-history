@@ -1123,3 +1123,18 @@ Code History PR #44 在本轮复查时为 Closed，head `93d855647128812d79b970a
 风险定位不等于已证明认证绕过或权限提升；目前是权限配置目录一致性、审计可靠性和跨作用域清理缺陷。生产逻辑未修改，未执行测试，状态 NOT_VERIFIED。
 
 下一步完整方案应先明确目录归属/引用语义，再将菜单树锁、旧新权限快照、引用检查和目录变更放进同一个一致性边界；审计若需可靠留存则用事务 Outbox。验收覆盖 GLOBAL/TENANT 删除、共享引用保留、A→B、按钮→非按钮、跨租户同码、非平台管理员拒绝、并发新增引用、清理失败回滚/重试和审计失败。未经完整影响分析与用户确认，不改核心菜单/授权业务。
+
+
+## 51. 角色授权快照调用位置补齐与权限接口存量扫描（2026-12-11）
+
+对后端 main `71db10845ae50e96338ef5b3fc3d52051927a254` 的 `AdminService` 接口做了方法级调用位置扫描。扫描出 17 个缺少 `调用位置` 的方法，其中多数为用户分页、行政区划、国际化等非本轮权限主线；没有一次性批量猜测 Controller 路由。
+- 权限主线中确认 `AdminService.getRoleMenuSnapshot` 缺少调用位置。经源码追踪，其真实链路为 `AuthorizationResourceCatalogController.roleResourceTree`（GET `/system/authorization/resource-tree/{roleId}`） -> `AuthorizationResourceTreeService.load` -> `AdminService.getRoleMenuSnapshot` -> `AdminServiceImpl.getRoleMenuSnapshot` -> `RoleService.findRoleMenuSnapshot`。
+- 新建后端 PR #1632：`https://github.com/jake1012wj/onevue-webflux/pull/1632`，分支 `docs/authz-snapshot-callers-20261211`；Base `71db10845ae50e96338ef5b3fc3d52051927a254`，Head `fe8db0cf990692a9bab1a655b0178495cf91a112`，ahead=2 / behind=0，变更 `AdminService.java` 和 `AdminServiceImpl.java` 两个文件，仅 Javadoc。
+- PR #1632 自身 Run `48711666016` queued；Local Runner NOT_RUN；未执行 Maven。与 PR #1631 独立并行，未修改 #1631 的 head。
+- 扫描中还发现 17 个缺失方法，下一批按权限/认证影响优先级逐一核实真实调用方；用户分页、行政区划和国际化接口分批补齐，不能臆造调用位置或一次性大范围修改。
+
+## 52. Ops 历史失败任务的证据恢复重跑（2026-12-11）
+
+Ops main 仍为 `3b5a4eb34c3151fb7a656dbc43cd89242d3bf0fb`。历史 Run `48595849642` 的四个失败任务仍为 Python 编译、Bash 部署脚本回归、JSON Schema 和 Python 单元测试；原始 Job log endpoint 持续返回 BlobNotFound，Artifacts 没有可用报告。为取得新鲜、可诊断的失败/成功证据，本轮仅请求 GitHub 对该 Run 的 failed jobs 做重跑（API 返回 success=true），没有修改 Ops 源码，也没有把历史失败标记为已修复。
+- 必须继续读取新 attempt 的 job 状态、日志与 artifact；若仍无日志，记录为 evidence retrieval failure，不推断源码根因。
+- 该重跑是远端 CI 辅助证据，不替代用户 Mac 工作区的本地 DSH/Local Runner。Local Runner 仍 NOT_RUN。
