@@ -1147,3 +1147,39 @@ Ops main 仍为 `3b5a4eb34c3151fb7a656dbc43cd89242d3bf0fb`。历史 Run `4859584
 - PR #1633 创建后需独立检查自身 CI；本地编译/测试 NOT_RUN。
 - Ops 历史 Run `48595849642` 的 failed jobs 重跑 API 返回 success=true，但最新 attempt=3 仍 completed/failure，四个 job 再次失败。新 Job IDs：`149736452679` Python compile、`149736452214` Bash regression、`149736452653` JSON Schema、`149736452578` Python unit tests。四个日志下载仍返回 BlobNotFound，job steps API 返回空数组。当前只能确认四个任务失败且日志证据无法获取，不能断言源码根因；Ops main 未修改。
 - 本地 Runner 仍 NOT_RUN。下一步需要在可访问 Ops 工作区的本地 runner 直接运行 workflow 对应命令，生成完整日志；不能仅凭重复的无日志失败继续盲改。
+
+
+## 54. 权限服务调用链补齐与四个后端 PR 并行验收状态（2026-12-11）
+
+### PermissionService 调用链文档开发
+
+基于后端 main `71db10845ae50e96338ef5b3fc3d52051927a254` 静态核对 `PermissionService`、`PermissionServiceImpl` 和 `AdminServiceImpl`：
+- 确认 `list/listPage/count/save/delete/deleteBatch` 六个方法均由 `AdminServiceImpl` 调用，并对应 `AdminController.permissions`、`permissionPage`、`savePermission`、`deletePermission`、`deletePermissions` 路由。
+- 新建后端 PR #1634：`https://github.com/jake1012wj/onevue-webflux/pull/1634`；分支 `docs/permission-service-callers-20261211`；Base `71db10845ae50e96338ef5b3fc3d52051927a254`；Head `004d4ed81b5c883a055a79c0aa6ed55bab83270d`；ahead=1 / behind=0。
+- 仅修改 `PermissionService.java` 的 Javadoc，补充上述六个方法的 Controller → AdminService → AdminServiceImpl → PermissionService 调用位置；无业务逻辑修改。
+- 文件复核：package 声明完整；6 个方法存在对应调用位置注释；PR comments/reviews/threads 均为空。
+- `getPermissionsByUserId` 的生产调用方本轮尚未从可访问源码中完整追溯，明确保留为待核验项，没有猜测调用路径，也没有将该方法标记完成。
+- PR #1634 Run `48712959444` 当前 queued；Local Runner NOT_RUN；尚未执行 Maven 编译/测试。
+
+### 后端四个文档 PR 的 CI 状态快照
+
+- PR #1631 Head `9fa03f2cf8a065eb3e001a233b93c1e391d5b4c2`，Run `48711029901`；Job API 当前三个任务仍 queued。
+- PR #1632 Head `fe8db0cf990692a9bab1a655b0178495cf91a112`，Run `48711666016`；Run 元数据仍返回 queued，但 PostgreSQL Integration job 已实际执行到第 40 步，前 39 个步骤均 success，第 40 步 AI Dev task/workspace lifecycle PostgreSQL IT in_progress。步骤 38 acceptance receipt、步骤 39 MCP/Plugin/Vector registry 均 success。Run 与 Job 状态接口存在时间/状态不同步，按 Job steps 记录实际阶段；整个任务仍未完成，不能记 PASS。
+- PR #1633 Head `a2f0c22f0f89808d8575fe3fae8f62049d162bcd`，Run `48712163409`；三个任务仍 queued。
+- PR #1634 Head `004d4ed81b5c883a055a79c0aa6ed55bab83270d`，Run `48712959444`；三个任务仍 queued。
+- 四个 PR 均 Open / Draft；截至本次检查，PR #1631–#1634 均无新增评论、Review 或 inline review thread。所有 PR 的 Local Runner 均 NOT_RUN。
+
+### Ops 验收证据状态
+
+- Ops main 仍为 `3b5a4eb34c3151fb7a656dbc43cd89242d3bf0fb`。
+- Run `48595849642` attempt 3 的四个 Job 仍 completed/failure：Python compile `149736452679`、Bash regression `149736452214`、JSON Schema `149736452653`、Python unit tests `149736452578`。
+- Job steps/logs 不可用，日志下载返回 BlobNotFound，Artifacts 列表为空。根因 NOT_VERIFIED；未修改 Ops 源码，不盲目重复重跑。
+- Local Runner/DSH 本机扫描 NOT_RUN。
+
+### 下一步
+
+1. 继续监控 PR #1632 PostgreSQL 任务后续步骤，尤其 AI Dev task/workspace、patch approval/grant、Provider migration、Redis、file staging、Worker Outbox 和 XML gate；若失败，按精确步骤和日志定位，不把前置步骤 success 扩大成全套 PASS。
+2. 检查 PR #1631/#1633/#1634 自身编译、单测、PostgreSQL 和安全 smoke 结果，任何新 Head 均需重新验收。
+3. 继续追溯 `PermissionService.getPermissionsByUserId` 以及 `UserService` 的实际调用方；逐方法核验 Controller/API 路由和服务调用，避免仅按命名推断。
+4. Ops 必须先恢复原始日志或由本地 Runner 复现，才进入针对性修复。
+5. GLOBAL/TENANT 菜单权限目录和审计事务仍处于方案评审阶段；未经完整影响分析与用户确认，不修改核心授权业务。
