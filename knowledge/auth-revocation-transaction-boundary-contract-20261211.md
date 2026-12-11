@@ -958,3 +958,42 @@ Code History PR #44 在本轮复查时为 Closed，head `93d855647128812d79b970a
 ### 验收边界
 - 本轮只做远程源码/Javadoc 检查和提交；未在本地执行 Maven、编译或单元测试。
 - Run #9822 没有可检查 Job，不可标记 PASS。
+
+
+## 42. GLOBAL 菜单删除缺陷的事务边界复核与基线刷新（2026-12-11）
+
+### 最新后端基线
+- 后端 main 已更新为 `50cd2abaaefb02cdedcd54cd042fb6b104fce0ba`。
+- 旧调用链文档分支 Head `6ce4b9c4fc406bb18bc5bedaa2ae72fcb36648cd` 相对新 main：ahead=3 / behind=1。不得将旧 PR #1628 的旧基线当作最新验收基线。
+- PR #1628 仍为 Closed / merged=false；不擅自重开或重复建 PR。
+- 最新 main push Run #9823：`48707302009`，pending；未获得 Jobs 结果，不作为 PASS 证据。
+
+### 进一步确认的真实事务顺序
+基于最新 main 的 `onevue-system/src/main/java/com/onevue/system/controller/MenuController.java` 与 `OnevueMenuServiceImpl.java`：
+1. `MenuController.delete` 先读取菜单摘要。
+2. 调用 `onevueMenuService.delete(...)`。
+3. `OnevueMenuServiceImpl.delete` 标注 `@Transactional(transactionManager = "transactionManager")`，在该服务方法的 reactive publisher 内获取菜单树写锁、校验 GLOBAL/TENANT 权限并删除菜单。
+4. 服务删除 publisher 完成后，Controller 才继续 `removeOrphanPermission(...)`。
+5. 最后再执行 `auditLogger.log("MENU_DELETE", ...)`。
+
+因此，菜单删除事务与 Controller 后续的孤儿权限目录清理/审计不是天然同一个事务边界。即使把 GLOBAL 摘要查询修正确，清理或审计后续失败仍可能造成菜单已删除、权限目录未清理或审计未写入的部分完成状态。修复方案必须明确跨服务事务边界，不能只改查询条件。
+
+### 方案评审约束（不等于批准实施）
+- 先确认 `auditLogger` 与主 PostgreSQL 的写入机制，以及是否支持事务内写入/可靠 Outbox。
+- 将菜单删除、权限目录引用检查与清理收敛到同一明确的事务服务边界；如果审计不能参与同一事务，采用事务 Outbox 或明确的补偿/重试机制。
+- GLOBAL 菜单行通过 `scope_type='GLOBAL' AND tenant_id IS NULL` 定位；TENANT 菜单必须精确匹配可信 tenantId。
+- 删除前快照、权限校验和真正删除必须针对同一菜单记录；禁止先对未授权目标执行副作用。
+- 权限目录仅限当前租户；删除前检查同租户其他有效按钮引用。跨租户记录不得误删。
+- 对并发菜单编辑/删除，复用菜单树写锁或提供等价锁策略，避免引用检查与删除之间竞态。
+- 不触碰登录认证流程；不改用户生命周期或其他核心授权写入路径。
+
+### 追加验收要求
+在第 40 节 6 项用例之外增加：
+7. 菜单删除成功后模拟权限目录清理失败，验证事务回滚或可靠补偿，不能静默遗留半完成状态。
+8. 菜单删除成功后模拟审计失败，验证审计事务/outbox 语义和重试恢复。
+9. 并发删除/新增同权限码按钮时，引用检查不会误删仍被引用的权限目录。
+
+### 当前状态
+- 发现已由最新 main 源码再次确认；影响定性仍是资源一致性/事务完整性，不是已证实的认证绕过。
+- 生产代码未修改；测试未执行；状态 NOT_VERIFIED。
+- 需先完成事务与审计方案评审，再按完整计划实现。
