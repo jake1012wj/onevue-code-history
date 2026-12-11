@@ -125,3 +125,40 @@ V5 DDL 已存在不代表运行时已使用这些字段。
 - 迁移开关仍默认关闭；不得启用生产切换。
 
 下一代码切片应把 `migrate()` 主入口改为受控的批次协调器：创建/读取批次 → 固定源快照身份 → 获取租约 → 读取有界页 → 在同一目标事务内写 Provider/Mapping/Conflict + CAS checkpoint + audit → heartbeat/续租 → 完成批次；并在故障恢复时校验 checksum/算法版本。此切片需与真实 PostgreSQL 集成测试一起交付，不应再单独新增一套重复分页或租约工具类。
+
+
+## 2026-12-12 续跑设计二次审查：源快照身份不能只靠游标与 checksum
+
+复核基线：
+- Backend main SHA：`6fd9dced6643b92676be54acf7453a25cacb7b71`。
+- `ProviderMigrationExecutor.java` blob：`9299de56749a98f70c90f3786c5acd2f8f026995`。
+- `ProviderMigrationExecutorBoundaryTest.java` blob：`4189176813e154c0a93126aaf39c045ae0d789b3`。
+
+### 新识别的恢复一致性门槛
+
+当前 `inspectSourceSnapshot(int)` 在单个只读 `REPEATABLE_READ` 事务中执行递归 keyset 分页并计算摘要。这个事务结束后，数据库的 MVCC snapshot 不会因为把 checksum 和最后游标写入目标库就自动保留，也不能假设进程重启后重新开启一个 REPEATABLE_READ 事务会看到同一份源数据。
+
+因此，未来接通生产协调器时，不能只实现“批次 checksum + checkpoint + lease”，然后宣称可跨进程断点恢复。必须明确并实现以下两种一致性策略之一：
+
+1. **可复现源快照策略**：源端存在可靠、持久、可验证的版本水位/变更序列，恢复时可重建完全相同的逻辑快照；需要证明该水位覆盖所有会影响 Provider 指纹的字段，并处理删除记录。
+2. **物化迁移清单策略**：在源端将固定快照物化为持久、不可变的迁移清单/暂存表，记录迁移批次、顺序游标、源主键、版本及指纹；恢复只读取该清单。清单创建本身必须在一个固定快照事务中完成，并具备清理与保留策略。
+
+若两种策略都不适用，则只能支持“单次长事务内续页”，不能承诺进程崩溃后跨进程恢复。长事务方案还必须评估源库 vacuum/bloat、连接占用、超时与运维窗口风险。
+
+### 必须新增的真实 PostgreSQL 验收场景
+
+- 固定快照后，在源表插入、更新、删除 Provider；分页继续时不得混入快照外记录或漏掉快照内记录。
+- 在页 N 提交后杀进程；恢复后验证继续读取的是同一逻辑快照，而不是新快照。
+- 修改影响 fingerprint 的每一个字段，确认快照摘要和恢复校验能检测变化。
+- 源端删除记录必须被纳入快照语义与对账，不能因 keyset 只读取现存行而被静默遗漏。
+- lease 过期并由新 owner 获取更高 epoch 后，旧执行者即使恢复也不得提交页数据、checkpoint 或审计。
+- 页业务写入成功但 checkpoint CAS 失败时，Provider/Mapping/Conflict 写入必须一起回滚。
+- 断点恢复后总 scanned/imported/conflict/skipped/failed 计数必须与固定迁移清单一致，且终态不能重复完成。
+
+### 当前结论
+
+- 生产入口仍全量 `collectList()`，没有接入页提交协调器。
+- 分页辅助函数与 `REPEATABLE_READ` 摘要只证明单次事务内可顺序扫描，不证明跨进程快照可恢复。
+- 现有 lease/checkpoint 构件不自动提供源快照持久性。
+- 本次为文档与设计审查，没有运行 Maven/PostgreSQL；上述新增验收均为 `NOT_RUN`。
+- 生产迁移开关继续保持默认关闭；在源快照恢复策略和上述 PostgreSQL 场景验收完成前，不允许切换 AI Chat/Studio/Dev 的 Provider 运行时读路径。
