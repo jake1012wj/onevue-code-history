@@ -1098,3 +1098,142 @@ Code History PR #44 在本轮复查时为 Closed，head `93d855647128812d79b970a
 - Base：`71db10845ae50e96338ef5b3fc3d52051927a254`；Head：`8567b0e40a9de4d8d828a349944158d2a1c3a3d5`；创建时基于最新 main。
 - 涉及 `AdminServiceImpl.java`、`RoleService.java`、`RoleServiceImpl.java` 三个文件，均为 Javadoc；无业务逻辑改动。
 - 新 PR 的 CI 尚待首次读取；Local Runner NOT_RUN。必须以 PR #1630 自身 SHA 和实际任务结果验收。
+
+## 49. 后端 PR #1630 编译失败根因、源码恢复与干净 PR #1631（2026-12-11）
+
+对 PR #1630 的真实 PostgreSQL Integration job 日志 `149731790423` 做了逐段检查，发现前一轮文档编辑的插入位置计算错误，把 Javadoc 片段写进三个 Java 文件的 package 声明中，导致源文件首行被截断，中文文档落在注释外。这是本轮编辑造成的真实回归，必须明确记录，不能归因于 CI 环境：
+- 编译器明确报错：`RoleService.java:[1,25] ';' expected`，随后报中文冒号/句号非法字符；`RoleServiceImpl.java:[1,25] ';' expected`。Maven 在 `onevue-common-database` 的 compile 阶段失败，`onevue-framework` 和 `onevue-system` 被跳过。
+- 同一 job 的 PostgreSQL suite 汇总为 `tests=0 failures=0 errors=0 skipped=0`，因此集成测试并未实际执行，不能计为 PASS。
+- 日志另显示报告 Artifact 上传因 GitHub Actions storage quota hit 失败；这是证据留存问题，不是 Maven 编译失败根因。
+- 已在旧分支恢复三个文件为最新 main 源码并修复，但旧 PR #1630 已关闭且未合并。为避免把错误提交历史带入当前验收，未重开旧 PR。
+- 从后端 main `71db10845ae50e96338ef5b3fc3d52051927a254` 新建干净分支 `docs/role-callers-clean-20261211`，仅以精确字符串替换方式补充 Javadoc，验证三份文件首行均为正确 package 声明。
+- 新建 PR #1631：`https://github.com/jake1012wj/onevue-webflux/pull/1631`。Base `71db10845ae50e96338ef5b3fc3d52051927a254`，Head `9fa03f2cf8a065eb3e001a233b93c1e391d5b4c2`，ahead=3 / behind=0，变更 3 个 Java 文件；仅 Javadoc。
+- 新 PR Run `48711029901` queued。必须以此 PR 的 run/job 实际结果验收；旧 #1630 的失败不会转移为新 PR 的验收结论，也不能被忽略。
+- 本地 Runner 未执行；本轮没有本地 Maven 编译/测试。PR #1631 当前 Open / Draft，尚无评论、review 或 inline thread。
+
+## 50. 菜单权限目录清理/审计链路第二次源码核验（后端 main 71db108，2026-12-11）
+
+直接核对 `onevue-system/.../controller/MenuController.java`、`onevue-common/.../OnevueMenuServiceImpl.java` 和 `OperationAuditLogger.java` 后，确认以下风险点仍需作为权限模块计划项，不应通过单点查询修复后直接宣称完成：
+1. 删除 GLOBAL 菜单时，Controller 的摘要查询仍使用 `WHERE id=:id AND tenant_id=:tenantId AND is_deleted=0`。GLOBAL 行的 `tenant_id IS NULL`，因此摘要为空并落入 `MenuBrief(null,null)`；后续孤儿权限清理直接跳过。Service 层却是按 `findById` + `canAccess` + 平台管理员检查处理 GLOBAL/TENANT，Controller 与 Service 的作用域选择不一致。
+2. `OnevueMenuServiceImpl.delete` 的事务只包裹菜单删除服务 publisher；Controller 在 `onevueMenuService.delete(...).then(removeOrphanPermission(...))` 后执行权限目录清理，清理并不天然处于该服务事务内。
+3. `OperationAuditLogger.log` 对审计写入异常使用 `onErrorResume(error -> Mono.empty())`，其契约是失败不阻断业务。因此审计不是强一致事务的一部分，也不能作为删除成功的可靠审计保证；若要强一致，应评估事务内 Outbox / 可重试审计，而不是简单把 logger 放进事务链。
+4. `MenuController.save` 保存菜单后只调用 `syncPermission(saved, tenantId)`。更新路径没有向 Controller 提供旧 type/permission 快照，旧按钮权限码 A 改成 B 或按钮转为非按钮时，旧目录记录可能残留；GLOBAL 菜单同步也以当前 tenantId 写入租户权限目录，必须先明确 GLOBAL/TENANT 兼容权限目录归属，不能直接删 GLOBAL code。
+5. 当前菜单分页测试只覆盖 pageBounds 的边界/正常区间；没有看到覆盖上述 Controller 权限目录清理、GLOBAL/TENANT、审计失败与并发引用竞争的对应测试。
+
+风险定位不等于已证明认证绕过或权限提升；目前是权限配置目录一致性、审计可靠性和跨作用域清理缺陷。生产逻辑未修改，未执行测试，状态 NOT_VERIFIED。
+
+下一步完整方案应先明确目录归属/引用语义，再将菜单树锁、旧新权限快照、引用检查和目录变更放进同一个一致性边界；审计若需可靠留存则用事务 Outbox。验收覆盖 GLOBAL/TENANT 删除、共享引用保留、A→B、按钮→非按钮、跨租户同码、非平台管理员拒绝、并发新增引用、清理失败回滚/重试和审计失败。未经完整影响分析与用户确认，不改核心菜单/授权业务。
+
+
+## 51. 角色授权快照调用位置补齐与权限接口存量扫描（2026-12-11）
+
+对后端 main `71db10845ae50e96338ef5b3fc3d52051927a254` 的 `AdminService` 接口做了方法级调用位置扫描。扫描出 17 个缺少 `调用位置` 的方法，其中多数为用户分页、行政区划、国际化等非本轮权限主线；没有一次性批量猜测 Controller 路由。
+- 权限主线中确认 `AdminService.getRoleMenuSnapshot` 缺少调用位置。经源码追踪，其真实链路为 `AuthorizationResourceCatalogController.roleResourceTree`（GET `/system/authorization/resource-tree/{roleId}`） -> `AuthorizationResourceTreeService.load` -> `AdminService.getRoleMenuSnapshot` -> `AdminServiceImpl.getRoleMenuSnapshot` -> `RoleService.findRoleMenuSnapshot`。
+- 新建后端 PR #1632：`https://github.com/jake1012wj/onevue-webflux/pull/1632`，分支 `docs/authz-snapshot-callers-20261211`；Base `71db10845ae50e96338ef5b3fc3d52051927a254`，Head `fe8db0cf990692a9bab1a655b0178495cf91a112`，ahead=2 / behind=0，变更 `AdminService.java` 和 `AdminServiceImpl.java` 两个文件，仅 Javadoc。
+- PR #1632 自身 Run `48711666016` queued；Local Runner NOT_RUN；未执行 Maven。与 PR #1631 独立并行，未修改 #1631 的 head。
+- 扫描中还发现 17 个缺失方法，下一批按权限/认证影响优先级逐一核实真实调用方；用户分页、行政区划和国际化接口分批补齐，不能臆造调用位置或一次性大范围修改。
+
+## 52. Ops 历史失败任务的证据恢复重跑（2026-12-11）
+
+Ops main 仍为 `3b5a4eb34c3151fb7a656dbc43cd89242d3bf0fb`。历史 Run `48595849642` 的四个失败任务仍为 Python 编译、Bash 部署脚本回归、JSON Schema 和 Python 单元测试；原始 Job log endpoint 持续返回 BlobNotFound，Artifacts 没有可用报告。为取得新鲜、可诊断的失败/成功证据，本轮仅请求 GitHub 对该 Run 的 failed jobs 做重跑（API 返回 success=true），没有修改 Ops 源码，也没有把历史失败标记为已修复。
+- 必须继续读取新 attempt 的 job 状态、日志与 artifact；若仍无日志，记录为 evidence retrieval failure，不推断源码根因。
+- 该重跑是远端 CI 辅助证据，不替代用户 Mac 工作区的本地 DSH/Local Runner。Local Runner 仍 NOT_RUN。
+
+
+## 53. 国际化 AdminService 调用位置补齐与 Ops 重跑结果（2026-12-11）
+
+- 基于后端 main `71db10845ae50e96338ef5b3fc3d52051927a254`，继续清理 AdminService 存量接口调用位置。通过 `I18nController` 实际注解确认了 `/system/i18n/list`、`/list/page`、`/save`、`/{id}`、`/export`、`/import` 路由，并核对分页接口同时调用 count 与 page 方法。
+- 新建后端 PR #1633：`https://github.com/jake1012wj/onevue-webflux/pull/1633`，Head `a2f0c22f0f89808d8575fe3fae8f62049d162bcd`，Base `71db10845ae50e96338ef5b3fc3d52051927a254`，ahead=2 / behind=0。仅 `AdminService.java` 和 `AdminServiceImpl.java` 的 Javadoc，覆盖 list/listPage/count/save/delete/export/import，未改国际化业务逻辑。
+- PR #1633 创建后需独立检查自身 CI；本地编译/测试 NOT_RUN。
+- Ops 历史 Run `48595849642` 的 failed jobs 重跑 API 返回 success=true，但最新 attempt=3 仍 completed/failure，四个 job 再次失败。新 Job IDs：`149736452679` Python compile、`149736452214` Bash regression、`149736452653` JSON Schema、`149736452578` Python unit tests。四个日志下载仍返回 BlobNotFound，job steps API 返回空数组。当前只能确认四个任务失败且日志证据无法获取，不能断言源码根因；Ops main 未修改。
+- 本地 Runner 仍 NOT_RUN。下一步需要在可访问 Ops 工作区的本地 runner 直接运行 workflow 对应命令，生成完整日志；不能仅凭重复的无日志失败继续盲改。
+
+
+## 54. 权限服务调用链补齐与四个后端 PR 并行验收状态（2026-12-11）
+
+### PermissionService 调用链文档开发
+
+基于后端 main `71db10845ae50e96338ef5b3fc3d52051927a254` 静态核对 `PermissionService`、`PermissionServiceImpl` 和 `AdminServiceImpl`：
+- 确认 `list/listPage/count/save/delete/deleteBatch` 六个方法均由 `AdminServiceImpl` 调用，并对应 `AdminController.permissions`、`permissionPage`、`savePermission`、`deletePermission`、`deletePermissions` 路由。
+- 新建后端 PR #1634：`https://github.com/jake1012wj/onevue-webflux/pull/1634`；分支 `docs/permission-service-callers-20261211`；Base `71db10845ae50e96338ef5b3fc3d52051927a254`；Head `004d4ed81b5c883a055a79c0aa6ed55bab83270d`；ahead=1 / behind=0。
+- 仅修改 `PermissionService.java` 的 Javadoc，补充上述六个方法的 Controller → AdminService → AdminServiceImpl → PermissionService 调用位置；无业务逻辑修改。
+- 文件复核：package 声明完整；6 个方法存在对应调用位置注释；PR comments/reviews/threads 均为空。
+- `getPermissionsByUserId` 的生产调用方本轮尚未从可访问源码中完整追溯，明确保留为待核验项，没有猜测调用路径，也没有将该方法标记完成。
+- PR #1634 Run `48712959444` 当前 queued；Local Runner NOT_RUN；尚未执行 Maven 编译/测试。
+
+### 后端四个文档 PR 的 CI 状态快照
+
+- PR #1631 Head `9fa03f2cf8a065eb3e001a233b93c1e391d5b4c2`，Run `48711029901`；Job API 当前三个任务仍 queued。
+- PR #1632 Head `fe8db0cf990692a9bab1a655b0178495cf91a112`，Run `48711666016`；Run 元数据仍返回 queued，但 PostgreSQL Integration job 已实际执行到第 40 步，前 39 个步骤均 success，第 40 步 AI Dev task/workspace lifecycle PostgreSQL IT in_progress。步骤 38 acceptance receipt、步骤 39 MCP/Plugin/Vector registry 均 success。Run 与 Job 状态接口存在时间/状态不同步，按 Job steps 记录实际阶段；整个任务仍未完成，不能记 PASS。
+- PR #1633 Head `a2f0c22f0f89808d8575fe3fae8f62049d162bcd`，Run `48712163409`；三个任务仍 queued。
+- PR #1634 Head `004d4ed81b5c883a055a79c0aa6ed55bab83270d`，Run `48712959444`；三个任务仍 queued。
+- 四个 PR 均 Open / Draft；截至本次检查，PR #1631–#1634 均无新增评论、Review 或 inline review thread。所有 PR 的 Local Runner 均 NOT_RUN。
+
+### Ops 验收证据状态
+
+- Ops main 仍为 `3b5a4eb34c3151fb7a656dbc43cd89242d3bf0fb`。
+- Run `48595849642` attempt 3 的四个 Job 仍 completed/failure：Python compile `149736452679`、Bash regression `149736452214`、JSON Schema `149736452653`、Python unit tests `149736452578`。
+- Job steps/logs 不可用，日志下载返回 BlobNotFound，Artifacts 列表为空。根因 NOT_VERIFIED；未修改 Ops 源码，不盲目重复重跑。
+- Local Runner/DSH 本机扫描 NOT_RUN。
+
+### 下一步
+
+1. 继续监控 PR #1632 PostgreSQL 任务后续步骤，尤其 AI Dev task/workspace、patch approval/grant、Provider migration、Redis、file staging、Worker Outbox 和 XML gate；若失败，按精确步骤和日志定位，不把前置步骤 success 扩大成全套 PASS。
+2. 检查 PR #1631/#1633/#1634 自身编译、单测、PostgreSQL 和安全 smoke 结果，任何新 Head 均需重新验收。
+3. 继续追溯 `PermissionService.getPermissionsByUserId` 以及 `UserService` 的实际调用方；逐方法核验 Controller/API 路由和服务调用，避免仅按命名推断。
+4. Ops 必须先恢复原始日志或由本地 Runner 复现，才进入针对性修复。
+5. GLOBAL/TENANT 菜单权限目录和审计事务仍处于方案评审阶段；未经完整影响分析与用户确认，不修改核心授权业务。
+
+
+## 55. PR #1632 PostgreSQL 集成套件完整结果与证据留存问题（2026-12-11）
+
+重新下载并解析 PR #1632 的 PostgreSQL job 原始日志，补齐此前只看 steps 无法确认的测试总数：
+- PR #1632 head SHA：fe8db0cf990692a9bab1a655b0178495cf91a112；Run 48711666016，event pull_request。
+- Job 149736213816（PostgreSQL integration tests）最终 completed/success。
+- Job 日志检出的 PR merge commit：945fcc6674d794ff17bb65b72eafeba86c6365b5，即 PR head 合入后针对 base 71db10845ae50e96338ef5b3fc3d52051927a254 的测试合并引用。
+- 日志确认 suite coverage：Java 测试类 519、PostgreSQL 测试类 33、CI 显式声明 60、SUITE_COVERAGE=COMPLETE。
+- PostgreSQL Maven 测试汇总：TOTAL: tests=578 failures=0 errors=0 skipped=1。AI Dev 专项汇总：AI_DEV_TOTAL: tests=123 failures=0 errors=0 skipped=1。Flyway empty/upgrade IT 成功；RBAC、权限仓储锁、Outbox、Redis、AI Dev、Provider migration、File staging 等列出的集成套件均无 failures/errors。
+- 因此只将 PostgreSQL Integration job 标记为 PASS；保留 1 个 skipped。日志显示诊断 Artifact 上传因 GitHub Actions storage quota hit 失败，但该上传步骤不改变 PostgreSQL Job 的 completed/success 结论；Artifacts API 当前为空，证据留存仍有缺口。
+- 同一 Run 的 Unit tests job 149736214206 仍 in_progress，Run unit tests 步骤正在执行；Alert adapter security smoke job 149736214300 仍 queued。Run 元数据接口仍回 queued，按更细粒度的 Job 状态记录实际进展。PR #1632 整体仍不能标记 PASS。
+- Local Runner 仍 NOT_RUN；该结果来自 GitHub Actions Mac runner，不应误写成本地 DSH 独立验收。
+
+
+## 56. PR #1632 单元测试完成结果（2026-12-11）
+
+继续读取 PR #1632 Run 48711666016 的 Unit tests Job 原始日志：
+- Job 149736214206 最终 completed/success。
+- 日志测试汇总：TOTAL tests=2546 failures=0 errors=0 skipped=5。
+- 包含认证过滤器、会话撤销、权限菜单资源、授权资源目录 Controller、用户分页快照、AdminService 权限撤权、密码重置/本人改密事务测试、菜单分页、数据策略和迁移回归等测试组，日志列出的失败数/错误数均为 0。
+- 因此 PR #1632 当前已完成的两个主要 Job 可分别记录为 PostgreSQL Integration PASS（578 tests，0 failures，0 errors，1 skipped）和 Unit tests PASS（2546 tests，0 failures，0 errors，5 skipped）。
+- Alert adapter security smoke Job 149736214300 在最新复核时仍 queued。PR #1632 整体状态仍 PENDING，不得将两个已完成 Job 扩大成整个 workflow PASS。
+- PostgreSQL Job 的 Artifact 上传因 GitHub Actions storage quota hit 失败；Unit tests 日志可通过 Job log endpoint 读取。Artifacts API 对该 Run 返回空列表。
+- Local Runner/DSH 本机验收仍 NOT_RUN。
+
+
+## 57. 后续轮次 CI 与 Ops 状态复核（2026-12-11）
+
+本轮再次对后端 main、四个 PR 的 Jobs、评论/Review/inline threads、Ops Run 和 Code History PR 进行复核：
+- 后端 main 仍为 71db10845ae50e96338ef5b3fc3d52051927a254。
+- PR #1631：Run 48711029901，Alert adapter security smoke、PostgreSQL integration、Unit tests 三项均 queued。
+- PR #1632：PostgreSQL integration Job 149736213816 completed/success；Unit tests Job 149736214206 completed/success；Alert adapter security smoke Job 149736214300 仍 queued。三个 Job 状态按独立 Job 记录，PR 整体仍 pending。
+- PR #1633：Run 48712163409，三个 Job 均 queued。
+- PR #1634：Run 48712959444，三个 Job 均 queued。
+- PR #1631–#1634 的 issue comments、reviews、inline review threads 均为 0；未发现新验收评论或 Review 阻塞。
+- 尝试获取 PR #1632 Alert adapter security smoke Job 日志返回 BlobNotFound；该 Job 仍 queued，未执行结果不可推断为失败或通过。
+- PermissionService.getPermissionsByUserId 生产调用方：本轮对接口、实现及 GitHub 搜索再次核验，仍未找到可验证调用位置。保留 NOT_VERIFIED，不补猜测注释。
+- Ops main 仍为 3b5a4eb34c3151fb7a656dbc43cd89242d3bf0fb。Run 48595849642 四个 Job 继续 completed/failure：149736452214 Bash deployment script regression、149736452578 Python unit tests、149736452653 JSON Schema、149736452679 Python compile。Jobs API 的 logs_url 与 steps 均为空，前次下载返回 BlobNotFound；根因 NOT_VERIFIED。未改 Ops 源码，未盲目重跑。
+- Code History PR #47 仍 Open/Draft；本节在其既有分支继续追加。PR #47 尚未合并。
+- Local Runner/DSH 与本地 Maven 执行仍 NOT_RUN。
+
+
+## 58. UserService Javadoc 错位修复与调用链补齐（2026-12-11）
+
+基于后端 main 71db10845ae50e96338ef5b3fc3d52051927a254 复核 UserService/UserServiceImpl：
+- 发现 UserServiceImpl 中“按租户和邮箱查询用户”Javadoc 紧邻 getByPhone 方法声明，导致注释挂错方法；getByEmail(String, Long) 实际没有对应 Javadoc。
+- 新建后端 PR #1635：https://github.com/jake1012wj/onevue-webflux/pull/1635；分支 docs/user-service-callers-and-javadocs-20261211；Base 71db10845ae50e96338ef5b3fc3d52051927a254；Head 8c834ce298204ff4213d80978f68f1794a45be2c；ahead=2 / behind=0；修改 UserService.java 与 UserServiceImpl.java 两个文件，仅 Javadoc。
+- 修正 getByPhone 的手机号参数、租户参数和多结果错误语义；为 getByEmail(String, Long) 补回邮箱查询 Javadoc。
+- UserService.createUser 与 UserServiceImpl.createUser 均补充已核实调用链：UserController.createUser（POST /system/user/save） -> AdminService.createUser -> AdminServiceImpl.createUser -> UserService.createUser。
+- 文件复核：两个 package 声明完整；错误的邮箱 Javadoc 不再位于 getByPhone 前；邮箱/手机号注释各自匹配方法；两处 createUser 均有调用位置。Compare main ahead=2 / behind=0。
+- PR #1635 Run 48713745614 queued；comments/reviews/inline threads 均为 0；Local Runner NOT_RUN，CI 尚未开始执行。
+- 其他 UserService 方法的调用方尚未完整追溯，不能把 createUser 的调用链补齐扩大为整个 UserService 完成。
+- PR #1632 复核：PostgreSQL Job 149736213816 与 Unit Job 149736214206 均 completed/success；Alert adapter security smoke Job 149736214300 仍 queued。PR 整体仍 pending。
