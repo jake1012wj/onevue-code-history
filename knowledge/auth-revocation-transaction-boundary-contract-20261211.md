@@ -1310,3 +1310,15 @@ Ops main 仍为 `3b5a4eb34c3151fb7a656dbc43cd89242d3bf0fb`。历史 Run `4859584
 - PR #1634：三个 Job queued。
 - PR #1635：最新 Head `8461f9dfeb0172eab8490680ceffd0200f1559ff` 的 Run `48714893177` pending，Jobs 尚未生成。
 - 本轮没有执行本地 Maven、DSH 或 Local Runner；远端 Job 不等于本地验收。
+
+
+## 61. UserService 联邦认证调用方补充核验（2026-12-11）
+
+继续按完整 Java tree 检查认证 Controller，发现此前调用链还遗漏联邦登录入口，已在后端 PR #1635 补齐：
+- `findByUsername` 除 Auth/Mobile 登录、兼容 LoginController、Passwordless 外，还由 `CasLoginController.callback`（GET `/auth/cas/callback`）和 `SsoLoginController.login`（POST `/auth/sso/login`）直接调用。
+- `AuthServiceImpl.authenticateExternal` 除 SMS、Mobile refresh、Passwordless 外，还由 CAS callback、SSO login、`AlipayOAuthController.callback`（GET `/auth/oauth2/alipay/callback`）和 `QqOAuthController.callback`（GET `/auth/oauth2/qq/callback`）触发。
+- `UserService.findById` 还被 `OAuth2Controller.token`（POST `/auth/oauth2/token`）直接调用。
+- 对应 `findAuthVersion` 通过 `AuthServiceImpl.authenticateExternal` 同样覆盖 CAS、SSO、支付宝和 QQ 回调入口。
+- 上述 Controller 路由和方法调用均由后端 main 源码直接核对。未发现的 `getAllUsers`、弃用无租户 `getByEmail(String)`、`bumpAuthVersion` 仍仅标记静态检索未发现直接生产调用点，不伪造调用路径。
+- PR #1635 最新 Head 更新为 `f78ad654d2881c0d95caeacd72a68dd266d31dd4`，Base 仍为 `71db10845ae50e96338ef5b3fc3d52051927a254`，Ahead 7 / Behind 0；仅两个 UserService Java 文件的 Javadoc。接口和实现各 11 个调用位置说明，package 声明完整，联邦认证调用链已补充。
+- 最新 Head 对应 Run `48715167551` 当前 pending，尚无 Job 结果；前序 Head 的 CI 不作为最新 SHA 验收证据。PR 仍 Draft/Open，无 comments/reviews/inline threads。Local Runner/Maven NOT_RUN。
