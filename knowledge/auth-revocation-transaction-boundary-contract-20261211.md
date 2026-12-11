@@ -1224,3 +1224,16 @@ Ops main 仍为 `3b5a4eb34c3151fb7a656dbc43cd89242d3bf0fb`。历史 Run `4859584
 - Ops main 仍为 3b5a4eb34c3151fb7a656dbc43cd89242d3bf0fb。Run 48595849642 四个 Job 继续 completed/failure：149736452214 Bash deployment script regression、149736452578 Python unit tests、149736452653 JSON Schema、149736452679 Python compile。Jobs API 的 logs_url 与 steps 均为空，前次下载返回 BlobNotFound；根因 NOT_VERIFIED。未改 Ops 源码，未盲目重跑。
 - Code History PR #47 仍 Open/Draft；本节在其既有分支继续追加。PR #47 尚未合并。
 - Local Runner/DSH 与本地 Maven 执行仍 NOT_RUN。
+
+
+## 58. UserService Javadoc 错位修复与调用链补齐（2026-12-11）
+
+基于后端 main 71db10845ae50e96338ef5b3fc3d52051927a254 复核 UserService/UserServiceImpl：
+- 发现 UserServiceImpl 中“按租户和邮箱查询用户”Javadoc 紧邻 getByPhone 方法声明，导致注释挂错方法；getByEmail(String, Long) 实际没有对应 Javadoc。
+- 新建后端 PR #1635：https://github.com/jake1012wj/onevue-webflux/pull/1635；分支 docs/user-service-callers-and-javadocs-20261211；Base 71db10845ae50e96338ef5b3fc3d52051927a254；Head 8c834ce298204ff4213d80978f68f1794a45be2c；ahead=2 / behind=0；修改 UserService.java 与 UserServiceImpl.java 两个文件，仅 Javadoc。
+- 修正 getByPhone 的手机号参数、租户参数和多结果错误语义；为 getByEmail(String, Long) 补回邮箱查询 Javadoc。
+- UserService.createUser 与 UserServiceImpl.createUser 均补充已核实调用链：UserController.createUser（POST /system/user/save） -> AdminService.createUser -> AdminServiceImpl.createUser -> UserService.createUser。
+- 文件复核：两个 package 声明完整；错误的邮箱 Javadoc 不再位于 getByPhone 前；邮箱/手机号注释各自匹配方法；两处 createUser 均有调用位置。Compare main ahead=2 / behind=0。
+- PR #1635 Run 48713745614 queued；comments/reviews/inline threads 均为 0；Local Runner NOT_RUN，CI 尚未开始执行。
+- 其他 UserService 方法的调用方尚未完整追溯，不能把 createUser 的调用链补齐扩大为整个 UserService 完成。
+- PR #1632 复核：PostgreSQL Job 149736213816 与 Unit Job 149736214206 均 completed/success；Alert adapter security smoke Job 149736214300 仍 queued。PR 整体仍 pending。
