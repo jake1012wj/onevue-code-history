@@ -732,3 +732,35 @@ PR #1627 当前覆盖角色/用户授权主链路。后续按权限影响面继�
 - PR #43 当前为 Closed，`merged=false`，`merged_at=null`；不把它描述为 GitHub merged PR，也不重新打开。
 - 章节 29 及本轮验收增量从当前 Code History main 创建新分支 `docs/auth-acceptance-followup-20261211`，避免在已关闭 PR #43 上继续追加提交。
 - 新分支只新增本节验收事实与第 29 节调用链记录；后续单独 PR，保持审计边界。
+
+
+## 31. Main Run #9804 单元与安全冒烟完成，PostgreSQL 集成继续执行（2026-12-11）
+
+精确 main SHA：`24425be246e707882ec26f4c661980a960864aaf`；Run：`48700202601`。
+
+### 31.1 Unit tests
+- Job `149697933222` completed / success。
+- 日志有 Maven `BUILD SUCCESS`；模块级汇总包含 `748 tests / 0 failures / 0 errors`、`746 tests / 0 failures / 0 errors / 5 skipped` 等。
+- Artifact upload 步骤报 GitHub storage quota exceeded；Job conclusion 仍为 success。测试执行结果与 Artifact 上传结果分开记录。
+
+### 31.2 Alert adapter security smoke
+- Job `149697933716` completed / success。
+- 日志共出现 20 条 `[PASS]` 记录（其中最后两个断言在诊断归档阶段重复输出），未发现 `[FAIL]`。
+- 覆盖无令牌/错误令牌拒绝、钉钉/飞书/Jira 转发、非法 JSON、超大请求体、未知路径、限流、日志不泄露令牌、非 HTTPS 目标拒绝、缺少令牌拒绝启动、渲染文件/目录权限及邮件/TLS 配置约束。
+- Artifact upload 同样遇到 storage quota exceeded；Job conclusion 为 success。
+
+### 31.3 PostgreSQL integration tests
+- Job `149697933733` 当前 in_progress。
+- 依赖启动、数据库空库检查、Schema 初始化、Flyway empty/upgrade IT 已完成。
+- Ollama model lifecycle、Auth persistence/MFA concurrency、Tenant role isolation、PostgreSQL routing、RBAC 用户/角色/机构授权、Outbox 同事务/状态机/仓储并发/Worker 故障恢复、权限仓储行锁等前序 suite 已 completed / success。
+- `Auth Redis session multi-instance IT` 正在执行；后续 Gateway JWT/Redis、限流、Refresh Token、AI Studio、AI Dev、Provider migration 等多个 suite 仍 pending。
+- 当前不能把 PostgreSQL 整体 Job 标记为 PASS；最终结果待 Job 完成与日志。
+
+### 31.4 PR #1627 当前 Head 的隔离原则
+- PR #1627 Head `78a56166e8826c07b38ee565351ce7451d71a8c4` 的 Run #9811 `48702884567` 仍 pending，Jobs API 暂无条目。
+- 上述 Run #9804 的单元和 security smoke 成功仅对应 main SHA `24425be...`，不替代 PR #1627 当前 Head 的测试。
+- Local Runner NOT_RUN；PR #1627 保持 Open / Draft。
+
+## 32. Ops 旧失败 Run 日志再次核验（2026-12-11）
+
+Ops Run `48595849642` 四个 Job 仍为 completed / failure：Python sources compile、Bash deployment script regression、JSON schema validation、Python unit tests。再次尝试下载四份 Job 日志，全部返回 Azure Blob `BlobNotFound`（HTTP 404）。因此失败根因仍 NOT_VERIFIED；不盲目重跑，不将其改记为修复完成。Ops main 最新已知 SHA 仍为 `3b5a4eb34c3151fb7a656dbc43cd89242d3bf0fb`，当前无 open Ops PR。
