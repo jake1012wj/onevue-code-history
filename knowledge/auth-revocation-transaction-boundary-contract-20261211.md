@@ -1652,3 +1652,43 @@ Ops main 仍为 `3b5a4eb34c3151fb7a656dbc43cd89242d3bf0fb`。历史 Run `4859584
 - 开发线：#1586 的下一项有效交付必须是同一测试用例内真实连接 PostgreSQL repository、Redis projection store 与 Worker 的故障恢复测试；Mockito worker test 和 PostgreSQL-only repository IT 不得拼接成跨组件 PASS。
 - BFF Session generation fencing 仍为独立 P0 设计/实现项。先完成权威 generation、Redis Cluster hash-slot、部分写失败与迁移策略，不与 Outbox 测试混为一个验收结论。
 - 本轮只更新验收证据与下一步验收契约；没有变更核心登录、权限、Session 业务代码，没有合并或部署。
+
+
+## 74. Admin 主线真实 E2E 失败集合复核（2026-12-11）
+
+### 精确验收身份
+
+- Admin main SHA：`b48bb799e09e4ba4f8a2633bb5197e1ea0057d77`。
+- Workflow Run `48383335470`（frontend-ci，run number 2982）completed/failure。
+- Typecheck and build Job `148587020298`：completed/success，包含 TypeScript project references、full repository lint、Vite build 等步骤。
+- Changed admin page standard Job `148587020771`：completed/success。
+- Admin page standard unit tests Job `148587021020`：completed/success。
+- Authenticated AI Development Workbench isolation E2E Job `148618779991`：completed/failure；Authenticated AI Studio and video E2E Job `148618780109`：completed/failure。
+- 本节证据来自精确 workflow job logs；不是当前未确认 SHA 的推断。
+
+### AI Dev E2E 失败集合
+
+- Job `148618779991` 的导航/配置/MCP 授权 E2E 发生多项 locator click 120 秒超时（至少 17 failed）；不能只修最后一个断言。
+- Requirement analysis review E2E 等待 `initial requirement analysis` 365 秒仍未观察到请求：`dispatched=[]`、`requestFailed=[]`。日志明确建议先检查 AI Dev 容器到 Provider 的 HTTP 路径；当前只能确认浏览器没有观察到请求，不能据此断言 Provider 服务端故障。
+- Proposal/request race E2E 至少 15 项失败，多个用例在导航至 `aiDevPlans` 后找不到 fixture task（如 `Proposal detail race fixture`、`Old project planning task`、`Parallel pause task one`）。多个用例在相同 fixture 预置/列表加载断点失败，应先核查 E2E seed/API 结果、项目/会话上下文和页面列表过滤，再检查各竞态断言；不可把 15 个重复 fixture 缺失误判成 15 个独立竞态产品缺陷。
+- 日志还包含独立用例中 locator click timeout，需按导航/菜单、配置、MCP grant 和 fixture 类别分别归因；修复时保留完整失败集合。
+
+### AI Studio / AI Chat E2E 失败
+
+- Job `148618780109` 的 AI Chat per-conversation model picker 用例在 120 秒超时；等待选项 `Local Ollama · qwen3.5:latest` 未出现。
+- 同一 Job 的 video segment retry 用例独立通过（1 passed）；不能把整个 Job 标记 PASS，也不能因前一个用例失败而丢弃该成功证据。
+- 应先核查 E2E 环境中 provider/model seed、模型可见性 API、用户授权和 selector 数据契约，再判断是环境缺少配置还是前端选项渲染/筛选缺陷。不能仅扩大 timeout 作为修复。
+
+### 并行修复顺序与验收要求
+
+1. AI Dev：先对 E2E fixture setup、seed API 响应、项目/会话 scope 和任务列表过滤做逐段证据核对；修复共同前置原因后重跑整个 proposal/request race spec，而不是逐个跳过失败用例。
+2. AI Dev requirement analysis：抓取请求 dispatch 点、容器到 Provider 的连通性与服务端日志，定位请求未发出的前端拦截/条件分支或网络层原因；`requestFailed=[]` 表示当前浏览器侧未观测到失败事件，不等于请求成功。
+3. AI Studio/AI Chat：核对 provider/model seed 和 API response，再修复模型选择器；保留 per-conversation persistence/restore 全流程断言。
+4. 对修复 PR 当前 head SHA 并行执行 Typecheck/Build、完整相关 E2E 和独立审查；未跑的 Local Runner 标 NOT_RUN，CI 的旧 SHA 结果不得继承。
+5. 该 Run 是 Admin main SHA 的历史验收证据。新 PR 必须从届时最新 Admin main 创建并绑定新 head SHA；不基于旧 main 直接建修复 PR。
+
+### 本轮执行边界
+
+- 已读取两个失败 Job 的原始 Actions 日志并提取完整失败类别；本轮没有在本地执行 Playwright/Local Runner，也没有修改前端产品代码。
+- 结论：Typecheck/Build/页面规范单测为 PASS（各自 Job）；AI Dev E2E 与 AI Studio/AI Chat E2E 为 FAIL；Video segment retry 子用例为 PASS。整体 frontend-ci 为 FAIL。
+- 该失败集合成为下一轮 Admin 开发线的优先修复对象；与 Backend Outbox 队列故障分轨并行，不互相阻塞。
