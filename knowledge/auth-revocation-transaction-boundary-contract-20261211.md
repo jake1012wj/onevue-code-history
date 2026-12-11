@@ -1555,3 +1555,36 @@ Ops main 仍为 `3b5a4eb34c3151fb7a656dbc43cd89242d3bf0fb`。历史 Run `4859584
 
 - Issue #1586 仍需真实 PostgreSQL + Redis + Worker 测试：投影成功、ACK 故障、重试、重复投影不回退、崩溃恢复及 ACK 不确定提交。现有 Worker Mockito 单测与 Repository PostgreSQL IT 不等同于跨组件恢复 PASS。
 - #1559 仍 OPEN；P0 退出条件包括完整授权写入→DB auth_version/Outbox→Redis 投影→Gateway 旧 JWT 拒绝、BFF Session generation fencing、租户语义、故障恢复和独立安全审查。
+
+## 70. BFF Session 全量撤销与并发创建竞态（2026-12-11 精确源码复核）
+
+### 当前实现证据
+
+- `AuthSessionStore` blob `8ab6b5c91eb809c83315dc9604c13634ccaa0e6d` 暴露 `save/find/delete/deleteAllByUserId/findAll`，没有 user-level generation/fencing API。
+- `RedisAuthSessionStore` blob `9004e30efbe4b8a19a6dfc7fc9915fc1a62a472f`：`save` 依次执行 session key SET、user session index SADD、index EXPIRE；三个 Redis 操作不是一个原子操作。
+- 同一实现的 `deleteAllByUserId` 先读取 user index members，再逐个删除 session key 并发布 WebSocket revoke，最后删除 user index；该过程与并发 save/refresh 没有共同 generation CAS 或原子屏障。
+- 可复现的竞态序列：新 session 先 SET session key；全量撤销读取旧 index members（尚无新 session）；撤销删除旧会话并删除 user index；新 session 随后 SADD 到 user index 并完成 TTL。新 session key 未被撤销且重新进入索引。另一个顺序中，新 session 可能在 members 快照后被创建、随后 index 被删除，留下无法通过 user index 定位的 session key。
+- `AuthSession.version` blob `07eec90e9db6f078fa7f77c41a738de0fb0b73e5` 是单个 Session 记录字段，`touch/withInternalJwt/withSessionId` 均沿用原 version；当前没有用户级 generation 对它进行读取校验，不能把它当作全用户撤权 epoch。
+- Outbox Worker 的 `deleteAllByUserId` 成功后 ACK，只能证明当时执行的 Redis 删除 Publisher 成功；没有 generation fence 时，不能证明与并发创建/刷新之间建立了严格顺序屏障。
+
+### 修复前必须完成的设计
+
+1. 明确 user-level generation 的权威来源（优先持久化可恢复事实），并定义与 DB `auth_version`、每个 `AuthSession.version` 的不同职责；不得复用不同版本域。
+2. 定义 create/save、refresh/rotation、find/read 与 revoke-all 的 CAS/原子协议：新会话必须绑定当前 generation；撤权推进 generation 后，旧 generation 会话必须在读取/下游代理前 fail-closed。
+3. 明确 Redis Cluster hash-slot 约束。当前 session key 与 user index key 不保证同 slot；不可未经设计直接使用跨 slot Lua 脚本。考虑按用户 hash tag 的新键布局、迁移/双读窗口及 Redis 重建。
+4. 定义索引丢失、Redis 重启、部分写成功、发布 WebSocket tombstone 失败、generation projection 延迟/乱序、重试与重复事件的恢复语义。
+5. 保留 BFF Cookie Session generation 与 Bearer JWT `auth_version` 两个独立版本域；一个成功不能替代另一个成功。
+
+### 必须覆盖的验收矩阵
+
+- 并发 login/save 与 revoke-all：撤权确认后，任何旧 generation session 均不可 find/代理；不得出现未被索引的有效 session。
+- 并发 refresh/rotation 与 revoke-all：旧 refresh family 和新 session 均按协议失效；不得刷新复活。
+- 多实例同时 save、refresh、revoke：CAS/fencing 保证单调 generation，旧 worker 不得覆盖新状态。
+- Redis 部分失败（SET 成功但 index 写失败、generation 推进成功但 tombstone 发布失败）后，重试能修复且不会放行旧 session。
+- Redis key 丢失/重建与 Outbox 重放：generation 不回退；缺失权威值时 fail-closed 或按明确恢复流程处理。
+- Outbox ACK 失败/不确定提交/租约失效：重复执行幂等，已 DELIVERED 事件不能降级。
+
+### 当前状态
+
+- 本轮只做精确 SHA 静态审查并记录竞态序列与修复/验收方案；没有修改 `AuthSessionStore`、`RedisAuthSessionStore`、Cookie 登录/刷新链或数据库结构。
+- BFF generation fencing 仍为 P0 未完成项（STATICALLY_CONFIRMED_RACE / IMPLEMENTATION_NOT_STARTED / RUNTIME_NOT_RUN）；在完整方案、跨 Redis 拓扑设计及用户授权前，不直接修改核心会话语义。
