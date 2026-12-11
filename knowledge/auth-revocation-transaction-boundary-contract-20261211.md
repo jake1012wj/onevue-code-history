@@ -1138,3 +1138,12 @@ Code History PR #44 在本轮复查时为 Closed，head `93d855647128812d79b970a
 Ops main 仍为 `3b5a4eb34c3151fb7a656dbc43cd89242d3bf0fb`。历史 Run `48595849642` 的四个失败任务仍为 Python 编译、Bash 部署脚本回归、JSON Schema 和 Python 单元测试；原始 Job log endpoint 持续返回 BlobNotFound，Artifacts 没有可用报告。为取得新鲜、可诊断的失败/成功证据，本轮仅请求 GitHub 对该 Run 的 failed jobs 做重跑（API 返回 success=true），没有修改 Ops 源码，也没有把历史失败标记为已修复。
 - 必须继续读取新 attempt 的 job 状态、日志与 artifact；若仍无日志，记录为 evidence retrieval failure，不推断源码根因。
 - 该重跑是远端 CI 辅助证据，不替代用户 Mac 工作区的本地 DSH/Local Runner。Local Runner 仍 NOT_RUN。
+
+
+## 53. 国际化 AdminService 调用位置补齐与 Ops 重跑结果（2026-12-11）
+
+- 基于后端 main `71db10845ae50e96338ef5b3fc3d52051927a254`，继续清理 AdminService 存量接口调用位置。通过 `I18nController` 实际注解确认了 `/system/i18n/list`、`/list/page`、`/save`、`/{id}`、`/export`、`/import` 路由，并核对分页接口同时调用 count 与 page 方法。
+- 新建后端 PR #1633：`https://github.com/jake1012wj/onevue-webflux/pull/1633`，Head `a2f0c22f0f89808d8575fe3fae8f62049d162bcd`，Base `71db10845ae50e96338ef5b3fc3d52051927a254`，ahead=2 / behind=0。仅 `AdminService.java` 和 `AdminServiceImpl.java` 的 Javadoc，覆盖 list/listPage/count/save/delete/export/import，未改国际化业务逻辑。
+- PR #1633 创建后需独立检查自身 CI；本地编译/测试 NOT_RUN。
+- Ops 历史 Run `48595849642` 的 failed jobs 重跑 API 返回 success=true，但最新 attempt=3 仍 completed/failure，四个 job 再次失败。新 Job IDs：`149736452679` Python compile、`149736452214` Bash regression、`149736452653` JSON Schema、`149736452578` Python unit tests。四个日志下载仍返回 BlobNotFound，job steps API 返回空数组。当前只能确认四个任务失败且日志证据无法获取，不能断言源码根因；Ops main 未修改。
+- 本地 Runner 仍 NOT_RUN。下一步需要在可访问 Ops 工作区的本地 runner 直接运行 workflow 对应命令，生成完整日志；不能仅凭重复的无日志失败继续盲改。
