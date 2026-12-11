@@ -1888,3 +1888,13 @@ Ops main 仍为 `3b5a4eb34c3151fb7a656dbc43cd89242d3bf0fb`。历史 Run `4859584
 - Admin PR #439 已关闭未合并；关闭原因称 E2E 未观察到 Provider registry 请求。重新核对 Admin main：`AiAssistantPage.tsx` 的 `useEffect` 明确调用 `fetchAiChatProviders()`，API 实际请求 `/api/ai/v1/chat/providers`，随后逐个调用 Provider models endpoint；`AdminLayout.tsx` 将 `aiAssistant` 映射到该页面，路由监听 `popstate`，E2E helper 的 pushState + 手动 PopStateEvent 与路由订阅相符。静态链路完整，但不证明浏览器运行时实际发出了请求；下一步需 Playwright trace/HAR/console 和请求 URL 证据，不能猜测产品根因。
 - Admin main Run `48726542622` 三个 Job仍 queued；Backend main Run `48729699804` pending；Ops Run `48595849642` 四个 Job失败但 steps/logs 缺失，根因 NOT_VERIFIED。
 - 本地 Maven、Playwright、DSH 仍 NOT_RUN；不得把 queued/pending 或静态代码检查当作 PASS。
+
+
+## 85. Backend 角色与菜单 API 调用方文档最新合入状态（2026-12-11）
+
+- 更正第 84 节记录时点：Backend PR #1647 已合入，merge commit `665b7b03096ce1c24e5cd99d9f442f288d02f9aa`；8 个角色管理 API 的 Javadoc 与 OpenAPI 调用方说明进入 main。
+- Backend PR #1648 已合入，merge commit `ac96ee5e4ac3b22d5946ca7157cc985c1dad0464`；`AuthorizationResourceCatalogController` 第二个 API 的未注册 `@api` block tag 已由普通“调用方：”文本替代。
+- PR #1649、#1650 因基线落后/重复改动已关闭未合并；以最新 main 为基线重新创建 PR #1651：https://github.com/jake1012wj/onevue-webflux/pull/1651。Base `ac96ee5e4ac3b22d5946ca7157cc985c1dad0464`；Head `c436f568f7bcc51260710d082168e65c7c5bcc4a`；Ahead 1 / Behind 0；为 MenuController 的当前用户菜单查询、菜单保存、菜单删除 3 个实际使用 API 补充调用方说明，仅文档，不改 GLOBAL/TENANT 逻辑。
+- PR #1651 Backend CI Run `48731237900` queued；Backend main Run `48731141577` pending。PR #1648 的 CI Run `48730549638` 三个 Job queued，尚无执行步骤；PR #1647 对应 Run `48730009206` 三个 Job此前也处于 queued。代码已合入不代表验收通过。
+- Admin main Run `48726542622` 仍 queued；Ops Run `48595849642` 的四个 Job 均 failure，但 steps/logs 缺失，根因 NOT_VERIFIED。
+- 本地 Maven、Playwright、DSH 仍 NOT_RUN；不得把 queued/pending 或静态复核标为 PASS。
