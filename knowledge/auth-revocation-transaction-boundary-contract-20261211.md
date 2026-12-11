@@ -1867,3 +1867,14 @@ Ops main 仍为 `3b5a4eb34c3151fb7a656dbc43cd89242d3bf0fb`。历史 Run `4859584
 - 在 `AdminController.java` 为 8 个经前端实际调用链核对的角色 API 补充调用方：分页查询、角色保存、角色删除、菜单授权、权限授权、机构授权、角色成员查询和角色成员分配；Javadoc 与 OpenAPI 描述同步记录 RolePage.tsx 的处理函数和 admin.ts API 函数。
 - 未为当前无法确认调用方的旧兼容 API 猜测调用位置；未修改权限校验、租户边界、事务、SQL 或运行时逻辑。
 - PR #1647 为 Draft；Backend CI / Javadoc doclint / OpenAPI 检查待执行，本地 Maven/DSH NOT_RUN。
+
+
+## 83. Admin AI Chat 诊断 PR 关闭复核与 Backend 角色 API 文档 CI（2026-12-11）
+
+- Admin PR #439 已关闭且未合并（closed_at 2026-12-11T06:37:51Z），关闭说明为“Diagnostic-only; E2E still fails because AI Chat never requests its Provider registry endpoint. Not a fix.”；评论、reviews、inline threads 为空。
+- 静态复核 AiAssistantPage.tsx 主线源码时，发现组件中确实存在 useEffect 调用 fetchAiChatProviders()，随后按 Provider 调用 fetchAiChatProviderModels(providerKey)。这与 PR 关闭说明中“E2E 未观察到 registry 请求”的运行时现象不一致。不得仅凭静态源码认定请求已经发出；应进一步核查运行时页面实例、网络拦截、登录/路由状态和实际请求 URL，取得 Playwright trace/HAR/console 证据后再决定产品修复。
+- Admin PR #439 对应 Run 48727117578 的三个 Job 仍 queued；Admin main Run 48726542622 三个 Job 仍 queued。未得到实际测试步骤和 trace。
+- Backend PR #1646 已通过 main 提交历史确认合入，最新 Backend main SHA：c0de713b551666df88fdf15af0cf85edc1ab2e7e。
+- Backend PR #1647：https://github.com/jake1012wj/onevue-webflux/pull/1647；Base c0de713b551666df88fdf15af0cf85edc1ab2e7e；Head 64a358bc845cae41fac0fab0b02664263391a8fb；Ahead 1 / Behind 0；为 8 个经 RolePage 实际调用链核对的角色 API 方法补充 Javadoc + OpenAPI 调用方说明。Backend CI Run 48730009206 三个 Job queued，尚无测试结果。
+- Backend main Run 48729699804 pending，Job API 暂无可读执行记录；Ops Run 48595849642 四个 Job 已完成但均失败，步骤和日志仍不可用，根因 NOT_VERIFIED。
+- 所有 queued/pending 保持非通过状态；本地 Playwright、Maven、DSH 仍 NOT_RUN。
