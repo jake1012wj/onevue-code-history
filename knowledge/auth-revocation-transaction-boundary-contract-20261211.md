@@ -119,3 +119,54 @@
 - PR #1620：最新 head `1d29233a12cdff4d5de2d83e3e735f17dd3157b3`，Run `48620003717` queued；三个 job `149415358092`、`149415358288`、`149415358567` 均 queued；Local Runner `NOT_RUN`，Independent Review `PENDING`。
 - Ops main 最新提交仍为 `3b5a4eb34c3151fb7a656dbc43cd89242d3bf0fb`。已知 Run `48595849642` 四项失败（Python 编译、Bash 回归、JSON Schema、Python 单测），job steps/logs 不可用，根因仍为 `NOT_VERIFIED`；不以盲目重跑替代日志定位。
 - 下一后端实现候选应以当前 main 为基线，优先整体处理 `updateUser` 与 `deleteUser/deleteUsers` 的事务外编排和批量原子写入；在确认调用路径、仓储锁能力和事务代理行为前，不直接移除同步撤权或拆散批量事务。
+
+
+## 9. 本轮基线纠偏与合入状态复核
+
+- 后端 PR #1619 已于 2026-12-10 18:51:43Z 合入，合入提交为 `031ca35ca46d3b15ea6ff4557484a990f5115f2e`。当前后端 `main` 已包含 `PasswordResetPersistenceService`，`resetPassword` 已委托独立事务写入器。
+- PR #1619 最终合入提交未查到对应 workflow run。旧 head `c6ff5874eaba06aac70827328b2093beff2c8888` 的 Run `48618831215` 当时 pending，不能转记为最终合入 SHA 的 CI PASS。Local Runner、真实 PostgreSQL/Redis 仍为 `NOT_RUN`，需补做合入后验收审计。
+- PR #1620 仍开放 Draft，head `1d29233a12cdff4d5de2d83e3e735f17dd3157b3` 相对 #1619 合入提交 `031ca35ca46d3b15ea6ff4557484a990f5115f2e` compare 为 diverged、ahead=5 / behind=9。Run `48620003717` 仍 queued，3 个 Job 均 queued。该 PR 不可直接合入，必须先 rebase/重建到包含 #1619 的最新 main，并处理两个事务写入器依赖与直接构造 `AdminServiceImpl` 的测试，再对新 head 重新验收。
+- 当前主线静态读取确认：`resetPassword` 已拆分事务；`changeOwnPassword` 仍在 `AdminServiceImpl` 的 `@Transactional` 响应链内调用 `sessionRevoker.revokeAll`；`updateUser` 停用用户和 `deleteUser` 删除用户也仍在数据库事务链内调用远程撤权。
+- `deleteUsers` 仍通过 `Flux.fromIterable(ids).concatMap(this::deleteUser).then()` 保持批次事务。重构必须先对整个目标集合做事务外预检/撤权，再由单一批量事务重新锁定、校验并原子写入，不得拆成多个逐用户事务。
+- 当前主线 `AdminService.updateUser`、`deleteUser` 接口注释尚未明确真实调用位置；实现类 `updateUser` 注释也未写调用链。后续必须从实际 Controller 路由确认后补齐，不能猜测 Controller 类名或路径。
+- 本轮可确认的后端比较基线是 #1619 合入提交 `031ca35ca46d3b15ea6ff4557484a990f5115f2e`。文件读取返回的 SHA 是文件 blob SHA，不得误记为 main commit SHA。
+
+
+## 10. 本轮验收状态复核（2026-12-11 后续）
+
+### 10.1 后端 PR #1620 的精确证据
+
+- 后端 main 当前提交仍为 `031ca35ca46d3b15ea6ff4557484a990f5115f2e`；PR #1620 head 为 `1d29233a12cdff4d5de2d83e3e735f17dd3157b3`，compare 明确为 `diverged`，ahead=5 / behind=9，merge base 为 `e18dc165bc878e44c133d079a037d8b65d4ab272`。不得按旧基线合入。
+- Run `48620003717`，event=`pull_request`，head SHA 精确为 `1d29233a12cdff4d5de2d83e3e735f17dd3157b3`。Run 元数据接口仍返回 `queued`，但 attempt 1 的 jobs 明细已显示 PostgreSQL integration job `149415358092` 为 `completed/failure`；其余 Alert adapter security smoke `149415358288` 与 Unit tests `149415358567` 仍为 `queued`。因此整体状态记录为 **PARTIAL_FAILURE + REMAINING_QUEUED**，不得简化为全体 queued 或 PASS。
+- 失败 job 的步骤证据：Runner/Docker 诊断、依赖启动、schema 初始化、remaining schema migrations、内置 admin seed 均 success；步骤 `Flyway empty/upgrade IT`（step 16）failure，后续认证持久化、MFA、租户隔离、RBAC、Outbox、Redis 等 PostgreSQL IT 均 skipped。Run-level 元数据与 job-level 明细状态不一致，需以 job 明细记录实际失败步骤，同时保留 run API 的 queued 状态并继续核对。
+- 当前可访问的 jobs 输出没有失败日志正文，artifact 列表为空；根因仍为 `NOT_VERIFIED`。不得把“remaining schema migrations”误报为失败，该步骤实际 success。
+- Local Runner：`NOT_RUN`；真实 PostgreSQL/Redis 独立环境：`NOT_RUN`；Independent Review：`PENDING`。旧 head 的任何结果不得转记到变基后的新 SHA。
+
+### 10.2 仍在并行的其他验收项
+
+- Code History PR #40 当前 head `921b73d17fff22cdafac3b9532b51a426ff60319`，相对 Code History main `fe377257a5d1b053b0ff66407d37a36f9bddce05` ahead=1 / behind=0；Draft，mergeable=true。本文此次更新需产生新 head，并重新核对 PR 和 workflow。
+- Ops Run `48595849642`，head `3b5a4eb34c3151fb7a656dbc43cd89242d3bf0fb`，四个 job 均明确 completed/failure：Python 编译、Bash 部署脚本回归、JSON Schema 校验、Python 单元测试。当前 job API 未返回步骤或日志，先记录四项失败，根因 `NOT_VERIFIED`；不得盲目重跑并声称修复。
+- 后端主线当前可确认提交为 `031ca35ca46d3b15ea6ff4557484a990f5115f2e`。本轮没有执行本地 Maven、数据库或 Redis 测试。
+
+### 10.3 开发执行边界
+
+- PR #1620 需要在包含 #1619 的最新 main 上重建/变基；合并 `PasswordResetPersistenceService` 与 `OwnPasswordChangePersistenceService` 两个构造依赖，并检查所有直接构造 `AdminServiceImpl` 的测试。不能只更新 PR base 字段冒充 rebase。
+- `Flyway empty/upgrade IT` 失败根因日志不可见，先补齐可观测日志/获取原始 Runner 日志，再判断是迁移兼容性、空库初始化还是测试断言问题；不能根据 step 名推断根因。
+- `updateUser`、`deleteUser/deleteUsers` 的事务边界仍是独立开发线；批量删除保留单一事务。调用方必须从真实 Controller 路由核实后再补注释；未核实前不写猜测路径。
+
+
+## 11. 本轮发现的本人改密部分合入缺口与修复候选
+
+- 后端 main 已前进至 `b37046677f9826c5f8a77c2236982002c45ac05f`，提交标题为 `refactor(auth): isolate own password change transaction boundary (#1620)`。
+- 复核该 merge commit 的实际文件变更清单：包含 `OwnPasswordChangePersistenceService.java` 与事务代理测试，但未包含 `AdminServiceImpl.java`。进一步读取 main 源码确认，`changeOwnPassword` 仍带 `@Transactional(transactionManager = "transactionManager")`，仍在同一响应链调用 `sessionRevoker.revokeAll(userId))，并直接保存用户、密码历史和 Outbox。故辅助事务写入器虽进入 main，却未接入业务入口；不得把本人改密事务边界标记为已修复。
+- PR #1620 已关闭，GitHub 元数据为 `state=closed, merged=false`。此前 Run `48620003717` 的 PostgreSQL job `149415358092` 失败于 `Flyway empty/upgrade IT`，另两个 jobs 仍 queued；Run 元数据仍 queued。失败日志正文不可访问，根因 `NOT_VERIFIED`。这组旧 SHA 验收不得转记为修复候选的结果。
+- 已创建后端修复 PR #1622：base `b37046677f9826c5f8a77c2236982002c45ac05f`，head `2aceafd112c848957f00f379b304c48822a5f0c3`，ahead=1 / behind=0。该 PR 只修改 `AdminServiceImpl`，接入 main 已存在的 `OwnPasswordChangePersistenceService`，移除外层事务并在远程撤权成功后进入条件更新事务。当前 Draft；Local Runner `NOT_RUN`，CI 待核对，Independent Review `PENDING`，PostgreSQL/Redis `NOT_RUN`。
+- 另创建调用方注释 PR #1621：base `b37046677f9826c5f8a77c2236982002c45ac05f`，head `053eed2f17ddbabb3198988f6bfbf7428491a6f8`，ahead=2 / behind=0；根据实际 UserController 路由补齐 AdminService.updateUser/deleteUser/deleteUsers 的调用位置说明，Draft，Local Runner `NOT_RUN`，该精确 head 尚无 workflow run。
+- 本轮只对 #1622 提交了静态源码修复候选，尚未运行 Maven 或真实数据库测试；不能宣称业务修复或测试通过。
+
+
+### 11.1 新建候选的 CI 状态补充
+
+- PR #1622 精确 head `2aceafd112c848957f00f379b304c48822a5f0c3`：Run `48624148667`（backend-ci #9787，pull_request）；PostgreSQL integration `149430150116`、Alert adapter security smoke `149430150596`、Unit tests `149430150731` 均 queued。Local Runner `NOT_RUN`，不得标 PASS。
+- PR #1621 精确 head `053eed2f17ddbabb3198988f6bfbf7428491a6f8`：Run `48623798340`（backend-ci #9786，pull_request）；Alert adapter security smoke `149428909144`、PostgreSQL integration `149428909623`、Unit tests `149428910303` 均 queued。Local Runner `NOT_RUN`，不得标 PASS。
+- Code History PR #40 新 head `e471c541c0664311f8ee9cc8ead159438cafdd55`：当前未发现对应 workflow run；Local Runner `NOT_RUN`，Independent Review `PENDING`。
