@@ -997,3 +997,30 @@ Code History PR #44 在本轮复查时为 Closed，head `93d855647128812d79b970a
 - 发现已由最新 main 源码再次确认；影响定性仍是资源一致性/事务完整性，不是已证实的认证绕过。
 - 生产代码未修改；测试未执行；状态 NOT_VERIFIED。
 - 需先完成事务与审计方案评审，再按完整计划实现。
+
+
+## 43. 后端新基线调用链 PR #1629 与 Ops 验收证据刷新（2026-12-11）
+
+### 后端调用链文档 PR
+旧 PR #1628 已 Closed / merged=false，旧分支相对新 main behind=1。为避免旧基线直接进入验收，本轮从最新 main `50cd2abaaefb02cdedcd54cd042fb6b104fce0ba` 新建独立分支 `docs/admin-callers-fresh-main-20261211` 和 Draft PR #1629：
+- PR：`https://github.com/jake1012wj/onevue-webflux/pull/1629`
+- Base SHA：`50cd2abaaefb02cdedcd54cd042fb6b104fce0ba`
+- Head SHA：`2b0f67c1a3da3fe33ae9c9e15817c79f2d6e318d`
+- ahead=2 / behind=0；2 个 Java 文件，12 行 Javadoc additions。
+- 补齐接口和实现的动态排序 `listPostsPage`、动态排序 `listRolesPage`、`deletePermissions` 调用位置。
+- Run #9824：`48708045539`，queued；PR Head NOT_VERIFIED，Local Runner NOT_RUN。
+- PR comments/reviews/review threads 均为 0。Draft 保持，不合并。
+
+### Ops CI #1551 的证据状态
+- Ops main：`3b5a4eb34c3151fb7a656dbc43cd89242d3bf0fb`。
+- Run #1551：`48595849642`，completed / failure。
+- 四个失败 Job：Compile Python sources `149390934106`；Bash deployment script regression `149390934805`；Validate JSON schemas `149390934816`；Python unit tests `149390934950`。
+- Jobs API 没有 logs_url；逐项下载日志返回 BlobNotFound；Run artifacts 为空。
+- 工作流定义和 23 个相关脚本/测试/文档路径存在，不能据此推断语法或单元测试通过。
+- 根因 NOT_VERIFIED；不盲目 rerun，不声称已修复。
+- DSH 本机扫描、Local Runner 均 NOT_RUN；需从 Mac 本地补取 exact SHA 的执行日志和 queue/profile 证据。
+
+### 本轮验收边界
+- 后端 PR #1629 仅 Javadoc；没有本地 Maven/编译/测试执行。
+- GLOBAL 菜单事务缺陷仅完成源码审查和方案补充，生产代码未改。
+- 所有未执行或缺日志项维持 NOT_RUN / NOT_VERIFIED，不标 PASS。
