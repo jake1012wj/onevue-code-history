@@ -207,3 +207,38 @@
 - 已在 PR #1622 当前分支修正该集成测试配置：将 writer mock 提升为 Spring 测试 Bean，默认返回 `Mono.empty()`；写入失败测试改为 mock writer 抛出 `DB-WRITE-FAILED` 并验证调用；成功路径验证 writer 调用；撤权失败路径验证 writer 从未调用。
 - 当前 PR #1622 head `08edaebaf1fbb0312dea5d05d6f97f46d6accec9`，compare ahead=5/behind=0。该精确 head 的新 Run `48692351312`（backend-ci #9790，pull_request）已创建，状态 pending，尚未返回 jobs；旧 Run 的失败不得转记到新 head。
 - Local Runner NOT_RUN；Independent Review PENDING。当前 PR 仍 Draft。
+
+
+## 14. 后续复核：#1622 当前精确 CI 与权限变更拆分顺序（2026-12-11）
+
+### 14.1 后端 main 和 PR 状态纠偏
+
+- 后端 main 精确提交：`b37046677f9826c5f8a77c2236982002c45ac05f`。该提交有两个父提交（`031ca35ca46d3b15ea6ff4557484a990f5115f2e`、`1c58103168a0fe306319197cc1f0c657aa23c83c`），提交标题含 `(#1620)`。
+- 直接查询 PR #1620 元数据返回 `closed`、`merged=false`；不要仅凭 main merge commit 标题推断 PR 元数据为 merged。
+- main 的实际 tree/文件核对：`OwnPasswordChangePersistenceService.java` 与 `OwnPasswordChangePersistenceServiceTransactionalTest.java` 已存在；`AdminServiceImpl.changeOwnPassword` 当时仍有 `@Transactional`，仍调用远程 `sessionRevoker.revokeAll` 后直接保存用户/历史/Outbox。换言之，辅助事务写入器和独立事务测试已进入 main，但业务入口尚未接线。PR #1622 正是补齐该入口，不得把该问题误写成已修复。
+
+### 14.2 PR #1622 第三轮验收
+
+- PR #1622 仍为 open Draft，base main SHA `b37046677f9826c5f8a77c2236982002c45ac05f`，head SHA `08edaebaf1fbb0312dea5d05d6f97f46d6accec9`，compare ahead=5 / behind=0，mergeable=true。
+- 精确 Run `48692351312`（backend-ci #9790，event `pull_request`，head SHA 与 PR 一致）。最新 jobs API 显示：
+  - PostgreSQL integration `149671389549`：in_progress；当前在 `Apply remaining schema migrations to onevue_it_ci`，尚未到 Flyway empty/upgrade IT 或权限/认证集成套件。
+  - Alert adapter security smoke `149671390231`：queued。
+  - Unit tests `149671390355`：queued。
+- Run 元数据 API 仍返回 `queued`，job API 则返回 PostgreSQL `in_progress` 和两个 `queued`；记录二者差异，不把 run-level queued 误读成没有 job 进度。
+- Local Runner `NOT_RUN`；Independent Review `PENDING`；真实独立 PostgreSQL/Redis 环境 `NOT_RUN`。该 head 尚无完整 PASS。
+- PR #1622 代码 diff 只涉及 `AdminServiceImpl.java` 和两个测试文件：入口取消外层事务，保留旧哈希条件更新，将事务写入委托给 main 已有 writer；测试补齐 3 个构造器依赖，并将角色隔离 IT 的本人改密用例改为 writer mock，验证撤权失败不调用 writer、撤权成功后调用 writer、写入失败不报告成功。
+
+### 14.3 PR #1621 调用方注释复核
+
+- PR #1621 的真实 diff 已核实：接口 `AdminService.java` 补充 `updateUser/deleteUser/deleteUsers` 的 Controller 调用方；实现 `AdminServiceImpl.updateUser` 补充 `UserController.update (PUT /{id})` 调用方。
+- 路由类为 `com.onevue.system.controller.UserController`，类级映射 `/system/user`；方法调用已从源文件确认。PR #1621 精确 head `053eed2f17ddbabb3198988f6bfbf7428491a6f8` 的 Run `48623798340` 三个 CI Job 均 success，但 PR 仍 Draft、Independent Review pending。
+
+### 14.4 下一开发批次：updateUser / deleteUser / deleteUsers
+
+对后端 main `b37046677f9826c5f8a77c2236982002c45ac05f` 静态复核确认：
+- `updateUser` 仍标注主事务；当用户从启用变停用时，在事务链中调用 `sessionRevoker.revokeAll(id)`，之后更新用户、员工、租户成员角色、扩展资料及 `USER_STATUS` Outbox。
+- `deleteUser` 仍标注主事务，并在事务链中调用远程撤权，再删除当前租户员工档案和成员关系，判断是否最后一个租户成员，写 `TENANT_MEMBERSHIP/USER_DELETION` Outbox，必要时删除密码历史和用户主体。
+- `deleteUsers` 仍以一个主事务包裹 `Flux.concatMap(this::deleteUser)`。由于内部调用不经过同类 Spring 代理，不能把单用户方法的注解误当作批量事务边界；当前批量原子性来自外层批量方法。
+- 已核实实际调用链：`UserController.update` -> `AdminService.updateUser`；`UserController.delete` -> `AdminService.deleteUser`；`UserController.batchDelete` -> `AdminService.deleteUsers`。Controller 类级路由为 `/system/user`。
+- 实施顺序应先完成独立事务写入器及事务外编排的设计与测试：用户更新先在事务外校验并按需撤权，再在事务内锁定并重检用户/租户成员关系；批量删除先对整个去重目标集合完成预检和远程撤权，再用单个独立事务重检/锁定并一次性删除、计算最后租户关系、写准确 Outbox。不得先移除 fail-closed 撤权，不得把批量删除拆成逐用户事务。
+- 本节记录的是已核实代码事实与下一实现约束；`updateUser/deleteUser/deleteUsers` 的事务边界仍未修复，不能标 PASS。
