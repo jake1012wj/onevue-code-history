@@ -764,3 +764,51 @@ PR #1627 当前覆盖角色/用户授权主链路。后续按权限影响面继�
 ## 32. Ops 旧失败 Run 日志再次核验（2026-12-11）
 
 Ops Run `48595849642` 四个 Job 仍为 completed / failure：Python sources compile、Bash deployment script regression、JSON schema validation、Python unit tests。再次尝试下载四份 Job 日志，全部返回 Azure Blob `BlobNotFound`（HTTP 404）。因此失败根因仍 NOT_VERIFIED；不盲目重跑，不将其改记为修复完成。Ops main 最新已知 SHA 仍为 `3b5a4eb34c3151fb7a656dbc43cd89242d3bf0fb`，当前无 open Ops PR。
+
+
+## 33. 用户生命周期与账号安全服务调用链第五批（2026-12-11）
+
+### 33.1 变更范围
+
+后端 main 已推进到 `8988923aed5a69e54e44543ad2790a611415742a`。从该 SHA 新建后端分支 `docs/user-service-callers-latest-main-20261211`，并创建 PR #1628：
+
+- PR：`https://github.com/jake1012wj/onevue-webflux/pull/1628`。
+- Base：`8988923aed5a69e54e44543ad2790a611415742a`。
+- Head：`66049d2d3b496ebc9573e6a5ffe5f259a896a601`。
+- Compare：ahead=8 / behind=0。
+- 4 个 Java 文件：AdminService、AdminServiceImpl、RoleService、RoleServiceImpl。
+- 补齐用户创建、列表/分页、导入/导出、状态更新、密码重置、初始密码状态、本人资料和密保更新等真实 Controller 调用链。
+- 不修改用户更新/删除/密码业务逻辑、事务、SQL、权限策略或 API 行为。
+
+### 33.2 Controller 路由前缀纠正
+
+复查发现旧 Javadoc 只写了方法级路径（如 `/{id}`、`/role/{id}/menus`），未包含 Controller 类级 `@RequestMapping`。已依据真实类级映射纠正：
+
+- UserController：`/system/user`。
+- AdminController：`/system`。
+- RoleService 当前用户角色入口：`GET /system/user/info`。
+
+避免将不完整路径留给后续开发和验收人员。
+
+### 33.3 验收状态
+
+- PR #1628 Run：`48704322519`（backend-ci #9812），queued；当前 PR Head 尚无测试结果。
+- Local Runner NOT_RUN；当前 PR Head NOT_VERIFIED。
+- main Run #9804 `48700202601` 对应 main SHA `24425be246e707882ec26f4c661980a960864aaf`，三个 Job 均 completed / success；不能替代 PR #1628 精确 Head 的验收。
+- PR #1628 Open / Draft，不合并。
+
+## 34. Main Run #9804 三类验收全部完成（2026-12-11）
+
+精确 main SHA：`24425be246e707882ec26f4c661980a960864aaf`；workflow Run：`48700202601`（backend-ci #9804）。
+
+| Job | Job ID | 结果 | 证据 |
+|---|---:|---|---|
+| Unit tests | 149697933222 | completed / success | Maven 日志出现 BUILD SUCCESS；模块汇总包含 748 tests / 0 failures 及 746 tests / 0 failures / 5 skipped |
+| Alert adapter security smoke | 149697933716 | completed / success | 20 条 PASS 日志、0 条 FAIL；末尾两个断言在诊断归档阶段重复输出 |
+| PostgreSQL integration tests | 149697933733 | completed / success | 30 个 Maven 模块汇总合计 578 tests / 0 failures / 0 errors / 1 skipped；RBAC、Outbox、Redis session、Gateway JWT、Refresh Token、AI Studio、AI Dev、Provider migration、File storage 等 suite 均完成 |
+
+PostgreSQL 日志中的 macOS Netty DNS native provider 加载告警回退到系统 DNS；测试未失败。File consistency worker 的 checksum mismatch ERROR 是测试用例触发的预期日志，所在 suite 仍以 0 failures 成功结束。
+
+Unit、security smoke、PostgreSQL 三个 Job 的 Artifact 上传均因 GitHub storage quota exceeded 报错；Job 结论仍为 success。Artifact 上传未成功，不能描述为产物归档成功。
+
+以上三项 PASS 只适用于 main SHA `24425be...`，不能代替后续 PR #1628 Head `66049d2...` 的独立验收。
