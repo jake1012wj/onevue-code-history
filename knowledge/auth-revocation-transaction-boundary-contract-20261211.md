@@ -1429,3 +1429,90 @@ Ops main 仍为 `3b5a4eb34c3151fb7a656dbc43cd89242d3bf0fb`。历史 Run `4859584
 - PostgreSQL Job 全部 52 个步骤成功，无失败步骤；日志未检出测试错误。Artifact 列表为空，但 Job 日志可读取，测试结果有直接日志证据。
 - 限定：PR #1633 本身仍为 Closed / Unmerged，基线是旧 main 71db108...，所以这些结果只证明该旧 PR Head SHA 的三个独立 Job，不代表当前 main 或新 PR #1637–#1640 已验收通过。
 - Ops Run #1551 attempt 4 仍失败，四个 Job steps=[]，不能从源代码层面定位失败；保持基础设施前置失败、根因 NOT_VERIFIED，不继续自动重跑。
+
+
+## 66. PR #1637–#1641 主线变化、CI 排队与 Repository 注释清理（2026-12-11）
+
+### 后端主线与 PR 状态
+
+- 后端 main 当前 SHA：8056b0115a87d9b618ef50ff02bde83f237d2a0d；本轮检查时 Ops main 仍为 3b5a4eb34c3151fb7a656dbc43cd89242d3bf0fb。
+- PR #1637 已由仓库所有者合并，merge commit f116532750cf6845e346e26de02aca5c8f57d06d；PR #1638 已合并，merge commit c9db9f4ec906435539299d881dda842585572c44；PR #1639 已合并，merge commit e246fe589afa83564d303a515bade8c24b627e77。
+- PR #1640 已关闭但未合并（closed_at 2026-12-11T05:11:11Z）；不得把它计为主线已合入的 PR，也不自动重开。
+- PR #1637/#1638/#1639 对应的 Actions runs 48717184088、48717195689、48718025553 在本轮仍为 pending；主线 push run 48718752048 也 pending。没有 Job 结果，不能据 PR 合并状态推断测试 PASS。
+- PR #1640 的 run 48718632484 仍 pending，且 PR 已关闭未合并；不将该 run 视为验收证据。
+- 后端 main 的上述 pending workflow 均未能提供可读取 Job 记录；Local Runner/Maven 未在本会话执行。
+
+### 新发现的 Repository Javadoc 清理
+
+- 审查 main 上 PermissionRepositoty.getPermissionsByUserId，发现旧的“查询用户权限码”Javadoc 与新增详细调用位置 Javadoc 连续重复；详细文档已在 @Query 注解前，但旧注释成为孤立重复块。
+- 已新增 PR #1641：https://github.com/jake1012wj/onevue-webflux/pull/1641；Head 8582a50d61264beafcc33f8c1aaa6e1885657956，Base 8056b0115a87d9b618ef50ff02bde83f237d2a0d，Ahead 1 / Behind 0，单文件、仅删除 4 行重复 Javadoc。
+- #1641 当前 Open/Draft/Mergeable，评论/Review/Inline threads 为 0；Run 48719049515 queued。方法签名、SQL、权限逻辑均未改变。
+- RoleRepositoty.findRoleCodesByUserId 在当前 main 已有唯一详细 Javadoc，位于 @Query 前；#1640 虽关闭未合并，但不能仅据此认定其变更入主线，后续以 main 源码为准。
+
+### Ops 验收故障
+
+- Ops Run #1551（48595849642）attempt 4 仍为 failure；四个 Job 在步骤启动前结束，Jobs API steps=[]，日志 BlobNotFound，Artifacts 为空。根因仍 NOT_VERIFIED，不做连续重跑或未经复现的源码修复。
+
+## 67. GLOBAL/TENANT 菜单权限目录一致性修复方案（待业务确认，不改核心代码）
+
+### 已核实的当前风险
+
+- `MenuController.save` 在保存后调用 `syncPermission(saved, tenantId)`；现有写入路径可能把 GLOBAL 菜单按钮权限同步进当前租户 `onevue_permission`，需要先定义 GLOBAL 权限目录归属规则。
+- 更新菜单时未可靠保留旧的 `type/permission/scopeType/tenantId` 快照；A→B 或 BUTTON→非 BUTTON 可能留下旧权限目录记录。
+- 删除 GLOBAL 菜单时，Controller 预查询使用 `tenant_id=:tenantId`，而 GLOBAL 菜单 `tenant_id IS NULL`，导致摘要为空，后续孤儿权限清理可能被跳过。
+- `OnevueMenuServiceImpl.delete` 有事务边界，但 Controller 在其 Publisher 完成后再做 orphan cleanup；不能据此认定菜单删除和权限目录清理处于同一事务。
+- `OperationAuditLogger.log` 会吞掉审计写入异常（onErrorResume → Mono.empty）；当前审计不是可靠持久化承诺。以上均为一致性/审计可靠性风险，尚不能据此认定为认证绕过或越权漏洞。
+
+### 实施前必须明确的语义
+
+1. GLOBAL 权限目录由平台统一维护，还是允许租户覆盖？同名 permission code 是否跨 GLOBAL/TENANT 共享？
+2. 删除菜单时，角色已有的 permission grant 应保留、自动清理还是进入待处理状态？必须明确 grant 与目录记录的生命周期关系。
+3. 平台管理员与租户管理员对 GLOBAL/TENANT 菜单的更新、删除边界是否一致？
+
+### 推荐实施顺序
+
+1. 保存前后在同一事务中捕获 old/new 的 `type`、`permission`、`scopeType`、`tenantId`，不要只用保存后的对象推断旧值。
+2. GLOBAL 查询使用 `scope_type='GLOBAL' AND tenant_id IS NULL`；TENANT 查询必须使用服务端可信 tenantId 精确限定，禁止跨租户清理。
+3. 新建/更新时按作用域写入对应权限目录；A→B、BUTTON→非 BUTTON 时，只有在同一作用域内确认没有其他有效按钮引用后，才删除旧目录记录。
+4. 菜单变更、权限目录引用检查与写入/清理应处于一个可证明的一致性边界：优先服务层事务内完成；若需要跨服务/异步副作用，采用 transactional Outbox + 幂等重试，不能把 Controller 的 then(cleanup) 当作原事务的一部分。
+5. 使用菜单树写锁与数据库行锁/唯一约束共同避免 TOCTOU：检查“无引用”与新引用写入不能并发穿透。
+6. 若审计要求强一致，审计事件与业务变更同事务写 Outbox，由 Worker 投递；不要依赖吞异常的 best-effort logger 作为审计成功证据。
+
+### 必须覆盖的验收矩阵
+
+- 平台管理员删除 GLOBAL BUTTON：GLOBAL 目录与其他引用关系保持正确。
+- 租户管理员删除 TENANT BUTTON：只影响当前 tenantId，不影响 GLOBAL 或其他租户。
+- 非平台管理员尝试修改/删除 GLOBAL：业务拒绝，且不触发任何清理副作用。
+- 同一 permission code 被同作用域多个按钮引用：删除其中一个不得误删共享目录记录。
+- A→B、BUTTON→非 BUTTON、GLOBAL 更新、TENANT 更新均验证旧值清理和新值登记。
+- 并发“新按钮引用 A”与“A→B”更新：最终目录不能缺失有效引用，也不能遗留无引用垃圾。
+- 角色仍持有该 permission code 时，验证约定的 grant 生命周期；不得静默造成权限语义漂移。
+- 目录写失败、事务回滚、Outbox 重试/重复投递、审计投递失败均验证幂等与可恢复性。
+
+### 当前处理决定
+
+- 本轮仅把风险、语义决策、事务方案与验收矩阵写入 Code History；未修改 MenuController、OnevueMenuServiceImpl、PermissionService 或数据库迁移。
+- 该改动涉及核心菜单/权限授权行为，必须先由用户确认 GLOBAL/TENANT 所有权及角色 grant 生命周期，再进入实现；不以文档 PR 或普通注释 PR 替代业务变更审批。
+
+## 68. 用户服务参数命名修复与最新验收复核（2026-12-11）
+
+### 后端 main 与 PR 状态
+
+- 后端 main 复核仍为 `8056b0115a87d9b618ef50ff02bde83f237d2a0d`；Admin main `b48bb799e09e4ba4f8a2633bb5197e1ea0057d77`；Ops main `3b5a4eb34c3151fb7a656dbc43cd89242d3bf0fb`；Code History main `b2fe43a89043d8882f8eb8e967ffaf4bbb47bd57`。
+- #1641 仍 Open/Draft/Mergeable，Head `8582a50d61264beafcc33f8c1aaa6e1885657956`，Ahead 1 / Behind 0；Run `48719049515` 的 Unit、PostgreSQL、Alert Security 三个 Job 仍 queued，未执行。
+- 新 PR #1642：https://github.com/jake1012wj/onevue-webflux/pull/1642；Head `8235c4f41886ed2ddc87204f95e5115ac515d27e`，Base `8056b0115a87d9b618ef50ff02bde83f237d2a0d`，Ahead 1 / Behind 0，单文件 `UserServiceImpl.java`。Run `48720357103` queued。
+- #1642 修正 `UserServiceImpl.findByUsername(String usernamer)` 与接口/Javadoc 参数命名不一致的问题，统一为 `username`，并同步方法体唯一引用。该改动仅改变实现方法参数局部变量名，不改变 JVM 方法签名、SQL 或认证逻辑。静态检查确认无残留 `usernamer`。
+- #1642 当前 Open/Draft/Mergeable，评论、Review、Inline threads 均为 0。不得在 CI 尚未执行时标记 PASS。
+- PR #1640 仍关闭未合并；RoleService / RoleRepositoty 当前 main 已独立复核到调用位置 Javadoc，不应把 #1640 计入主线合并记录。
+
+### 当前服务调用位置审查
+
+- AuthService 接口与实现的三个方法（login、authenticate、authenticateExternal）均已具有调用位置说明；UserService 接口和实现方法均已具备调用位置说明；PermissionService 与 RoleService 接口方法也已具备调用位置说明。
+- 发现 UserServiceImpl.findByUsername 实现参数名残留为 `usernamer`，已由 #1642 单独修复，避免接口/Javadoc 与实现参数名不一致。
+- 当前静态审查未执行编译或单元测试；Javadoc/代码规范检查仍需由 PR 当前 Head 的 CI 或 Local Runner 提供真实证据。
+
+### 验收现状与处理原则
+
+- #1641 Run `48719049515` 三个 Job 均 queued；#1642 Run `48720357103` queued；后端 main push Run `48718752048` 仍 pending 且 Jobs API 未返回可执行步骤。所有这些都保持 PENDING/NOT_VERIFIED，不得用旧 PR #1633 测试结果替代。
+- Ops Run #1551 Attempt 4 四个 Job 均 failure，Job steps 为空；本轮没有可验证的执行日志或 artifacts。根因仍 NOT_VERIFIED，不做无证据的源代码归因，也不继续盲目 rerun。
+- 当前会话无法执行用户 Mac 上的 DSH/Local Runner。需要本地执行：`python3 onevue-ops/scripts/acceptance_branch_scan.py --workspace /Users/davey/backserver --once`，并保存 queue 与 scan JSON；本会话未声称执行该命令。
