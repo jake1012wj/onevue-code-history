@@ -1692,3 +1692,43 @@ Ops main 仍为 `3b5a4eb34c3151fb7a656dbc43cd89242d3bf0fb`。历史 Run `4859584
 - 已读取两个失败 Job 的原始 Actions 日志并提取完整失败类别；本轮没有在本地执行 Playwright/Local Runner，也没有修改前端产品代码。
 - 结论：Typecheck/Build/页面规范单测为 PASS（各自 Job）；AI Dev E2E 与 AI Studio/AI Chat E2E 为 FAIL；Video segment retry 子用例为 PASS。整体 frontend-ci 为 FAIL。
 - 该失败集合成为下一轮 Admin 开发线的优先修复对象；与 Backend Outbox 队列故障分轨并行，不互相阻塞。
+
+
+## 75. Admin E2E 独立套件继续执行修复 PR #438（2026-12-11）
+
+### 变更身份与基线
+
+- Admin main：`b48bb799e09e4ba4f8a2633bb5197e1ea0057d77`（已通过 repository 最近提交列表重新确认）。
+- PR #438：https://github.com/jake1012wj/onevue-admin/pull/438。
+- Branch：`fix/ci-run-independent-e2e-after-failure-20261211`。
+- Head：`840db4a738867d00371d40e8177a9e732a788931`；Base：`b48bb799e09e4ba4f8a2633bb5197e1ea0057d77`；Compare Ahead 1 / Behind 0。
+- 仅修改 `.github/workflows/frontend-ci.yml`；PR Open/Draft/Mergeable，未合并。
+
+### 已定位的验收编排缺陷
+
+- Admin main Run `48383335470` 的 AI Studio/video Job 中，首个 AI Chat per-conversation model picker E2E 失败后，后续 last-frame、AI Studio 菜单/视频、AI Configuration、workflow restore、T2I/I2I、image editor、Wan scheduler、video live refresh 等步骤因 Actions 默认隐式 `success()` 条件而被跳过。
+- AI Dev Job 的后续 requirement analysis 与 proposal race 步骤原先使用 `always()`，虽然可在前序测试失败后继续，但没有显式要求前端服务启动和登录预检成功；服务启动/登录预检失败时可能仍继续执行无意义测试。
+- 该问题会减少同一次 Run 的诊断覆盖率，不能通过单独修复首个模型选择器来解决。
+
+### PR #438 实施内容
+
+- 为两个 E2E Job 的前端启动和登录预检步骤分别增加 step id。
+- 后续独立 E2E 步骤显式使用 `!cancelled()`，同时要求相应 frontend start 与 login preflight 的 outcome 均为 success。
+- AI Studio/video Job 的各独立套件不会因前一 Playwright 命令失败而被默认跳过；AI Dev navigation、requirement analysis、proposal race 同理。
+- 保留每个 Playwright 命令原始非零退出码，因此任何 suite 失败仍使 Job 失败；不吞错、不把失败改成通过。
+- 不更改产品业务逻辑、认证行为或测试断言。
+
+### PR 当前验收状态
+
+- PR workflow Run `48724524971` 已创建并开始排队；当前已返回的 Job：Changed admin page standard `149778708906` in_progress；Admin page standard unit tests `149778709288` queued；Typecheck and build `149778709373` queued。
+- 该次查询时尚未返回两个 authenticated E2E Job；不能提前声称 E2E workflow 已验证修复。
+- Backend main Run `48722323762` 的 Unit `149771894821`、PostgreSQL integration `149771894975`、Alert security `149771895047` 仍 queued，未开始执行。
+- PR #438 comments/reviews/inline threads 当前均为 0。
+- 本轮没有执行本地 YAML lint、Playwright、Local Runner；CI 当前 Job 的实际结果以其各自后续完成状态为准。
+
+### 后续验收要求
+
+1. 确认 PR #438 所有 E2E Job 都创建并运行；即使 AI Chat 首套件失败，也必须看到后续独立 suite steps 被执行，而不是 skipped。
+2. 验证 frontend start 或 login preflight 失败时，所有 gated E2E suite 均 skipped，避免服务未就绪时产生噪声。
+3. 任一独立 suite 失败必须保留非零 Job conclusion；其它独立 suite 继续提供 PASS/FAIL 证据。
+4. 修复 PR #438 只解决验收编排缺陷；AI Chat 模型选择器、AI Dev fixture 与 Provider 请求问题仍是独立产品缺陷调查项，不得视为已修复。
