@@ -74,7 +74,10 @@
 - 必须捕获 Outbox Producer 实际收到的用户集合，并与数据库成员快照核对。
 - 记录精确 Git SHA、命令、退出码、测试数、失败数、错误数、跳过数和日志位置。
 - Hosted Actions 与 Local Runner 分开记录；未执行为 `NOT_RUN`，排队为 `QUEUED`，不得标记 PASS。
-- 本文审查时 main Run `48827071212` 仍为 pending 且 Jobs 列表为空；Local Runner 未接入，状态 `NOT_RUN`。
+- 2026-12-12 后续复核：main Run `48827071212` 的 Unit tests Job `150146262075` 已完成 `SUCCESS`，其中 `Run unit tests`、`OneVue model Agent tests`、`WAL retention regression` 及诊断摘要发布步骤均为 `SUCCESS`；这只证明该 Run 的单元测试 Job 通过，不代表整条工作流通过。
+- 同一 Run 的 PostgreSQL integration tests Job `150146262697` 与 Alert adapter security smoke Job `150146262727` 仍为 `QUEUED`，因此本节所述真实 RBAC 双向并发 PostgreSQL IT 尚未获得该轮执行证据。
+- Hosted Run 当前没有可用 artifacts；Job logs 请求返回 `BlobNotFound`，步骤状态可见但不能补造测试数量或日志路径。
+- Local Runner 未接入，状态 `NOT_RUN`。
 
 ## 相关 Provider 迁移独立缺口
 
