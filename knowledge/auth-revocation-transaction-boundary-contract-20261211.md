@@ -1588,3 +1588,13 @@ Ops main 仍为 `3b5a4eb34c3151fb7a656dbc43cd89242d3bf0fb`。历史 Run `4859584
 
 - 本轮只做精确 SHA 静态审查并记录竞态序列与修复/验收方案；没有修改 `AuthSessionStore`、`RedisAuthSessionStore`、Cookie 登录/刷新链或数据库结构。
 - BFF generation fencing 仍为 P0 未完成项（STATICALLY_CONFIRMED_RACE / IMPLEMENTATION_NOT_STARTED / RUNTIME_NOT_RUN）；在完整方案、跨 Redis 拓扑设计及用户授权前，不直接修改核心会话语义。
+
+## 71. PR #1643 已合并及后续验收排队状态（2026-12-11）
+
+- Backend main 最新 SHA：`789661b9739ec98835ada416f5e26d4675fea2ef`。main commit message：`fix(auth): expose rejected outbox retry transitions (#1643)`；merge commit `e847e1959e6f78e02126657e267c51de0740c2c6`，parents 为原 main `861f475515bb290f872c245507532444bdf118bc` 和 PR head `f75ec8c67178ece1ce571e31d29a615c25e35106`。
+- PR #1643 已于 `2026-12-11T05:39:36Z` 合并。再次从最新 main 读取 `AuthVersionOutboxWorker.java` 与 `AuthVersionOutboxWorkerTest.java`，确认 WARN 诊断和 RETRY/DEAD 两条测试均已包含。
+- 合并前曾在 main 快速推进期间创建替代 PR #1644；确认 #1643 已合并后，#1644 作为重复副本关闭（未合并）。不要将 #1644 计为交付。
+- PR #1643 的原 PR workflow Run `48721312485` 仍 queued；main push Run `48722323762` 也 queued。PR 合并不等于 CI PASS，两个 Run 当前均无 Job 执行结果。
+- 旧 PR #1641 / #1642 已合并；其历史 Unit Run `48719049515` 曾有 2546 tests、0 failures、0 errors、5 skipped 的 Unit Job 成功，但对应 PostgreSQL 与 Alert Security Job 长期 queued。该 Unit 结果不能替代最新 main 的完整验收。
+- Ops Run #1551 Attempt 4 仍 failure，四个 Job 均失败；现有 Job steps 无执行步骤、日志不可取，原因 NOT_VERIFIED。Ops `.github/workflows/ci.yml` 当前仅声明 GitHub-hosted ubuntu-latest 作业，未发现可据此证明源码步骤执行的日志。不要把基础设施失败归咎于源代码，也不要继续盲目重跑。
+- 本轮未执行 Local Runner、DSH 或 Maven；状态 NOT_RUN。验收应继续并行：跟踪 PR/main queued jobs；Ops runner 故障独立诊断；功能开发不等待这些队列。
