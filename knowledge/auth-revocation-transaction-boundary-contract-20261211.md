@@ -1805,3 +1805,37 @@ Ops main 仍为 `3b5a4eb34c3151fb7a656dbc43cd89242d3bf0fb`。历史 Run `4859584
 - Backend main `789661b9739ec98835ada416f5e26d4675fea2ef` 的 push Run `48722323762` 当前 queued。
 - Ops main `3b5a4eb34c3151fb7a656dbc43cd89242d3bf0fb` 的 Run `48595849642` completed/failure；四个 Job 均无 steps，日志不可用，根因 NOT_VERIFIED，不盲目 rerun。
 - 本轮没有本地 Maven、Playwright、DSH 或用户 Mac Local Runner 执行证据。
+
+
+## 78. Outbox ACK 不确定提交测试合入、AI Chat Provider 诊断等待执行与接口调用方注释补齐（2026-12-11）
+
+### Backend PR #1645 已合入，但验收尚未结束
+
+- PR #1645 已于 2026-12-11 合入 Backend main，merge commit / 最新 main SHA：`70fbfc1ba6473de564c630c06402e0d3606ac8c8`。
+- 新增集成场景 `committedAckWithLostResponseMustRemainDeliveredAndMustNotBeDowngradedToRetry`：真实 PostgreSQL Repository 的 `markDelivered` 完成事务提交后，再模拟响应丢失；Worker 进入失败处理时，状态/claim-token fencing 阻止 `markRetry` 修改已完成事件；Redis auth-version 投影、BFF Session、用户索引、WebSocket tombstone 继续保持撤销收敛。
+- 代码路径静态复核：`markDelivered` 与 `markRetry` 均只允许当前 CLAIMED 状态、workerId、claimToken 和有效 lease 更新；已提交的 DELIVERED 不满足 markRetry 的 WHERE 条件。
+- PR 旧 Run `48725838171` 的 Unit、PostgreSQL integration、Alert security jobs 一直 queued，未见实际测试执行。
+- 合并触发 main Run `48727538318`（Backend CI #9868，HEAD `70fbfc1...`），Run 状态 pending；Job API 暂时返回空 jobs。故此场景已合入，但测试执行状态仍 NOT_VERIFIED，不能标记 PASS。
+- 本地 Maven/DSH NOT_RUN。
+
+### Admin PR #439 Provider 目录诊断仍排队
+
+- PR：https://github.com/jake1012wj/onevue-admin/pull/439。
+- Head：`b1aa31aa88110f78b3603da91615e91c4985b69c`；Base：`ca291947a147a01e90df10a52daf3c0cec810148`；Ahead 2 / Behind 0。
+- 只修改 `e2e/ai-chat-per-conversation-model-picker.spec.ts`，增加 Provider registry 请求计数、模型目录请求 URL 观测、Qwen 选项断言，区分 registry 请求、catalog 请求和 UI 渲染。
+- PR Run `48727117578`（Frontend CI #2989）三个 Job 均 queued：Admin page standard unit tests、Changed admin page standard、Typecheck and build。评论/reviews/inline threads 均为空；本地 Playwright NOT_RUN。
+- Admin main `ca291947a147a01e90df10a52daf3c0cec810148` push Run `48726542622` 三个 Job 也 queued，未获得新的 main E2E 结论。
+- Admin 页面源码复核：AI Chat 先调用 `fetchAiChatProviders()`，并行请求各 Provider 的 `fetchAiChatProviderModels(providerKey)`；catalog 失败时仅回退到 Provider.defaultModel。新诊断测试正是区分这两个请求和最终 option 是否渲染，不能先认定后端 Provider 故障。
+
+### 新增接口调用方注释渐进补齐 PR #1646
+
+- PR：https://github.com/jake1012wj/onevue-webflux/pull/1646。
+- Base：`70fbfc1ba6473de564c630c06402e0d3606ac8c8`；Head：`dd7e8afa4b95a86361c2d2144a1f18ac68e9feaa`；Ahead 1 / Behind 0。
+- 仅修改 `AuthorizationResourceCatalogController.java` 的两个 API 方法 Javadoc 与 OpenAPI description，明确 MenuPage → `fetchAuthorizationResourceCatalog()`、RolePage → `fetchRoleAuthorizationTree(roleId)` 的实际调用链。
+- 不改权限决策、租户隔离、SQL、事务和运行时行为。Backend compile/test 与 OpenAPI 检查待执行；本地 Maven/DSH NOT_RUN。
+- 这是存量接口调用方说明的第一批增量补齐，后续应按真实前端 API 和页面调用链继续补齐，不能猜测调用方。
+
+### Ops 与本地验收
+
+- Ops Run `48595849642` attempt 4 completed/failure；四 Job 无可用 steps/logs，日志下载仍 BlobNotFound。根因 NOT_VERIFIED，不归因源码、不盲目 rerun。
+- 当前没有本地 Local Runner、DSH、Maven、Playwright 执行证据。
