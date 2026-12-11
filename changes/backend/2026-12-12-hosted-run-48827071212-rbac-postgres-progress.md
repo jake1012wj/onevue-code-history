@@ -9,14 +9,14 @@
 - Unit tests Job：`150146262075`
 - Alert adapter security smoke Job：`150146262727`
 - Admin：`jake1012wj/onevue-admin`，Run `48816391891`
-- 证据来源：GitHub Actions Job/Step 状态。Backend Job 日志接口不可用，不补造命令、测试数或日志路径。
+- 证据来源：GitHub Actions Job/Step 状态。Backend PostgreSQL Job logs API 返回 `BlobNotFound`；该 Run 当前 artifacts 列表为空，不补造测试命令、测试数或日志路径。
 
 ## Backend 最新状态
 
 ### 已完成 Job
 
 - Unit tests Job `150146262075`：`completed / success`。
-- Alert adapter security smoke Job `150146262727`：`completed / success`。此前原始日志曾报告 Artifact storage quota hit；不能据 Job 成功推断诊断 Artifact 可用。
+- Alert adapter security smoke Job `150146262727`：`completed / success`。此前原始日志曾报告 Artifact storage quota hit；当前 Run artifacts 列表为空，不能宣称诊断包已归档。
 
 ### PostgreSQL integration tests
 
@@ -33,11 +33,14 @@ Job `150146262697` 仍为 `in_progress`。以下专项步骤目前均为 `comple
 - Auth Redis session multi-instance、Gateway JWT + Redis 认证版本过滤器、Auth Redis limiter、Mobile Refresh Token rotation Redis IT
 - AI Studio workflow persistence、ComfyUI runtime summary、model resource estimate review、convergence and probe fencing IT
 - AI Dev snapshot lease and parent admission、acceptance receipt、MCP/Plugin/Vector registry、task/workspace lifecycle、patch approval/grant lifecycle PostgreSQL IT
-- **AI Configuration Provider dual-PostgreSQL migration IT**
+- AI Configuration Provider dual-PostgreSQL migration IT
+- AI Redis shared-state IT
+- File object staging and cleanup IT
+- run-scoped disposable database precondition
 
-当前活动步骤：`AI Redis shared-state IT`（步骤 43，IN_PROGRESS）。
+当前活动步骤：`AI Dev Worker Stage Outbox dispatcher PostgreSQL IT (last DB suite)`（步骤 46，IN_PROGRESS）。
 
-后续待执行：File object staging/cleanup、run-scoped disposable database检查、AI Dev Worker Stage Outbox dispatcher、suite summaries、AI Dev PostgreSQL XML gate regression、scheduled XML verification、诊断归档与清理步骤。
+后续待执行：停止 CI dependencies、发布逐套件摘要、AI Dev PostgreSQL XML gate regression、scheduled XML verification、诊断归档和清理步骤。
 
 ## RBAC 覆盖边界
 
@@ -52,7 +55,7 @@ Job `150146262697` 仍为 `in_progress`。以下专项步骤目前均为 `comple
 Run `48816391891`：
 
 - Typecheck and build：`completed / success`。
-- Changed admin page standard：现已 `completed / success`；步骤包含安装 TypeScript parser、执行 changed page guard、保存诊断。
+- Changed admin page standard：`completed / success`。
 - Admin page standard unit tests：`in_progress`，目前只看到 Set up job。
 - Authenticated AI Development Workbench isolation E2E：`queued`。
 - Authenticated AI Studio and video E2E：`queued`。
@@ -67,7 +70,7 @@ Run `48816391891`：
 
 ## 下一步
 
-1. 继续跟踪 AI Redis shared-state、File staging/cleanup、Worker Stage Outbox dispatcher、XML gate 与诊断归档，直到 Job 最终态。
+1. 跟踪 Worker Stage Outbox dispatcher、XML gate 与诊断归档，直到 Job 最终态。
 2. 对 RBAC 双向生产竞态单独查明测试类/测试方法是否存在；没有则增加独立 PostgreSQL IT。
 3. Provider migration suite 已成功，但仍须结合生产入口源码确认有界分页、源快照身份、lease fencing、checkpoint与恢复逻辑已真正接入；不能仅凭测试步骤名认定生产迁移闭环。
 4. Admin 跟进单测与两组 E2E，避免重复派发相同任务。
