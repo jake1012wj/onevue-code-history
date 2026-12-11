@@ -170,3 +170,213 @@
 - PR #1622 精确 head `2aceafd112c848957f00f379b304c48822a5f0c3`：Run `48624148667`（backend-ci #9787，pull_request）；PostgreSQL integration `149430150116`、Alert adapter security smoke `149430150596`、Unit tests `149430150731` 均 queued。Local Runner `NOT_RUN`，不得标 PASS。
 - PR #1621 精确 head `053eed2f17ddbabb3198988f6bfbf7428491a6f8`：Run `48623798340`（backend-ci #9786，pull_request）；Alert adapter security smoke `149428909144`、PostgreSQL integration `149428909623`、Unit tests `149428910303` 均 queued。Local Runner `NOT_RUN`，不得标 PASS。
 - Code History PR #40 新 head `e471c541c0664311f8ee9cc8ead159438cafdd55`：当前未发现对应 workflow run；Local Runner `NOT_RUN`，Independent Review `PENDING`。
+
+
+## 12. 后续 CI 日志定位与修复回合（2026-12-11）
+
+### 12.1 PR #1621：调用位置文档验收完成
+- 精确 head `053eed2f17ddbabb3198988f6bfbf7428491a6f8`，Run `48623798340`（backend-ci #9786，pull_request）整体 success。
+- Alert adapter security smoke `149428909144`、PostgreSQL integration `149428909623`、Unit tests `149428910303` 均 completed/success。
+- PostgreSQL 完整步骤（Flyway empty/upgrade、认证/MFA、租户隔离、RBAC、Outbox、Redis、AI Studio/AI Dev 等）均 success；Unit tests、Agent tests、WAL retention 均 success。
+- 仅对该文档变更 head 记录 CI PASS；Local Runner NOT_RUN，Independent Review PENDING，PR 仍 Draft。
+
+### 12.2 PR #1622：编译失败根因已确认并修复候选
+- 失败 head `2aceafd112c848957f00f379b304c48822a5f0c3`，Run `48624148667`（backend-ci #9787）。
+- PostgreSQL Job `149430150116` 和 Unit Job `149430150731` 均在 `onevue-system:testCompile` 失败：新增构造依赖 `OwnPasswordChangePersistenceService` 后，3 个直接构造 `AdminServiceImpl` 的测试 fixture 未传入该依赖：
+  - `AdminServicePermissionRevocationTest.java:42`
+  - `AdminServicePermissionRevocationTest.java:76`
+  - `AdminServiceRoleIsolationIT.java:938`
+- Alert adapter smoke `149430150596` success。Unit log 显示已执行的 479 tests failures=0/errors=0/skipped=0，但 Maven testCompile 随后失败，故 Job 仍 FAIL；不得将其标成整个 Unit Job PASS。
+- PostgreSQL 集成套件未启动执行，因此这不是 Flyway empty/upgrade 失败。Artifact 上传因 Actions storage quota 达上限失败，和 Maven 编译根因分开记录。
+- 已在 PR #1622 分支补齐上述 3 个构造器调用；新 head `a827c5b6671c776bef499d211656271103f28e11`，compare ahead=3/behind=0。
+- 新 Run `48691945743`（backend-ci #9788，pull_request）当前：Alert smoke `149669321016` success；PostgreSQL `149669321526` 正在执行 Flyway empty/upgrade IT；Unit `149669321438` queued。Local Runner NOT_RUN，Independent Review PENDING。
+
+### 12.3 Ops 验收日志可用性
+- Ops Run `48595849642` 四个 job 均 completed/failure：Python 编译 `149390934106`、Bash 回归 `149390934805`、JSON Schema `149390934816`、Python 单测 `149390934950`。
+- 本轮四份 job-log 下载均返回 Azure BlobNotFound（404），根因仍 NOT_VERIFIED；不能凭 Job 名称推断修复。
+- 需从 Runner 本机历史日志/归档恢复证据或有针对性地重新执行本地检查；远程 CI 失败不阻塞权限模块开发。
+
+
+## 13. PR #1622 第二轮 PostgreSQL IT 失败与下一轮修复
+
+- PR #1622 head `a827c5b6671c776bef499d211656271103f28e11`，Run `48691945743`（backend-ci #9788）。
+- Alert Job `149669321016` success；PostgreSQL Job `149669321526` failure；Unit Job `149669321438` 在最后一次读取时 in_progress。
+- PostgreSQL 的 Flyway empty/upgrade IT、Ollama lifecycle、Postgres auth persistence（5 tests）、AI Studio input asset/probe authority 等前序套件 success。失败发生在 `AdminServiceRoleIsolationIT`：15 tests 中 1 failure + 1 error：
+  - `saveFailureAfterRevokeDoesNotReportSuccess` 仍模拟旧的 `userRepository.save` 失败路径；新实现已改为调用 `OwnPasswordChangePersistenceService`。
+  - `changingOwnPasswordRevokesAllSessions` 使用未配置返回值的 writer mock，导致 `Mono.defer` 得到 null 并抛 NPE。
+- 已在 PR #1622 当前分支修正该集成测试配置：将 writer mock 提升为 Spring 测试 Bean，默认返回 `Mono.empty()`；写入失败测试改为 mock writer 抛出 `DB-WRITE-FAILED` 并验证调用；成功路径验证 writer 调用；撤权失败路径验证 writer 从未调用。
+- 当前 PR #1622 head `08edaebaf1fbb0312dea5d05d6f97f46d6accec9`，compare ahead=5/behind=0。该精确 head 的新 Run `48692351312`（backend-ci #9790，pull_request）已创建，状态 pending，尚未返回 jobs；旧 Run 的失败不得转记到新 head。
+- Local Runner NOT_RUN；Independent Review PENDING。当前 PR 仍 Draft。
+
+
+## 14. 后续复核：#1622 当前精确 CI 与权限变更拆分顺序（2026-12-11）
+
+### 14.1 后端 main 和 PR 状态纠偏
+
+- 后端 main 精确提交：`b37046677f9826c5f8a77c2236982002c45ac05f`。该提交有两个父提交（`031ca35ca46d3b15ea6ff4557484a990f5115f2e`、`1c58103168a0fe306319197cc1f0c657aa23c83c`），提交标题含 `(#1620)`。
+- 直接查询 PR #1620 元数据返回 `closed`、`merged=false`；不要仅凭 main merge commit 标题推断 PR 元数据为 merged。
+- main 的实际 tree/文件核对：`OwnPasswordChangePersistenceService.java` 与 `OwnPasswordChangePersistenceServiceTransactionalTest.java` 已存在；`AdminServiceImpl.changeOwnPassword` 当时仍有 `@Transactional`，仍调用远程 `sessionRevoker.revokeAll` 后直接保存用户/历史/Outbox。换言之，辅助事务写入器和独立事务测试已进入 main，但业务入口尚未接线。PR #1622 正是补齐该入口，不得把该问题误写成已修复。
+
+### 14.2 PR #1622 第三轮验收
+
+- PR #1622 仍为 open Draft，base main SHA `b37046677f9826c5f8a77c2236982002c45ac05f`，head SHA `08edaebaf1fbb0312dea5d05d6f97f46d6accec9`，compare ahead=5 / behind=0，mergeable=true。
+- 精确 Run `48692351312`（backend-ci #9790，event `pull_request`，head SHA 与 PR 一致）。最新 jobs API 显示：
+  - PostgreSQL integration `149671389549`：in_progress；当前在 `Apply remaining schema migrations to onevue_it_ci`，尚未到 Flyway empty/upgrade IT 或权限/认证集成套件。
+  - Alert adapter security smoke `149671390231`：queued。
+  - Unit tests `149671390355`：queued。
+- Run 元数据 API 仍返回 `queued`，job API 则返回 PostgreSQL `in_progress` 和两个 `queued`；记录二者差异，不把 run-level queued 误读成没有 job 进度。
+- Local Runner `NOT_RUN`；Independent Review `PENDING`；真实独立 PostgreSQL/Redis 环境 `NOT_RUN`。该 head 尚无完整 PASS。
+- PR #1622 代码 diff 只涉及 `AdminServiceImpl.java` 和两个测试文件：入口取消外层事务，保留旧哈希条件更新，将事务写入委托给 main 已有 writer；测试补齐 3 个构造器依赖，并将角色隔离 IT 的本人改密用例改为 writer mock，验证撤权失败不调用 writer、撤权成功后调用 writer、写入失败不报告成功。
+
+### 14.3 PR #1621 调用方注释复核
+
+- PR #1621 的真实 diff 已核实：接口 `AdminService.java` 补充 `updateUser/deleteUser/deleteUsers` 的 Controller 调用方；实现 `AdminServiceImpl.updateUser` 补充 `UserController.update (PUT /{id})` 调用方。
+- 路由类为 `com.onevue.system.controller.UserController`，类级映射 `/system/user`；方法调用已从源文件确认。PR #1621 精确 head `053eed2f17ddbabb3198988f6bfbf7428491a6f8` 的 Run `48623798340` 三个 CI Job 均 success，但 PR 仍 Draft、Independent Review pending。
+
+### 14.4 下一开发批次：updateUser / deleteUser / deleteUsers
+
+对后端 main `b37046677f9826c5f8a77c2236982002c45ac05f` 静态复核确认：
+- `updateUser` 仍标注主事务；当用户从启用变停用时，在事务链中调用 `sessionRevoker.revokeAll(id)`，之后更新用户、员工、租户成员角色、扩展资料及 `USER_STATUS` Outbox。
+- `deleteUser` 仍标注主事务，并在事务链中调用远程撤权，再删除当前租户员工档案和成员关系，判断是否最后一个租户成员，写 `TENANT_MEMBERSHIP/USER_DELETION` Outbox，必要时删除密码历史和用户主体。
+- `deleteUsers` 仍以一个主事务包裹 `Flux.concatMap(this::deleteUser)`。由于内部调用不经过同类 Spring 代理，不能把单用户方法的注解误当作批量事务边界；当前批量原子性来自外层批量方法。
+- 已核实实际调用链：`UserController.update` -> `AdminService.updateUser`；`UserController.delete` -> `AdminService.deleteUser`；`UserController.batchDelete` -> `AdminService.deleteUsers`。Controller 类级路由为 `/system/user`。
+- 实施顺序应先完成独立事务写入器及事务外编排的设计与测试：用户更新先在事务外校验并按需撤权，再在事务内锁定并重检用户/租户成员关系；批量删除先对整个去重目标集合完成预检和远程撤权，再用单个独立事务重检/锁定并一次性删除、计算最后租户关系、写准确 Outbox。不得先移除 fail-closed 撤权，不得把批量删除拆成逐用户事务。
+- 本节记录的是已核实代码事实与下一实现约束；`updateUser/deleteUser/deleteUsers` 的事务边界仍未修复，不能标 PASS。
+
+
+### 14.5 PR #1622 最新失败结果：租户隔离 IT（本轮复核）
+
+- Run `48692351312` 的 PostgreSQL Job `149671389549` 已从 in_progress 进入 completed/failure；失败步骤精确为 `Tenant role isolation IT`。
+- 同一 Job 中 Schema 初始化、remaining schema migrations、Flyway empty/upgrade IT、Ollama model lifecycle PostgreSQL IT、Auth persistence and MFA concurrency IT 均 success。
+- Alert adapter security smoke Job `149671390231` 在最新轮询时 in_progress；Unit tests Job `149671390355` queued。
+- 失败 Job 日志下载返回 Azure BlobNotFound；Run artifact API 返回 total_count=0。失败测试名、断言、异常堆栈不可用，根因保持 `NOT_VERIFIED`。不能沿用上一轮两个测试的推断，也不能凭 suite 名称猜测失败原因。
+- 已更新 PR #1622 描述并新增评论，要求恢复 Runner 本机原始 Maven 日志与 Surefire XML；恢复证据前不作猜测性代码修改。PR 仍 Draft，head `08edaebaf1fbb0312dea5d05d6f97f46d6accec9`，ahead=5/behind=0。
+- Local Runner `NOT_RUN`；Independent Review `PENDING`；独立 PostgreSQL/Redis `NOT_RUN`。
+
+
+#### 14.6 Run #9790 后续轮询
+
+- PostgreSQL Job `149671389549`：completed/failure，唯一报告的失败步骤仍为 `Tenant role isolation IT`；该 Job 前面的 Schema、migration、Flyway、Ollama、Auth persistence/MFA suites success。
+- Alert adapter security smoke Job `149671390231`：completed/success。
+- Unit tests Job `149671390355`：in_progress，当前步骤 `Verify AI domain and database boundaries`。
+- Run API 总状态仍 `in_progress`；结论为 PostgreSQL partial failure + Alert success + Unit in progress。已在 PR #1622 更新描述和评论。
+- 失败日志仍 BlobNotFound，artifact list 暂为空；不做猜测性代码修改。等待 Unit 完成并尝试再次获取 PostgreSQL diagnostics/artifacts。
+
+
+- 再次轮询：Unit Job `149671390355` 已进入 `Run unit tests`，仍 in_progress；PostgreSQL failure 和 Alert success 状态未变。Run #9790 仍 in_progress，artifact total_count=0。
+
+
+## 15. 当前主线漂移与本人改密修复重新基线（2026-12-11）
+
+### 15.1 后端主线与旧 PR #1622 处置
+
+- 后端 main 已前进到 `f3764161cd1e3e1d1f4071bf9d615039dbe81d3d`，提交标题 `fix(auth): wire admin user service call sites (#1621)`；该提交的第二父提交为 #1621 head `053eed2f17ddbabb3198988f6bfbf7428491a6f8`。
+- GitHub PR #1621 元数据当前为 closed、merged=false；不要写成 PR 已合并。可确认的是该 head SHA 已成为当前 main 的父提交。
+- 旧 PR #1622 head `08edaebaf1fbb0312dea5d05d6f97f46d6accec9` 相对新 main `f3764161...` compare 为 diverged：ahead=5 / behind=3。旧 Run `48692351312` 最终 PostgreSQL failure（Tenant role isolation IT）、Alert success、Unit success；具体 PostgreSQL 失败日志 BlobNotFound、artifact 0，根因 NOT_VERIFIED。旧分支不可作为新基线直接验收。
+
+### 15.2 新 PR #1623
+
+- PR：`https://github.com/jake1012wj/onevue-webflux/pull/1623`
+- Branch：`fix/auth-own-password-mainline-20261211`
+- Base：`f3764161cd1e3e1d1f4071bf9d615039dbe81d3d`
+- Head：`a70c1e4fcbb73c241e685f8e5d1622842503feaa`
+- Compare：ahead=3 / behind=0；PR open Draft、mergeable=true。
+- 重新移植本人改密入口事务外编排，保留旧密码哈希条件更新栅栏，委托 main 已有 `OwnPasswordChangePersistenceService` 在主 PostgreSQL 事务内更新密码、历史、auth_version 和 Outbox。
+- 两个构造器测试夹具补齐新依赖；RoleIsolation IT writer mock 默认返回空 Mono，并断言撤权失败不调用 writer、写入失败不报告成功、成功路径调用 writer。
+- 新 Run `48693290872`（backend-ci #9792，pull_request，精确 head 同上）当前 queued；3 个 Job：Unit `149673943588`、PostgreSQL `149673944003`、Alert `149673944013` 均 queued。尚无新 head 测试结果。
+- Local Runner `NOT_RUN`；独立 PostgreSQL/Redis `NOT_RUN`；Independent Review `PENDING`。不得沿用旧 PR #1622 的 CI 结果为新 PR 结论。
+
+### 15.3 权限用户变更下一阶段静态事实
+
+- `updateUser` 当前仍有主事务注解，并在事务链中执行 `sessionRevoker.revokeAll(id)`；后续还更新用户主体、员工档案、租户成员角色、扩展资料及 `USER_STATUS` Outbox。
+- `deleteUser` 当前仍有主事务注解，并在事务链中执行远程撤权、删除当前租户员工/成员关系、统计剩余租户、写 `TENANT_MEMBERSHIP/USER_DELETION` Outbox，必要时清理密码历史并删除用户主体。
+- `deleteUsers` 使用单个主事务包裹 `concatMap(this::deleteUser)`；批量原子性不能被拆成逐用户事务。
+- 实现注释中 `deleteUser` 只写了 batchDelete 调用路径，但它也由 `UserController.delete（DELETE /{id}）` 直接调用。下一次修改应同时修正调用方注释，明确单删和批删两条路径。
+- 尚未实施 update/delete 的事务边界拆分；当前是待开发事实，不是通过项。
+
+
+### 15.4 PR #1623 最新测试增强与验收触发
+
+- PR #1623 head 已更新为 `3c3d3379f3310b3b5b1475f9f45b33480fa24183`，相对 main `f3764161...` ahead=4 / behind=0，PR open Draft、mergeable=true。
+- 额外增强 `AdminServiceRoleIsolationIT.invalidOwnPasswordChangeHasNoSideEffects`：清理 writer mock 调用记录，并明确断言旧密码错误时 `persistOwnPasswordChange` 从未调用。避免继续用 `userRepository.save` 的旧路径断言新实现。
+- 最新 head 对应 Run `48693469815`（backend-ci #9793，pull_request）已创建，当前 pending；Job 列表尚未发布。先前 head `a70c1e4...` 的 Run #9792 不能作为新 head 证据。
+- 旧 PR #1622 已追加评论说明新 PR #1623 supersedes 其过期基线；旧 PR 保留 open 作为历史记录，不再叠加提交。
+
+
+## 16. 本轮精确基线复核与本人改密写入器审查（2026-12-11）
+
+### 16.1 后端当前主线与 PR #1623 验收状态
+
+- 本轮重新查询后端最近提交，当前可确认 main 最新 SHA 仍为 f3764161cd1e3e1d1f4071bf9d615039dbe81d3d（fix(auth): wire admin user service call sites (#1621)）。
+- PR #1623：base f3764161cd1e3e1d1f4071bf9d615039dbe81d3d，head 3c3d3379f3310b3b5b1475f9f45b33480fa24183，open / Draft / mergeable；compare ahead=4 / behind=0。
+- 精确 head 对应 Run 48693469815（backend-ci #9793，event=pull_request），Run API 状态 pending；Jobs API 返回空数组。不能推断 Job 已开始执行，也不能将此状态记为 PASS。
+- 本轮重新读取 PR 评论与 review threads，均为空；Independent Review 仍 PENDING。
+- Local Runner NOT_RUN；独立 PostgreSQL/Redis NOT_RUN。旧 PR #1622 的失败不能转记到 #1623。
+
+### 16.2 OwnPasswordChangePersistenceService 静态审查
+
+本轮读取 main 上 OwnPasswordChangePersistenceService.java，blob SHA 266c7d74aedc3c05900b4a9d3def62e437cd8dfc：
+
+- 写入器独立标注 @Transactional(transactionManager = "transactionManager")，入口参数校验后通过 SQL 条件更新 onevue_user，同时匹配 id 与调用前读取的旧密码哈希。
+- 仅当条件更新影响行数为 1 时，才继续写密码历史和 PASSWORD_CHANGE auth-version Outbox；影响行数不是 1 时返回 ADMIN-PASSWORD-CHANGED-RETRY。
+- 该条件更新可阻止两个并发请求都基于同一旧哈希成功覆盖；密码、密码历史与 Outbox 依赖该独立事务原子提交。
+- 静态检查未发现该写入器内部访问 Redis/BFF/远程 session 服务；事务隔离边界在代码层面明确。
+- 但 PR #1623 的 RoleIsolation IT 主要通过 mock 写入器验证调用顺序，不能证明真实 Spring R2DBC 事务代理、SQL 条件更新、密码历史和 Outbox 回滚在真实 PostgreSQL 上正确。必须补充/确认真实写入器集成测试，至少覆盖：旧哈希匹配成功、旧哈希已变化返回重试错误、Outbox 写入失败时密码和历史回滚、并发双改密仅一个成功。
+- 上述为静态审查结论，不是数据库运行验证；不得将其标记为测试 PASS。
+
+### 16.3 updateUser / deleteUser / deleteUsers 当前代码事实
+
+本轮重新读取 main 的 AdminServiceImpl.java（文件 blob SHA ca5c85b85c413ec62214ed4bdca71161ae55531e）及 AdminService.java（blob SHA 1eca1caa7a0d07bd55fbc8088f7efcf18c218674）：
+
+- updateUser 仍标注主事务。停用状态变化时在事务链中调用 sessionRevoker.revokeAll(id)，随后写用户、员工、租户成员角色、扩展资料和 USER_STATUS Outbox；远程撤权仍未从数据库事务中拆出。
+- deleteUser 仍标注主事务，远程撤权后删除当前租户员工与成员关系，查询剩余租户成员数，再写 TENANT_MEMBERSHIP 或 USER_DELETION Outbox；最后成员时清理密码历史并删除用户主体。
+- deleteUsers 仍以单个主事务包裹 Flux.concatMap(this::deleteUser)。批次原子性依赖外层事务；内部同类调用不应被误判为重新经过 Spring 事务代理。
+- AdminService.deleteUser 接口注释已写明 UserController.delete（DELETE /{id}），但实现类 AdminServiceImpl.deleteUser 注释目前只写批量调用链，漏掉直接单删路径。后续实现应同步修正实现类注释，避免接口与实现文档不一致。
+- Controller 源码路径已核实为 com.onevue.system.controller.UserController，类级路由 /system/user；不得再猜测调用方或路径。
+
+### 16.4 下一实现批次的验收门槛
+
+1. updateUser 采用事务外编排 + 独立事务写入器；事务内重新锁定并校验用户、租户成员关系及目标状态。用户字段、员工档案、成员角色、扩展资料、auth_version 和 Outbox 保持单事务。
+2. deleteUser 和 deleteUsers 共用经过验证的批量删除事务服务；批量先稳定去重并完成全量预检/撤权，再由单一事务重新锁定并校验关系，原子完成删除、最后成员判断和 Outbox 写入。
+3. 保留同步 fail-closed 撤权，直到 Outbox Worker 到 BFF session 清理的投影、ACK/retry/dead 闭环有独立验收证据。
+4. 新增真实 PostgreSQL 集成测试，覆盖并发关系变化、最后租户成员竞争、重复 userId、批量中单目标校验失败、Outbox 失败回滚及远程撤权部分成功后的安全重试语义。
+5. 每个接口方法注释或 Swagger 注解上方必须明确调用位置/调用方；实现类注释也需与接口声明和实际 Controller 路由一致。
+
+### 16.5 本轮执行状态
+
+- 本轮完成 GitHub 最新主线/PR/CI/review 查询及上述源代码静态复核。
+- 未修改后端业务代码；未运行本地 Runner、Maven、PostgreSQL 或 Redis 测试。
+- 本节仅更新验收事实、风险和后续门槛，不代表后端修复完成或测试通过。
+
+
+## 17. 本轮并行推进：#1623 精确验收复核与 #1624 调用方注释修复（2026-12-11）
+
+### 17.1 PR #1623 再次复核
+
+- 后端 main 仍为 `f3764161cd1e3e1d1f4071bf9d615039dbe81d3d`。
+- PR #1623 仍为 Open / Draft；Base `f3764161cd1e3e1d1f4071bf9d615039dbe81d3d`，Head `3c3d3379f3310b3b5b1475f9f45b33480fa24183`，ahead=4 / behind=0。
+- Run `48693469815`（backend-ci #9793，pull_request）仍 pending；Jobs API 返回空数组；commit combined status 无状态项；PR 评论与 review threads 在本轮查询时均为空（随后已新增验收评论 `7607178766`）。
+- Local Runner NOT_RUN；独立 PostgreSQL/Redis NOT_RUN；Independent Review PENDING。
+- mock writer 调用顺序测试不能证明真实事务代理和数据库原子性；真实 PostgreSQL 并发双改密、Outbox 故障回滚仍 NOT_VERIFIED。
+
+### 17.2 后端权限代码注释修复 PR #1624
+
+- 新建分支 `docs/auth-delete-user-callers-20261211`，精确从 main `f3764161cd1e3e1d1f4071bf9d615039dbe81d3d` 创建。
+- 修正 `AdminServiceImpl.deleteUser` Javadoc，明确单删 `UserController.delete（DELETE /{id}）-> AdminService.deleteUser` 与批删 `UserController.batchDelete（POST /batch-delete）-> AdminService.deleteUsers -> 本方法`。
+- PR #1624：Open / Draft；Head 已更新为 `7b1fe934d0de360cc8424e128bfe2ae606333c93`，Base `f3764161cd1e3e1d1f4071bf9d615039dbe81d3d`，ahead=2 / behind=0，mergeable=true。
+- 精确 Head 本轮尚未发现 workflow run；Local Runner NOT_RUN；Review PENDING。PR 保持 Draft，不合并。
+- 变更仅为 Javadoc；没有改动事务逻辑。最终 diff 仍需关注 EOF 换行格式，避免无关格式变化。
+
+### 17.3 本轮开发边界
+
+- 已完成一项实际代码文档修复并开 PR #1624；这不代表 `updateUser/deleteUser/deleteUsers` 事务边界问题已解决。
+- 下一业务实现仍需抽取事务外编排和独立事务写入器，事务内重新锁定并校验用户/租户成员关系；批量删除必须保留一个独立主事务。
+- 本轮没有修改用户更新/删除业务逻辑；未运行 Maven、本地 Runner、PostgreSQL 或 Redis 测试。
+
+
+## 18. CI 队列后续轮询（2026-12-11）
+
+- PR #1623 精确 Head `3c3d3379f3310b3b5b1475f9f45b33480fa24183` 的 Run `48693469815`（backend-ci #9793）在本轮后续轮询中已发布 3 个 Jobs，均为 queued：Alert adapter security smoke `149679725090`、Unit tests `149679725415`、PostgreSQL integration tests `149679725625`。这修正了本节 17.1 首次查询时 Jobs API 空数组的瞬时状态；目前仍没有开始执行的 Job 证据，不能记 PASS。
+- PR #1624 精确 Head `7b1fe934d0de360cc8424e128bfe2ae606333c93` 对应 Run `48694920050`（backend-ci #9795）状态 pending；Jobs API 仍返回空数组。PR Open / Draft / mergeable=true，评论与 Review Threads 为空。
+- Code History PR #41 当前 head `33a0994f5a0fc4865cf8bc876027f1747b33106d`，相对 main `15234a043d440406acc73e7cc0a92fdb25dfc5bb` ahead=10 / behind=0；该精确 head 尚未发现 workflow run。PR 继续保持 Draft。
+- Local Runner 对上述 PR 均 NOT_RUN；独立 PostgreSQL/Redis NOT_RUN；Independent Review PENDING。所有 queued/pending 项保持未验收状态。
