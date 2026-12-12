@@ -569,3 +569,10 @@ PR #1673 已于 2026-12-12 07:22:14Z 关闭且未合并。主干当前 SHA 为 `
 - Admin PR #453 已合并；其历史本地验收记录显示 SHA `0f9468f5f3da3587635652e74b322d53d526ceaf` 的标准检查、18/18 页面规范单测、5/5 RBAC catalog 单测、lint/build 均退出码 0。但该 SHA 不是当前 Admin main，也不是 PR #453 合并后完整树；对应 artifacts 后被清理，故只能作为历史 SHA 的本地验收证据，不能替代当前主干验收。
 - 当前 Admin PR #453 CI Run `48949330653` 页面规范 Job SUCCESS，其余 unit tests 与 typecheck/build 仍 QUEUED；Backend #1678 Run `48953447088` PENDING，Jobs API 暂无结果；本地后端 Maven/PostgreSQL IT NOT_RUN。
 - 本轮未修改产品代码、未重复触发同 SHA CI、未合并/部署。Issue #1559 评论 `7648599597`。
+
+
+### PR #1678 并发验收覆盖边界澄清
+
+- 当前真实 PostgreSQL 两事务竞争测试只覆盖权限码分区 `assignPermissionsAndReportChange`；菜单、机构范围目前覆盖 stale revision 单元测试，不应描述成已完成真实数据库并发验收。
+- 已在 PR #1678 留言 `7648606671`，明确要求后续补菜单与机构范围 PostgreSQL 并发竞争用例，或提供经过审查的共用锁/版本校验集成证据。
+- 该差异属于真实覆盖缺口，不改变当前 PR 代码；CI 仍 PENDING，本地 Maven/PostgreSQL IT NOT_RUN。
