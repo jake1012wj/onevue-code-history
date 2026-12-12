@@ -324,3 +324,13 @@ PR #1673 已于 2026-12-12 07:22:14Z 关闭且未合并。主干当前 SHA 为 `
 - 关联 Actions Run `48946740836`，head SHA `060ae2f56a1a3f02f3f37cff878c1bedd1832796`，仍 QUEUED；Unit tests / PostgreSQL integration tests / Alert adapter security smoke 均未完成。
 - 验收口径：PR MERGED；CI NOT_VERIFIED（queued）；本地 PostgreSQL IT NOT_RUN。不能因代码合并而记 PASS。
 - issue #1558 comment `7647406805`。
+
+
+### 前后端授权保存 API 合同核验
+
+- AdminController 和 Admin API 现有三种 body 形态不同：菜单为 `number[]`，权限码为 `string[]`，机构范围为 `{ officeCodes: string[] }`。
+- RolePage 三个 handler 都只传角色 ID 和选择集合；没有传统一快照版本。统一授权树 DTO 也没有 authorizationRevision。
+- 保存成功后前端会清理当前缓存，但这只能处理本地缓存，不能阻止另一管理员的旧快照在服务端等待行锁后覆盖新数据。
+- 版本元数据不应重构三个 body 或合并接口。建议在 HTTP `If-Match`/ETag 与必填 `expectedRevision` query 参数中择一；优先检查 HTTP helper 对 headers 的支持和 412 错误映射后再定。只采用一种合同。
+- 读端 RoleService 应在一个 REPEATABLE_READ 事务中顺序读取 role/menuIds/permissionCodes/deptCodes；避免在同一 R2DBC 连接上 `Mono.zip` 并行发 SQL。目录读取可分层，但不能冒充授权关系快照版本。
+- issue #1558 comment `7647436060`。本轮静态审查，未改业务代码、未运行测试。
