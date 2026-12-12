@@ -409,3 +409,19 @@ PR #1673 已于 2026-12-12 07:22:14Z 关闭且未合并。主干当前 SHA 为 `
 - 发布约束：Backend 与 Admin 必须协调发布；旧客户端缺少 expectedRevision 时会被拒绝，不能单独部署其中一端。
 - 本地 Maven/PostgreSQL、Admin lint/typecheck/unit/build：均 `NOT_RUN`。
 - 本轮没有合并、部署、重跑 queued/pending workflow，也未更改 Runner 配置。
+
+### 后端授权 revision 已进入 main 的状态纠正（2026-12-12）
+
+此前记录将 Backend PR #1675 标为 Draft/Open。最新 GitHub API 核验显示 PR #1675 元数据实际为 CLOSED、merged=false；但不能据此推断实现未进入主干：
+
+- `onevue-webflux/main` 当前 SHA：`04962af1115d0f48dca4c37f25e9ba8d600b3041`。
+- 该提交标题：`feat(authz): optimistic revision for role authorization writes (#1675)`。
+- 该提交为双父提交，父节点分别为原 main `c5a880566489454669cf41bc57b38c05e68e7ff8` 和实现提交 `e4a44b2d91a80d854b01e9c6f2ba28bdef0c50de`；提交文件差异包含 RoleService expectedRevision、OnevueRole revision 字段、AdminController/API、测试夹具与 V292 migration。
+- 已直接从 main 读取并确认 `onevue-system/src/main/resources/db/migration/V292__role_authorization_revision.sql` 存在。
+- 准确表述：**Backend 实现已进入 main；原 PR #1675 记录为 CLOSED / merged=false（不是 GitHub PR merge 状态）**。
+- main SHA 对应 push Run `48950739604`，当前 PENDING，Jobs API 暂无结果；不得记 PASS。
+- 原分支 PR Run `48950334325` 仍 PENDING/无 jobs，已不是 main 验收的唯一依据。
+- Admin PR #453 仍 OPEN/DRAFT，SHA `7f7ce12c0cd466aaa3bd8963309b54f484971a4e`；与 Admin main 比较 ahead 10、behind 0，涉及 API、HTTP envelope 错误处理和 RolePage 三个文件。
+- Admin Run `48949330653` 仍 QUEUED，三个 Job 均未开始。
+- Admin PR 评论 `7647981184` 已同步后端主干状态与前后端协调发布门禁。
+- 本地 Maven/PostgreSQL 与前端 lint/typecheck/unit/build 均 NOT_RUN；未部署。
