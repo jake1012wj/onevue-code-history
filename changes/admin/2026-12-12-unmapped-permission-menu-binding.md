@@ -316,3 +316,13 @@ Backend PR #1683 的 `MenuPermissionMountServiceTest` 新增：
 - Admin PR #454 Run `48964503662`：Admin page standard unit tests SUCCESS；Changed admin page standard SUCCESS；Typecheck and build SUCCESS。随后触发的 Authenticated AI Development Workbench isolation E2E 为 IN_PROGRESS，Authenticated AI Studio and video E2E 为 QUEUED，整条工作流尚未完成。
 - Backend PR #1683 最新 Head：`74429cdff92635775f131259fbf04cdb4f5852c3`；Run `48965174309` 状态 PENDING，Jobs API 暂无记录。
 - 以上 Admin 三项 SUCCESS 对应 PR #454 的 Head `2a3b1dc3ef515bd388d88338d32634ddc9adf8ee`；它们只证明该 SHA 的对应 Job 通过，不覆盖后续未运行的 E2E，也不代表后端通过。
+
+
+### 继续补齐挂载输入与资源缺失测试
+
+Backend PR #1683 再新增：
+- 权限 code/name 为空白时拒绝挂载，明确断言 `PERMISSION-IDENTITY-INVALID`。
+- 目标菜单不存在时拒绝挂载，明确断言 `MENU-NOT-FOUND`。
+- 已挂载到其他菜单的冲突测试，改为明确断言 `PERMISSION-ALREADY-MAPPED`，不再只验证异常类型。
+
+提交：`0bf7a11a2ecd541e58216a8f65ce6d2ce4bda164`。
