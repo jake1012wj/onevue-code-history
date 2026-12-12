@@ -191,3 +191,19 @@ Admin main SHA：`abf6a9f28037f2a8fd720fabce0cff69085e0deb`。
 - AI Dev isolation E2E Job `150497569393` 仍 QUEUED。
 - 因此当前只能标记 AI Chat picker 用例 RUNNING / NOT_VERIFIED，不能标记 PASS；AI Studio 后续用例尚未开始。
 - Admin Issue #435 最新评论：`7645029492`；Ops Issue #132 最新评论：`7645030061`。
+
+
+## 2026-12-12：Run #3004 认证 E2E 实际失败与 Artifact 配额问题
+
+Admin Run #3004 / `48931295053`，Job `150497569400` 日志已可读取。真实失败：
+- AI Chat per-conversation picker 缺少 `Local Ollama · qwen3.5:latest` 选项，120s timeout。
+- Video last-frame continuation：3 种 MIME 的 `calls.preview > 0` 断言失败，2 passed / 3 failed。
+- AI route guard：`intercepted=false`，菜单请求拦截未触发。
+- Model Center 页面显示 Ollama / ComfyUI 服务不可用、模型 0 条；Modelfile 与旧 Ollama 布局断言失败。
+- Version restore 的 snapshot 请求、checksum/invalid graph/sessionStorage 失败提示契约不符合预期。
+- Quick T2I independent batch 按钮始终 disabled（3 failed / 4 passed）。
+- Image editor T2I version save 等待 HTTP response 30s timeout，后续用例取消。
+- Artifact 上传失败：`Failed to CreateArtifact: Artifact storage quota has been hit`，Playwright traces / error-context 未能上传。
+- 三个 Admin page standard / unit / typecheck-build Job SUCCESS；不能覆盖 E2E 失败。
+- AI Dev isolation Job `150497569393` 仍 IN_PROGRESS，停留依赖安装阶段，Playwright 尚未开始。
+- Admin Issue #435 评论 `7645300782`；Ops Issue #132 评论 `7645301235`。
