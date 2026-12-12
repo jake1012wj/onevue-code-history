@@ -753,3 +753,7 @@ Backend PR #1669 仍 OPEN/Draft，最新 head `c8d64678759d82ae86fad65c9cca5f9b1
 ## 2026-12-12：资源节点类型白名单
 
 菜单树节点只允许三种类型：1=目录、2=菜单、3=按钮。Backend #1669 的 create/update 已增加最终节点类型校验，拒绝 type=4 等未知类型，避免资源树和授权快照出现未知语义。新增创建、更新回归测试。实现 `196a68b0a36977a67408e6aed94f4af5cd79b8b5`，测试 `9b00df0d513baa51ecc4294294db3894ffac13b5`。Run #9942 / `48937066314` PENDING、Jobs 0，NOT_VERIFIED。
+
+## 2026-12-12：菜单树父节点边界
+
+GLOBAL 子节点必须挂 GLOBAL 父节点，避免全局资源进入租户私有树；所有父节点仅允许目录(1)或菜单(2)，BUTTON(3) 和未知历史类型均不得承载子节点；BUTTON 仍只能直接挂 MENU(2)。实现 `7db287ec72178f2131e8d71c8d96373cfb22d722`，测试 `d7cd56c0034860e61de83ab27524720da2a9f5e9`。Run #9944 `48937304213` PENDING，NOT_VERIFIED。
