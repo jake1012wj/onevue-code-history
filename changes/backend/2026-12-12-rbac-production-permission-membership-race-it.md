@@ -2,51 +2,41 @@
 
 ## 当前状态（2026-12-12）
 
-- Backend PR：[onevue-webflux#1656](https://github.com/jake1012wj/onevue-webflux/pull/1656)，Draft / OPEN，未合并。
-- 最新 PR head：`c2e721200ca8d24dd02abce50ece55efb391ae99`。
-- 最新 Hosted Run：`48918454210`，当前 PENDING；尚未取得该 head 的测试结果。
-- 上一版 head：`23720f8b66542d4856914d1024fb7c8e2f9c43d0`；对应 Run `48847310972` 已 SUCCESS，但该结果不能替代最新 head 的验收。
-- 上一版 Run 的 PR merge ref：`5c7e2c14c79031824e77f2adf80f5176ba7f8c5b`。
+- Backend PR：[onevue-webflux#1656](https://github.com/jake1012wj/onevue-webflux/pull/1656)，当前 CLOSED，`merged_at=null`，未合并。
+- PR head：`c2e721200ca8d24dd02abce50ece55efb391ae99`。
+- 该 head 的测试源码已切换为真实 `AuthVersionOutboxProducer`；PR head 仍未取得有效的整套 CI 完成结论。
+- Run `48918454210` 对应 head 正是 `c2e721200ca8d24dd02abce50ece55efb391ae99`。最新 Workflow Run API 状态为 `queued`、conclusion=null；此前 job/step API曾返回 PostgreSQL job 的进行中状态与若干成功步骤，状态接口存在不一致。不得将该 Run 标记为完成或 PASS。
+- 另一个 main push Run `48919100354` 仍 QUEUED。
+- main 当前提交：`9cec25b56e83e2e74ca5689ae3c4040a170c2d7c`。该 main 版本中的竞态测试仍使用 Mockito Mock Producer，不包含 PR head 后续的真实 Producer 改造。
 - Local Runner：NOT_RUN。
 
 ## 测试目标与实现
 
-补齐生产路径 `RoleServiceImpl.assignPermissionsAndReportChange()` 与 `RoleServiceImpl.assignUsers()` 在同一角色上的双向竞争测试。
-
 测试类：`onevue-common/onevue-common-database/src/test/java/com/onevue/database/repository/RolePermissionMembershipRacePostgresIT.java`
 
-1. 成员替换先取得角色行锁，完成成员关系写入和真实 Outbox 写入；并发权限替换必须在 PostgreSQL 中等待，随后权限事件应使用新成员集合。
-2. 权限替换先取得角色行锁，完成真实 Outbox 写入；并发成员替换必须等待，随后权限事件应使用旧成员集合。
+PR head `c2e721200ca8d24dd02abce50ece55efb391ae99` 的实现核验结果：
 
-测试使用独立 Schema、maxSize=4 的 R2DBC 连接池、真实 Spring Data `RoleRepositoty`、真实 `RoleServiceImpl`、真实 `AuthVersionOutboxProducer` 和事务代理。测试子类只在真实 Producer 完成 DB `auth_version` 递增与 `onevue_auth_version_outbox` INSERT 后设置事务内闸门；通过 `pg_stat_activity.wait_event_type='Lock'` 观察另一事务确实等待数据库锁。
+1. 使用真实 Spring Data `RoleRepositoty`、真实 `RoleServiceImpl`、事务代理和真实 PostgreSQL。
+2. 创建真实 `AuthVersionOutboxProducer`，通过测试子类覆写 `recordUserChanges`，先调用 `super.recordUserChanges(...)` 完成真实 DB auth_version 递增与 Outbox INSERT，再在同一外层事务内设置闸门。
+3. 使用 `pg_stat_activity.wait_event_type='Lock'` 观察另一个事务确实等待角色行锁。
+4. 两个竞争方向分别验证：成员替换先行时，后续权限事件使用新成员快照；权限替换先行时，后续成员事件遵守锁序和对应快照。
+5. 真实 Outbox 表查询断言 event type、用户集合、auth_version、tenant_id 与 status；PR head 的最新提交还将 membership 事件断言扩展为包含 tenant_id 和 status。
+6. 测试仍对 PermissionRepository、菜单仓储等非目标依赖使用 Mock；这不等于 Outbox Producer 是 Mock。Producer 本身是真实实例并调用真实 DB 写入。
 
-测试对真实 Outbox 表断言：
-- `ROLE_PERMISSION` 与 `ROLE_MEMBERSHIP` 的用户集合；
-- authVersion 递增值、tenant_id 与 PENDING 状态；
-- 最终角色成员集合及权限码集合。
+注意：PR head 的真实 Producer 实现不能倒推到 main。已核对 main 提交 `9cec25b...` 中的测试文件，其 Producer 仍通过 Mockito `mock(AuthVersionOutboxProducer.class)` 创建，`recordUserChanges` 仅在内存记录事件。因此 main 上当前合入版本只证明角色行锁与成员快照竞争，不证明该竞态下真实 Outbox 表写入。
 
-## 已验证证据：上一版 head（不是当前 head）
+## 历史验收证据边界
 
-Run `48847310972` 对应 head `23720f8b66542d4856914d1024fb7c8e2f9c43d0`，workflow 结论 SUCCESS：
-- PostgreSQL integration tests Job `150205051917`：SUCCESS；
-- Unit tests Job `150205052524`：SUCCESS；
-- Alert adapter security smoke Job `150205052209`：SUCCESS；
-- PostgreSQL suite summary：`RolePermissionMembershipRacePostgresIT: tests=2 failures=0 errors=0 skipped=0`；
-- `RoleServiceAuthVersionOutboxPostgresIT`：2 tests，0 failures/errors/skipped；
-- `RoleRepositoryUserScopePostgresIT`：4 tests，0 failures/errors/skipped；
-- coverage gate：`SUITE_COVERAGE=COMPLETE`，Java 测试类 520、PostgreSQL 测试类 34、CI 显式声明 61。
+- 旧测试提交 `23720f8b66542d4856914d1024fb7c8e2f9c43d0` 对应源码仍使用 Mockito Mock Producer。
+- 旧 Run `48847310972` 即使报告竞态测试类执行成功，也只能作为该旧测试实现的通过证据，不能证明真实 Producer/Outbox 双向竞态通过。
+- 真实 Producer 改造存在于 PR head 的后续提交历史中；截至本记录更新时间，PR 已关闭且未合并，Run `48918454210` 尚无可确认的完整成功结论。
+- 此前记录将旧 Run 的测试结果描述为真实 Outbox 写入，属于证据边界错误，本文件已更正。
 
-该旧 head 的日志明确显示新竞态类已执行，而不只是编译或覆盖门禁通过。
+## 后续工作
 
-## CI 诊断材料问题
-
-Run `48847310972` 的测试步骤和 Job 结论成功，但末尾上传 PostgreSQL 诊断 artifact 时遇到 GitHub Actions artifact storage quota，诊断包未能上传。测试摘要已从 Job 日志核对。该存储配额问题不改变已完成测试步骤的结果，但影响诊断材料下载与留存。
-
-## 证据边界与后续工作
-
-- 上述旧 head 测试证明双向生产路径竞争、真实 Producer 写入、真实 Outbox 事件快照和最终关系状态；不代表 Worker、Redis、Gateway JWT、BFF Session 的端到端撤权已经完成。
-- 现有 `RoleServiceAuthVersionOutboxPostgresIT` 独立覆盖真实 Outbox 插入失败时角色权限与 auth_version 回滚；双向竞态测试本身尚未将失败注入并入并发场景。
-- 继续独立验证 Outbox Worker 重试/死信、Redis 故障恢复、Gateway fail-closed、旧 JWT 失效和 BFF Session revoke；不可把 BFF Session 撤销等同于 Bearer JWT 撤销。
-- 明确 user-global authVersion 的跨租户影响范围，未经语义决策不得擅自切换 tenant-scoped key/claim。
-- 最新 head `c2e721200ca8d24dd02abce50ece55efb391ae99` 的 Run `48918454210` 仍 PENDING；取得该 SHA 的真实 Job 与测试报告前保持 NOT_VERIFIED。
-- Local Runner 未执行，保持 NOT_RUN。Hosted CI PASS 不等于 Local PASS，也不代表整个权限模块验收通过。
+1. 明确 PR #1656 关闭原因与是否应重新开放；未经授权不自行重开或合并。
+2. 重新触发或恢复对 PR head `c2e7212...` 的完整 CI，确保 PostgreSQL、Unit、Alert jobs 对同一 SHA 全部取得最终结论。
+3. 在同一真实竞态测试中增加 Outbox INSERT / auth_version 更新失败注入，验证角色权限/成员变更与授权版本事件整体回滚。
+4. 补齐 GLOBAL/TENANT 角色成员快照、`ROLE_DATA_SCOPE`、角色属性更新及跨租户影响边界。
+5. 分层验证 Outbox Worker、Redis、Gateway JWT 与 BFF Session；Bearer JWT 撤销与 BFF Session 撤销不可混为一谈。
+6. Local Runner 未执行，保持 NOT_RUN。Hosted CI 结果不能替代 Local Runner，也不能代表整个权限模块验收完成。
