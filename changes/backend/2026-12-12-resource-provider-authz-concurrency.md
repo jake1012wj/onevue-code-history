@@ -95,3 +95,37 @@ Mockito、单连接顺序调用和静态检查不能替代以上验收。
 - #1694 CI：Run `48975576785` QUEUED，Jobs 尚未分配。
 - 本地 Maven/JUnit：均 NOT_RUN。
 - 所有以上 PR 均未合并、未部署。
+
+
+## 六、本地文件读取 TOCTOU 加固与权限业务并发缺口澄清
+
+### LocalFile SecureDirectoryStream
+
+- Backend PR：[#1695](https://github.com/jake1012wj/onevue-webflux/pull/1695)
+- 分支：`fix/resource-localfile-secure-open-20261212`
+- Head：`c0a5f33e2c960b367749657236dd0dedd11f255f`
+- `read` 改为从挂载根目录通过 `SecureDirectoryStream` 逐级相对打开目录；中间目录和最终文件均使用 `NOFOLLOW_LINKS`。
+- 不支持 `SecureDirectoryStream` 的文件系统失败关闭，不回退到普通路径打开。
+- 显式拒绝绝对路径及包含 `..` 的路径段，补充对应测试。
+- PR 依赖 Backend #1691，base 为 `feat/onevue-common-resource-core-20261212`。
+- CI Run：`48975813037` / #10088，QUEUED；Unit tests、PostgreSQL integration tests、Alert adapter security smoke 均 QUEUED。
+- 本地 Maven/JUnit：NOT_RUN。
+- 范围限制：本 PR 加固 read 内容读取；stat/list 尚未全部改为安全目录句柄操作，不得宣称整个 LocalFile Provider 已彻底消除 TOCTOU。
+
+### 权限业务并发验收缺口
+
+- 新建 Backend Issue：[#1696](https://github.com/jake1012wj/onevue-webflux/issues/1696)
+- 复核发现既有 `MenuPermissionMountServicePostgresIT` 使用 `ConnectionPool maxSize(1)`。它可以验证真实事务和回滚，但不能运行两个并发事务。
+- #1694 仅验证两个独立 PostgreSQL backend 上 advisory lock 原语，不是挂载服务业务并发。
+- #1696 要求唯一隔离 schema、每连接设置 search_path、至少两个独立 backend、真实 Service/Repository/事务路径及 barrier，并覆盖相同/不同 BUTTON 挂载、attach/update、attach/delete、GLOBAL/TENANT 隔离和失败回滚。
+- 已在 Backend PR #1688 说明该边界；不把既有顺序测试标记为并发验收通过。
+
+### 本轮最新 CI 快照
+
+- #1691：Run `48974995907` PENDING，Jobs 为空。
+- #1692：Run `48974699130` PENDING，Jobs 为空。
+- #1693：Run `48975491029` PENDING，Jobs 为空。
+- #1694：Run `48975576785` QUEUED，三类 job 均 QUEUED。
+- #1695：Run `48975813037` QUEUED，三类 job 均 QUEUED。
+- 本地 Maven/JUnit：本轮未执行，统一标记 NOT_RUN。
+- 未合并、未部署。
