@@ -169,3 +169,14 @@ Admin main SHA：`abf6a9f28037f2a8fd720fabce0cff69085e0deb`。
 - BUTTON(type=3) 表单选择父级时，TreeSelect 只允许 type=2 MENU，根节点、目录、BUTTON 禁选；后端 #1669 仍执行权威服务端校验。
 - 最新 Run #3008 / `48934166868` 为 PENDING，尚无 Job 执行结果；本地检查 NOT_RUN。
 - Admin Issue #386 最新状态评论：`7645001465`。
+
+
+## 2026-12-12 13:05 +08:00：AI Studio E2E 已分配但停留在 Setup
+
+- Admin Run #3004 / `48931295053` 的 Authenticated AI Studio and video E2E Job `150497569400` 从 QUEUED 变为 IN_PROGRESS。
+- 最新步骤只有 `Set up job` = IN_PROGRESS；尚未进入 checkout、Node setup 或 Playwright 测试步骤。
+- Job logs endpoint 返回 `BlobNotFound`，当前无可用日志，不能推断业务测试已执行或通过。
+- Authenticated AI Development Workbench isolation E2E Job `150497569393` 仍 QUEUED。
+- 页面标准、页面标准单测、Typecheck/build 三个 Job 仍 SUCCESS。
+- Admin Issue #435 最新评论：`7645014459`；Ops Issue #132 最新评论：`7645016703`。
+- AI Studio E2E 状态：RUNNER_SETUP_IN_PROGRESS / NOT_VERIFIED；AI Dev E2E：QUEUED / NOT_VERIFIED。
