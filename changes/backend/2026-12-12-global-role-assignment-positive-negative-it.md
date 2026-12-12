@@ -449,3 +449,12 @@ PR #1673 已于 2026-12-12 07:22:14Z 关闭且未合并。主干当前 SHA 为 `
 - PR 保持 Draft，未合并、未部署；本地 Maven NOT_RUN；该 SHA 暂无 Actions Run。
 - Issue #1558 记录评论：`7648028634`。
 - 该缺陷说明关系授权 revision 保护不自动覆盖角色自身策略属性更新；需将所有授权属性写入口纳入 revision 变更审计。
+
+### PR #1676 后续测试加固（2026-12-12）
+
+- 最新 Backend PR Head：`a5803af62eefff1371b39c9087f23540e7a20614`。
+- 新增非授权字段回归：仅修改角色名称/排序，authorization_revision 从初始 4 保持 4，且不写成员 Outbox。
+- 租户角色、GLOBAL 角色授权属性变更测试断言 revision 从 0 变为 1。
+- PR #1676 仍为 Draft；CI Run `48951401398` pending，Jobs API 暂无 job 记录；本地 Maven NOT_RUN。
+- Issue #1558 追加评论 `7648054828`。
+- PostgreSQL revision 专项测试仍缺并发同版本写入冲突、revision+角色属性+Outbox 原子回滚、V292 Flyway 升级验证。
