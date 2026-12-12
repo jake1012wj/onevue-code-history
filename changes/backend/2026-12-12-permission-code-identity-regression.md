@@ -59,13 +59,13 @@
 Backend PR #1684 Run：`48968355850`（Run #10053），Head：`eff788765f371f299974c0173157c51dbeab283f`。
 
 最近查询时：
-- Alert adapter security smoke：QUEUED
+- Alert adapter security smoke：IN_PROGRESS
 - Unit tests：QUEUED
 - PostgreSQL integration tests：QUEUED
 - 本地 Maven/JUnit：NOT_RUN
 - PostgreSQL 服务级事务与并发验收：NOT_RUN / NOT_VERIFIED
 
-Admin 主干 Run：`48967987743`（Run #3034），Head：`2d53c3974e0c7c900f0da2da2953d2f93f54cfdb`。最近查询的 Admin page standard unit tests、Changed admin page standard、Typecheck and build 均为 QUEUED。
+Admin 主干 Run：`48967987743`（Run #3034），Head：`2d53c3974e0c7c900f0da2da2953d2f93f54cfdb`。最近查询：Admin page standard unit tests：SUCCESS；Changed admin page standard：IN_PROGRESS；Typecheck and build：QUEUED。
 
 以上排队状态不构成通过。不得将 Mock、静态分析或 repository-only SQL 测试等同于真实 Spring R2DBC service transaction 验收。
 
@@ -83,9 +83,29 @@ Admin 主干 Run：`48967987743`（Run #3034），Head：`2d53c3974e0c7c900f0da2
 - 测试 Blob：`dd002ee6ecf3cafced3030d8dbc4c81fe6164282`
 - 新增回归测试：同一 TENANT 作用域下，首尾空格编码精确映射到既有 BUTTON，去空格的另一个编码仍必须保留在未关联权限列表。
 - CI Run：`48969382360`（Run #10054），最近查询状态 QUEUED；本地 Maven/JUnit：NOT_RUN；PostgreSQL 服务级验收：NOT_RUN / NOT_VERIFIED。
-- PR #1685 为 Draft/Open，未合并、未部署。
+- PR #1685 为 Draft/Open，未合并、未部署。因 PR #1684 已进入 main，PR #1685 当前 base `main` 已前移至 `c865b838c403c516ea0d90e44c116e04f8e2d415`，GitHub 最近报告 mergeable=false；需要在后续重新基于最新 main 复核/重放差异，不能直接合并。Run `48969382360` 最近三个 Job 均 QUEUED。
 
 此修复与 PR #1684 分离：#1684 修复挂载写入身份，#1685 修复资源目录识别身份；两者共同保证历史权限编码全链路不被 trim。
+
+## 第三处权限模型边界：角色菜单分配不得接收 BUTTON
+
+进一步检查 Admin `RolePage.tsx` 与 Backend `RoleServiceImpl.validateMenuIds()`：
+
+1. Admin `toTreeData()` 过滤 `type === 3`，菜单选择树只提交 MENU/目录节点。
+2. 按钮权限通过 `renderMenuPermissionTree()` 按真实菜单父子关系展示，并由 `role_permission.permission_code` 管理。
+3. Backend 原先只校验菜单可见性和作用域，没有拒绝 BUTTON ID；直接调用接口仍可能把 BUTTON 写入 `onevue_role_menu`。
+
+独立修复 PR：[#1686](https://github.com/jake1012wj/onevue-webflux/pull/1686)
+
+- 分支：`fix/authz-role-menu-assignment-reject-button-20261212`
+- 基线：`c865b838c403c516ea0d90e44c116e04f8e2d415`（当前 main）
+- 服务提交：`4dddaea969b354fc41659eb35ece0e0f47d2a99e`
+- 测试提交 / Head：`be69b7472adfa609a7aa810264459e3eb0e180ca`
+- 增加服务校验：任何 `type=3` 节点混入菜单分配请求，整批在删除旧关系前拒绝。
+- 增加测试：合法 MENU + BUTTON 混合请求失败，且不删除、不插入 `role_menu`。
+- CI Run：`48969661634`（Run #10056），最近三个 Job 均 QUEUED。
+- 本地 Maven/JUnit：NOT_RUN；PostgreSQL 服务级验收：NOT_RUN / NOT_VERIFIED。
+- PR #1686 为 Draft/Open，未合并、未部署。
 
 ## PostgreSQL 服务级验收缺口
 
