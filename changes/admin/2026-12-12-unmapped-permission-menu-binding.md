@@ -201,3 +201,11 @@ Backend PR #1683 因此继续扩展：
 该保护不阻止对已挂载权限的名称/状态维护；只阻止会破坏菜单按钮引用身份的改码与删除操作。
 
 本地 Maven 与 PostgreSQL 集成测试尚未执行，状态仍为 NOT_RUN；CI 待最新 SHA 工作流执行。
+
+
+### 最新提交与工作流快照（2026-12-12 10:36 UTC）
+
+- Backend PR #1683 最新已知 Head SHA：`2de1a3c965c16e8c5f71ccd39c9be2a622c9cb95`；Run `48964157598` 为 PENDING，Jobs 尚未返回。
+- Admin PR #454 Head SHA：`d067720705619acf2cbf33572cebfa07b1279c61`；Run `48963766640` 为 QUEUED。
+- Code History PR #69 Head SHA：`9a0928cbf695acd123388fda4999d4fb21082584`；当前没有对应 PR workflow run。
+- 本地编译、Maven、前端检查和真实 PostgreSQL 测试仍未执行。
