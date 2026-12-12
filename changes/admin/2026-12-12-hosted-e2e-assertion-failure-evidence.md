@@ -98,3 +98,13 @@ Admin main SHA：`abf6a9f28037f2a8fd720fabce0cff69085e0deb`。
 - 新 Hosted Run #3004 / ID `48931295053` 对应准确 head SHA；当前 Changed admin page standard Job `150493939867` IN_PROGRESS，另外两个 Jobs QUEUED。尚无验收结论。
 - Local typecheck/build/E2E：NOT_RUN。
 - 不删除 Artifact、不修改 Runner group/配额/并发；Ops Issue #132 评论 `7644485753` 记录了最新 Runner 与配额证据。
+
+
+## 2026-12-12 14:34 +08:00：PR #449 已进入 Admin main，Hosted Run 尚无结论
+
+- PR #449：`https://github.com/jake1012wj/onevue-admin/pull/449` 已关闭并显示 merged。
+- 合并提交：`55680e42dca13284c792244fa4e8fb9797e0d027`；Admin main 当前 SHA 与该合并提交一致。
+- 合并内容仅为 `AiStudioWorkflowsPage.tsx` 增加受控 `@admin-page-special` 业务说明，未改变工作流编辑器行为。
+- PR 对应 Hosted Run #3004 / ID `48931295053`，head SHA `68b6fbb79104e31906b1170e20ff548ae2f06a07`。最新刷新 Run API 为 QUEUED；Changed admin page standard Job 显示 IN_PROGRESS，但 steps 仍只有 Set up job IN_PROGRESS；其它两个 Job QUEUED。没有门禁执行或测试 PASS 证据。
+- PR 合并状态是 GitHub 当前事实；本轮没有调用合并动作。不能把合并本身当成验收通过。
+- Local typecheck/build/E2E：NOT_RUN。AI Dev/AI Studio 认证 E2E 仍待新一轮真实执行。
