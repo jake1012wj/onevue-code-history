@@ -495,3 +495,11 @@ PR #1673 已于 2026-12-12 07:22:14Z 关闭且未合并。主干当前 SHA 为 `
 - PostgreSQL IT 新增：角色授权属性、revision、成员 auth_version 与 Outbox 同步提交；Outbox 约束失败时角色属性、revision、成员 auth_version 全部回滚且无残留 Outbox。
 - Issue #1558 评论 `7648214186`。
 - 最新提交暂未发现 Actions Run；本地 Maven NOT_RUN；PostgreSQL IT NOT_RUN（需具备 `ONEVUE_IT_DB_URL`、`ONEVUE_IT_DB_APP_USER`、`ONEVUE_IT_DB_APP_PASSWORD` 的本地 runner）。PR 保持 Draft，不合并、不部署。
+
+### GLOBAL 角色 no-op 授权版本稳定性补充（2026-12-12）
+
+- Backend PR #1677 最新 Head：`012911c763a2b8585224881520fa4acda91fec68`，与 main ahead 3 / behind 0；只修改两个测试文件。
+- 在 `RoleServiceAuthVersionOutboxPostgresIT.globalRoleAuthorizationChangeInvalidatesMembersAcrossTenantsWithNullTenantOutbox` 中补充 no-op 后断言：`authorization_revision` 保持 1，成员 auth_version 仍为 4/9，Outbox 事件数仍为 2。
+- 既有 PostgreSQL 新增用例覆盖授权属性/revision/auth_version/Outbox 原子提交，以及 Outbox 约束失败时全部回滚。
+- Issue #1558 评论 `7648247491`。
+- 前一 SHA `895677583f1d7d4749fc72d341d057f81e697b09` 的 Run `48952258737` 仍 QUEUED；最新 SHA 暂无 Actions Run。本地 Maven 与 PostgreSQL IT 均 NOT_RUN。PR 保持 Draft，不合并、不部署。
