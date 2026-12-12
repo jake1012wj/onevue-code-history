@@ -183,3 +183,29 @@ Mockito、单连接顺序调用和静态检查不能替代以上验收。
 - CI Run：`48976378747` / #10092，PENDING，尚无 jobs 结果。
 - 本地 Maven/JUnit：NOT_RUN。
 - 仍待不同 MENU 冲突、不同 BUTTON 同 MENU、attach/update、attach/delete、GLOBAL/TENANT 隔离及并发回滚场景。
+
+
+## 八、本轮复核修正与屏障并发（2026-12-12）
+
+### LocalFile 源码复核
+
+- PR #1697 复核发现根路径辅助方法曾包含被转义的字面量换行，属于编译阻断问题。
+- 已修复，最新 Head：`882057d7272d3be65f31a10d963de4c42db9e5ac`。
+- CI Run：`48976540677` / #10094，PENDING；尚未获得 job 结论。
+- 本地编译/Maven：NOT_RUN。
+- PR #1697 API 快照：Open、Draft、mergeable=true；未合并。
+
+### 权限并发屏障
+
+- PR #1698 最新 Head：`c9a8d964457f41b0b45d8ef9f00b5738018f3346`。
+- 同一历史 BUTTON/同一 MENU 两个请求新增 Reactor `Sinks.One` 屏障：两个请求分支均订阅后才同时释放，避免固定 sleep。
+- 补齐 `MenuPermissionMountResult` DTO import。
+- 双连接 backend PID 测试与真实挂载服务并发测试均仍待 CI 执行。
+- 最新 Head 的 workflow 查询暂未返回 Run；此前 Run `48976378747` / #10092 仍 PENDING。
+- 本地 Maven/JUnit：NOT_RUN。
+- PR #1698 API 快照：Open、Draft、mergeable=true；未合并。
+
+### 验收边界
+
+- 屏障只同步两个请求的启动，不等同于精确控制数据库事务内部交错；需要进一步在测试层观测两个业务事务实际 backend PID/事务边界。
+- 其他业务竞争矩阵仍未完成。
