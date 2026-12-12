@@ -425,3 +425,14 @@ PR #1673 已于 2026-12-12 07:22:14Z 关闭且未合并。主干当前 SHA 为 `
 - Admin Run `48949330653` 仍 QUEUED，三个 Job 均未开始。
 - Admin PR 评论 `7647981184` 已同步后端主干状态与前后端协调发布门禁。
 - 本地 Maven/PostgreSQL 与前端 lint/typecheck/unit/build 均 NOT_RUN；未部署。
+### revision PostgreSQL 集成测试覆盖纠偏（2026-12-12）
+
+逐项核对 Backend main 提交 `04962af1115d0f48dca4c37f25e9ba8d600b3041` 的完整文件清单后，纠正此前“新增 PostgreSQL 同 revision 并发写入 / Outbox 回滚 IT 已提交”的记录：
+
+- 提交包含 `RoleServiceImplTest.java` 单元测试增强。
+- `RolePermissionMembershipRacePostgresIT.java` 与 `RoleServiceAuthVersionOutboxPostgresIT.java` 仅有既有测试调用新 expectedRevision 签名的适配；未在提交差异中看到新增 revision 专项并发竞争测试方法。
+- 完整文件清单没有新增 `RoleAuthorizationRevisionPostgresIT`。因此不能声称本提交新增了同 revision 双写 PostgreSQL 集成测试或 revision+关系+Outbox 原子回滚 PostgreSQL 集成测试。
+- 后端生产实现和单元测试已进入 main；数据库并发冲突、Outbox 成功/失败原子性、V292 升级的专门 PostgreSQL 验收仍是待补缺口。
+- Issue #1558 纠偏评论：`7647996368`；Admin #453 同步评论：`7647996857`。
+- Backend main SHA `04962af1115d0f48dca4c37f25e9ba8d600b3041` Run `48950739604` PENDING、无 Jobs；本地 Maven/PostgreSQL NOT_RUN。
+- 后续需新增真实 PostgreSQL IT 并执行，不得把既有锁竞争测试或单元测试当成 revision 专项集成验收。
