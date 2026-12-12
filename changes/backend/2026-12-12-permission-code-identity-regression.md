@@ -69,6 +69,24 @@ Admin 主干 Run：`48967987743`（Run #3034），Head：`2d53c3974e0c7c900f0da2
 
 以上排队状态不构成通过。不得将 Mock、静态分析或 repository-only SQL 测试等同于真实 Spring R2DBC service transaction 验收。
 
+## 第二处权限编码身份回归：授权资源树错误 trim
+
+进一步复核发现，主干 `AuthorizationResourceTreeService` 在 `mappedPermissionKeys` 与 `permissionKey` 中也执行 `trim()`。这会导致同一作用域下 `" system:user:export "` 与 `"system:user:export"` 被错误视为同一个权限，未挂载的标准编码可能因此从治理列表消失。
+
+独立修复 PR：[#1685](https://github.com/jake1012wj/onevue-webflux/pull/1685)
+
+- 分支：`fix/authz-resource-tree-exact-permission-code-20261212`
+- 基线：`647403ba6813d7c8809ec9944de5250343247f47`
+- 服务提交：`7d5feb73d7e236118fbacced9a29767397897910`
+- 测试提交 / Head：`d2b7ff82df6ce394d395db0e37f953e9577f1fb2`
+- 服务 Blob：`fd5f99d34cee640205c8600b9f600dc4b9663b8d`
+- 测试 Blob：`dd002ee6ecf3cafced3030d8dbc4c81fe6164282`
+- 新增回归测试：同一 TENANT 作用域下，首尾空格编码精确映射到既有 BUTTON，去空格的另一个编码仍必须保留在未关联权限列表。
+- 本地 Maven/JUnit：NOT_RUN；在线 CI：待确认；PostgreSQL 服务级验收：NOT_RUN / NOT_VERIFIED。
+- PR #1685 为 Draft/Open，未合并、未部署。
+
+此修复与 PR #1684 分离：#1684 修复挂载写入身份，#1685 修复资源目录识别身份；两者共同保证历史权限编码全链路不被 trim。
+
 ## PostgreSQL 服务级验收缺口
 
 现有 `PermissionRepositoryLockingPostgresIT` 通过真实 PostgreSQL 验证仓储 SQL 与行锁行为；`OnevueMenuServiceImplTransactionalProxyTest` 使用模拟事务管理器验证代理回滚调用路径。两者都没有覆盖真实 `MenuPermissionMountService` 的完整 Spring R2DBC 服务事务。
