@@ -436,3 +436,16 @@ PR #1673 已于 2026-12-12 07:22:14Z 关闭且未合并。主干当前 SHA 为 `
 - Issue #1558 纠偏评论：`7647996368`；Admin #453 同步评论：`7647996857`。
 - Backend main SHA `04962af1115d0f48dca4c37f25e9ba8d600b3041` Run `48950739604` PENDING、无 Jobs；本地 Maven/PostgreSQL NOT_RUN。
 - 后续需新增真实 PostgreSQL IT 并执行，不得把既有锁竞争测试或单元测试当成 revision 专项集成验收。
+### 新发现并修复：角色自身授权属性变更漏增 revision（2026-12-12）
+
+逐行复核 main `04962af1115d0f48dca4c37f25e9ba8d600b3041` 的 `RoleServiceImpl.update` 时发现实际缺陷：该方法已计算 `authorizationChanged` 并写入成员 Outbox，但原路径直接保存角色，没有递增 `authorization_revision`。仅修改 dataScope/bizScope/fieldPermissions/status/role code/protected 标记时，旧授权树 revision 可能仍匹配，存在并发一致性漏洞。
+
+已建立修复 Draft PR #1676：
+- PR：https://github.com/jake1012wj/onevue-webflux/pull/1676
+- Branch：`fix/rbac-role-attribute-revision-increment-20261212`
+- Head：`32bc7946b1d298ba9813da3187c2285a66441ae6`
+- 授权属性变化时，先调用 `incrementAuthorizationRevision(existing)` 保存 revision，再写角色成员 Outbox；沿用事务链。
+- 租户角色和 GLOBAL 角色单元测试增加 revision 由 0 递增到 1 的断言。
+- PR 保持 Draft，未合并、未部署；本地 Maven NOT_RUN；该 SHA 暂无 Actions Run。
+- Issue #1558 记录评论：`7648028634`。
+- 该缺陷说明关系授权 revision 保护不自动覆盖角色自身策略属性更新；需将所有授权属性写入口纳入 revision 变更审计。
