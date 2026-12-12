@@ -59,3 +59,43 @@ PR：https://github.com/jake1012wj/onevue-webflux/pull/1673
 - 修复提交：`6b48b1644d92e08cb814a46088aa85cfc106f6b0`
 - 最新在线验收：Run #9974 / ID `48946184732`，pending，Jobs 暂无返回。
 - 本地 PostgreSQL IT：`NOT_RUN`。
+
+
+## 菜单数据策略执行链路复核（2026-12-12）
+
+复核主干后，需要修正“菜单数据策略尚未接入业务查询”的笼统判断：
+
+### 已有的实际执行链路
+
+- `AdminServiceImpl.resolveUserQueryScopeSnapshot` 在用户目录查询前解析 `USER_DIRECTORY` 资源策略快照。
+- `MenuDataPolicyExecutionSwitch.verify` 校验服务端执行开关。
+- `MenuDataPolicyExecutionPlanFactory.createUserDirectoryConstraint` 将已启用的 `ORG_SCOPE` 配置转换为只追加限制的组织范围约束。
+- `MenuDataPolicySqlPredicateFactory.create` 生成固定列名、绑定参数的 SQL 谓词。
+- `AdminServiceImpl.queryUsers` 将谓词追加到列表 SQL；countOnly 路径也复用相同查询条件，因此总数与列表过滤条件一致。
+- 该首期资源只注册 `USER_DIRECTORY`，当前覆盖用户目录查询，不代表所有业务 Repository/PEP 均已接入。
+
+### 当前仍被明确关闭的原因
+
+- V285 `menu_data_policy_revisioned_storage` 的数据库约束 `chk_menu_data_policy_disabled` 强制 `enabled = FALSE`。
+- `MenuDataPolicyRepository.save` 创建策略时固定写入 `enabled=FALSE`，更新时也不改变 enabled。
+- `MenuDataPolicyService` 当前没有启用/发布操作。
+- `application.yml` 中执行总开关默认值为 `ONEVUE_SYSTEM_MENU_DATA_POLICY_EXECUTION_ENABLED:false`；local/dev 文件未声明覆盖。运行环境环境变量/Nacos 的实际值仍需运行态验证。
+
+因此当前准确状态是：**用户目录的查询执行链路已接入，但数据库策略无法启用，服务端执行总开关默认关闭；其他业务资源尚未证明接入。** 不能把它称为“数据权限已经全面生效”，也不能把它称为“完全没有查询执行代码”。
+
+### 需要修正的历史注释
+
+V285 migration 顶部仍写“在查询执行器接入前不得将配置视为已生效”，而当前主干已存在用户目录执行计划和 SQL 谓词接入；`MenuDataPolicyResourceResolver` 的类注释仍称“不将菜单策略直接拼入业务 SQL”。这两处描述已过时，但数据库禁用约束本身仍是安全门禁，不应在没有完整发布方案、回滚方案和真实数据验收前移除。
+
+### 后续验收门禁
+
+1. 为用户目录策略补真实 PostgreSQL 查询级验证：启用态 SQL 过滤、列表/count 一致、空维度 deny-all、跨租户不可见、非法配置 fail-closed。
+2. 先明确策略启用/发布的权限、审批、版本、审计、回滚语义，再决定是否调整 V285 数据库约束；不得直接删除约束。
+3. 运行态核实环境变量/Nacos 中 `ONEVUE_SYSTEM_MENU_DATA_POLICY_EXECUTION_ENABLED` 的实际值。
+4. 扩展到其他业务资源前逐个注册资源键、固定 SQL 列白名单和 Repository 测试，不能宣称通用 PEP 已完成。
+
+## PR #1673 最新验收状态复核
+
+- 最新提交：`6b48b1644d92e08cb814a46088aa85cfc106f6b0`
+- Run #9974 / ID `48946184732`：`pending`，Jobs API 当前为空。
+- 本地 PostgreSQL IT：`NOT_RUN`。
