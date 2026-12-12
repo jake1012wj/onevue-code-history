@@ -120,3 +120,13 @@ Admin main SHA：`abf6a9f28037f2a8fd720fabce0cff69085e0deb`。
 - 因此仅能确认本次特殊页面标准门禁和其单测通过；不能把 Typecheck/build 或 authenticated AI Dev/AI Studio E2E 标记 PASS。整条 Admin 验收仍 NOT_VERIFIED。
 - Ops Issue #132 已同步评论 `7644641470`，记录 Admin 两个 Job 已执行成功、Backend 仍 PENDING/QUEUED 的对照证据。
 - Local typecheck/build/E2E：NOT_RUN；没有删除 Artifact 或修改 Runner 配置。
+
+
+## 2026-12-12 12:43 +08:00：AI Dev/Studio 认证 E2E 历史 Run 复核
+
+- PR #446（head `76ec6b874b2b0ffc3ccf94f356f169cfeabdf6f1`）已 CLOSED / 未合并；Run `48843431966` CANCELLED。
+- PR #447（head `adfde9566adc6fbec009c40a2503fb768cbb5438`）已 CLOSED / 未合并；Run `48845015180` CANCELLED。
+- PR #448（head `409736e5ad3b0a9d3d29625915473d8c47889ace`）已合并，但 Run `48845502894` FAILURE：Changed admin page standard 与 Typecheck/build 的 Enforce admin page standard 失败；typecheck、lint、guard syntax/unit、BFF session expiry contract 成功；Vite build 跳过；authenticated AI Dev/AI Studio E2E 均 SKIPPED。
+- PR #449 后续针对同一工作流编辑器页面补充 special-page guard 说明。新 Run #3004 中 Changed admin page standard Job `150493939867` SUCCESS，Admin page standard unit tests Job `150493940167` SUCCESS；Typecheck/build Job `150493940824` 仍 IN_PROGRESS，最新步骤仅 Set up job IN_PROGRESS。
+- 因此 #449 已证明页面标准门禁和对应单测通过，但完整构建与 authenticated E2E 仍无结果。AI Dev/AI Chat #2982 中的真实业务失败分类没有因此自动修复。
+- Admin Issue #435 最新交叉核验评论：`7644664538`。本轮未运行 Playwright 或 Local Runner；NOT_RUN / NOT_VERIFIED。
