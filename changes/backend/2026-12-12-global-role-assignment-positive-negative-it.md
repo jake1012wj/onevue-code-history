@@ -345,3 +345,20 @@ PR #1673 已于 2026-12-12 07:22:14Z 关闭且未合并。主干当前 SHA 为 `
 - 冲突使用稳定业务码 `ROLE-AUTHORIZATION-REVISION-CONFLICT`；HTTP status 以 GlobalResponseHandler 实际契约为准。
 - 需要前后端同步发布或明确版本兼容策略，不能让旧客户端无 revision 写入。
 - issue #1558 comment `7647447718`。本轮合同审查，未改代码、未执行测试。
+
+
+### 角色授权 revision 开始实施（Backend #1675 / Admin #453）
+
+- Backend Draft PR: https://github.com/jake1012wj/onevue-webflux/pull/1675
+- Admin Draft PR: https://github.com/jake1012wj/onevue-admin/pull/453
+- Backend V292 新增 `onevue_role.authorization_revision BIGINT NOT NULL DEFAULT 0`，并增加非负约束；该字段与用户 `auth_version` 独立。
+- 授权树角色 DTO 将 revision 作为字符串返回，避免 JavaScript 对 64 位整数的精度损失。
+- 三个授权 PUT 的请求体保持原状，统一新增必填 `expectedRevision` query 参数。
+- RoleService 在角色行锁后校验版本；菜单、权限码、机构范围真实关系变更后递增；no-op 不递增；关系、revision、现有 Outbox 处于同一事务链。
+- 兼容旧内部调用签名的默认 revision 为 0；已升级角色不会被旧调用静默绕过。
+- 新增 RoleServiceImplTest：覆盖三类 stale revision 拒绝、菜单实际变更递增、菜单 no-op 不递增。
+- Admin RolePage 三个独立授权弹窗从同一授权树缓存读取 revision 并传递；检测到业务冲突码时提示重新加载。
+- Issue #1558 comment `7647621328`。
+- 当前 Backend SHA `e4e29f95875ff3b19020b86a711724343ef2ade6` Run `48948941389` PENDING（无 job 结果）；Admin SHA `6c35f28d5f6e08b7501db64cfea2b239c1aeadd7` Run `48948994562` PENDING（三个 job QUEUED）。
+- 本地 Maven/PostgreSQL、前端 lint/typecheck/build 均 NOT_RUN。尚未合并、未部署。
+- 待补 PostgreSQL 并发竞争、Outbox 失败回滚和 V292 Flyway 升级集成测试。
