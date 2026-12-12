@@ -169,3 +169,17 @@ Mockito、单连接顺序调用和静态检查不能替代以上验收。
 - #1696 业务并发矩阵仍未完成，下一步应基于 #1698 增加真实 service 双请求。
 - #1697/#1698 尚未合并，且均未部署。
 - CI queued 不等于测试执行成功；本地 Maven/JUnit 仍 NOT_RUN。
+
+
+### 权限真实业务并发第一场景
+
+- Backend PR：[#1698](https://github.com/jake1012wj/onevue-webflux/pull/1698)
+- 最新 Head：`63192cdc54910ad1b005c40d09cbb8b2df6ba04a`
+- 在唯一 schema + maxSize=4 + 每连接 search_path 初始化基础上，新增真实 `MenuPermissionMountService.mount` 两请求并发：
+  - 相同历史 BUTTON、相同 MENU 同时挂载。
+  - 断言两个请求返回相同 BUTTON 菜单 ID。
+  - 断言一个请求创建、另一个请求返回 `alreadyMounted=true`。
+  - 最终数据库只存在一条 BUTTON。
+- CI Run：`48976378747` / #10092，PENDING，尚无 jobs 结果。
+- 本地 Maven/JUnit：NOT_RUN。
+- 仍待不同 MENU 冲突、不同 BUTTON 同 MENU、attach/update、attach/delete、GLOBAL/TENANT 隔离及并发回滚场景。
