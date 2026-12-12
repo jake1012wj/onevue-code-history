@@ -343,3 +343,15 @@ Issue #1559 最新评论更新为 `7643022920`。
 - Local Runner：NOT_RUN。
 - 本轮静态复核 Worker → Redis → BFF session 的现有覆盖：`AuthVersionOutboxWorkerRedisPostgresIT` 使用真实 PostgreSQL、Redis Lua ProjectionStore、RedisAuthSessionStore，覆盖 ACK 故障重试收敛、ACK 已提交但响应丢失、auth version 投影、session key/user index 删除及 WebSocket tombstone；`AuthVersionFilterSignedJwtRedisIT` 覆盖真实签名 JWT 的旧版本拒绝、新版本放行和 Redis 不可用 fail-closed；`RedisAuthSessionStoreIT` 覆盖双实例、并发撤销、Redis 故障和恢复重试。
 - 边界：以上是分层集成覆盖，不等同于跨服务部署拓扑下的单条端到端系统测试；该端到端证据仍待补齐。
+
+
+## 2026-12-12 11:52 +08:00：新增 #1665，AdminService 接入真实 Outbox PostgreSQL 验收
+
+- 新 PR：`https://github.com/jake1012wj/onevue-webflux/pull/1665`，OPEN / Draft / 未合并。
+- 当前 head SHA：`ab3bd5370d5d14ec6d5402983554669306789aba`；base SHA：`29240967bebb21cb778fd7d801e6a6f703034b7a`。
+- 新增 `AdminServiceRealOutboxAtomicPostgresIT`，复用 AdminService 测试配置，但通过 `@Primary` 注入真实 `AuthVersionOutboxProducer`，其 DatabaseClient 与 AdminService 使用同一个 app ConnectionFactory / transactionManager。
+- 成功用例验证真实 USER_DATA_SCOPE 替换、auth_version 从 41 到 42、真实 Outbox PENDING 事件写入，以及规范化 no-op 不重复递增/发事件。
+- 故障用例通过 PostgreSQL Outbox BEFORE INSERT trigger，在数据范围替换完成且 Producer 已开始写版本/事件后注入异常；断言原数据范围恢复、auth_version 保持 41、无 Outbox 事件。
+- 仅新增测试文件；未修改生产代码。
+- PR 创建后 head 的 Hosted workflow Runs API 当前为空；CI 仍 `NOT_STARTED / NOT_VERIFIED`，Local Runner `NOT_RUN`。不得将 PR 创建或静态审查记作测试通过。
+- 该测试补足 #1662 的边界：#1662 仍使用 Mockito Outbox Producer，仅验证服务调用契约；#1665 直接验证真实 PostgreSQL Outbox 持久化及同事务失败回滚。
