@@ -512,3 +512,12 @@ PR #1673 已于 2026-12-12 07:22:14Z 关闭且未合并。主干当前 SHA 为 `
 - 保留角色授权属性变更 Outbox 原子提交、约束故障回滚、GLOBAL no-op 稳定性和单元边界测试。
 - Issue #1558 评论 `7648301053`。
 - Actions Run `48952671432` PENDING，Jobs API 暂无任务明细；本地 Maven NOT_RUN，PostgreSQL IT NOT_RUN。PR 保持 Draft，不合并、不部署。
+
+### 三个授权分区的 revision 断言补强（2026-12-12）
+
+- Backend PR #1677 最新 Head：`2e11e71d8594a1bfb51049c9e53cd30dccb2341a`，基于 main `bac5c05cb37f63f53e738be04618ee18fa8c2bf9`，ahead 8 / behind 0；4 个测试文件，生产代码未改动。
+- `RoleServiceImplTest` 现分别断言菜单、权限码、机构范围真实授权变化后，持久化角色的 `authorization_revision` 均递增到 1。
+- 新增 `allAuthorizationPartitionsRejectStaleRevisionBeforeMutation`：三个分区以过期 revision 调用时均返回 `ROLE-AUTHORIZATION-REVISION-CONFLICT`；验证关系删除/插入未发生，Outbox 未写入。
+- 同时保留 PostgreSQL 相同 expectedRevision 双事务锁竞争测试、Outbox 原子提交/回滚测试、GLOBAL no-op 和 V292 Flyway 迁移断言。
+- Issue #1558 评论 `7648354433`；PR #1677 保持 Draft。
+- 前一 Head Run `48952671432` PENDING 且 Jobs API 无任务明细；最新 Head 暂无对应 Actions Run。Maven NOT_RUN，PostgreSQL IT NOT_RUN。
