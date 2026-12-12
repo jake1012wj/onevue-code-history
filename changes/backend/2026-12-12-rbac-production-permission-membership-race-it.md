@@ -415,3 +415,12 @@ Issue #1559 最新评论更新为 `7643022920`。
 - 原四条 USER_DATA_SCOPE / USER_ROLE_ASSIGNMENT 成功、no-op、Outbox 失败回滚路径保留。
 - 新 Hosted Run `48928519439` 当前 PENDING、尚无 Job；旧 Run `48927501645` 仍 QUEUED；Local Runner NOT_RUN。未声称测试通过。
 - RBAC Issue #1559 评论：`7644004592`。
+
+
+## 2026-12-12 13:22 +08:00：主干再次推进后的 PR 基线状态
+
+- Backend main 最新 SHA：`593a7291fe8a57e5b23e6cb1d4af5171c0bd81d7`，提交为 #1664 GLOBAL/TENANT 角色授权 Outbox 验收。
+- PR #1666 最新 head：`8368d13cfc6feda502b164d6a46a9a12c0dd62b0`，原 base：`6dd8ef0033d2c4ffcc54a93603e826910caade79`。与当前 main 比较为 diverged：main ahead 11，PR ahead 2。
+- #1666 仍 OPEN / Draft / 未合并；Hosted Run `48928519439` PENDING 且尚无 Job，旧 Run `48927501645` QUEUED；Local Runner NOT_RUN。
+- 未 rebase、未关闭、未合并该 PR。后续若需要最新 main 版本，先评估重复覆盖和分支策略，使用独立新分支，不改写现有验收证据。
+- RBAC Issue #1559 补充评论：`7644021785`。
