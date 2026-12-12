@@ -503,3 +503,12 @@ PR #1673 已于 2026-12-12 07:22:14Z 关闭且未合并。主干当前 SHA 为 `
 - 既有 PostgreSQL 新增用例覆盖授权属性/revision/auth_version/Outbox 原子提交，以及 Outbox 约束失败时全部回滚。
 - Issue #1558 评论 `7648247491`。
 - 前一 SHA `895677583f1d7d4749fc72d341d057f81e697b09` 的 Run `48952258737` 仍 QUEUED；最新 SHA 暂无 Actions Run。本地 Maven 与 PostgreSQL IT 均 NOT_RUN。PR 保持 Draft，不合并、不部署。
+
+### 授权版本并发冲突与 V292 迁移验收代码补充（2026-12-12）
+
+- Backend PR #1677 最新 Head：`93703a04a8629732650bbf4280b008c9916b7f9e`，基于 main `bac5c05cb37f63f53e738be04618ee18fa8c2bf9`，ahead 6 / behind 0；仅修改 4 个测试文件，生产代码未改动。
+- `RolePermissionMembershipRacePostgresIT.concurrentPermissionWritesWithSameExpectedRevisionRejectTheStaleWriter`：两个事务使用相同 expectedRevision；首事务在真实 Outbox 写入后通过闸门保持角色行锁，第二事务通过 `pg_stat_activity` 确认正在等待同一行锁；释放首事务后，第二事务预期收到 `ROLE-AUTHORIZATION-REVISION-CONFLICT`，并验证最终 revision/关系/Outbox 只变更一次。
+- `FlywayMigrationIT.assertRoleAuthorizationRevisionSchema`：验证 V292 的 BIGINT、NOT NULL、默认 0、非负 CHECK 约束，以及迁移前历史角色的 revision 初始化为 0、无 NULL/负值。
+- 保留角色授权属性变更 Outbox 原子提交、约束故障回滚、GLOBAL no-op 稳定性和单元边界测试。
+- Issue #1558 评论 `7648301053`。
+- Actions Run `48952671432` PENDING，Jobs API 暂无任务明细；本地 Maven NOT_RUN，PostgreSQL IT NOT_RUN。PR 保持 Draft，不合并、不部署。
