@@ -486,3 +486,13 @@ Issue #1559 最新评论更新为 `7643022920`。
 - PR #1667 仍 OPEN / Draft / 未合并；head `284d2b0158143b73391eb33319a5fe498b09ec20`，原 base `c276d3085c4219528fc0d3f1f9682ad443fc6630`，当前 main 已前进到 `fb95ae28198c68158a79cec3fa057219847d2e8c`；compare ahead 13 / behind 11。未 rebase。
 - Run `48930550007` 对应 PR #1667 最新 head，状态 PENDING、Jobs 列表为空；Local Maven Runner NOT_RUN。无测试 PASS 证据。
 - RBAC Issue #1559 评论：`7644406289`。
+
+
+## 2026-12-12 14:36 +08:00：跨模块撤权 E2E PR 合并但尚未验收
+
+- PR #1667 已于 `2026-12-12T04:32:32Z` 合并；merge commit：`2ad00430c036c77ea585b826b9b0228d42ebd57f`。
+- 合并内容包括 `onevue-security-integration-tests` 聚合模块、真实 Worker→Redis BFF Session 撤销→Gateway JWT Filter 链路测试、Gateway integration profile repackage 配置和隔离环境说明。
+- 当前 main 在合并后继续推进至 `71f801715acff57975372a0e0cea4715ba2f2e9b`。
+- 对应 Hosted Run `48930550007` 仍 PENDING、Jobs 列表为空；Local Maven Runner NOT_RUN。故 E2E 验收保持 NOT_VERIFIED；合并不等于测试 PASS。
+- 合并后复核发现 README 的迁移前置条件段落包含字面量 `\\n\\n`，已从当前 main 建立文档修复 Draft PR #1668：`https://github.com/jake1012wj/onevue-webflux/pull/1668`，head `95e944d9f28de5da9b33408037cfecb734786c69`。
+- RBAC Issue #1559 评论：`7644538034`。
