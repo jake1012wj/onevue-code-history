@@ -232,3 +232,249 @@ Mockito、单连接顺序调用和静态检查不能替代以上验收。
 - 旧 Head `63192cdc54910ad1b005c40d09cbb8b2df6ba04a` 的 Run `48976378747` / #10092 已 CANCELLED；不能视为测试失败或通过。
 - 本地 Maven/JUnit：NOT_RUN。
 - 业务并发屏障仅同步两个请求启动，尚未直接采集各事务 backend PID 和事务边界；Issue #1696 的证据要求仍未完成。
+
+
+## 十、通用资源格式解析、转换与 Codec SPI（2026-12-12）
+
+- Backend PR：[#1699](https://github.com/jake1012wj/onevue-webflux/pull/1699)
+- 分支：`feat/resource-format-codec-conversion-20261212`
+- 最新 Head：`56416098c0ffaceef1e07a7f5f4b651f47b376f5`
+
+### 首批格式
+
+- JSON：结构化解析和序列化。
+- XML：安全 DOM 解析/输出；属性映射 `$attributes`，文本映射 `$text`，重复同名子节点映射数组。
+- Properties：UTF-8 键值读取和标量 JSON 对象输出；补充前导空格、分隔符、制表符、换行等转义。
+- HTML/SQL：当前按不透明文本封装到 JSON `content` 字段；结构化树输出到文本格式时使用稳定 JSON 表达，不宣称 HTML DOM/SQL AST 语义转换，不执行 SQL。
+- ZIP：相对路径到 Base64 内容的 JSON 清单和 ZIP 重建；拒绝绝对路径、盘符、`.`/`..` 段和重复条目名，不自动解压落盘。
+
+### Codec 扩展机制
+
+- `ResourceFormatCodec`：独立格式 SPI。
+- `ResourceFormatCodecRegistry`：并发安全注册/卸载、重复注册冲突拒绝、不可变快照。
+- `BuiltInResourceFormatCodecs`：将六种内置格式接入注册表。
+- `ResourceFormatConversionService`：统一执行源 Codec 解码为 JSON 树、目标 Codec 编码；自定义格式无需修改核心枚举。
+- 新增测试覆盖注册冲突、并发注册、不可变快照、自定义格式互转、内置 JSON 到 Properties 转换和 Properties 特殊字符往返。
+
+### 安全和性能边界
+
+- XML 禁止 DOCTYPE、外部实体、外部 DTD/Schema 和 XInclude。
+- ZIP 限制条目数量和展开总量，拒绝 Zip Slip 路径。
+- 默认输入 8 MiB、输出 16 MiB、ZIP 条目 2000、展开总量 64 MiB。
+- 当前 Codec SPI 使用 `byte[]` 与 `JsonNode`，转换中间树是有界内存实现；不是大文件流式转换。
+- HTML5 DOM、SQL 方言 AST、YAML/CSV/TOML/Markdown、归档流式访问仍待后续阶段。
+
+### 验收
+
+- 最新 Head workflow 查询未返回 Run：CI NOT_VERIFIED。
+- 旧 Head Run `48977816736` / #10098：Unit tests、PostgreSQL integration tests、Alert adapter security smoke 均 QUEUED；不代表最新代码验收。
+- 本地 Maven/JUnit：NOT_RUN。
+- PR #1699 Open/Draft、mergeable=true；未合并、未部署。
+
+
+### YAML 纳入第一批格式（2026-12-12）
+
+- Backend PR #1699 最新 Head：`66f531aa9f13f083503025f7bafdd99db5aab5d9`。
+- 新增 YAML 内置格式，使用 SnakeYAML `SafeConstructor`，禁止任意 Java 对象构造。
+- 拒绝重复键和多文档；限制别名数量、嵌套深度和代码点数。
+- 支持 YAML 对象/数组/标量与 JSON 树互转；输出 UTF-8 Block Style。
+- YAML 注释、锚点原始形式、键顺序、标量样式不承诺往返保留。
+- 测试新增嵌套结构往返、重复键拒绝、多文档拒绝、自定义对象标签拒绝。
+- 最新 Head workflow 未返回 Run：CI NOT_VERIFIED；本地 Maven/JUnit NOT_RUN；PR 未合并、未部署。
+
+
+### YAML 深层安全边界补充（2026-12-12）
+
+- Backend PR #1699 最新 Head：`c4ed2e9b9f8843b1fbe03093c3f8375550a95f1e`。
+- YAML 安全解析后，不直接把 SnakeYAML 对象图交给 Jackson；先显式归一化为 JSON 节点。
+- 检测并拒绝循环别名，最多 100,000 个归一化节点、最大嵌套深度 50。
+- 时间戳转换为 ISO-8601 文本；二进制标量转换为 Base64；非字符串映射键及 JSON 不支持的类型拒绝。
+- 数值不经过 double 中转，避免大整数精度损失。
+- 新增循环别名拒绝和时间戳规范化测试；本地及最新 Head CI 仍 NOT_RUN/NOT_VERIFIED。
+
+
+### YAML 大整数精度回归与最新验收快照
+
+- Backend PR #1699 最新 Head：`5593dd442655f8f01a6917bb5bd4174428809193`。
+- 新增超出 signed 64-bit 范围的大整数往返测试，确保不经 double 中转、不丢精度。
+- 上一 Head 的 CI Run `48978571043` / #10121 为 PENDING，Jobs 尚未分配；不覆盖最新 SHA。
+- 最新 SHA workflow 查询未返回 Run：CI NOT_VERIFIED；本地 Maven/JUnit NOT_RUN。
+
+
+### YAML 严格 UTF-8 与安全回归修复（2026-12-12）
+
+- Backend PR #1699 最新 Head：`1e128c4d8402b747cc253566254ef72c4c8d9778`。
+- 修复循环别名、时间戳和大整数测试输入中的换行字面量，确保测试实际提交多行 YAML，而不是带反斜杠的普通标量。
+- YAML 解析改为严格 UTF-8 Decoder；非法/不可映射字节拒绝，不以 U+FFFD 替换后继续解析。
+- 新增非法 UTF-8 输入拒绝测试。
+- Hosted CI Run `48978942839` / #10125 对应测试代码提交 `a4568032046ddf05ba7e7b405b8e9b8607127c6e`，当前 PENDING、Jobs 尚未分配。
+- PR #1699 最新 Head 为文档提交 `1e128c4d8402b747cc253566254ef72c4c8d9778`，PR Open/Draft、mergeable=true；本地 Maven/JUnit NOT_RUN，未合并、未部署。
+
+
+## 十一、权限历史挂载业务并发矩阵扩展（2026-12-12）
+
+- Backend PR：[#1698](https://github.com/jake1012wj/onevue-webflux/pull/1698)
+- Issue：[#1696](https://github.com/jake1012wj/onevue-webflux/issues/1696)
+- 分支：`test/authz-postgres-isolated-schema-20261212`
+- 最新 Head：`070516eb2705b662967c762552f26251985f9545`
+
+新增两个真实业务并发场景，均调用真实 `MenuPermissionMountService.mount`、R2DBC Repository、事务代理和 PostgreSQL 隔离 Schema：
+
+1. 同一历史 BUTTON 并发挂到不同 MENU：根据现有业务契约，一个成功，另一个因 `PERMISSION-ALREADY-MAPPED` 被拒绝，数据库最终只保留一个 BUTTON。
+2. 不同 BUTTON 并发挂到同一 MENU：两个请求均成功，数据库最终保留两个 BUTTON。
+
+沿用 #1698 的 Reactor Sinks 请求启动屏障，无固定 sleep。屏障只证明请求分支同时启动，尚未在真实服务事务内部采集和断言 backend PID、事务边界；因此不能宣称事务内部交错验收已完成。
+
+待补场景：attach/update、attach/delete、GLOBAL/TENANT 隔离、并发失败回滚；并补充事务内部连接身份和 DB snapshot 证据。
+
+验收：
+- Hosted CI Run `48979132894` / #10127：PENDING，Jobs 尚未分配。
+- 本地 Maven/JUnit：NOT_RUN。
+- PR #1698 Open/Draft、mergeable=true，未合并、未部署。
+
+
+### 权限挂载事务级 PostgreSQL 证据（2026-12-12）
+
+- Backend PR #1698 最新 Head：`d3a74bed53ce1a05dbf279914331cdac0b16c15c`。
+- 隔离 Schema 新增 AFTER INSERT 触发器，仅记录 BUTTON(type=3) 的 `pg_backend_pid()` 与 `txid_current()`。
+- 不同 BUTTON/同一 MENU 的并发业务场景要求两个按钮都成功落库，并断言两个触发器记录具有不同 backend PID 和不同事务 ID。
+- 该证据证明真实业务写入由两个独立 PostgreSQL backend/事务执行；菜单树 advisory lock 会串行化结构写操作，不宣称两个写入临界区同时执行。
+- 最新 Head workflow 查询尚无 Run；本地 Maven/JUnit NOT_RUN；PR Open/Draft、mergeable=true，未合并、未部署。
+
+
+- 最新权限 Head `d3a74bed53ce1a05dbf279914331cdac0b16c15c` 已关联 Hosted CI Run `48979295285` / #10129：PENDING，Jobs 尚未分配；本地 Maven/JUnit NOT_RUN。
+
+
+### GLOBAL/TENANT 权限挂载隔离测试（2026-12-12）
+
+- Backend PR #1698 最新 Head：`4ffd5ac158468f7976779c639248a91309ff0960`。
+- 新增 TENANT 77 权限挂载至 TENANT 88 菜单的拒绝测试，要求 `PERMISSION-SCOPE-MISMATCH` 且无 BUTTON 写入。
+- 新增 GLOBAL 权限由非平台管理员挂载的拒绝测试，要求 `PERMISSION-SCOPE-FORBIDDEN` 且无 BUTTON 写入。
+- 已有不同 BUTTON/同一 MENU 场景通过 AFTER INSERT 触发器采集真实 backend PID 和 transaction ID，断言两个独立事务完成两次 BUTTON 写入。
+- 最新 Head workflow 查询尚未返回 Run；前一 Head Run `48979295285` / #10129 为 PENDING，不覆盖最新改动。本地 Maven/JUnit NOT_RUN。
+- PR #1698 Open/Draft、mergeable=true，未合并、未部署。
+
+
+- 最新权限 Head `4ffd5ac158468f7976779c639248a91309ff0960` 对应 Hosted CI Run `48979432184` / #10131：PENDING，Jobs 尚未分配；本地 Maven/JUnit NOT_RUN。
+
+
+## 十二、中文方法备注规范与本轮落地（2026-12-12）
+
+项目新增/修改方法统一补充中文方法备注，不限于 Controller：
+
+- API/Controller：说明职责、调用方/页面/调用位置、参数语义、返回结果和异常；Swagger 注释同步说明调用位置。
+- Service/Repository/Provider/Codec/策略/工具：说明职责、调用链位置、事务/权限/租户边界、资源限制和副作用（适用项）。
+- private/helper：说明抽取目的、输入输出约束和关键边界。
+- 接口定义说明契约；覆写实现说明具体行为。
+- 测试方法说明验证场景、预期结果和真实/模拟依赖边界。
+- 新增方法必须在同一 PR 完成备注；修改旧方法同步校正。既有代码分批补齐，不以批量注释阻塞功能开发。
+- 禁止无意义模板备注，如“处理数据”“执行方法”；所有备注使用中文。
+
+本轮落地：
+- Backend PR #1699：Codec、注册表、内置适配器、转换服务、转换器及其测试方法补充中文备注。
+  - 最新 Head `0f6e06da296b4e224a1efd50c1b47f89d48c6009`
+  - CI Run `48979925632` / #10135：PENDING，Jobs 尚未分配。
+- Backend PR #1698：隔离 Schema 生命周期、连接身份查询、真实挂载并发、租户边界、事务代理、数据准备和触发器方法补充中文备注。
+  - 最新 Head `2b8a52847add4faeb02fa82432daef3f3152c6be`
+  - CI Run `48979950432` / #10136：PENDING，Jobs 尚未分配。
+- 两条 PR 本地 Maven/JUnit 均 NOT_RUN；PR 均 Open/Draft、未合并、未部署。
+
+
+### Resource Codec 方法备注二次复核（2026-12-12）
+
+复核发现接口契约与转换编排入口的调用方/流所有权说明还不够明确，本轮继续补充：
+- `ResourceFormatCodec.formatId/decode/encode`：补充注册表唯一键、转换服务调用方、IOException 失败语义和 Options 资源限制契约。
+- `ResourceFormatConverter.convert`：说明由 ResourceService/格式转换 API 调用，输入输出流由调用方持有且本方法不关闭。
+- `ResourceFormatConverter.ConversionResult`：说明格式标识和字节计数用途。
+- `normalizeYamlValue`：说明祖先集合循环引用检测、共享节点计数器、字符串键约束。
+- 合并重复的 `parseYaml` Javadoc，避免相邻注释导致安全限制说明不再附着于方法。
+
+最新 Resource PR #1699 Head：`e1e2747692513bcc65fc3d89d8b3f9e544c1f2e4`。该 SHA 暂未查询到 pull_request workflow run；前一 SHA Run #10135（`48979925632`）仍 PENDING，不能作为最新 SHA 的验收。本地 Maven/JUnit NOT_RUN。PR Open/Draft、mergeable=true，未合并、未部署。
+
+
+- 最新复核：Resource PR #1699 Head `e1e2747692513bcc65fc3d89d8b3f9e544c1f2e4` 对应 Hosted CI Run #10138（48980278308）：PENDING，Jobs 尚未分配；本地 Maven/JUnit NOT_RUN。
+
+
+
+## 十三、21:34 并行工作状态复核与文档纠偏（2026-12-12）
+
+本节以本轮 GitHub 实时查询结果为准；较早章节中的“六种格式”“待支持 YAML”等历史快照保留为当时记录，不代表当前状态。
+
+### Resource 格式转换
+
+- Backend PR [#1699](https://github.com/jake1012wj/onevue-webflux/pull/1699)，分支 `feat/resource-format-codec-conversion-20261212`。
+- 当前 Head：`e1e2747692513bcc65fc3d89d8b3f9e544c1f2e4`；Open、Draft、mergeable=true；未合并、未部署。
+- 当前首批七种格式为 YAML、JSON、XML、Properties、ZIP、HTML、SQL；YAML 已进入内置 Codec 注册表，不再属于“待支持”。
+- YAML 采用 SafeConstructor、严格 UTF-8、重复键/多文档/循环别名/非字符串键拒绝、节点与深度限制；数值不经 double 中转。
+- HTML/SQL 仍为有界不透明文本封装；Codec 仍基于 byte[]/JsonNode，不是大文件流式语义转换。
+- 当前 Head 对应 Run #10138（48980278308），状态 PENDING；本轮查询 Jobs 返回空数组，尚无可报告的 Job 结果。本地 Maven/JUnit NOT_RUN。
+
+### 权限业务并发
+
+- Backend PR [#1698](https://github.com/jake1012wj/onevue-webflux/pull/1698)，分支 `test/authz-postgres-isolated-schema-20261212`。
+- 当前 Head：`2b8a52847add4faeb02fa82432daef3f3152c6be`；Open、Draft、mergeable=true；未合并、未部署。
+- 已覆盖真实 PostgreSQL 隔离 Schema、多连接 backend PID、同 BUTTON/同 MENU 幂等、同 BUTTON/不同 MENU 冲突、不同 BUTTON/同 MENU 双事务写入，以及 TENANT 跨租户和非平台管理员 GLOBAL 拒绝。
+- advisory lock 会串行化菜单树结构写操作；当前证据不宣称事务临界区并行执行。
+- 尚缺 attach/update、attach/delete、平台管理员 GLOBAL 成功路径、失败回滚矩阵及对应数据库快照。
+- 当前 Head 对应 Run #10136（48979950432），状态 PENDING；本轮查询 Jobs 返回空数组。本地 Maven/JUnit NOT_RUN。
+
+### AI Dev 与 AI Studio 并行边界
+
+- AI Studio Issue [#1192](https://github.com/jake1012wj/onevue-webflux/issues/1192) 仍 OPEN；目标部署环境 Docker、Gateway readiness、七菜单逐项 HTTP 回归和 AI 对话/AI Dev 隔离回归均不得以 mock 或普通集成测试替代。
+- AI Dev Issue [#1193](https://github.com/jake1012wj/onevue-webflux/issues/1193) 仍 OPEN；Outbox claim/lease/retry、可信进程环境、真实 Backend↔Ops stdio、PostgreSQL 并发和崩溃恢复验收仍按 Issue 边界执行。
+- 两条 Issue 与权限及 Resource 独立并行；不开放未完成门禁的 Worker 自动应用/晋升，不以文档或 Issue 评论代替代码实现与真实验收。
+
+### 本轮方法备注与验收规则
+
+- 新增/修改方法必须同步写中文备注，覆盖调用方/调用位置、输入输出、异常、事务、权限/租户和资源所有权（适用项）；测试方法明确真实依赖边界。
+- CI Jobs 为空只表示尚无 Job 结果，不代表成功或失败；旧 SHA 的 Run 不覆盖当前 Head。
+- 本轮未执行本地 Maven/JUnit、Docker 部署或目标环境 HTTP 回归，均保持 NOT_RUN；未合并、未部署。
+
+
+## 十四、Resource 文本编码边界修复（2026-12-12）
+
+Backend PR [#1699](https://github.com/jake1012wj/onevue-webflux/pull/1699) 在源码复核中发现：HTML/SQL 通过普通 UTF-8 String 构造读取文本，Properties 使用普通 InputStreamReader，非法 UTF-8 字节可能被替换字符掩盖，与 YAML 严格 UTF-8 策略不一致。
+
+本轮代码提交（同一 PR 分三笔连续提交）：
+
+- `bc8b7ad768f246bb4adddad26036906782338545`：HTML、SQL 改用严格 UTF-8 Decoder；Properties 先严格解码再交给 StringReader；公共 parse/write 入口增加空参数校验。
+- `838c5330bcd59c35850be941387ee3edc397b795`：删除转换服务 convert 方法相邻重复 Javadoc；明确输出流写入失败时可能存在部分写入，目标资源回滚由调用方负责；输入长度判断改用剩余容量比较，避免 long 累加溢出。
+- `f1648486b4c9248e55bb7bd3e162855efe8ac725`：增加 HTML、SQL、Properties 非法 UTF-8 拒绝测试，以及公共解析/序列化入口空参数测试。
+
+最新 Backend PR #1699 Head：`f1648486b4c9248e55bb7bd3e162855efe8ac725`。该 SHA 的 pull_request workflow 查询未返回 Run；本地 Maven/JUnit NOT_RUN。PR Open/Draft、mergeable=true，未合并、未部署。新增测试尚未执行，不标记 PASS。
+
+
+## 十五、权限 PostgreSQL 并发测试辅助方法备注补齐（2026-12-12）
+
+Backend PR [#1698](https://github.com/jake1012wj/onevue-webflux/pull/1698) 的隔离 Schema、多连接 PostgreSQL 集成测试中，主测试方法已有场景备注，但连接身份查询、管理连接 DDL、并发屏障、事务代理、基线数据和表/触发器初始化等私有辅助方法此前缺少独立方法级备注。
+
+本轮为 `backendPid`、`currentSchema`、`executeAdminSql`、`gatedMount`、`transactionalService`、`seedTenantMenuAndPermission`、`createTables` 补充中文方法备注，明确调用位置、连接所有权、资源释放、并发门闩及真实实现/故障注入 Mock 的边界。
+
+提交：`fe02e7f6a61f0f554f554f80a30585d9ac1455e5`。最新 Head 对应 CI Run #10143（48981086386）PENDING，Jobs 尚未分配；本地 Maven/JUnit NOT_RUN。attach/update、attach/delete、平台管理员 GLOBAL 成功和完整失败回滚矩阵仍待实现，不将备注完善记作业务验收完成。
+
+
+## 十六、平台管理员 GLOBAL 权限挂载正向验收用例（2026-12-12）
+
+Backend PR #1698 新增与既有非平台管理员 GLOBAL 拒绝用例配对的正向测试：平台管理员将 tenant_id=0 的历史权限挂载到 tenant_id=NULL、scope_type=GLOBAL 的菜单，断言返回作用域、原权限码、父菜单关系及数据库中唯一 BUTTON 记录。
+
+同时前一提交已补齐 PostgreSQL 集成测试辅助方法的中文方法级备注。相关 Backend 提交：
+- `fe02e7f6a61f0f554f554f80a30585d9ac1455e5`：连接身份、Schema DDL、并发屏障、事务代理、数据准备及表结构初始化辅助方法备注。
+- `957ce26101f02fff1a6496d0fd9661d0c8538b1f`：平台管理员 GLOBAL 成功路径测试。
+
+最新 Backend PR #1698 Head：`957ce26101f02fff1a6496d0fd9661d0c8538b1f`，Hosted CI Run #10144（48981152979）PENDING，Jobs 尚未分配；本地 Maven/JUnit NOT_RUN。该正向用例尚未执行，不标记 PASS。attach/update、attach/delete 和更完整的故障回滚矩阵仍待补齐。
+
+
+## 十七、权限挂载失败回滚证据闭环（2026-12-12）
+
+Backend PR #1698 的 `failureAfterButtonInsertRollsBackTheWholeMountTransaction` 原本已验证 BUTTON 主记录回滚、历史 role_permission 授权关系保留。本轮再增加 `onevue_menu_mount_tx_evidence` 断言，要求 AFTER INSERT 触发器写入的 backend PID / transaction ID 证据也随事务回滚，避免主表无记录但事务证据残留。
+
+提交：`9215f6c513999b5ac644143fc3741336adabbe2b`。最新 Head CI Run #10145（48981422887）PENDING；本地 PostgreSQL IT NOT_RUN。新增断言未执行，不标记 PASS。
+
+
+## 十八、Resource 转换流所有权与超限输出测试（2026-12-12）
+
+Backend PR #1699 新增 `preservesCallerStreamOwnershipAndDoesNotWriteOversizedOutput`，覆盖两条边界：
+- 目标 Codec 编码结果超过 `maxOutputBytes` 时，必须在调用 OutputStream.write 前失败，输出保持零字节。
+- 成功和失败路径均不关闭调用方持有的 InputStream / OutputStream；流生命周期由调用方管理。
+
+提交：`b8137a06d2512381197c704af50e04e9a1d8e75b`、`d5bcdfc014305e1bd605c8032ab59fdeeea4f629`。最新 Head 的 Actions Run 暂未返回，本地 Maven/JUnit NOT_RUN；不标记 PASS。
