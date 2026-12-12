@@ -309,3 +309,10 @@ Backend PR #1683 的 `MenuPermissionMountServiceTest` 新增：
 
 新增提交：`74429cdff92635775f131259fbf04cdb4f5852c3`。
 最新后端 CI 仍受 pending/no jobs 状态影响；这些测试没有本地或在线执行证据，仍 NOT_VERIFIED。
+
+
+### 最新在线验收快照（2026-12-12）
+
+- Admin PR #454 Run `48964503662`：Admin page standard unit tests SUCCESS；Changed admin page standard SUCCESS；Typecheck and build SUCCESS。随后触发的 Authenticated AI Development Workbench isolation E2E 为 IN_PROGRESS，Authenticated AI Studio and video E2E 为 QUEUED，整条工作流尚未完成。
+- Backend PR #1683 最新 Head：`74429cdff92635775f131259fbf04cdb4f5852c3`；Run `48965174309` 状态 PENDING，Jobs API 暂无记录。
+- 以上 Admin 三项 SUCCESS 对应 PR #454 的 Head `2a3b1dc3ef515bd388d88338d32634ddc9adf8ee`；它们只证明该 SHA 的对应 Job 通过，不覆盖后续未运行的 E2E，也不代表后端通过。
