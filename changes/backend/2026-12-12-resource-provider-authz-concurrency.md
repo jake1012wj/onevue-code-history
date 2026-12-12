@@ -129,3 +129,43 @@ Mockito、单连接顺序调用和静态检查不能替代以上验收。
 - #1695：Run `48975813037` QUEUED，三类 job 均 QUEUED。
 - 本地 Maven/JUnit：本轮未执行，统一标记 NOT_RUN。
 - 未合并、未部署。
+
+
+## 七、本地 Provider 全操作安全句柄与权限多连接测试基础（2026-12-12）
+
+### LocalFile stat/list 安全句柄化
+
+- Backend PR：[#1697](https://github.com/jake1012wj/onevue-webflux/pull/1697)
+- 分支：`fix/resource-localfile-secure-stat-list-20261212`
+- Head：`2117f691f6320cb928c7fe6ccfafaa1999643181`
+- 基于 #1695 的 SecureDirectoryStream 读取分支继续推进：
+  - `stat` 使用父目录安全句柄和 `BasicFileAttributeView` 读取属性。
+  - `list` 在安全目录句柄上枚举，通过相对属性视图读取子项元数据。
+  - 拒绝最终符号链接，列表隐藏符号链接。
+  - 不支持 SecureDirectoryStream/属性视图时失败关闭。
+  - 移除对用户子路径的普通 `Files.list` 和 `Files.readAttributes(path)` 调用。
+  - 增加挂载根 stat/list、嵌套文件 stat、符号链接隐藏测试。
+- CI Run：`48976153232` / #10090，QUEUED；PostgreSQL integration、Unit tests、Alert adapter security smoke 均 QUEUED。
+- 本地 Maven/JUnit：NOT_RUN。
+- PR 依赖 #1695 和 #1691，尚未合并。
+- 为避免通过不安全路径探测 MIME，当前普通文件媒体类型暂时回退 `application/octet-stream`；后续需要独立安全 MIME 映射器。
+
+### 权限 PostgreSQL 多连接隔离基础
+
+- Backend PR：[#1698](https://github.com/jake1012wj/onevue-webflux/pull/1698)
+- 分支：`test/authz-postgres-isolated-schema-20261212`
+- Head：`1e848319f7f35a219aec92023091c3e26688b2c7`
+- 每次测试生成唯一 schema；使用 admin connection 创建/清理。
+- ConnectionFactory 包装器确保每个新建连接执行 `SET search_path` 到该 schema。
+- 连接池 maxSize 从 1 提高至 4；TEMP TABLE 改为隔离 schema 普通表。
+- 新增双连接验收：两个不同 `pg_backend_pid()`，但 `current_schema()` 相同。
+- 既有真实 Repository/事务代理成功挂载和事务回滚测试保留。
+- CI Run：`48976286423` / #10091，QUEUED；Unit tests、PostgreSQL integration、Alert adapter security smoke 均 QUEUED。
+- 本地 Maven/JUnit：NOT_RUN。
+- 这只是并发业务测试基础设施，不是 mount/mount 等业务竞争验收通过。
+
+### 当前边界
+
+- #1696 业务并发矩阵仍未完成，下一步应基于 #1698 增加真实 service 双请求。
+- #1697/#1698 尚未合并，且均未部署。
+- CI queued 不等于测试执行成功；本地 Maven/JUnit 仍 NOT_RUN。
