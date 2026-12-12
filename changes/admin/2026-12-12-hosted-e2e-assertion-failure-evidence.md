@@ -140,3 +140,16 @@ Admin main SHA：`abf6a9f28037f2a8fd720fabce0cff69085e0deb`。
 - Typecheck and build Job `150493940824` SUCCESS；TypeScript project references、全仓 lint、BFF session expiry contract、页面标准门禁、Vite build 均实际完成。
 - Authenticated AI Development Workbench isolation E2E Job `150497569393` 与 Authenticated AI Studio and video E2E Job `150497569400` 均 QUEUED，steps 为空。业务认证 E2E 仍 NOT_VERIFIED。
 - Admin Issue #435 最新评论 `7644693703` 记录该状态；本轮没有本地 Playwright 执行记录。
+
+
+## 2026-12-12 13:00 +08:00：Admin 菜单页收敛到统一资源目录 PR #450
+
+- Admin PR #450：https://github.com/jake1012wj/onevue-admin/pull/450
+- 分支：`feat/rbac-resource-tree-permission-governance-20261212`
+- head SHA：`4ccf0c6937ebf4ec538d596f6118a266680bd5e6`
+- 移除 MenuPage 中平级“按钮权限”Tab；菜单管理页通过一次 `fetchAuthorizationResourceCatalog()` 获取菜单、数据策略摘要与历史未关联权限。
+- 已映射 BUTTON 继续通过菜单树的 type=3 子节点维护；历史 unmappedPermissions 在同页治理面板中支持搜索、状态筛选、客户端分页、编辑、单项删除和批量删除。
+- PermissionPage 已改为受控数据组件，不再调用 `fetchPermissionsPage()`；新增孤儿权限入口关闭，避免新权限脱离所属 MENU。
+- 变更后重新加载统一资源目录；角色 scoped 授权快照、机构授权语义不变。
+- Backend 配套 PR #1669 强制新 BUTTON 的父级必须为 MENU。
+- CI Run `48933732115` 三 Job 全部 QUEUED；本地 TypeScript/Lint/Vite/Playwright NOT_RUN。
