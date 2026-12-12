@@ -381,3 +381,16 @@ PR #1673 已于 2026-12-12 07:22:14Z 关闭且未合并。主干当前 SHA 为 `
 - Admin 的 `unwrapEnvelope` 现在保留业务 `msgCode` 属性，RolePage 能可靠识别 revision 冲突，而不依赖国际化 message 文案。
 - Backend 旧内部授权保存签名默认 revision=0；已升级角色失败关闭，防止绕过并发控制。
 - Issue #1558 comment `7647688344`。本地测试仍 NOT_RUN；CI 未 PASS；PR 未合并、未部署。
+
+
+### revision 并发验收与快照一致性加固（Backend #1675）
+
+- Backend 最新 SHA：`46fe66f537c0c6cb8430816ea4e7592efd40d692`。
+- 新增真实 PostgreSQL 同 revision 并发写入测试：第一个事务在 Outbox 闸门持有角色行锁，第二个事务确认等待锁；首个提交后第二个必须收到 `ROLE-AUTHORIZATION-REVISION-CONFLICT`；最终 revision=1 且关系只包含首个写入。
+- PostgreSQL Outbox 成功场景断言 revision 与关系一起提交；Outbox 失败场景断言 revision 回滚为 0；stale revision 场景断言关系/revision/Outbox 均不变化。
+- 修正旧内部 RoleService 调用：先在事务内锁角色读取当前 revision，再通过标准写入路径复核，不再固定传 0。
+- 角色自身授权属性（角色编码、状态、保护标记、数据范围、业务范围、字段权限）真实变化时递增 revision。
+- 授权树聚合读取后复核 revision；并发变化时自动重读一次，持续变化则失败关闭。
+- 补齐 PostgreSQL 自定义测试夹具中的 revision 列，并增加授权树重试、角色属性 revision 递增单测。
+- Issue #1558 comment `7647862683`。
+- 在线 Run `48950334325` 对应 SHA `46fe66f537c0c6cb8430816ea4e7592efd40d692`，当前 PENDING、无 job 结果；本地 Maven/PostgreSQL NOT_RUN。PR 仍 Draft，未合并、未部署。
