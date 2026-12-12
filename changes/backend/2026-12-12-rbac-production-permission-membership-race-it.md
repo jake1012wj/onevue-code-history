@@ -136,3 +136,11 @@ PR 分支仍 ahead 4 / behind 1，只有竞态测试文件一个差异。没有�
 - Issue #1559 最新同步评论：`7642941806`。
 
 保持约束：不修改生产授权语义或部署开关；不 rebase/force-push；未执行不标 PASS；新 SHA 结果不继承旧 SHA；未获批准不合并/关闭 PR。
+
+### Run 48921441636 后续步骤推进（再次刷新）
+- PR #1656 PostgreSQL Job 仍 IN_PROGRESS，step 41 `AI Dev patch approval and grant lifecycle PostgreSQL IT` 正在执行。
+- step 1–40 均 SUCCESS；其中 RBAC/权限与撤权链路步骤 21–32 全部 SUCCESS（RBAC 用户、角色/Outbox、机构、菜单、Outbox状态机/R2DBC并发、Worker Redis恢复、权限行锁、Auth Redis session、Gateway JWT、Auth Redis limiter、Mobile Refresh Token）。
+- AI Studio/ComfyUI 和 AI Dev 前序数据库步骤 33–40 也全部 SUCCESS。
+- 后续 Provider migration、AI Redis、文件对象、global Outbox、Worker dispatcher 与最终诊断仍待执行；PostgreSQL Job 整体尚未结束。
+- PR #1658 新 Run `48922548279` 三个 Job 仍 QUEUED；PR #1657 Run `48922173855` 三个 Job 仍 QUEUED。
+- Issue #1559 最新同步评论：`7642953112`。
