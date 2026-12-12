@@ -217,3 +217,16 @@ Admin #450 的历史孤儿权限治理面板不再复用“权限管理”通用
 - `PermissionPage.tsx` 使用新 key，提交 `f9c8fae911a5eb3ed67e0007ee732fbbdf0d22a5`。
 - Admin Run #3009 / `48936265663` QUEUED，尚未验证。
 - Admin Issue #386 评论：`7645390602`。
+
+
+## 2026-12-12：RBAC Admin PR #450 合并与跨仓 API 兼容性
+
+Admin PR #450 已于 `2026-12-12T05:32:27Z` 合并，merge commit `f9c8fae911a5eb3ed67e0007ee732fbbdf0d22a5`。菜单树内按钮权限管理、历史未关联权限治理及 zh-CN/en-US 文案已进入 Admin main。
+
+合并后对照 Backend main 核验：
+- `GET /system/authorization/resource-tree` 已由 `AuthorizationResourceCatalogController` 提供。
+- `AuthorizationPermissionResource` 已包含 `status`，Admin 页面使用的 `status?: number` 与后端响应契约兼容。
+- `AuthorizationResourceTreeService.loadCatalog()` 已将未关联权限作为兼容目录返回，并通过 DTO 映射保留状态。
+- 因此 Admin #450 当前资源目录读取不依赖 Backend #1669 尚未合并的写入约束。
+
+验收边界：Admin Run #3009 / `48936265663` 三个 Job 仍 QUEUED，未执行，不能视为 PASS。Admin Issue #386 评论 `7645487022`；Ops Issue #132 评论 `7645487639`。
