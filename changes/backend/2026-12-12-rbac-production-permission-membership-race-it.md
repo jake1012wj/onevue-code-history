@@ -47,3 +47,7 @@ PR head c2e721200ca8d24dd02abce50ece55efb391ae99 的实现核验结果：
 4. 补齐 GLOBAL/TENANT 角色成员快照、ROLE_DATA_SCOPE、角色属性更新及跨租户影响边界。
 5. 分层验证 Outbox Worker、Redis、Gateway JWT 与 BFF Session；Bearer JWT 撤销与 BFF Session 撤销不可混为一谈。
 6. Local Runner 未执行，保持 NOT_RUN。Hosted CI 结果不能替代 Local Runner，也不能代表整个权限模块验收完成。
+
+## 2026-12-12 02:43 UTC：同一 SHA 的 Unit Job 更新
+
+Run `48918454210`，head `c2e721200ca8d24dd02abce50ece55efb391ae99`：PostgreSQL integration tests SUCCESS（52/52 steps）；Unit tests SUCCESS（Run unit tests、OneVue model Agent tests、WAL retention regression、summary 与 diagnostics 均成功）；Alert adapter security smoke 仍 QUEUED。因此两个 Job 已通过，整个 Run 仍未完成。PR #1656 CLOSED、merged=false；Local Runner NOT_RUN。
