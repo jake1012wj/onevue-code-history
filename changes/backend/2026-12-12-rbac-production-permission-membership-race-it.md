@@ -240,3 +240,23 @@ Issue #1559 最新评论更新为 `7643022920`。
 ### 本轮并行权限推进
 - PR #1660 最新 head `5d33b8f769f22409657e0cc3de2e0635002bdd81`，扩展真实 PG `assignMenus` 与 `assignUsers` Outbox/no-op/失败回滚验收；Run `48923776737` pending，尚未分配 Jobs。
 - Issue #1559 最新评论：`7643217448`。
+
+
+## 第六轮：AdminService 用户数据范围与角色替换验收
+
+### Draft PR #1662
+- URL：https://github.com/jake1012wj/onevue-webflux/pull/1662
+- base main：`e6d43d05bb28fef6372a4fc0dec38c1d52e63d3b`
+- head：`07b993f43c9bed1a019f4d25067e086ac809488e`
+- 仅修改 `onevue-system/src/test/java/com/onevue/system/admin/service/impl/AdminServiceRoleIsolationIT.java`；该 PostgreSQL IT 类已在 backend-ci 的显式 `-Dtest=AdminServiceRoleIsolationIT` 测试命令中。
+- 新增 `saveUserDataPermissions` 成功写入测试：真实 AdminServiceImpl + PostgreSQL；验证 OFFICE/COMPANY 范围规范化（空白、重复、排序）、`USER_DATA_SCOPE` producer 调用及相同集合 no-op 不重复调用。
+- 新增 `assignRoles` 成功写入测试：真实 AdminServiceImpl + PostgreSQL；验证当前租户角色替换、其他租户角色关系保留、`USER_ROLE_ASSIGNMENT` producer 调用及重复角色输入 no-op。
+- 保留已有范围替换中途 INSERT 失败回滚、角色插入失败回滚和跨租户角色拒绝测试。
+- 明确边界：该 IT 的 Outbox producer 是 Mockito mock，验证真实服务的 Outbox 调用契约；不声称验证真实 Outbox SQL。真实 Outbox SQL/事务原子性由其他 producer/role-service PostgreSQL IT 覆盖。
+- Run `48924425515` 的 PostgreSQL、Unit、Alert 三个 Job 均 QUEUED；新 SHA NOT_VERIFIED，Local Runner NOT_RUN。
+- Issue #1559 最新评论：`7643279037`。
+
+### 并行分支状态
+- PR #1660 head `5d33b8f769f22409657e0cc3de2e0635002bdd81`，base `ed752411832dfc716b849cd2f32f9fc9255a30ab`，main 已前进，当前 mergeable=false；不 rebase/force-push。
+- PR #1661 head `9aa9058d194cecd56b61a222863c2be53a4fda00`，同样因 main 前进而 mergeable=false；Run `48924087002` 三 Job 仍 QUEUED。
+- PR #1660 最新 head Run `48923776737` 当前未分配 Jobs。
