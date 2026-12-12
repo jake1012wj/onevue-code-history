@@ -270,3 +270,14 @@ Mockito、单连接顺序调用和静态检查不能替代以上验收。
 - 旧 Head Run `48977816736` / #10098：Unit tests、PostgreSQL integration tests、Alert adapter security smoke 均 QUEUED；不代表最新代码验收。
 - 本地 Maven/JUnit：NOT_RUN。
 - PR #1699 Open/Draft、mergeable=true；未合并、未部署。
+
+
+### YAML 纳入第一批格式（2026-12-12）
+
+- Backend PR #1699 最新 Head：`66f531aa9f13f083503025f7bafdd99db5aab5d9`。
+- 新增 YAML 内置格式，使用 SnakeYAML `SafeConstructor`，禁止任意 Java 对象构造。
+- 拒绝重复键和多文档；限制别名数量、嵌套深度和代码点数。
+- 支持 YAML 对象/数组/标量与 JSON 树互转；输出 UTF-8 Block Style。
+- YAML 注释、锚点原始形式、键顺序、标量样式不承诺往返保留。
+- 测试新增嵌套结构往返、重复键拒绝、多文档拒绝、自定义对象标签拒绝。
+- 最新 Head workflow 未返回 Run：CI NOT_VERIFIED；本地 Maven/JUnit NOT_RUN；PR 未合并、未部署。
