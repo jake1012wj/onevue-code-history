@@ -741,3 +741,10 @@ Redis owner 写入的具体副作用：
 除 BUTTON 新建必须挂 MENU、父级必须为 MENU、BUTTON 不能承载子节点外，更新路径也必须防止将已有子节点的 MENU 转为 BUTTON。Backend #1669 已在事务级菜单树写锁内查询子节点并拒绝非法转换；新增回归测试。实现提交 `3c63cfffd976b3d49643be745b3b7ae5156b0ab1`，测试提交 `a77a08175760e1f9812d23879c18669766f7a444`。新 Run #9936 / `48936173181` PENDING，无 Jobs，NOT_VERIFIED。
 
 Admin #450 未关联权限治理面板新增 zh-CN/en-US 国际化，移除硬编码中文标题/空状态；最新 Run #3009 / `48936265663` QUEUED。两个 PR 仍 Draft / 未合并。
+
+
+## 2026-12-12：Admin RBAC 主线合并，Backend 写入边界继续独立验收
+
+Admin PR #450 已合并，merge commit `f9c8fae911a5eb3ed67e0007ee732fbbdf0d22a5`。合并后静态核验 Backend main 的 `GET /system/authorization/resource-tree`、`AuthorizationPermissionResource.status` 与 Admin 页面字段兼容，故当前前端资源目录读路径无需等待 Backend #1669。
+
+Backend PR #1669 仍 OPEN/Draft，最新 head `c8d64678759d82ae86fad65c9cca5f9b1b3b1abf`，Run #9940 / `48936656631` PENDING、Jobs 0。新增 MENU→BUTTON 更新保护的测试夹具已修正 scopeType，仍须等真实 CI 执行。Admin Run #3009 / `48936265663` 三项 Job QUEUED，不得记 PASS。
