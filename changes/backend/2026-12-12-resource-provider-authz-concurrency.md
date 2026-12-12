@@ -353,3 +353,6 @@ Mockito、单连接顺序调用和静态检查不能替代以上验收。
 - 已有不同 BUTTON/同一 MENU 场景通过 AFTER INSERT 触发器采集真实 backend PID 和 transaction ID，断言两个独立事务完成两次 BUTTON 写入。
 - 最新 Head workflow 查询尚未返回 Run；前一 Head Run `48979295285` / #10129 为 PENDING，不覆盖最新改动。本地 Maven/JUnit NOT_RUN。
 - PR #1698 Open/Draft、mergeable=true，未合并、未部署。
+
+
+- 最新权限 Head `4ffd5ac158468f7976779c639248a91309ff0960` 对应 Hosted CI Run `48979432184` / #10131：PENDING，Jobs 尚未分配；本地 Maven/JUnit NOT_RUN。
