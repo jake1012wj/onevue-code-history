@@ -326,3 +326,14 @@ Backend PR #1683 再新增：
 - 已挂载到其他菜单的冲突测试，改为明确断言 `PERMISSION-ALREADY-MAPPED`，不再只验证异常类型。
 
 提交：`0bf7a11a2ecd541e58216a8f65ce6d2ce4bda164`。
+
+
+### 本轮最新复核与分支基线状态
+
+- Backend PR #1683 最新 Head：`0bf7a11a2ecd541e58216a8f65ce6d2ce4bda164`；相对 main ahead 23 / behind 0。
+- Admin PR #454 相对 main ahead 8 / behind 0。
+- Code History PR #69 相对 main ahead 11 / behind 0。
+- Backend 最新 CI Run `48965389782` 为 PENDING，Jobs API 暂无 Job 记录；当前不能认定后端编译或测试通过。
+- Admin Run `48964503662` 的 Admin page standard unit tests、Changed admin page standard、Typecheck and build 均 SUCCESS；Authenticated AI Development Workbench isolation E2E IN_PROGRESS，Authenticated AI Studio and video E2E QUEUED。
+- Backend PR #1683 暂无 review submission 和 inline review thread。
+- 本地 Maven、真实 PostgreSQL 挂载事务/并发验收仍 NOT_RUN / NOT_VERIFIED。
