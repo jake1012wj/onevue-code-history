@@ -435,3 +435,42 @@ Backend PR #1683 新增提交：
 - Maven / JUnit / PostgreSQL 实际执行：NOT_RUN / NOT_VERIFIED。
 - 当前分支相对 main：ahead 26 / behind 0（以最新 compare 为准）。
 - 仍需真实 PostgreSQL 验证事务回滚、锁竞争和并发挂载；上述 Mockito 顺序测试不能替代数据库集成测试。
+
+
+## 2026-12-12 第三轮验收设计复核：真实事务测试的基础设施边界
+
+### 本轮读取的当前分支源码
+
+- Backend PR #1683 当前 Head：`b7d4e5d0bfa16cc74ebe20de9eef3ce5752ca772`。
+- `OnevueMenuRepositoryPostgresIT.java` blob：`17ac66d5bd969ce4c7608130db23cc9e0cf91b2c`。
+- `MenuPermissionMountService.java` blob：`4f061971dd9da0ba8c35f4a8997173aaca1d2ce3`。
+- `OnevueMenuServiceImpl.java` blob：`8a3dd4ff7543995ca26dea8280850b534eb02def`。
+- `OnevueMenuRepository.java` blob：`8ec3e36ce69f56a2ee4712ca097e52456e022471`。
+- `PermissionRepositoty.java` blob：`ea5cd3e0dc7944a5fada69eb385f6f54001d4317`。
+- `IntegrationTestEnvironment.java` blob：`7b7fa9973f4f02efcb264717fb671e6a1792dceb`。
+- `PostgresIntegrationTestEnvironment.java` blob：`902c5f2ea2d86f1068d67d7a12a9a1f10bade2a0`。
+
+### 新确认的测试基础设施约束
+
+1. 当前 `OnevueMenuRepositoryPostgresIT` 使用独立 `ConnectionPool`，`maxSize(1)`，并通过 `CREATE TEMP TABLE onevue_menu ... ON COMMIT PRESERVE ROWS` 建立临时表。它适合仓储 SQL 隔离测试，但临时表属于连接会话，不能直接拿来验证跨连接并发事务。
+2. 该 IT 当前只创建 `onevue_menu` 临时表，没有创建 `onevue_permission`、`onevue_role_permission`，也没有把 Spring 响应式事务代理、`MenuPermissionMountService`、真实 `OnevueMenuServiceImpl` 接入测试上下文。因此不能简单在该文件中调用挂载服务并宣称覆盖真实提交/回滚。
+3. 根 POM 的 Surefire 默认排除 `integration` 组及 `*IT.java`；集成 profile 另有专用数据库环境校验。后续必须明确运行 integration profile 和专用数据库环境，不能把常规单测结果当作 PostgreSQL IT 结果。
+4. `MenuPermissionMountService.mount` 与 `OnevueMenuServiceImpl.save` 均使用名为 `transactionManager` 的事务管理器，并在响应式链内先获取同一 advisory transaction lock；这是静态调用链结论，真实事务上下文是否正确传播仍需 PostgreSQL 端到端测试证明。
+5. `OnevueMenuServiceImpl.update` 已阻止 MENU 转 BUTTON 时存在任何后代（包括软删除后代），但这不等于挂载服务的并发、回滚或锁重入已经验收。
+
+### 正确的下一步测试实现边界
+
+- 新增独立的挂载服务 PostgreSQL IT，不复用单连接临时表测试作为事务/并发证明。
+- 使用隔离的 `onevue_it` 数据库和真实 schema，测试数据按唯一前缀创建并在 finally 清理；不得连接业务库或复用共享业务数据。
+- 测试上下文必须使用与生产同类型的 R2DBC `ConnectionFactory`、`R2dbcTransactionManager` 和 Spring 事务代理，不能只在测试中手动拼接 SQL 后把结果称为服务级事务测试。
+- 至少覆盖成功挂载并保持 permission/role_permission 原记录、写入后故障回滚、同一 permission 并发挂载两个 MENU、挂载与权限改码/删除竞争、GLOBAL/TENANT 同 code 隔离、同事务 advisory lock 重入。
+- 并发测试必须使用独立连接/独立事务，并设置有界等待；断言最终数据库状态和每个请求的业务结果，不只断言 Mono 完成。
+- 若测试基础设施不具备上述真实 Spring/R2DBC 事务环境，先补测试配置/fixture，再加 IT；不得用 Mockito 顺序测试替代。
+
+### 当前 CI 与分支状态
+
+- Backend PR #1683 Head `b7d4e5d0bfa16cc74ebe20de9eef3ce5752ca772` 对应 Run `48966352523`，状态 PENDING；Jobs API 返回空数组。该状态不是成功也不是失败。
+- Admin PR #454 Run `48964503662`：Admin page standard unit tests SUCCESS、Changed admin page standard SUCCESS、Typecheck and build SUCCESS；Authenticated AI Development Workbench isolation E2E 仍 IN_PROGRESS，Authenticated AI Studio and video E2E 仍 QUEUED。
+- Code History PR #69 分支相对 main ahead 15 / behind 0。
+- 本地 Maven、JUnit、真实 PostgreSQL 挂载服务 IT 均 NOT_RUN / NOT_VERIFIED。
+- 未合并、未部署。
