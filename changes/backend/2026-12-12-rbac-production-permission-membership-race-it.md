@@ -217,3 +217,26 @@ Issue #1559 最新评论更新为 `7643022920`。
 - 最新 SHA Run `48923776737` 已创建，首次查询未分配 Jobs，尚无测试结果；此前 SHA 的 Run `48923572671` 仍为旧版本 QUEUED，不可继承。
 - PR #1660 Draft / OPEN / 未合并；Local Runner NOT_RUN。
 - Issue #1559 最新评论：`7643170667`。
+
+
+## 2026-12-12：AI Studio 取消与 dispatcher claim 竞态失败修复
+
+### 失败证据
+- Backend PR #1659 Run `48922962348` PostgreSQL Job FAIL。
+- 唯一失败测试：`ExecutionLedgerIT.cancellationAndWorkerClaimCannotBothWinTheQueuedExecutionRace`，line 5236，断言 `claimed.size() + cancellationCompleted == 1`，实际为 2。
+- 同一 Job RBAC PostgreSQL steps 21–32 全部 SUCCESS。
+- 源码核对 `ExecutionLedgerRepository.CANCEL_QUEUED`：当 dispatch attempt 为 `NOT_STARTED` 且 provider request 未开始时，允许取消已被 dispatcher claim 的执行，并把 attempt 更新为 `ABANDONED`。其他现有 IT（`cancelsQueuedExecutionsUntilProviderRequestStarts`、`cancellationRequestCancelsClaimedDispatchBeforeProviderRequestStarts`）已明确覆盖该契约。
+- 结论：失败测试把“claim 返回”误当作“provider request admission”，与生产取消契约不一致；不应为让测试通过而禁掉合法的未启动取消。
+
+### 修复 PR #1661
+- URL：https://github.com/jake1012wj/onevue-webflux/pull/1661
+- branch：`test/ai-studio-cancel-claim-race-fencing-20261212`
+- base main：`ed752411832dfc716b849cd2f32f9fc9255a30ab`
+- head：`9aa9058d194cecd56b61a222863c2be53a4fda00`
+- 仅修改 `ExecutionLedgerIT` 的竞态测试契约：取消必须完成，最终状态必须 CANCELLED；claim 可未返回或先返回；若先返回，则必须验证 dispatch attempt 被标记 ABANDONED，且 `beginDispatchAttempt` 被拒绝。
+- 不改生产 SQL/业务逻辑。
+- Run `48924087002` 已创建，当前 QUEUED；新 SHA NOT_VERIFIED，Local Runner NOT_RUN；PR Draft / OPEN / 未合并。
+
+### 本轮并行权限推进
+- PR #1660 最新 head `5d33b8f769f22409657e0cc3de2e0635002bdd81`，扩展真实 PG `assignMenus` 与 `assignUsers` Outbox/no-op/失败回滚验收；Run `48923776737` pending，尚未分配 Jobs。
+- Issue #1559 最新评论：`7643217448`。
