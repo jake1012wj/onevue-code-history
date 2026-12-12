@@ -304,3 +304,20 @@ Issue #1559 最新评论更新为 `7643022920`。
 2. 对 #1663 的 GLOBAL/TENANT 角色属性测试进行静态审查，重点确认 GLOBAL 用户去重、tenant_id NULL、TENANT 成员过滤和失败注入 fixture；待 CI 对精确 SHA 真正启动后再记结果。
 3. 单独推进 Outbox Worker → Redis → Gateway JWT → BFF Session 端到端撤权链；数据库 Outbox 测试不能替代运行时链路验收。
 4. 继续跟踪 AI Studio #1661 的取消/claim 竞态测试，但不为测试绿灯改变已确认的生产取消语义。
+
+
+## 2026-12-12 11:30 +08:00：GLOBAL/TENANT 验收迁移到最新主干
+
+- 新建 Draft PR #1664：`https://github.com/jake1012wj/onevue-webflux/pull/1664`。
+- 分支：`test/rbac-global-tenant-authz-outbox-mainline-20261212`。
+- Base SHA：`29240967bebb21cb778fd7d801e6a6f703034b7a`（当前 main）。
+- Head SHA：`52dd676b78d4ae05ef1e863898a51e2526e0a38a`。
+- 仅修改 `RoleServiceAuthVersionOutboxPostgresIT.java`，新增 4 项 PostgreSQL 集成测试：
+  1. GLOBAL 角色成员跨租户失效、重复成员去重、Outbox tenant_id 为 NULL；
+  2. GLOBAL 授权属性重复保存 no-op；
+  3. TENANT 角色只失效当前租户成员；
+  4. TENANT 与 GLOBAL Outbox 失败时角色属性、相关用户 auth_version、Outbox 一起回滚。
+- 失败注入约束扩展覆盖 `role:63` 与 `role:64`。
+- 本次将 #1663 的测试改动基于当前 main 重新建立，未 rebase、force-push 或关闭 #1663。
+- PR #1664 初始状态 OPEN / Draft / mergeable=true / merged=false；创建时 GitHub 尚未为 head SHA 返回 workflow run（Runs API 空数组）。Hosted CI：NOT_STARTED/NOT_VERIFIED；Local Runner：NOT_RUN。没有 PASS 结论。
+- 测试仅覆盖服务/数据库事务，不代表 Worker→Redis→Gateway JWT→BFF Session 的运行时撤权端到端链路已验收。
