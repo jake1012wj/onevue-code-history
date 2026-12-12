@@ -372,3 +372,12 @@ PR #1673 已于 2026-12-12 07:22:14Z 关闭且未合并。主干当前 SHA 为 `
 - Swagger 已注明 expectedRevision 参数和冲突码；测试新增三类 stale revision 拒绝、菜单真实变更递增、菜单 no-op 不递增。
 - Issue #1558 comment `7647642897`。
 - 本地 Maven/PostgreSQL、lint、typecheck/build 均 NOT_RUN；CI 尚未 PASS；Draft PR 未合并、未部署。
+
+
+### 最新 revision 分支状态（补充）
+
+- Backend #1675 SHA `ab97c10e25578510855d58de406d956285913962`，Run `48949269425` PENDING（无 job 结果）。
+- Admin #453 SHA `7f7ce12c0cd466aaa3bd8963309b54f484971a4e`，Run `48949330653` QUEUED。
+- Admin 的 `unwrapEnvelope` 现在保留业务 `msgCode` 属性，RolePage 能可靠识别 revision 冲突，而不依赖国际化 message 文案。
+- Backend 旧内部授权保存签名默认 revision=0；已升级角色失败关闭，防止绕过并发控制。
+- Issue #1558 comment `7647688344`。本地测试仍 NOT_RUN；CI 未 PASS；PR 未合并、未部署。
