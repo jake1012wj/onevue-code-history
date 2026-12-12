@@ -217,3 +217,34 @@ PR #1673 已于 2026-12-12 07:22:14Z 关闭且未合并。主干当前 SHA 为 `
 | GLOBAL 普通租户管理员拒绝及测试 fixture 清理 | 新 PR #1674 | CI queued；本地 NOT_RUN |
 
 关联问题 #1558 最新补充：comment `7647252854`。验收策略从“重复补写已存在测试”转为“取得并核验每个已有 IT 的真实本地/在线执行证据，针对实际缺口修复”。
+
+
+## 菜单数据策略首期 PEP 执行路径与启用门禁复核（2026-12-12）
+
+本轮沿真实调用链复核，不再使用“完全没有查询接入”的旧结论：
+
+### 已接入路径
+
+`AdminServiceImpl.resolveUserQueryScopeSnapshot` → `MenuDataPolicyResourceResolver.resolve(USER_DIRECTORY)` → `MenuDataPolicyExecutionSwitch.verify` → `MenuDataPolicyExecutionPlanFactory.createUserDirectoryConstraint` → `MenuDataPolicySqlPredicateFactory.create` → `AdminServiceImpl.queryUsers` SQL。
+
+- ResourceRegistry 当前只注册 `USER_DIRECTORY`，绑定服务端 path `/system/user`、type=2、permission=`system:user:list`，支持 `ORG_SCOPE`。
+- ResourceResolver 使用可信 TenantContext，按服务端菜单资源特征唯一解析；未知、缺失、重复、跨租户或 Schema 不支持均失败关闭。
+- 用户列表 SQL 附加固定列名 `e.office_code`、`e.company_code` 的 AND 条件；组织编码只通过 bind 参数传入。
+- 列表和 countOnly 使用同一不可变权限快照及相同谓词构建路径。
+- 单测已覆盖维度组合、空维度 deny-all、未知字段、非法/重复编码、上限、绑定参数防注入。
+
+### 当前启用阻断点
+
+- V285 `chk_menu_data_policy_disabled CHECK (enabled = FALSE)` 强制数据库持久化策略全部关闭。
+- `MenuDataPolicyRepository.save` 创建时固定写 `enabled=FALSE`，更新不改变 enabled。
+- `MenuDataPolicyService` 明确只管理配置，未提供启用/发布/停用/回滚接口。
+- 服务端总开关默认 false；即使配置 true，也不能绕过数据库约束和 repository 的关闭写入。
+- `MenuDataPolicyRepositoryPostgresIT` 已验证租户隔离、revision 乐观锁和数据库拒绝 enabled=true；AdminService 的 PostgreSQL IT 目前没有验证启用策略后的真实列表 SQL 与 count SQL 过滤结果。
+
+### 正确状态与后续实现门槛
+
+准确状态：USER_DIRECTORY 首期 PEP 查询链路已接线，但策略发布/启用门和端到端 SQL 验收未完成；其他业务资源未接入。不能称全系统 ABAC/PBAC 已完成。
+
+下一步先设计可审计状态机（草稿→校验→发布→停用/回滚），并补真实 PostgreSQL enabled policy 的列表/count 一致性、跨租户不可见、空维度 deny-all、非法配置 fail-closed 测试；随后才可安全调整 V285 约束。不得直接删除约束、打开总开关或宣称策略已生效。
+
+关联问题 #1558 最新补充：comment `7647288624`。本轮源码追踪完成，PostgreSQL IT 未执行验收。
