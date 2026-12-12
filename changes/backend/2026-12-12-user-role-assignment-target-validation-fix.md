@@ -81,3 +81,9 @@
 - 之前最新 SHA `1ce792ff44f528fd5a62e7839734d29d2fe0ae22` 的 Run `48943873813` 已 CANCELLED；不是测试失败，也不是 PASS。
 - 该分支最新 SHA `0b21912ab69edb8a99f10fea4a402220a799a5ef` 当前未发现新的 workflow run。
 - 因最新代码没有可用 CI 结果，本地 Maven/PostgreSQL 仍 NOT_RUN，验收 NOT_VERIFIED。
+
+## 最新 SHA 的 CI 已创建（复核更正）
+
+- 最新 HEAD `0b21912ab69edb8a99f10fea4a402220a799a5ef` 对应 Workflow Run `48944327936`，状态 `pending`。
+- Jobs API 当前返回空数组，尚未分配/返回可核验的 Job；不能记为 PASS。
+- 前一轮“最新 SHA 尚无新 Run”的观察已被后续刷新结果更正；Run 已创建，当前处于 pending。
