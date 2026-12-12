@@ -511,3 +511,49 @@ Admin PR #454 当前分支源码：
 - Admin 菜单挂载专项本地 lint/typecheck/build/E2E：NOT_RUN。
 - 后端 Maven/JUnit/PostgreSQL 服务级事务与并发测试：NOT_RUN / NOT_VERIFIED。
 - Code History 分支提交本段后再核实最新 ahead/behind；未合并、未部署。
+
+
+## 2026-12-12 新一轮推进：复核实际 CI Job 与真实数据库测试入口
+
+### Admin PR #454 当前验收（Head `2a3b1dc3ef515bd388d88338d32634ddc9adf8ee`）
+
+Workflow Run：`48964503662`（run number 3033）。
+
+已完成的 Job：
+- Admin page standard unit tests：SUCCESS。
+- Changed admin page standard：SUCCESS。
+- Typecheck and build：SUCCESS。
+
+尚未完成/发现失败：
+- Authenticated AI Development Workbench isolation E2E：IN_PROGRESS；其中步骤“Run AI Dev navigation, configuration and MCP grant E2E”已 FAILURE，后续 requirement analysis review E2E 仍 IN_PROGRESS，proposal/request race E2E 尚未执行。
+- Authenticated AI Studio and video E2E：QUEUED。
+
+因此本次 Admin Workflow 整体不能判 PASS。上述失败位于 AI Dev 工作台 E2E，不等于权限挂载专项 E2E 失败；当前 Workflow 没有提供权限挂载专属 Playwright 用例结果。不得把前三个成功 Job扩大解释为权限挂载端到端验收通过。
+
+### Backend PR #1683 当前验收（Head `b7d4e5d0bfa16cc74ebe20de9eef3ce5752ca772`）
+
+- Workflow Run：`48966352523`（run number 10051），状态 PENDING。
+- Jobs API 当前返回空数组，尚无可核对的测试数、失败详情或日志路径。
+- 本地 Maven/JUnit/PostgreSQL 执行入口未在当前执行环境提供，不能声称已执行。
+
+### 真实 PostgreSQL 服务级集成测试入口结论
+
+已重新核对 Backend 根 `pom.xml` 的 `integration` profile：
+- Failsafe 包含 `**/*IT.java` 与 `**/*IntegrationTest.java`。
+- 集成环境强制要求独立 `onevue_it` 数据库、独立 master/slave/maintenance URL、Redis 与隔离文件存储等环境变量。
+- 因此不能在缺少这些隔离环境的情况下，临时写一个只依赖 Mockito 或临时表的测试并标记为真实 PostgreSQL 服务级验收。
+
+当前权限挂载真实事务 IT 仍需在该 profile 的隔离环境下完成，至少覆盖：
+1. Spring R2DBC 事务代理下成功挂载，并断言原 permission 主键/code/name/status 与 role_permission 关系不变。
+2. BUTTON 写入后注入失败，断言同一事务整体回滚。
+3. 两个独立连接并发把同一历史权限挂载到不同 MENU，断言最多只有一个有效 BUTTON。
+4. 挂载与权限改码/删除并发，验证菜单树锁与权限行锁顺序。
+5. GLOBAL/TENANT 同 code 隔离，以及同事务重复获取菜单树 advisory lock 的行为。
+
+### 本轮状态与边界
+
+- 代码审查：已重新核对 `MenuPermissionMountService` 锁顺序、作用域校验、幂等判断与原权限只读策略。
+- Admin：3 个基础 Job SUCCESS；AI Dev E2E 有步骤失败且仍有步骤运行；AI Studio E2E QUEUED；整体 NOT_VERIFIED。
+- Backend：CI PENDING / Jobs 空；本地 Maven 与 PostgreSQL 服务级 IT：NOT_RUN。
+- 权限挂载专项 Admin E2E：NOT_RUN。
+- 未合并、未部署、未更改生产授权数据。
