@@ -588,3 +588,13 @@ Backend Issue #1464 评论：`7645390074`。
 修正提交：`c8d64678759d82ae86fad65c9cca5f9b1b3b1abf`。
 Backend PR #1669 已重新打开，仍 Draft / 未合并；最新 Run #9940 / `48936656631` PENDING，尚无 Jobs，测试 NOT_VERIFIED。
 Backend Issue #1464 评论：`7645455166`；Ops Issue #132 评论：`7645455613`。
+
+
+## 2026-12-12：Admin #450 合并后确认资源目录 DTO 兼容
+
+Admin PR #450 merge commit `f9c8fae911a5eb3ed67e0007ee732fbbdf0d22a5`。对照 Backend main 静态核验：
+- `AuthorizationResourceCatalogController` 已提供 `GET /system/authorization/resource-tree`。
+- `AuthorizationPermissionResource` 已包含 `status` 字段。
+- `AuthorizationResourceTreeService.loadCatalog()` 返回未关联权限兼容目录，并通过 DTO from 映射 status。
+因此 Admin 资源目录读路径不依赖 Backend #1669 的未合并写入约束；后者继续独立验收 BUTTON 树写入安全。
+Admin Issue #386：`7645487022`；Ops Issue #132：`7645487639`。
