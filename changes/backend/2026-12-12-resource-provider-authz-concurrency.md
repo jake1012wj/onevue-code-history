@@ -390,3 +390,6 @@ Mockito、单连接顺序调用和静态检查不能替代以上验收。
 - 合并重复的 `parseYaml` Javadoc，避免相邻注释导致安全限制说明不再附着于方法。
 
 最新 Resource PR #1699 Head：`e1e2747692513bcc65fc3d89d8b3f9e544c1f2e4`。该 SHA 暂未查询到 pull_request workflow run；前一 SHA Run #10135（`48979925632`）仍 PENDING，不能作为最新 SHA 的验收。本地 Maven/JUnit NOT_RUN。PR Open/Draft、mergeable=true，未合并、未部署。
+
+
+- 最新复核：Resource PR #1699 Head `e1e2747692513bcc65fc3d89d8b3f9e544c1f2e4` 对应 Hosted CI Run #10138（48980278308）：PENDING，Jobs 尚未分配；本地 Maven/JUnit NOT_RUN。
