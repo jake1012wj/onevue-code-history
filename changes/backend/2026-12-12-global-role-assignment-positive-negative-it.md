@@ -163,3 +163,27 @@ PR #1673 已于 2026-12-12 07:22:14Z 关闭且未合并。主干当前 SHA 为 `
 - Draft、未合并、未部署。
 
 本轮发现属于测试隔离/验收质量问题，不修改生产授权逻辑。
+
+
+## Outbox Worker 开关配置面复核（2026-12-12 后续）
+
+对 Worker 条件装配与仓库内配置重新逐文件核查，修正“仓库开发配置未声明 Worker 开关”的不完整表述：
+
+- `AuthVersionOutboxWorker` 通过 `@ConditionalOnProperty(prefix="onevue.auth.version.outbox.worker", name="enabled", havingValue="true")` 条件创建；没有 true 时不会创建 Worker Bean。
+- `onevue-auth/src/main/resources/application.yml`、`application-local.yml`、`application-dev.yml` 均未声明该开关。
+- 仓库 Nacos 开发配置 `doc/nacos/onevue-auth-dev.yaml` 已明确声明：
+  `onevue.auth.version.outbox.worker.enabled: ${ONEVUE_AUTH_VERSION_OUTBOX_WORKER_ENABLED:true}`。
+  即开发 Nacos 配置默认开启，环境变量可以覆盖。
+- 因此开发配置设计默认开启；但实际 Nacos 发布内容/版本、运行环境变量覆盖值、Auth 实例激活 profile 与配置加载结果、Worker 实例数、调度执行日志和 Outbox backlog 均未从目标环境读取，实际运行态保持 `NOT_VERIFIED`。
+- 本地 profile 文件没有声明该开关，不能仅凭本地文件推断 Worker 已创建；外部环境变量/配置中心覆盖仍未知。
+- 仓库 Nacos 文档中未发现独立 `onevue-auth-prod.yaml`，不能推断生产环境已启用。
+- 不直接修改默认值、不部署、不重启；先取得目标环境实际配置与 Worker 运行/积压证据。
+
+关联问题 #1558 最新补充：comment `7647242417`。
+
+## 本轮验收状态
+
+- PR #1674 Run #9980 / ID `48946740836`：最近查询仍为 queued，jobs 为 Unit tests、PostgreSQL integration tests、Alert adapter security smoke，均未开始；不标记通过。
+- PR #1674 Head SHA：`060ae2f56a1a3f02f3f37cff878c1bedd1832796`。
+- 本地 PostgreSQL Runner：`NOT_RUN`。
+- 角色双向竞争测试源码存在，但仍未取得实际运行通过证据。
