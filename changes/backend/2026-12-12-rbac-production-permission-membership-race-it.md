@@ -445,3 +445,17 @@ Issue #1559 最新评论更新为 `7643022920`。
 - 多条不同分支均未分配 Job，当前证据更符合 Runner/Actions 调度阻塞，不能推断为测试失败，也不能推断为测试通过。
 - 本轮避免重复触发 Actions；Local Runner 仍 NOT_RUN。RBAC Issue #1559 已记录：`7644065321`。
 - 验收下一步应恢复可执行 Runner 后，对准确 SHA 执行已有 PostgreSQL + Redis IT；记录命令、退出码、测试数、日志路径。不要用重复排队替代验收。
+
+
+## 2026-12-12 14:20 +08:00：跨模块认证撤权 E2E 测试模块已提交
+
+- 新建 Backend Draft PR #1667：`https://github.com/jake1012wj/onevue-webflux/pull/1667`。
+- 分支：`test/rbac-cross-module-auth-revocation-e2e-20261212`；head SHA：`159644b470579dba097750a4d1a745aacb09101f`。
+- 新增独立 `onevue-security-integration-tests` 模块，仅以 test scope 引用 Auth、Gateway 和 test-support，不改变生产模块依赖方向。
+- 新增 `AuthVersionRevocationCrossModuleIT`，同一测试中串联真实 PostgreSQL Outbox Repository/Worker、Redis authVersion 投影、Redis BFF Session 撤销、签名 JWT/Nimbus 验签与 Gateway AuthVersionFilter。
+- 验收断言：Outbox DELIVERED；Redis 版本推进；Session/index 删除与 tombstone；旧 JWT 被拒绝且下游 0 次；新版本 JWT 放行且下游 1 次。
+- Gateway Spring Boot repackage 仅在 integration profile 跳过，默认生产打包保持不变。
+- README 给出命令 `mvn -Pintegration -pl onevue-security-integration-tests -am verify` 和仓库级全部环境变量要求；测试环境 helper 拒绝非 `onevue_it*` 数据库、隐式 Redis 目标。
+- 当前 main/base SHA：`c276d3085c4219528fc0d3f1f9682ad443fc6630`；分支与 main diverged（ahead 8 / behind 7），未 rebase。
+- Hosted Run `48929598123` 为 QUEUED，3 个 Job 均 QUEUED；Local Maven Runner NOT_RUN。测试尚无执行结论，不得标记 PASS。
+- RBAC Issue #1559 评论：`7644194945`。
