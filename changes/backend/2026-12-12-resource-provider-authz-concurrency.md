@@ -291,3 +291,11 @@ Mockito、单连接顺序调用和静态检查不能替代以上验收。
 - 时间戳转换为 ISO-8601 文本；二进制标量转换为 Base64；非字符串映射键及 JSON 不支持的类型拒绝。
 - 数值不经过 double 中转，避免大整数精度损失。
 - 新增循环别名拒绝和时间戳规范化测试；本地及最新 Head CI 仍 NOT_RUN/NOT_VERIFIED。
+
+
+### YAML 大整数精度回归与最新验收快照
+
+- Backend PR #1699 最新 Head：`5593dd442655f8f01a6917bb5bd4174428809193`。
+- 新增超出 signed 64-bit 范围的大整数往返测试，确保不经 double 中转、不丢精度。
+- 上一 Head 的 CI Run `48978571043` / #10121 为 PENDING，Jobs 尚未分配；不覆盖最新 SHA。
+- 最新 SHA workflow 查询未返回 Run：CI NOT_VERIFIED；本地 Maven/JUnit NOT_RUN。
