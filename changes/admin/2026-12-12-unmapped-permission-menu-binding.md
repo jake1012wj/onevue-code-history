@@ -209,3 +209,34 @@ Backend PR #1683 因此继续扩展：
 - Admin PR #454 Head SHA：`d067720705619acf2cbf33572cebfa07b1279c61`；Run `48963766640` 为 QUEUED。
 - Code History PR #69 Head SHA：`9a0928cbf695acd123388fda4999d4fb21082584`；当前没有对应 PR workflow run。
 - 本地编译、Maven、前端检查和真实 PostgreSQL 测试仍未执行。
+
+
+## 2026-12-12 继续推进：CI 失败定位与修复、批量删除保护
+
+### Admin PR #454
+
+原 Run `48963766640`：
+- Changed admin page standard：SUCCESS
+- Admin page standard unit tests：SUCCESS
+- Typecheck and build：FAILED
+
+失败根因由真实 Runner 日志确认：
+- `PermissionPage.tsx` 未使用 `Input`、`Select` 导入（TS6133）。
+- TreeSelect 递归构造器 `build` 缺少显式返回类型（TS7023/TS7024）。
+- 诊断 artifact 上传同时因 GitHub Actions 存储配额耗尽失败；这是日志归档问题，不是类型检查根因。
+
+修复提交：`2a3b1dc3ef515bd388d88338d32634ddc9adf8ee`
+- 删除未使用导入。
+- 增加递归节点类型 `MenuTargetOption`，明确 `build(nodes): MenuTargetOption[]`。
+- 新 SHA 的 PR Run：`48964503662`，当前 QUEUED；尚无新 SHA 的通过结论。
+
+### Backend PR #1683
+
+最新提交：`1ad8385d0bdc1f96eef46f4f34ed79a3fa2bda8e`
+
+新增 `PermissionServiceImplTest.deleteBatchRejectsWhenAnyPermissionReferencedByMenuButton`：
+- 第一条权限没有角色或菜单引用；
+- 第二条权限被菜单 BUTTON 引用；
+- 批量删除必须整体拒绝，且不调用 deleteAll。
+
+当前 Backend PR 的基线已落后 main 5 个提交，比较结果为 diverged（ahead 14 / behind 5）。不要将旧 SHA 的 Run 视为新 SHA 验收；需在后续基线同步时一并解决。当前新 SHA 尚未出现 PR workflow run；本地 Maven/PostgreSQL 仍 NOT_RUN。
