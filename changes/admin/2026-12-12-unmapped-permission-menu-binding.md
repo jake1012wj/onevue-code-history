@@ -474,3 +474,40 @@ Backend PR #1683 新增提交：
 - Code History PR #69 分支相对 main ahead 15 / behind 0。
 - 本地 Maven、JUnit、真实 PostgreSQL 挂载服务 IT 均 NOT_RUN / NOT_VERIFIED。
 - 未合并、未部署。
+
+
+## 2026-12-12 第四轮：前后端挂载闭环与管理页验收边界
+
+### 本轮前端源码复核
+
+Admin PR #454 当前分支源码：
+- `src/pages/admin/MenuPage.tsx` blob `955a506cc4752342fe64365acc4d004ecc1cfd7a`
+- `src/pages/admin/PermissionPage.tsx` blob `7b29c90d01ff637c76bc1164e2d2238d87387ef6`
+- `src/pages/admin/menuResourceCatalog.mjs` blob `a4e2e43fd862e0b86d49acbe4ea75cec7c19d6fb`
+- `src/api/admin.ts` blob `6d4bfc0a0fc5153cf8f08f21ae91d7bb1b653e72`
+
+已确认的实际行为：
+1. MenuPage 从统一授权资源目录加载菜单树和未关联权限，映射后端菜单树，并在挂载成功后调用 `loadMenus` 刷新。
+2. PermissionPage 仅展示未关联权限，只提供“挂载到菜单”，不提供创建、编辑、删除和批量删除；挂载动作同时要求 `system:menu:edit` 与 `system:permission:list`。
+3. 目标 TreeSelect 仅允许 type=2 的 MENU，目录禁选，BUTTON 不作为目标。
+4. 挂载 API 提交 permissionId/menuId；后端创建真实 type=3 BUTTON 子节点；刷新后由 `mapAuthorizationMenuTree` 按真实 parentId 形成树关系。
+5. 当前未关联权限治理面板仍在菜单树卡片下方作为单独列表呈现。这是待挂载治理队列，不是按钮权限维护页；不得将待挂载项伪造成某个菜单的子节点，也不得按名称/code 自动猜测父菜单。
+
+### 前后端闭环验收矩阵（下一轮需落实自动化）
+
+- 未关联权限 A 选择 MENU M 挂载成功：菜单树刷新后 A 只出现在 M 的真实 children 中；未关联列表中 A 消失。
+- 同一 A 对 M 重复提交：后端返回 alreadyMounted=true；前端展示幂等反馈，不产生第二个 BUTTON。
+- A 已挂载到 M，再选择 MENU N：返回 409 / PERMISSION-ALREADY-MAPPED；列表和树状态保持不变。
+- 目录或 BUTTON 不可作为目标；前端禁选之外，后端也必须拒绝。
+- GLOBAL 权限只允许挂到 GLOBAL MENU；TENANT 权限只允许挂到同一 tenant 的 TENANT MENU；相同 code 不跨作用域合并。
+- 挂载后重新载入页面、切换分页、展开/收起树，真实 parent-child 关系不丢失。
+- 接口失败或刷新失败时，不得在前端本地伪造“已挂载”；应重新拉取服务端资源目录以恢复权威状态。
+- 权限治理面板不暴露历史权限的直接编辑/删除入口；BUTTON 的常规编辑必须回到所属菜单树节点维护。
+
+### 本轮状态核对
+
+- Backend PR #1683：Head `b7d4e5d0bfa16cc74ebe20de9eef3ce5752ca772`，ahead 26 / behind 0；Run `48966352523` 仍 PENDING，Jobs API 空数组。
+- Admin PR #454：Head `2a3b1dc3ef515bd388d88338d32634ddc9adf8ee`；Run `48964503662` 的三个标准 Job 已 SUCCESS，AI Dev E2E IN_PROGRESS，AI Studio/video E2E QUEUED。
+- Admin 菜单挂载专项本地 lint/typecheck/build/E2E：NOT_RUN。
+- 后端 Maven/JUnit/PostgreSQL 服务级事务与并发测试：NOT_RUN / NOT_VERIFIED。
+- Code History 分支提交本段后再核实最新 ahead/behind；未合并、未部署。
