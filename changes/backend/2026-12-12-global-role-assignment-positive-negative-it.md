@@ -315,3 +315,12 @@ PR #1673 已于 2026-12-12 07:22:14Z 关闭且未合并。主干当前 SHA 为 `
 - 读端将 role/menuIds/permissionCodes/deptCodes 置于一个明确 PostgreSQL 一致性边界；不建议在同一 R2DBC 事务内直接 `Mono.zip` 并行执行多条 SQL，优先顺序读取或单 SQL/CTE 聚合，并用真实 PostgreSQL IT 验证。
 - 角色目录/菜单目录/权限目录的变更属于另一层目录快照，需防止目录与已选关系的映射漂移。
 - issue #1558 comment `7647394453` 记录本轮结论。仅静态审查，未改业务代码、未执行测试。
+
+
+### PR #1674 合并与验收状态校准
+
+- PR #1674 已合并，merge commit/current main SHA：`c5a880566489454669cf41bc57b38c05e68e7ff8`。
+- 主干 `AdminServiceRoleIsolationIT.java` 已包含 GLOBAL 测试 fixture 清理修复：先把临时 GLOBAL 的 `roleANew` 恢复为 TENANT，再按租户范围清理。
+- 关联 Actions Run `48946740836`，head SHA `060ae2f56a1a3f02f3f37cff878c1bedd1832796`，仍 QUEUED；Unit tests / PostgreSQL integration tests / Alert adapter security smoke 均未完成。
+- 验收口径：PR MERGED；CI NOT_VERIFIED（queued）；本地 PostgreSQL IT NOT_RUN。不能因代码合并而记 PASS。
+- issue #1558 comment `7647406805`。
