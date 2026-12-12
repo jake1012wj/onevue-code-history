@@ -59,3 +59,12 @@
 
 同时增加兼容性正向测试 `allowsPlatformAdminToAssignProtectedTenantRole`：平台管理员分配受保护租户角色仍然允许，并验证用户角色关联更新及 `USER_ROLE_ASSIGNMENT` Outbox 事件。这样覆盖“租户管理员拒绝、平台管理员允许”的权限边界两侧。
 最新测试提交：`1ce792ff44f528fd5a62e7839734d29d2fe0ae22`。
+
+## 最新验收轮询（2026-12-12 14:53 +08:00）
+
+- Backend PR #1672 最新 HEAD：`1ce792ff44f528fd5a62e7839734d29d2fe0ae22`。
+- 对应 Workflow Run：`48943873813`，状态 `pending`，尚无 Jobs 返回；不得记为 PASS。
+- 旧 Run `48943383207` 绑定旧 SHA `cfa777c6cc71e0cb931f2196aa4b1043d1e768c5`，仍 QUEUED，不代表最新提交。
+- Admin main Run `48942521023`：Changed admin page standard Job `150530628046` SUCCESS；Typecheck/build Job `150530628252` QUEUED；Admin page standard unit tests Job `150530628547` QUEUED。
+- 本地 Maven/JUnit/PostgreSQL 仍 NOT_RUN。
+- 本轮再次确认 `assignRoles` 方法带 `@Transactional`；角色 `FOR SHARE` 锁与用户 `FOR UPDATE`、关系替换及 authVersion/Outbox 在同一事务边界内。角色目标行按 ID 排序，后续需用并发 PostgreSQL IT 验证与停用/软删除事务的竞争顺序。
