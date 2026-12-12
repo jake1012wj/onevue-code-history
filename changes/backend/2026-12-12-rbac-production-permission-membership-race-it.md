@@ -435,3 +435,13 @@ Issue #1559 最新评论更新为 `7643022920`。
 - 故障矩阵：Redis 不可用 fail-closed、Outbox ACK 提交后响应丢失、Worker 重试幂等、重复事件与并发处理。
 - 当前仅完成方案与模块边界核实，聚合模块尚未实现（NOT_IMPLEMENTED），跨服务 E2E 未执行（NOT_RUN）。RBAC Issue #1559 评论：`7644055427`。
 - PR #1666 最新 Run `48928519439` 仍 PENDING、无 Job；Local Runner NOT_RUN。不得标记 PASS。
+
+
+## 2026-12-12 13:48 +08:00：GitHub Actions 调度状态复核
+
+- 当前 main SHA `593a7291fe8a57e5b23e6cb1d4af5171c0bd81d7` 的 Push Run `48928475585` 为 PENDING。
+- PR #1666 head `8368d13cfc6feda502b164d6a46a9a12c0dd62b0` 的 Run `48928519439` 为 PENDING，Jobs 列表为空；旧 Run `48927501645` 为 QUEUED。
+- 同期 RBAC 验收分支 Run `48927140767` 为 PENDING；此前 main Runs `48927710399`、`48926970075` 为 CANCELLED。
+- 多条不同分支均未分配 Job，当前证据更符合 Runner/Actions 调度阻塞，不能推断为测试失败，也不能推断为测试通过。
+- 本轮避免重复触发 Actions；Local Runner 仍 NOT_RUN。RBAC Issue #1559 已记录：`7644065321`。
+- 验收下一步应恢复可执行 Runner 后，对准确 SHA 执行已有 PostgreSQL + Redis IT；记录命令、退出码、测试数、日志路径。不要用重复排队替代验收。
