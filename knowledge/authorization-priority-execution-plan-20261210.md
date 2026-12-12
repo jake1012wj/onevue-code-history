@@ -681,3 +681,28 @@ Redis owner 写入的具体副作用：
 - Backend Issue #1464 最新状态评论：`7644723576`。
 - Admin Issue #386 最新状态评论：`7644724049`。
 - 本轮未运行 Maven/PostgreSQL/API/Playwright；保持 NOT_RUN / NOT_VERIFIED。
+
+
+## 2026-12-12 13:00 +08:00：菜单按钮权限统一资源树进入代码实现
+
+### Backend PR #1669
+- URL：https://github.com/jake1012wj/onevue-webflux/pull/1669
+- head：`eec0f2c55b9376aa09c5acf16cb85871d63bca8f`
+- 新增按钮父级规则：BUTTON 必须挂在 type=2 MENU 下；根 BUTTON、DIR 父级和 BUTTON 父级均拒绝。
+- 授权目录的 UNMAPPED_PERMISSION 增加 status，支持历史权限状态保真。
+- 4 个服务测试和 DTO 序列化断言已加入。
+- Run `48933728666` 三 Job QUEUED；未执行本地 Maven。
+
+### Admin PR #450
+- URL：https://github.com/jake1012wj/onevue-admin/pull/450
+- head：`4ccf0c6937ebf4ec538d596f6118a266680bd5e6`
+- 菜单管理页移除独立 BUTTON 权限 Tab，单次资源目录响应驱动菜单树和历史孤儿权限治理。
+- 历史孤儿权限保留搜索、状态筛选、分页、编辑、单项/批量删除；不再单独拉取权限分页 API。
+- 新 BUTTON 只能在菜单树下创建；由 Backend #1669 服务端强制校验父级。
+- Run `48933732115` 三 Job QUEUED；未执行本地 typecheck/lint/Vite/Playwright。
+
+### 未完成边界
+- 菜单数据策略当前只返回策略摘要；尚未建立可执行的菜单级数据策略授权/PEP 查询过滤关系。
+- 历史 BUTTON 孤儿数据不自动猜测父级，仍需审计与人工映射/废弃流程。
+- role scoped resource-tree 已存在，但角色授权多命令仍未统一为 revisioned 原子提交。
+- 两个 PR 均为 Draft、尚未合并；CI QUEUED 不能标记 PASS。
