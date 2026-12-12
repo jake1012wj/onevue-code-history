@@ -182,3 +182,27 @@ PR 分支仍 ahead 4 / behind 1，只有竞态测试文件一个差异。没有�
 - 生产入口缺口继续独立追踪，迁移开关默认关闭，不执行真实数据迁移。
 
 Issue #1559 最新评论更新为 `7643022920`。
+
+
+## 2026-12-12：ROLE_DATA_SCOPE 基线确认与角色菜单替代 PR #1660
+
+### #1658 状态核正
+- PR #1658 当前 CLOSED / merged=false，不能把 PR 状态写成 merged。
+- 当前 Backend main SHA：`ed752411832dfc716b849cd2f32f9fc9255a30ab`。
+- main 文件 `RoleServiceAuthVersionOutboxPostgresIT.java` blob `b87530c4a52cad55ceb063c718e5a0b0ed9fe8ce` 已包含 `ROLE_DATA_SCOPE` 变更/no-op 和 Outbox 失败回滚两项测试；因此后续从当前 main 继续叠加，不依赖 #1658 PR 状态。
+- main push Run `48923398795` 触发后未取得 Jobs 结果；#1658 PR Run `48922548279` 三 Jobs仍QUEUED。该新测试没有可声明的 PASS 证据。
+
+### #1659 原分支验收
+- PR #1659 保持 OPEN / Draft；当前 base 已落后，mergeable=false。不 rebase、force-push 或关闭。
+- Run `48922962348` PostgreSQL Job 目前 step 17 Ollama model lifecycle IT IN_PROGRESS；RBAC steps 21–32 尚未开始，Unit/Alert 仍 QUEUED。
+
+### 新建无 rebase 替代 PR #1660
+- URL：https://github.com/jake1012wj/onevue-webflux/pull/1660
+- base main：`ed752411832dfc716b849cd2f32f9fc9255a30ab`
+- head：`feee42a2b8b3549caa0103c3063703ab00e3e78b`
+- branch：`test/rbac-role-menu-outbox-postgres-mainline-20261212`
+- 单文件测试变更，新增真实 `assignMenus` 菜单删除 + `ROLE_PERMISSION` Outbox字段断言、no-op不重复递增、Outbox失败时菜单关系与auth_version回滚。
+- Run `48923572671` 三个 Job 初始 QUEUED；新 SHA NOT_VERIFIED，Local Runner NOT_RUN。
+- Issue #1559 最新评论：`7643128661`。
+
+约束：不把旧 SHA 结果继承给新 SHA；不把 QUEUED 当 PASS；旧 PR #1659 保持 OPEN，不擅自 rebase/关闭/合并。
