@@ -331,3 +331,12 @@ Mockito、单连接顺序调用和静态检查不能替代以上验收。
 - Hosted CI Run `48979132894` / #10127：PENDING，Jobs 尚未分配。
 - 本地 Maven/JUnit：NOT_RUN。
 - PR #1698 Open/Draft、mergeable=true，未合并、未部署。
+
+
+### 权限挂载事务级 PostgreSQL 证据（2026-12-12）
+
+- Backend PR #1698 最新 Head：`d3a74bed53ce1a05dbf279914331cdac0b16c15c`。
+- 隔离 Schema 新增 AFTER INSERT 触发器，仅记录 BUTTON(type=3) 的 `pg_backend_pid()` 与 `txid_current()`。
+- 不同 BUTTON/同一 MENU 的并发业务场景要求两个按钮都成功落库，并断言两个触发器记录具有不同 backend PID 和不同事务 ID。
+- 该证据证明真实业务写入由两个独立 PostgreSQL backend/事务执行；菜单树 advisory lock 会串行化结构写操作，不宣称两个写入临界区同时执行。
+- 最新 Head workflow 查询尚无 Run；本地 Maven/JUnit NOT_RUN；PR Open/Draft、mergeable=true，未合并、未部署。
