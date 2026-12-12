@@ -278,3 +278,15 @@ PR #1673 已于 2026-12-12 07:22:14Z 关闭且未合并。主干当前 SHA 为 `
 
 本轮为静态源码审查；revision/authVersion 是否已完整覆盖三个分区写端点仍待核实，不能标记为已实现。
 关联问题 #1558 comment `7647321778`。
+
+
+### 授权 revision 缺口进一步确认
+
+进一步检查 `OnevueRole`、`TenantEntity`、`BaseEntity` 和 `RoleRepositoty.findByIdForUpdate`：
+- 三类授权替换已通过 `SELECT ... FOR UPDATE` 锁定角色行，具备同角色写操作串行化。
+- 角色实体及父类没有 authorization revision/version 字段；授权树快照和三个 PUT 也没有 expectedRevision。
+- 用户 authVersion 用于成员撤权传播，不能代替角色授权快照 revision。
+- 因此存在 stale-write 风险：旧快照的后到请求可在等待角色行锁后覆盖前一次授权变更。当前有行锁，但没有旧快照版本冲突检测。
+
+后续需独立的 role authorization revision：读取授权树返回 revision；三个分区 PUT 携带 expectedRevision；在角色行锁内比较，并与授权关系、Outbox/audit 同事务递增；冲突返回稳定错误码，前端重新加载；增加 PostgreSQL stale snapshot 冲突 IT。不得混用 user authVersion，不改 Core login/JWT/TenantContext。
+关联问题 #1558 comment `7647333305`。静态审查完成，未提交代码改动，未运行测试。
