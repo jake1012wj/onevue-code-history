@@ -527,3 +527,17 @@ Issue #1559 最新评论更新为 `7643022920`。
 - 增加 4 个服务测试：根 BUTTON 拒绝、DIR 父节点拒绝、MENU 父节点允许、BUTTON 父节点拒绝。
 - `AuthorizationPermissionResource` 增加 status 显式字段，序列化测试验证状态字段可用且敏感租户/审计字段仍不泄漏。
 - CI Run `48933728666` 三 Job 全部 QUEUED；本地 Maven Runner NOT_RUN。不得将 PR 创建视为测试通过。
+
+
+## 2026-12-12 13:02 +08:00：#1559 assignRolePermissions 生产链路重新审计（纠正过期结论）
+
+当前 Backend main `14984353d2c73fce78792cce05f00ae087765a49` 已存在以下生产实现：
+- `AdminServiceImpl.assignRolePermissions` 调用 `RoleService.assignPermissionsAndReportChange`。
+- `RoleServiceImpl.assignPermissionsAndReportChange` 在角色行锁和 `@Transactional(transactionManager = "transactionManager")` 内替换角色权限，读取角色成员快照，并调用 `recordRoleAuthorizationMemberChanges(..., "ROLE_PERMISSION", affectedUserIds)`。
+- `AuthVersionOutboxProducer.recordUserChanges` 在同一响应式事务中递增 DB 权威 `onevue_user.auth_version` 并插入 Outbox 事件。
+- `RoleServiceAuthVersionOutboxPostgresIT` 已有真实 PostgreSQL 覆盖：`rolePermissionChangeCommitsWithAuthVersionAndOutboxInOneTransaction`、`outboxInsertFailureRollsBackRolePermissionAndAuthVersionTogether)，以及角色 dataScope、menu、成员替换、no-op 和失败回滚。
+- AdminService 在事务提交后仍调用即时 `sessionRevoker.revokeAll`；该同步调用不是持久化 Outbox 的替代。需要专门验证其失败时 API 返回语义以及 Worker 最终收敛。
+
+因此 #1559 旧描述“assignRolePermissions 缺 Outbox、非原子”已经过期；已通过评论 `7644962008` 纠正。后续验收应聚焦实际执行 PostgreSQL IT、跨模块 Worker→Redis→BFF→Gateway、普通 Bearer JWT 失效、租户过度撤权语义及即时 revoke 失败语义。
+
+本轮为静态源码和测试用例审阅，未执行 PostgreSQL IT / Maven Runner；状态 NOT_RUN / NOT_VERIFIED。
