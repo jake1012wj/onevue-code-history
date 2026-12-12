@@ -91,3 +91,17 @@ PR #1656 重新打开后触发 Run `48921441636`：Unit tests IN_PROGRESS，Post
 
 ### 基线安全
 PR 分支仍 ahead 4 / behind 1，只有竞态测试文件一个差异。没有执行 rebase、force-push、merge 或关闭 PR；基线更新仍待遵循仓库所有者授权边界。
+
+## 2026-12-12：建立无 rebase 基线更新验收分支
+
+为遵守不擅自 rebase/force-push 的安全边界，未改写旧 PR #1656 分支；从 main SHA `9cec25b56e83e2e74ca5689ae3c4040a170c2d7c` 新建分支 `test/rbac-production-permission-membership-race-mainline-20261212`，仅移植旧 PR 的唯一变更文件 `RolePermissionMembershipRacePostgresIT.java`。
+
+- 新 PR #1657：https://github.com/jake1012wj/onevue-webflux/pull/1657，OPEN / Draft / 未合并。
+- 新 head：`15748f2a3bb520d9cda3077aa195693acb6ebe84`。
+- compare main：ahead 1 / behind 0；仅一个文件变更（64 additions / 21 deletions）。
+- 新 SHA 的 Hosted Run `48922173855` 已创建，当前 QUEUED；所有测试结果均须以该新 SHA 的 Run 为准。
+- 旧 PR #1656 保持 OPEN，未关闭、未合并、未改写。
+- 原 PR #1656 重开后的 Run `48921441636`：Unit SUCCESS、Alert smoke SUCCESS；PostgreSQL Job 已完成依赖启动和schema初始化，正在执行剩余 Flyway migrations，RBAC及后续数据库测试尚未执行完成。
+- Local Runner 仍 NOT_RUN。
+
+此方案避免了旧分支历史改写，同时让真实 Producer 双向竞态测试基于当前 main 的精确基线重新验收。
