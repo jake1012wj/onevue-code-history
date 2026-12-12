@@ -734,3 +734,10 @@ Redis owner 写入的具体副作用：
 - Admin Run #3004 的 AI Dev isolation Job `150497569393` 已通过 Setup/Checkout/依赖/Chromium/前端启动/Preflight，step 9 `Run AI Dev navigation, configuration and MCP grant E2E` IN_PROGRESS；尚无用例结果。
 - Admin Run #3004 的 AI Studio/video Job `150497569400` 为 cancelled，Playwright 多项失败且 Artifact 上传因 GitHub Actions storage quota exhausted 失败。
 - Admin Issue #435 最新补充评论 `7645322353`；Backend Issue #1464 `7645321830`；Ops Issue #132 `7645322881`。
+
+
+## 2026-12-12：RBAC 追加树结构更新约束
+
+除 BUTTON 新建必须挂 MENU、父级必须为 MENU、BUTTON 不能承载子节点外，更新路径也必须防止将已有子节点的 MENU 转为 BUTTON。Backend #1669 已在事务级菜单树写锁内查询子节点并拒绝非法转换；新增回归测试。实现提交 `3c63cfffd976b3d49643be745b3b7ae5156b0ab1`，测试提交 `a77a08175760e1f9812d23879c18669766f7a444`。新 Run #9936 / `48936173181` PENDING，无 Jobs，NOT_VERIFIED。
+
+Admin #450 未关联权限治理面板新增 zh-CN/en-US 国际化，移除硬编码中文标题/空状态；最新 Run #3009 / `48936265663` QUEUED。两个 PR 仍 Draft / 未合并。
