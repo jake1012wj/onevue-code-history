@@ -630,3 +630,12 @@ Admin `src/pages/admin/MenuPage.tsx` blob SHA `4f665b3e8229d2b5c75daa57b13d274bb
 - Backend main merge SHA `1334cdc0ce633c770491754e61e5b949f3d459b0` push Run `48954178214` 仍 PENDING，Jobs API 空。
 - Admin main SHA `d0b919c9be18f139c2f3aadba9dee05010c81d5d` push Run `48951168049` QUEUED；PR #453 Run 页面规范 Job SUCCESS、单测 IN_PROGRESS、Typecheck/Build QUEUED。
 - 不重复触发同 SHA 的 CI；未运行本地验收仍 NOT_RUN / NOT_VERIFIED。
+
+
+#### 撤权测试源码覆盖盘点（执行状态仍独立）
+
+- `RoleServiceAuthVersionOutboxPostgresIT.java` blob SHA `8a9a47a036b35f071d56c26dd9146dd5ee9ea125` 当前包含 14 个 PostgreSQL IT 方法：GLOBAL/TENANT 成员版本传播、角色权限/菜单/机构范围/成员关系/授权属性变更与 Outbox 原子性、no-op 幂等、Outbox 插入失败事务回滚。
+- `AuthVersionFilterTest.java` blob SHA `07ad5780077756819fce86ad61fef439a14dc6fd` 当前包含 6 个 Gateway 单测：缺 userId/authVersion、Redis key 缺失、匹配放行、Redis 故障 503、非托管认证上下文下游单次执行。
+- 两组测试源码已存在，但本轮没有执行 Maven/PostgreSQL/Gateway 测试，均 NOT_RUN；源码存在不等于 PASS。
+- 待补/需真实环境证明：Outbox Worker + Redis + BFF 会话完整交付/重试/死信；跨服务旧 JWT 实际拒绝；user-global authVersion 的跨租户过度撤销是否为既定产品语义。
+- Issue #1559 补充评论 `7648695210`。
