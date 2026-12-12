@@ -113,3 +113,26 @@ PR 分支仍 ahead 4 / behind 1，只有竞态测试文件一个差异。没有�
 - 新分支相对 main ahead 1 / behind 0，只有 `RolePermissionMembershipRacePostgresIT.java` 一个文件变更。
 - Issue #1559 最新验收同步评论：`7642875735`。
 - Local Runner 仍 NOT_RUN；新旧 PR 的 CI 结果严格按各自 SHA 记录。
+
+## 2026-12-12：第三轮补强——ROLE_DATA_SCOPE 真实 PostgreSQL + Outbox
+
+新建 Backend Draft PR #1658：https://github.com/jake1012wj/onevue-webflux/pull/1658
+- 分支：`test/rbac-role-data-scope-outbox-postgres-20261212`
+- base main：`0b114fd842ccbb386f066a916028719aefb2ffc0`
+- head：`a3495afd1ddd6fbdb10748a8c9890063d2319cee`
+- ahead 2 / behind 0；仅修改现有 PostgreSQL IT 文件 `RoleServiceAuthVersionOutboxPostgresIT.java`，该类已在 CI 显式测试清单中，无需增加新的 suite 注册。
+- 新增两项真实 `RoleServiceImpl.assignDataDepts` 测试：
+  1. 成功替换机构集合，断言 `onevue_role_dept` 关系和真实 `ROLE_DATA_SCOPE` Outbox 的 user_id/auth_version/tenant_id/event_type/aggregate_key/status；随后以重复输入和不同顺序重放相同集合，断言 no-op 不再次递增 auth_version、不重复插入事件。
+  2. 通过 Outbox 表约束注入 INSERT 失败，断言机构关系、auth_version 和 Outbox 均回滚。
+- 临时 office / role_dept 表纳入fixture创建和清理。
+- Hosted Run `48922548279` 已触发，PostgreSQL、Unit、Alert 三个 Job 初始均 QUEUED；尚无该 SHA 测试结论。Local Runner NOT_RUN。
+- PR 保持 Draft / OPEN / 未合并。
+
+### 原 PR #1656 Run 48921441636 进展刷新
+- Unit SUCCESS，Alert SUCCESS。
+- PostgreSQL Job 已完成 RBAC 用户授权、角色授权与 Outbox 同事务、机构授权、菜单数据策略、Outbox 状态机、R2DBC 并发、Worker Redis 故障恢复、权限行锁、Auth Redis session、多实例 Gateway JWT、Auth Redis limiter、Mobile Refresh Token rotation，以及 AI Studio/ComfyUI 等步骤。
+- 当前 step 39 `AI Dev MCP, Plugin and Vector registry PostgreSQL IT` IN_PROGRESS；后续数据库步骤仍待执行，PostgreSQL Job 尚未完成。
+- PR #1657 Run `48922173855` 三个 Jobs 仍 QUEUED。
+- Issue #1559 最新同步评论：`7642941806`。
+
+保持约束：不修改生产授权语义或部署开关；不 rebase/force-push；未执行不标 PASS；新 SHA 结果不继承旧 SHA；未获批准不合并/关闭 PR。
