@@ -639,3 +639,13 @@ Admin `src/pages/admin/MenuPage.tsx` blob SHA `4f665b3e8229d2b5c75daa57b13d274bb
 - 两组测试源码已存在，但本轮没有执行 Maven/PostgreSQL/Gateway 测试，均 NOT_RUN；源码存在不等于 PASS。
 - 待补/需真实环境证明：Outbox Worker + Redis + BFF 会话完整交付/重试/死信；跨服务旧 JWT 实际拒绝；user-global authVersion 的跨租户过度撤销是否为既定产品语义。
 - Issue #1559 补充评论 `7648695210`。
+
+
+### 2026-12-12 补齐菜单/机构 revision 真实 PostgreSQL 并发测试（Draft PR #1679）
+
+- 新建 Backend Draft PR #1679：`test(authz): add PostgreSQL menu and dept revision races`。
+- Base SHA `1334cdc0ce633c770491754e61e5b949f3d459b0`；Head SHA `7d27543cc7a9bcac888cb5093c451609891aa77d`；PR URL `https://github.com/jake1012wj/onevue-webflux/pull/1679`。
+- 单文件测试改动，新增两个真实 PostgreSQL IT：菜单授权和机构范围授权均由真实 RoleServiceImpl/RoleRepositoty、R2DBC 事务执行；首事务在真实 Outbox INSERT 后保持未提交并持有角色行锁；第二事务用 pg_stat_activity 确认等待；首事务提交后第二事务应 stale revision conflict。
+- 两测试断言最终 authorization_revision=1、对应授权关系仅一条、对应 Outbox 仅一条；没有修改生产代码、迁移或认证/租户核心逻辑。
+- PR 目前 Draft；Head SHA 的 pull_request workflow runs 查询为空，本地 PostgreSQL IT NOT_RUN。需要 CI/本地执行验证 fixture 与 SQL，不可视为 PASS。
+- Issue #1558 评论 `7648763399`；PR #1679 review 边界评论 `7648763803`。
