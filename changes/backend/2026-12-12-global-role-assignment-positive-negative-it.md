@@ -48,3 +48,14 @@ PR：https://github.com/jake1012wj/onevue-webflux/pull/1673
 ## 状态
 
 测试代码已提交 PR 待验收；生产权限实现没有因本次测试变更而宣称完成。
+
+
+## 后续测试隔离修复（2026-12-12）
+
+复核 `@AfterEach removeFixture()` 时发现，GLOBAL 用例把 fixture 角色 `roleANew` 的 `tenant_id` 置空，而原清理语句只按租户 ID 删除角色，可能留下 GLOBAL 测试角色污染后续测试。
+
+已在 PR #1673 增加清理前恢复逻辑：将 `roleANew` 的 `tenant_id` 恢复为 `tenantA`、`scope_type` 恢复为 `TENANT`，随后执行原有租户范围删除。
+
+- 修复提交：`6b48b1644d92e08cb814a46088aa85cfc106f6b0`
+- 最新在线验收：Run #9974 / ID `48946184732`，pending，Jobs 暂无返回。
+- 本地 PostgreSQL IT：`NOT_RUN`。
