@@ -656,3 +656,28 @@ Redis owner 写入的具体副作用：
 - 测试必须对真实 Redis实现执行；InMemory单测仅验证业务分支，不替代Redis原子性测试。
 
 本节为源码和测试代码静态审阅；未运行测试，未修改产品代码。
+
+
+## 2026-12-12 12:50 +08:00：RBAC 菜单/按钮资源树主线刷新
+
+### 最新仓库基线
+- Backend main：`14984353d2c73fce78792cce05f00ae087765a49`（包含 #1668 文档修复提交）。
+- Admin main：`55680e42dca13284c792244fa4e8fb9797e0d027`。
+- Backend #1473 已合并：只完成角色授权快照中按真实 parentId 嵌套 type=3 BUTTON、分离 menuSelected/permissionSelected、保留 unmappedPermissions；不等于完整资源目录、revisioned 写入或 DATA_SCOPE 执行完成。
+- Admin #390 CLOSED / 未合并：其单次目录 GET 和树分页 helper 不能算作当前 main 已有能力；须重新从当前 main 实施，或经精确比较后择取安全代码，不以旧 PR 状态代替主干事实。
+
+### 本阶段明确产品决策
+- BUTTON 是所属 MENU 的子节点，不再作为与菜单平级的独立管理入口。
+- 新建 BUTTON 必须有唯一父 MENU；历史未映射权限进入 UNMAPPED_PERMISSION 治理区，不猜父级、不丢弃。
+- onevue_permission / onevue_role_permission 不因 UI 树合并而机械合表；兼容期由统一 Adapter 编排旧存储，完成调用链、FK、Flyway、生产数据与消费者盘点前不删除。
+- DATA_SCOPE 节点只暴露服务端注册策略 ID/schema/参数；不能把 ROLE dataScope 或 menuDataPolicy 摘要伪装成菜单级数据授权执行，真实过滤仍由领域 Repository/PEP 执行。
+- 管理员资源目录、角色授权快照、当前用户有效授权快照是三个不同 scope；各自一次请求，但不可混成一个无边界 DTO。
+- 角色写入下一阶段定义 revisioned command：全量预校验、父子归属/租户/唯一性校验、乐观锁、单个 R2DBC 事务、审计与 Outbox/authVersion 撤权传播。机构授权保持独立业务语义，不强行塞入菜单子树。
+
+### 执行边界
+先完成 Phase 0 表/DDL/Flyway/Repository/Service/API/消费方/租户范围盘点和独立安全评审；随后实现目录 DTO/兼容 Adapter/写入契约；再迁移 Admin Permission CRUD 到树内节点；最后迁移当前用户版本化快照。暂不修改登录、Security evaluator、TenantContext、生产授权行为、历史 Flyway 或旧授权表。
+
+### 跟踪
+- Backend Issue #1464 最新状态评论：`7644723576`。
+- Admin Issue #386 最新状态评论：`7644724049`。
+- 本轮未运行 Maven/PostgreSQL/API/Playwright；保持 NOT_RUN / NOT_VERIFIED。
