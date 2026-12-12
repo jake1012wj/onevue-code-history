@@ -173,3 +173,12 @@ PR 分支仍 ahead 4 / behind 1，只有竞态测试文件一个差异。没有�
 ### Issue 同步
 - Issue #1559 最新评论：`7643022920`。
 - Issue #1655 Provider 迁移生产入口仍 OPEN；其明确要求生产 `migrate()` 接入有界分页、源快照身份、租约 fencing、页级事务和断点恢复。#1656 的双 PostgreSQL Provider migration IT SUCCESS 不能替代该生产入口改造。
+
+
+### Provider Migration Issue #1655 证据同步
+- Issue #1655 最新评论：`7643049690`。
+- PR #1656 Run `48921441636` 中 `AI Configuration Provider dual-PostgreSQL migration IT`（step 42）SUCCESS。
+- 该结果只证明已登记的双 PostgreSQL IT 在 PR #1656 精确验收版本通过；不证明 main 生产 `ProviderMigrationExecutor.migrate()` 已接入 bounded keyset、稳定源快照、lease fencing、原子页提交、checkpoint CAS 或断点恢复。
+- 生产入口缺口继续独立追踪，迁移开关默认关闭，不执行真实数据迁移。
+
+Issue #1559 最新评论更新为 `7643022920`。
