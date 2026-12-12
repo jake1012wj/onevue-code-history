@@ -476,3 +476,12 @@ PR #1673 已于 2026-12-12 07:22:14Z 关闭且未合并。主干当前 SHA 为 `
 - Issue #1558 评论 `7648118301`。
 - 最新 Head 暂未发现 Actions Run；旧 Run `48951579204` 对应前一 Head，不作为最新验收证据。本地 Maven NOT_RUN。
 - PostgreSQL 同 revision 并发写、Outbox 失败原子回滚、V292 Flyway 升级仍待补专项验收。PR 保持 Draft，不合并、不部署。
+
+### PR #1676 角色编码与平台保护标记回归（2026-12-12）
+
+- Backend PR #1676 最新 Head：`3ed1f87222240f6211af95777adc65d474c7e6c4`，与 main ahead 6 / behind 0。
+- 新增测试：角色编码和平台保护标记同时变化时，revision 从 2 递增到 3，并验证租户成员 Outbox 事件。
+- 当前单元测试覆盖租户/GLOBAL 授权属性变化、多策略字段组合变化只递增一次、角色编码/保护标记变化、非授权字段不递增、revision 溢出拒绝。
+- Issue #1558 评论 `7648145802`。
+- 最新 Head 暂未发现 Actions Run；旧 Run `48951751861` 对应前一 Head，不作为最新验收证据。本地 Maven NOT_RUN。
+- PostgreSQL 同 revision 并发写、Outbox 失败原子回滚、V292 Flyway 升级仍待补专项验收。PR 保持 Draft，不合并、不部署。
