@@ -117,3 +117,28 @@ Admin `src/pages/admin/MenuPage.tsx` 当前通过一次 `fetchAuthorizationResou
 - 产品代码：本轮未修改。
 - 本地/在线测试：NOT_RUN。
 - 不合并、不部署、不改生产授权数据。
+
+
+## 2026-12-12 Backend 实施进展：菜单按钮权限作用域与事务边界
+
+已创建 Backend Draft PR #1680：
+https://github.com/jake1012wj/onevue-webflux/pull/1680
+
+Head SHA：`00d609a7743dc4e62292a872ba572cd8073e2f50`
+
+### 已修改内容
+
+- `MenuController.save` 增加响应式 `@Transactional(transactionManager = "transactionManager")`，外层事务覆盖菜单保存、权限同步和操作审计；菜单 Service 原有事务加入该事务上下文。
+- `syncPermission` 按菜单 scope 选择权限租户：GLOBAL -> `tenant_id=0`；TENANT -> 当前可信 tenantId。
+- 发现同作用域未删除的历史权限时只复用，不再更新 name/status；避免覆盖历史字段并保留 permission ID / role_permission 引用。
+- 对软删除记录仍占用唯一编码的情况返回 `PERMISSION-CODE-RESERVED`，不执行重复 INSERT。
+
+### 代码审查边界
+
+- 改动目前集中在 `MenuController.java`，尚未实现 permissionId 显式归属命令，也尚未改造资源目录的跨作用域同 code 解析。
+- Admin 菜单页待归属权限仍需后续改为树内治理；不能把当前后端修复说成已完成用户要求的整套迁入。
+- 需要在线编译、单测、PostgreSQL 集成测试验证事务代理、GLOBAL/TENANT 查询、软删除唯一键行为。
+- 本地 Maven/PostgreSQL：NOT_RUN。
+- Workflow `48957857725` 当前 PENDING，Jobs 尚未返回；在线验收未完成。
+- Backend Issue #1464 新增实施评论：`7649157970`。
+- PR 保持 Draft，不合并、不部署。
