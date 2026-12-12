@@ -577,3 +577,14 @@ Backend Issue #1464 评论：`7645390074`。
 - 最新测试提交：`4b6b16e71c8ab38fd032d9814456a5c01cfe88b6`。
 - 对应 Backend Run #9937 / `48936389232`：PENDING，尚无 Jobs；NOT_VERIFIED。
 - Backend Issue #1464 最新评论：`7645410948`；Ops Issue #132：`7645410504`。
+
+
+## 2026-12-12：菜单→按钮回归测试租户夹具修正
+
+复核测试执行路径时发现，新增测试的 `menu(Long,...)` helper 默认 scopeType=GLOBAL；仅设置 tenantId 不足以满足 `canAccess` 对 GLOBAL 菜单要求 tenantId=null 的约束。因此测试会在进入待测转换分支前被拒绝。
+
+已将 existing MENU、parent MENU、child BUTTON 三个 fixture 显式设为 `scopeType=TENANT`，保留 tenantId=7L 和 `wouldCreateCycle(90L, 101L, 7L) -> Mono.just(false)` stub。
+
+修正提交：`c8d64678759d82ae86fad65c9cca5f9b1b3b1abf`。
+Backend PR #1669 已重新打开，仍 Draft / 未合并；最新 Run #9940 / `48936656631` PENDING，尚无 Jobs，测试 NOT_VERIFIED。
+Backend Issue #1464 评论：`7645455166`；Ops Issue #132 评论：`7645455613`。
