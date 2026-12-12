@@ -706,3 +706,22 @@ Redis owner 写入的具体副作用：
 - 历史 BUTTON 孤儿数据不自动猜测父级，仍需审计与人工映射/废弃流程。
 - role scoped resource-tree 已存在，但角色授权多命令仍未统一为 revisioned 原子提交。
 - 两个 PR 均为 Draft、尚未合并；CI QUEUED 不能标记 PASS。
+
+
+## 2026-12-12：RBAC 双仓 PR 当前验收阻断
+
+### Backend PR #1669
+- 原 Run #9933 / `48933728666` PostgreSQL Job `150501957446` 被 strict suite coverage gate 拦截。
+- 唯一缺失声明 `AdminServiceRealOutboxAtomicPostgresIT`，源码存在于 `onevue-system`。
+- 已在 PR 工作流新增 `-pl onevue-system -am -Dtest=AdminServiceRealOutboxAtomicPostgresIT`，修复提交 `0b90f961e44e3b620153804dd7c6bbfdc1f6d1c6`。
+- 必须等待新 Run 执行 strict gate + 实际 IT，不能把工作流声明修复视为测试通过。
+
+### Admin PR #450
+- 最新 head `fb752318d638ba7d90712b6aba99a9a6530fff06`；页面标准/单测/构建成功，但关联认证 E2E 已发现独立 AI Studio / AI Chat / video 问题，不能以页面标准成功替代验收。
+- Admin 主干 E2E Artifact 上传遇到 GitHub Actions storage quota exhausted；不删除旧 Artifact、不修改 Runner 配置。
+
+### 后续 RBAC 重点
+- BUTTON 菜单父级规则的 PR #1669 仍 Draft / 未合并。
+- Admin #450 仍 Draft / 未合并。
+- 新后端 PR run 必须验证 coverage guard 与 PostgreSQL IT。
+- 角色授权 revisioned atomic command、DATA_SCOPE 可执行 PEP、历史孤儿按钮治理仍未完成。
