@@ -375,3 +375,36 @@ Backend PR #1683 再新增：
 - Code History PR #69：相对 main ahead 12 / behind 0；本文更新前最新文件 blob 为 `0efc374dfcea01e90fb824867de2b1e753d41b22`。
 - 本地 Maven/PostgreSQL/前端专项 E2E：NOT_RUN。
 - 未合并、未部署。
+
+
+## 2026-12-12 新增修复：历史权限编码必须逐字保留
+
+### 问题发现
+
+对 MenuPermissionMountService 逐行复核发现，服务原先在两处调用 trim()：
+
+- 查询是否已挂载时，对权限目录 code 和菜单 BUTTON permission 都执行 trim 后比较。
+- 创建 BUTTON 时，把历史 permission code trim 后写入菜单节点。
+
+这会导致历史权限编码若含首尾空格，挂载后的菜单节点权限码与原 onevue_permission.code / onevue_role_permission.permission_code 不再逐字一致。由于角色授权关系按权限码匹配，这种“清洗”可能改变既有鉴权匹配语义，违反挂载不得改写历史身份的原则。
+
+### 修复提交
+
+Backend PR #1683 分支新增两笔提交：
+
+- 服务修复：03c650e2c43bde72f3d6d6be872b95d2aeb2d1a6
+- 测试补充：1c56f4b7282809620e8b31bf199f829a29e2f630
+
+变更：
+- 已挂载判断改为权限 code 与 BUTTON permission 精确字符串相等，不做 trim。
+- 创建 BUTTON 时原样写入 permission code，不做 trim。
+- 新增 preservesExactHistoricalPermissionCodeWithoutTrimming 单元测试，使用带首尾空格的历史 code，断言返回结果和创建的 BUTTON 都逐字保留原 code。
+
+### 验收状态
+
+- 静态复核：已重新读取分支文件，确认两处 trim 均已移除，测试方法存在。
+- Backend 分支相对 main：ahead 25 / behind 0。
+- 新 Head：1c56f4b7282809620e8b31bf199f829a29e2f630。
+- 新 Head 查询 PR workflow runs：当前返回空数组；旧 Run 48965389782 仍 PENDING 且 Jobs API 为空，不作为新提交验收证据。
+- Maven / JUnit / PostgreSQL：NOT_RUN / NOT_VERIFIED。
+- 未合并、未部署。
