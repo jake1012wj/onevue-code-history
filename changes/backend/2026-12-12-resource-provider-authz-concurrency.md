@@ -429,3 +429,16 @@ Mockito、单连接顺序调用和静态检查不能替代以上验收。
 - 新增/修改方法必须同步写中文备注，覆盖调用方/调用位置、输入输出、异常、事务、权限/租户和资源所有权（适用项）；测试方法明确真实依赖边界。
 - CI Jobs 为空只表示尚无 Job 结果，不代表成功或失败；旧 SHA 的 Run 不覆盖当前 Head。
 - 本轮未执行本地 Maven/JUnit、Docker 部署或目标环境 HTTP 回归，均保持 NOT_RUN；未合并、未部署。
+
+
+## 十四、Resource 文本编码边界修复（2026-12-12）
+
+Backend PR [#1699](https://github.com/jake1012wj/onevue-webflux/pull/1699) 在源码复核中发现：HTML/SQL 通过普通 UTF-8 String 构造读取文本，Properties 使用普通 InputStreamReader，非法 UTF-8 字节可能被替换字符掩盖，与 YAML 严格 UTF-8 策略不一致。
+
+本轮代码提交（同一 PR 分三笔连续提交）：
+
+- `bc8b7ad768f246bb4adddad26036906782338545`：HTML、SQL 改用严格 UTF-8 Decoder；Properties 先严格解码再交给 StringReader；公共 parse/write 入口增加空参数校验。
+- `838c5330bcd59c35850be941387ee3edc397b795`：删除转换服务 convert 方法相邻重复 Javadoc；明确输出流写入失败时可能存在部分写入，目标资源回滚由调用方负责；输入长度判断改用剩余容量比较，避免 long 累加溢出。
+- `f1648486b4c9248e55bb7bd3e162855efe8ac725`：增加 HTML、SQL、Properties 非法 UTF-8 拒绝测试，以及公共解析/序列化入口空参数测试。
+
+最新 Backend PR #1699 Head：`f1648486b4c9248e55bb7bd3e162855efe8ac725`。该 SHA 的 pull_request workflow 查询未返回 Run；本地 Maven/JUnit NOT_RUN。PR Open/Draft、mergeable=true，未合并、未部署。新增测试尚未执行，不标记 PASS。
