@@ -321,3 +321,14 @@ Issue #1559 最新评论更新为 `7643022920`。
 - 本次将 #1663 的测试改动基于当前 main 重新建立，未 rebase、force-push 或关闭 #1663。
 - PR #1664 初始状态 OPEN / Draft / mergeable=true / merged=false；创建时 GitHub 尚未为 head SHA 返回 workflow run（Runs API 空数组）。Hosted CI：NOT_STARTED/NOT_VERIFIED；Local Runner：NOT_RUN。没有 PASS 结论。
 - 测试仅覆盖服务/数据库事务，不代表 Worker→Redis→Gateway JWT→BFF Session 的运行时撤权端到端链路已验收。
+
+
+## 2026-12-12 11:36 +08:00：#1664 失败注入静态复核修正
+
+- 对 #1664 初始提交 `52dd676b78d4ae05ef1e863898a51e2526e0a38a` 做逐段静态审查时发现：临时 Outbox 表的 `ck_test_outbox_failure` 原约束只覆盖 role:52/54/56/58，未覆盖新增 role:63/64。新增的 TENANT/GLOBAL 失败回滚测试因此无法触发预期约束错误。
+- 已在同一 PR 分支补齐约束：`role:63`、`role:64`。
+- 修正提交 SHA：`47ef209630abd106199534bf7c28fc86b63f3d34`。
+- PR #1664 仍 OPEN / Draft / mergeable=true / 未合并。
+- 初始 SHA 的 Run `48925377984` 为 QUEUED；该结果不能用于修正后 SHA。修正后 SHA 的 PR workflow Runs API 当前为空，尚无 CI 证据。
+- Local Runner：NOT_RUN。修正后新增用例仍需 PostgreSQL CI 实际执行验证。
+- 此次为测试夹具修复，不涉及生产代码或授权语义变更。
