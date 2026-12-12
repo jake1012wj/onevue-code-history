@@ -268,3 +268,19 @@ Backend PR #1683 新增：
 - `GlobalExceptionHandlerTest.mapsHistoricalPermissionMountBusinessErrorsToHttpStatus` 参数化测试覆盖以上 7 个错误码。
 
 该调整仅扩展明确的权限/菜单错误码映射，不改变其他业务错误的默认 400 语义。
+
+
+### 最新错误状态契约补齐（2026-12-12）
+
+Backend PR #1683 最新追加：
+- `PERMISSION-DELETED` → HTTP 404。
+- `PERMISSION-SCOPE-MISMATCH` → HTTP 409。
+- 扩展全局异常处理器参数化测试覆盖以上错误码。
+- 其他参数/资源结构不合法错误继续保持 HTTP 400。
+
+前端 PR #454 最新状态：
+- 单元测试 SUCCESS。
+- 页面标准检查 SUCCESS。
+- TypeScript/Build 仍 IN_PROGRESS，不能提前判定整条工作流通过。
+
+后端最新 SHA 仍待拉取最新工作流状态；之前 `48964771100` 对应旧 SHA 且 Jobs API 空数组，不能作为最新提交的验收证据。
