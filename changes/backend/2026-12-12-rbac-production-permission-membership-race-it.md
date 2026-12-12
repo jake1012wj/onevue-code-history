@@ -569,3 +569,11 @@ Issue #1559 最新评论更新为 `7643022920`。
 测试提交：`a77a08175760e1f9812d23879c18669766f7a444`。
 最新 Backend Run #9936 / `48936173181` 为 PENDING，Jobs 尚未分配；本地 Maven 未执行，测试状态 NOT_RUN。
 Backend Issue #1464 评论：`7645390074`。
+
+
+## 2026-12-12：菜单→按钮回归测试 mock 补齐与最新 Run
+
+- 测试 `rejectsConvertingMenuWithChildrenIntoButton` 显式 stub `wouldCreateCycle(90L, 101L, 7L) -> Mono.just(false)`，避免 Mockito 未 stub 的响应式方法返回 null。
+- 最新测试提交：`4b6b16e71c8ab38fd032d9814456a5c01cfe88b6`。
+- 对应 Backend Run #9937 / `48936389232`：PENDING，尚无 Jobs；NOT_VERIFIED。
+- Backend Issue #1464 最新评论：`7645410948`；Ops Issue #132：`7645410504`。
