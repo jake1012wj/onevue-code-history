@@ -282,3 +282,25 @@ Issue #1559 最新评论更新为 `7643022920`。
 - PR #1661 head `9aa9058d194cecd56b61a222863c2be53a4fda00`，Run `48924087002` 三 Job QUEUED。
 - PR #1660 head `5d33b8f769f22409657e0cc3de2e0635002bdd81`，当前无可确认的最新 SHA Jobs 结果。
 - 均保持 Draft；Local Runner NOT_RUN。
+
+
+## 2026-12-12 11:26 +08:00：主干合入与第七轮验收复核
+
+### 主干变化
+- Backend main 当前 SHA：`29240967bebb21cb778fd7d801e6a6f703034b7a`。
+- PR #1660 已由 GitHub 标记 CLOSED / merged=true，merge commit：`e2b886d804406bad65d8db23fc03d797b77d43de`；main 的提交为 `29240967bebb21cb778fd7d801e6a6f703034b7a`（merge commit message：test(rbac): role menu and member replacement Outbox acceptance (#1660)）。
+- #1660 的角色菜单替换与角色成员替换真实 PostgreSQL + Outbox/no-op/失败回滚测试现已进入 main。此为主干已合入事实，不代表该新 main SHA 的 Hosted CI 已完成。
+
+### 当前验收刷新
+- PR #1663 head：`e93bc6597759961cc338df7d66fd6f350e56c6e9`，base SHA 仍为 `e6d43d05bb28fef6372a4fc0dec38c1d52e63d3b`，相对最新 main 已落后；保持 Draft，不 rebase/force-push。
+- Run `48924875527` 对应 #1663 精确 head，workflow status pending，Jobs API 当前返回空数组（尚未分配 Jobs），不是 QUEUED Job，更不是 PASS。
+- #1662 Run `48924425515`：PostgreSQL、Unit、Alert 三 Job 仍 queued。
+- #1661 Run `48924087002`：PostgreSQL、Unit、Alert 三 Job 仍 queued。
+- #1660 已合入，旧 PR run 不再作为 main 当前 SHA 的验收证据。
+- Local Runner：NOT_RUN；本轮没有本地执行记录。
+
+### 接下来
+1. 以 main `29240967...` 新建分支，优先补 AdminService 用户授权写路径的真实 Outbox DB 原子提交/回滚覆盖；现有 #1662 仅验证真实 AdminService + PG 与 mock Producer 调用契约，不得夸大为真实 Outbox SQL 验收。
+2. 对 #1663 的 GLOBAL/TENANT 角色属性测试进行静态审查，重点确认 GLOBAL 用户去重、tenant_id NULL、TENANT 成员过滤和失败注入 fixture；待 CI 对精确 SHA 真正启动后再记结果。
+3. 单独推进 Outbox Worker → Redis → Gateway JWT → BFF Session 端到端撤权链；数据库 Outbox 测试不能替代运行时链路验收。
+4. 继续跟踪 AI Studio #1661 的取消/claim 竞态测试，但不为测试绿灯改变已确认的生产取消语义。
