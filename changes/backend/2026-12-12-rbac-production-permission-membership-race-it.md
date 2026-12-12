@@ -59,3 +59,35 @@ PR head c2e721200ca8d24dd02abce50ece55efb391ae99 的实现核验结果：
 Run `48919100354`，main SHA `9cec25b56e83e2e74ca5689ae3c4040a170c2d7c` 的 PostgreSQL integration tests、Unit tests、Alert adapter security smoke 三个 Jobs 均 completed / SUCCESS。该结果只适用于 main SHA；main 竞态测试仍为 Mockito Mock Producer，不能视为 PR #1656 真实 Producer 改造已进入 main。
 
 PR #1656 重新打开后触发 Run `48921441636`：Unit tests IN_PROGRESS，PostgreSQL 与 Alert jobs QUEUED。PR 分支相对 main ahead_by=4、behind_by=1，仅修改 `RolePermissionMembershipRacePostgresIT.java`（64 additions / 21 deletions）。更新基线后必须对新 SHA 重新验收。PR 保持 Draft、未合并；Local Runner NOT_RUN。
+
+
+## 2026-12-12 14:xx JST：重新打开后的 CI 刷新与权限写路径审计
+
+### Run 48921441636（PR #1656 当前 head）
+- PR head 仍为 `c2e721200ca8d24dd02abce50ece55efb391ae99`。
+- Unit tests Job `150461375745` 已 completed / SUCCESS；Run unit tests、OneVue model Agent tests、WAL retention regression、summary 与 diagnostics 全部成功。
+- Alert adapter security smoke Job `150461376189` 已进入 IN_PROGRESS，尚未完成。
+- PostgreSQL integration tests Job `150461376106` 仍 QUEUED。
+- 因此该 Run 尚未全绿，不能把旧 Run 或 main Run 的 PASS 迁移到本次重开后的验收。Local Runner 仍 NOT_RUN。
+
+### main 代码的授权写路径审计（只读核对）
+已核对 main 上 `RoleServiceImpl`（blob `bebc3df0bb170b2955e65aff4ddec0f3162afd07`）和 `AdminServiceImpl`（blob `a862699d95c735a960594853fdeb3eae48d399c6`）：
+- 角色自身授权属性变化：`recordRoleAuthorizationChanges` 按 GLOBAL/TENANT 角色范围选择成员，事件为 `ROLE_PERMISSION`；GLOBAL 使用全角色成员查询且 Outbox tenant_id 为 null。
+- `assignDataDepts`：角色行锁后比较机构集合，发生变化才写 `ROLE_DATA_SCOPE`。
+- `assignMenus`：角色行锁后比较菜单集合，发生变化才替换菜单；需进一步核对其 Outbox 事件写入及真实 PG 断言。
+- `saveUserDataPermissions`：用户行锁后比较数据范围集合，变化时写 `USER_DATA_SCOPE`。
+- `replaceRolesAndRecord`：用户行锁后比较角色集合，变化时写 `USER_ROLE_ASSIGNMENT`。
+- 现有 `RoleServiceAuthVersionOutboxPostgresIT`（blob `17f9431320f2394eb615f28cc8eeda3837603815`）通过真实 Producer 和真实 PostgreSQL 验证了角色权限写入与 Outbox/auth_version 同事务提交，以及 Outbox INSERT 失败时权限关系、auth_version 和 Outbox 整体回滚；它目前不是上述所有写路径的通用覆盖证明。
+- `RoleRepositoryUserScopePostgresIT` 的真实 PG 覆盖包含用户授权替换失败回滚和角色行锁并发，但其自身部分用例不等于真实 Outbox 事件断言。
+- `RoleRepositoryOfficeScopePostgresIT` 主要验证机构编码集合展开及租户/状态过滤，不等于 `ROLE_DATA_SCOPE` 写入与 Outbox 验收。
+
+### 下一批真实 PostgreSQL + Outbox 覆盖优先级
+1. `ROLE_DATA_SCOPE`：真实 `assignDataDepts`、集合变化/不变、Outbox 事件字段、失败回滚。
+2. 角色属性更新：dataScope、bizScope、fieldPermissions、status、role code/保护标记变化；GLOBAL 跨租户成员快照与 tenant_id=null。
+3. 菜单替换：真实 `assignMenus` 的菜单关系、授权版本与 Outbox 同事务断言。
+4. `USER_DATA_SCOPE`：真实 `saveUserDataPermissions` 变化、不变、失败回滚。
+5. `USER_ROLE_ASSIGNMENT`：真实用户角色替换变化、不变、失败回滚。
+6. 保持 Worker → Redis → Gateway JWT 与 BFF Session 端到端撤权为独立验收层，不由数据库 Outbox 测试替代。
+
+### 基线安全
+PR 分支仍 ahead 4 / behind 1，只有竞态测试文件一个差异。没有执行 rebase、force-push、merge 或关闭 PR；基线更新仍待遵循仓库所有者授权边界。
