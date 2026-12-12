@@ -496,3 +496,14 @@ Issue #1559 最新评论更新为 `7643022920`。
 - 对应 Hosted Run `48930550007` 仍 PENDING、Jobs 列表为空；Local Maven Runner NOT_RUN。故 E2E 验收保持 NOT_VERIFIED；合并不等于测试 PASS。
 - 合并后复核发现 README 的迁移前置条件段落包含字面量 `\\n\\n`，已从当前 main 建立文档修复 Draft PR #1668：`https://github.com/jake1012wj/onevue-webflux/pull/1668`，head `95e944d9f28de5da9b33408037cfecb734786c69`。
 - RBAC Issue #1559 评论：`7644538034`。
+
+
+## 2026-12-12 12:42 +08:00：最新主干与调度状态纠正
+
+- Backend main 当前 SHA：`71f801715acff57975372a0e0cea4715ba2f2e9b`。
+- PR #1667 已合并（merge commit `2ad00430c036c77ea585b826b9b0228d42ebd57f`），但其 Hosted Run `48930550007` 仍 PENDING、Jobs 为空；Local Maven Runner NOT_RUN。跨模块撤权 E2E 保持 NOT_VERIFIED。
+- PR #1668 仍 OPEN / Draft，head `95e944d9f28de5da9b33408037cfecb734786c69`。Run `48931635384` 已创建 3 个 Job（Alert adapter security smoke、PostgreSQL integration tests、Unit tests），但全部 QUEUED，尚无 steps/日志/测试结果。
+- Backend main push Run `48931298415` 为 PENDING，Jobs 为空。
+- 主干已有的双向角色成员/权限 PostgreSQL 锁竞争覆盖不重复新增；下一层重点仍是 Worker→Redis→BFF Session→Gateway JWT 真实执行、失败重试、Redis fail-closed 与租户语义。
+- RBAC Issue #1559 最新状态评论：`7644641028`。Ops Runner 调度问题同步评论：`7644641470`。
+- 本轮没有运行 Local Maven Runner；所有未启动/未执行测试仍为 NOT_RUN / NOT_VERIFIED，不得标记 PASS。
