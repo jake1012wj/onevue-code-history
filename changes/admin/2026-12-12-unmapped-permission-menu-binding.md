@@ -337,3 +337,41 @@ Backend PR #1683 再新增：
 - Admin Run `48964503662` 的 Admin page standard unit tests、Changed admin page standard、Typecheck and build 均 SUCCESS；Authenticated AI Development Workbench isolation E2E IN_PROGRESS，Authenticated AI Studio and video E2E QUEUED。
 - Backend PR #1683 暂无 review submission 和 inline review thread。
 - 本地 Maven、真实 PostgreSQL 挂载事务/并发验收仍 NOT_RUN / NOT_VERIFIED。
+
+
+## 2026-12-12 再次推进：挂载事务调用链静态复核
+
+### 精确源码复核
+
+针对 Backend PR #1683 当前分支 `feat/rbac-mount-history-permission-20261212`，读取以下实际文件：
+
+- `onevue-system/src/main/java/com/onevue/system/admin/service/MenuPermissionMountService.java`（blob `d31ce220a631956ecb29d6a794f67c1ded8505bf`）
+- `onevue-common/onevue-common-database/src/main/java/com/onevue/database/service/impl/OnevueMenuServiceImpl.java`（blob `8a3dd4ff7543995ca26dea8280850b534eb02def`）
+- `onevue-common/onevue-common-database/src/main/java/com/onevue/database/repository/OnevueMenuRepository.java`（已读取当前分支文件）
+- `onevue-system/src/test/java/com/onevue/system/admin/service/MenuPermissionMountServiceTest.java`（blob `9c890625da966281184b8653cccb267f061d970b`）
+- `onevue-common/onevue-common-database/src/test/java/com/onevue/database/repository/OnevueMenuRepositoryPostgresIT.java`（blob `17ac66d5bd969ce4c7608130db23cc9e0cf91b2c`）
+
+### 静态调用链结论
+
+1. `MenuPermissionMountService.mount` 标注 `@Transactional(transactionManager = "transactionManager")`，先调用 `acquireMenuTreeWriteLock()`，再锁定权限行，校验权限和目标 MENU，最后调用 `menuService.save()`。
+2. `OnevueMenuServiceImpl.save` 使用相同的 `transactionManager`，并在读取/写入菜单前再次调用相同的事务级 advisory lock。
+3. 两个服务通过响应式 `Mono` 链串联，调用方没有在 `save` 之前终止或订阅独立支流；静态结构符合在同一响应式事务上下文内执行的预期。
+4. PostgreSQL advisory transaction lock 在同一事务/连接内重复请求同一锁，预期不会与自身形成互斥等待；但当前尚无挂载服务级真实 PostgreSQL 测试，不能把静态判断写成已验证事实。
+5. 现有 `OnevueMenuRepositoryPostgresIT` 仅覆盖菜单后代查询与 `existsButtonReference` 的作用域/软删除过滤；它没有验证 `MenuPermissionMountService` 的事务提交、回滚、锁竞争或并发挂载。
+
+### 下一步必须补的真实数据库测试
+
+- 成功挂载：检查新 BUTTON 与原 permission 记录、role_permission 关系在同一事务后均正确。
+- 故障回滚：模拟菜单保存后事务内后续步骤失败，断言 BUTTON 和相关写入全部回滚。
+- 并发同权限挂载：两个事务分别指定不同 MENU，断言最多一个 BUTTON 成功建立，另一个得到明确冲突/幂等结果。
+- 并发权限改码/删除：验证菜单树锁与权限行锁的统一顺序，避免挂载与通用 CRUD 交错破坏引用。
+- GLOBAL/TENANT 同 code：用真实 PostgreSQL 数据验证精确作用域选择，不跨域误判。
+- 锁重入：在同一事务内分别执行挂载服务与菜单保存服务的锁获取路径，验证不会自锁或异常释放。
+
+### 最新分支与在线验收快照
+
+- Backend PR #1683：相对 main ahead 23 / behind 0；Head `0bf7a11a2ecd541e58216a8f65ce6d2ce4bda164`；Run `48965389782` 为 PENDING，Jobs API 返回空数组。
+- Admin PR #454：相对 main ahead 8 / behind 0；Head `2a3b1dc3ef515bd388d88338d32634ddc9adf8ee`；Run `48964503662` 的页面标准单测、变更页面标准、Typecheck/build 均 SUCCESS；AI Dev E2E IN_PROGRESS，AI Studio/video E2E QUEUED。
+- Code History PR #69：相对 main ahead 12 / behind 0；本文更新前最新文件 blob 为 `0efc374dfcea01e90fb824867de2b1e753d41b22`。
+- 本地 Maven/PostgreSQL/前端专项 E2E：NOT_RUN。
+- 未合并、未部署。
