@@ -340,3 +340,6 @@ Mockito、单连接顺序调用和静态检查不能替代以上验收。
 - 不同 BUTTON/同一 MENU 的并发业务场景要求两个按钮都成功落库，并断言两个触发器记录具有不同 backend PID 和不同事务 ID。
 - 该证据证明真实业务写入由两个独立 PostgreSQL backend/事务执行；菜单树 advisory lock 会串行化结构写操作，不宣称两个写入临界区同时执行。
 - 最新 Head workflow 查询尚无 Run；本地 Maven/JUnit NOT_RUN；PR Open/Draft、mergeable=true，未合并、未部署。
+
+
+- 最新权限 Head `d3a74bed53ce1a05dbf279914331cdac0b16c15c` 已关联 Hosted CI Run `48979295285` / #10129：PENDING，Jobs 尚未分配；本地 Maven/JUnit NOT_RUN。
