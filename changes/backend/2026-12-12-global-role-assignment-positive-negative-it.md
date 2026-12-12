@@ -538,3 +538,12 @@ PR #1673 已于 2026-12-12 07:22:14Z 关闭且未合并。主干当前 SHA 为 `
 - PR #1678 描述已同步最新 SHA 与验收状态；链接：https://github.com/jake1012wj/onevue-webflux/pull/1678。
 - 最新 SHA Actions Run `48953447088` PENDING，Jobs API 暂无明细；上一 SHA Run `48953238230` 仍 QUEUED，不得作为最新 SHA 验收结果。Local Maven / PostgreSQL IT NOT_RUN。
 - Issue #1558 评论 `7648463293`。PR 保持 Draft，不合并、不部署。
+
+### PR #1678 验收状态纠正与静态复核（2026-12-12）
+
+- 复核 PR #1678 仍为 OPEN / Draft / 未合并，Head SHA `d851ffb07533f63808b2153319386d34b6fb8b26`，与当前 main 比较 ahead 4 / behind 0；仍仅修改三个测试文件，生产代码未修改。
+- 最新 Head 对应 Actions Run `48953447088` 状态为 `PENDING`，Jobs API 当前返回空数组；前一 Head 的 Run `48953238230` 仍 QUEUED，不作为最新 Head 的验收证据。
+- 发现 PR 描述中的“最新 Head 当前暂无 Actions Run”已过时，已更新 PR #1678 描述，改为准确记录 Run PENDING、Jobs 暂无结果。
+- 静态复核 RoleServiceImpl：三个授权分区写操作均在角色行锁后校验 expectedRevision；角色自身授权属性变化递增 revision 并写成员 Outbox；角色权限/成员替换使用同一角色锁保护成员快照。
+- FlywayMigrationIT 的 V292 断言覆盖 BIGINT、NOT NULL、默认 0、命名非负 CHECK、历史角色初始化为 0，以及无 NULL/负值。
+- 本地 Maven / PostgreSQL IT 仍为 `NOT_RUN`；Run PENDING 且 Jobs 为空，不得标记 PASS。PR 保持 Draft，不合并、不部署。
