@@ -53,3 +53,9 @@ PR head c2e721200ca8d24dd02abce50ece55efb391ae99 的实现核验结果：
 5. 对角色属性、机构范围、菜单、用户数据权限、用户角色替换等写路径补齐真实 PG + Outbox 断言。
 6. Local Runner 未执行，保持 NOT_RUN。Hosted CI 不替代 Local Runner，也不代表整个权限模块验收完成。
 7. 未经审查不合并，不修改生产授权语义。
+
+## 2026-12-12 02:53 UTC：main push Run 完成
+
+Run `48919100354`，main SHA `9cec25b56e83e2e74ca5689ae3c4040a170c2d7c` 的 PostgreSQL integration tests、Unit tests、Alert adapter security smoke 三个 Jobs 均 completed / SUCCESS。该结果只适用于 main SHA；main 竞态测试仍为 Mockito Mock Producer，不能视为 PR #1656 真实 Producer 改造已进入 main。
+
+PR #1656 重新打开后触发 Run `48921441636`：Unit tests IN_PROGRESS，PostgreSQL 与 Alert jobs QUEUED。PR 分支相对 main ahead_by=4、behind_by=1，仅修改 `RolePermissionMembershipRacePostgresIT.java`（64 additions / 21 deletions）。更新基线后必须对新 SHA 重新验收。PR 保持 Draft、未合并；Local Runner NOT_RUN。
