@@ -183,3 +183,21 @@ Head SHA：`00d609a7743dc4e62292a872ba572cd8073e2f50`
 - 尚需补 PostgreSQL 真实事务验证：挂载失败回滚、同权限并发挂载、GLOBAL/TENANT 同编码、角色权限关联不变。
 - 还需核对通用权限编辑/删除服务，确保已挂载权限不能通过其他管理入口被破坏。
 - 以上为代码提交记录，不构成验收通过证明。
+
+
+## 2026-12-12 补充：保护已挂载权限的身份与引用完整性
+
+复核通用权限 CRUD 后发现，原 `PermissionServiceImpl` 删除保护只检查角色权限码引用，没有检查菜单 BUTTON 引用；改码保护也只检查角色引用。若某权限已挂载为 BUTTON、但当前没有角色引用，通用 CRUD 仍可能删除或改写权限编码，导致菜单节点与权限目录身份脱节。
+
+Backend PR #1683 因此继续扩展：
+
+- `OnevueMenuRepository.existsButtonReference(permissionTenantId, code)` 按权限作用域精确检查有效 BUTTON 引用。
+- `PermissionServiceImpl.save(id)`、`delete(id)`、`deleteBatch(ids)` 在事务中先取得与菜单写入相同的 advisory transaction lock，再按主键锁权限行，统一锁顺序为“菜单树锁 -> 权限行锁”。
+- 已被同作用域 BUTTON 引用的权限禁止改码或删除；批量删除任意一项被菜单引用时整体拒绝。
+- 仅按权限身份匹配：GLOBAL 对应 `tenant_id=0 + scope_type=GLOBAL`；TENANT 对应当前租户 ID + `scope_type=TENANT`，相同 code 不跨作用域误判。
+- `PermissionServiceImplTest` 新增菜单引用时拒绝删除、拒绝改码测试。
+- `OnevueMenuRepositoryPostgresIT` 新增真实 PostgreSQL 查询测试，覆盖 GLOBAL/TENANT 同 code、其他租户隔离和软删除节点过滤。
+
+该保护不阻止对已挂载权限的名称/状态维护；只阻止会破坏菜单按钮引用身份的改码与删除操作。
+
+本地 Maven 与 PostgreSQL 集成测试尚未执行，状态仍为 NOT_RUN；CI 待最新 SHA 工作流执行。
