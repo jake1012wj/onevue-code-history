@@ -394,3 +394,18 @@ PR #1673 已于 2026-12-12 07:22:14Z 关闭且未合并。主干当前 SHA 为 `
 - 补齐 PostgreSQL 自定义测试夹具中的 revision 列，并增加授权树重试、角色属性 revision 递增单测。
 - Issue #1558 comment `7647862683`。
 - 在线 Run `48950334325` 对应 SHA `46fe66f537c0c6cb8430816ea4e7592efd40d692`，当前 PENDING、无 job 结果；本地 Maven/PostgreSQL NOT_RUN。PR 仍 Draft，未合并、未部署。
+
+
+### 最新代码复核与配套验收状态（2026-12-12 16:09 +08:00）
+
+- Backend PR #1675 最新 head SHA：`46fe66f537c0c6cb8430816ea4e7592efd40d692`；PR 保持 Draft/Open。
+- Backend Run `48950334325`：`pending`，Jobs API 返回空数组；CI 未完成，不能记 PASS。
+- Admin PR #453 head SHA：`7f7ce12c0cd466aaa3bd8963309b54f484971a4e`；PR 保持 Draft/Open。
+- Admin Run `48949330653`：`queued`；Changed admin page standard、Admin page standard unit tests、Typecheck and build 三个 Job 全部 queued。
+- 本轮静态复核确认三个授权分区在角色行锁后比较 expectedRevision；实际关系变化与 revision/Outbox 位于同一事务链；no-op 不递增；stale revision 在 no-op 判断前拒绝。
+- 授权树读取前后比较 revision，最多重读一次，仍变化则失败关闭。
+- 新增 PostgreSQL IT 源码覆盖同版本并发写、Outbox 成功提交、Outbox 失败回滚、stale revision 不改关系/revision/Outbox；测试源码存在不等于测试已通过。
+- 前后端 PR 已分别补充代码复核评论：Backend comment `7647945242`，Admin comment `7647945691`。
+- 发布约束：Backend 与 Admin 必须协调发布；旧客户端缺少 expectedRevision 时会被拒绝，不能单独部署其中一端。
+- 本地 Maven/PostgreSQL、Admin lint/typecheck/unit/build：均 `NOT_RUN`。
+- 本轮没有合并、部署、重跑 queued/pending workflow，也未更改 Runner 配置。
