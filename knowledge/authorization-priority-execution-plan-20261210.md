@@ -656,3 +656,104 @@ Redis owner 写入的具体副作用：
 - 测试必须对真实 Redis实现执行；InMemory单测仅验证业务分支，不替代Redis原子性测试。
 
 本节为源码和测试代码静态审阅；未运行测试，未修改产品代码。
+
+
+## 2026-12-12 12:50 +08:00：RBAC 菜单/按钮资源树主线刷新
+
+### 最新仓库基线
+- Backend main：`14984353d2c73fce78792cce05f00ae087765a49`（包含 #1668 文档修复提交）。
+- Admin main：`55680e42dca13284c792244fa4e8fb9797e0d027`。
+- Backend #1473 已合并：只完成角色授权快照中按真实 parentId 嵌套 type=3 BUTTON、分离 menuSelected/permissionSelected、保留 unmappedPermissions；不等于完整资源目录、revisioned 写入或 DATA_SCOPE 执行完成。
+- Admin #390 CLOSED / 未合并：其单次目录 GET 和树分页 helper 不能算作当前 main 已有能力；须重新从当前 main 实施，或经精确比较后择取安全代码，不以旧 PR 状态代替主干事实。
+
+### 本阶段明确产品决策
+- BUTTON 是所属 MENU 的子节点，不再作为与菜单平级的独立管理入口。
+- 新建 BUTTON 必须有唯一父 MENU；历史未映射权限进入 UNMAPPED_PERMISSION 治理区，不猜父级、不丢弃。
+- onevue_permission / onevue_role_permission 不因 UI 树合并而机械合表；兼容期由统一 Adapter 编排旧存储，完成调用链、FK、Flyway、生产数据与消费者盘点前不删除。
+- DATA_SCOPE 节点只暴露服务端注册策略 ID/schema/参数；不能把 ROLE dataScope 或 menuDataPolicy 摘要伪装成菜单级数据授权执行，真实过滤仍由领域 Repository/PEP 执行。
+- 管理员资源目录、角色授权快照、当前用户有效授权快照是三个不同 scope；各自一次请求，但不可混成一个无边界 DTO。
+- 角色写入下一阶段定义 revisioned command：全量预校验、父子归属/租户/唯一性校验、乐观锁、单个 R2DBC 事务、审计与 Outbox/authVersion 撤权传播。机构授权保持独立业务语义，不强行塞入菜单子树。
+
+### 执行边界
+先完成 Phase 0 表/DDL/Flyway/Repository/Service/API/消费方/租户范围盘点和独立安全评审；随后实现目录 DTO/兼容 Adapter/写入契约；再迁移 Admin Permission CRUD 到树内节点；最后迁移当前用户版本化快照。暂不修改登录、Security evaluator、TenantContext、生产授权行为、历史 Flyway 或旧授权表。
+
+### 跟踪
+- Backend Issue #1464 最新状态评论：`7644723576`。
+- Admin Issue #386 最新状态评论：`7644724049`。
+- 本轮未运行 Maven/PostgreSQL/API/Playwright；保持 NOT_RUN / NOT_VERIFIED。
+
+
+## 2026-12-12 13:00 +08:00：菜单按钮权限统一资源树进入代码实现
+
+### Backend PR #1669
+- URL：https://github.com/jake1012wj/onevue-webflux/pull/1669
+- head：`eec0f2c55b9376aa09c5acf16cb85871d63bca8f`
+- 新增按钮父级规则：BUTTON 必须挂在 type=2 MENU 下；根 BUTTON、DIR 父级和 BUTTON 父级均拒绝。
+- 授权目录的 UNMAPPED_PERMISSION 增加 status，支持历史权限状态保真。
+- 4 个服务测试和 DTO 序列化断言已加入。
+- Run `48933728666` 三 Job QUEUED；未执行本地 Maven。
+
+### Admin PR #450
+- URL：https://github.com/jake1012wj/onevue-admin/pull/450
+- head：`4ccf0c6937ebf4ec538d596f6118a266680bd5e6`
+- 菜单管理页移除独立 BUTTON 权限 Tab，单次资源目录响应驱动菜单树和历史孤儿权限治理。
+- 历史孤儿权限保留搜索、状态筛选、分页、编辑、单项/批量删除；不再单独拉取权限分页 API。
+- 新 BUTTON 只能在菜单树下创建；由 Backend #1669 服务端强制校验父级。
+- Run `48933732115` 三 Job QUEUED；未执行本地 typecheck/lint/Vite/Playwright。
+
+### 未完成边界
+- 菜单数据策略当前只返回策略摘要；尚未建立可执行的菜单级数据策略授权/PEP 查询过滤关系。
+- 历史 BUTTON 孤儿数据不自动猜测父级，仍需审计与人工映射/废弃流程。
+- role scoped resource-tree 已存在，但角色授权多命令仍未统一为 revisioned 原子提交。
+- 两个 PR 均为 Draft、尚未合并；CI QUEUED 不能标记 PASS。
+
+
+## 2026-12-12：RBAC 双仓 PR 当前验收阻断
+
+### Backend PR #1669
+- 原 Run #9933 / `48933728666` PostgreSQL Job `150501957446` 被 strict suite coverage gate 拦截。
+- 唯一缺失声明 `AdminServiceRealOutboxAtomicPostgresIT`，源码存在于 `onevue-system`。
+- 已在 PR 工作流新增 `-pl onevue-system -am -Dtest=AdminServiceRealOutboxAtomicPostgresIT`，修复提交 `0b90f961e44e3b620153804dd7c6bbfdc1f6d1c6`。
+- 必须等待新 Run 执行 strict gate + 实际 IT，不能把工作流声明修复视为测试通过。
+
+### Admin PR #450
+- 最新 head `fb752318d638ba7d90712b6aba99a9a6530fff06`；页面标准/单测/构建成功，但关联认证 E2E 已发现独立 AI Studio / AI Chat / video 问题，不能以页面标准成功替代验收。
+- Admin 主干 E2E Artifact 上传遇到 GitHub Actions storage quota exhausted；不删除旧 Artifact、不修改 Runner 配置。
+
+### 后续 RBAC 重点
+- BUTTON 菜单父级规则的 PR #1669 仍 Draft / 未合并。
+- Admin #450 仍 Draft / 未合并。
+- 新后端 PR run 必须验证 coverage guard 与 PostgreSQL IT。
+- 角色授权 revisioned atomic command、DATA_SCOPE 可执行 PEP、历史孤儿按钮治理仍未完成。
+
+
+## 2026-12-12 最新触发状态
+
+- Backend PR #1669 head `0b90f961e44e3b620153804dd7c6bbfdc1f6d1c6` 已触发 Run #9934 / `48935751444`，PENDING，尚无 Jobs。
+- Admin PR #450 head `fb752318d638ba7d90712b6aba99a9a6530fff06` 的 Run #3008 / `48934166868` 已分配 3 个标准检查 Job，全部 QUEUED。
+- Admin Run #3004 的 AI Dev isolation Job `150497569393` 已通过 Setup/Checkout/依赖/Chromium/前端启动/Preflight，step 9 `Run AI Dev navigation, configuration and MCP grant E2E` IN_PROGRESS；尚无用例结果。
+- Admin Run #3004 的 AI Studio/video Job `150497569400` 为 cancelled，Playwright 多项失败且 Artifact 上传因 GitHub Actions storage quota exhausted 失败。
+- Admin Issue #435 最新补充评论 `7645322353`；Backend Issue #1464 `7645321830`；Ops Issue #132 `7645322881`。
+
+
+## 2026-12-12：RBAC 追加树结构更新约束
+
+除 BUTTON 新建必须挂 MENU、父级必须为 MENU、BUTTON 不能承载子节点外，更新路径也必须防止将已有子节点的 MENU 转为 BUTTON。Backend #1669 已在事务级菜单树写锁内查询子节点并拒绝非法转换；新增回归测试。实现提交 `3c63cfffd976b3d49643be745b3b7ae5156b0ab1`，测试提交 `a77a08175760e1f9812d23879c18669766f7a444`。新 Run #9936 / `48936173181` PENDING，无 Jobs，NOT_VERIFIED。
+
+Admin #450 未关联权限治理面板新增 zh-CN/en-US 国际化，移除硬编码中文标题/空状态；最新 Run #3009 / `48936265663` QUEUED。两个 PR 仍 Draft / 未合并。
+
+
+## 2026-12-12：Admin RBAC 主线合并，Backend 写入边界继续独立验收
+
+Admin PR #450 已合并，merge commit `f9c8fae911a5eb3ed67e0007ee732fbbdf0d22a5`。合并后静态核验 Backend main 的 `GET /system/authorization/resource-tree`、`AuthorizationPermissionResource.status` 与 Admin 页面字段兼容，故当前前端资源目录读路径无需等待 Backend #1669。
+
+Backend PR #1669 仍 OPEN/Draft，最新 head `c8d64678759d82ae86fad65c9cca5f9b1b3b1abf`，Run #9940 / `48936656631` PENDING、Jobs 0。新增 MENU→BUTTON 更新保护的测试夹具已修正 scopeType，仍须等真实 CI 执行。Admin Run #3009 / `48936265663` 三项 Job QUEUED，不得记 PASS。
+
+
+## 2026-12-12：资源节点类型白名单
+
+菜单树节点只允许三种类型：1=目录、2=菜单、3=按钮。Backend #1669 的 create/update 已增加最终节点类型校验，拒绝 type=4 等未知类型，避免资源树和授权快照出现未知语义。新增创建、更新回归测试。实现 `196a68b0a36977a67408e6aed94f4af5cd79b8b5`，测试 `9b00df0d513baa51ecc4294294db3894ffac13b5`。Run #9942 / `48937066314` PENDING、Jobs 0，NOT_VERIFIED。
+
+## 2026-12-12：菜单树父节点边界
+
+GLOBAL 子节点必须挂 GLOBAL 父节点，避免全局资源进入租户私有树；所有父节点仅允许目录(1)或菜单(2)，BUTTON(3) 和未知历史类型均不得承载子节点；BUTTON 仍只能直接挂 MENU(2)。实现 `7db287ec72178f2131e8d71c8d96373cfb22d722`，测试 `d7cd56c0034860e61de83ab27524720da2a9f5e9`。Run #9944 `48937304213` PENDING，NOT_VERIFIED。

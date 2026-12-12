@@ -1,0 +1,144 @@
+# 历史未关联权限归入菜单资源树
+
+日期：2026-12-12  
+项目：onevue-admin / onevue-webflux  
+关联：Backend Issue #1464
+
+## 用户要求
+
+将未关联菜单的历史权限添加到对应菜单下面，继续推进权限模块下一阶段。最终菜单管理以一棵统一资源树维护目录、菜单和按钮权限；BUTTON 必须是 MENU 子节点，不再作为独立页面或平行授权资源。
+
+## 当前主干事实
+
+Admin `src/pages/admin/MenuPage.tsx` 当前通过一次 `fetchAuthorizationResourceCatalog()` 读取：
+
+- `menus`：菜单资源树；
+- `unmappedPermissions`：历史上尚未关联菜单按钮节点的权限；
+- `menuDataPolicySummaries`：菜单数据策略摘要。
+
+当前 `PermissionPage` 仍作为菜单树外的历史未关联权限治理面板。目录接口中的未关联权限字段只有 `id/code/name/status/selected`，没有菜单归属字段或服务端候选关系。普通 BUTTON 已通过菜单 `type=3` 子节点表达，不能把这两种情况混为一谈。
+
+`MenuSaveRequest` 支持 `parentId/type/permission`，但不能仅凭前端接口形状推断后端 `MenuController.syncPermission()` 对既有权限记录会幂等复用。必须先核实其数据库唯一约束、写入/更新语义及角色授权关系维护行为。
+
+## 目标交互
+
+1. 未关联权限在菜单资源树内部以“待归属”治理分组呈现，不再成为独立平行页面。
+2. 每条历史权限提供“归属菜单”操作，管理员明确选择目标 MENU 后，作为该 MENU 下的 BUTTON 子节点呈现。
+3. 归属成功后，同一统一资源树响应将其从 `unmappedPermissions` 移入对应 MENU.children。
+4. 归属建议可按权限编码、模块名、接口路径生成，但只作为候选，不自动提交；无法判断的记录留在待归属分组。
+5. 保留既有三分区角色授权保存语义；归属后按现有 authorization_revision 机制处理并发和快照失效。
+
+## 数据完整性与安全要求
+
+- 精确复用既有 permission ID/code；保留 name、status、租户/GLOBAL 作用域及全部 role_permission 关系。
+- 禁止删除重建权限记录、改写 permission code、重置角色授权或把历史授权静默迁移给其他菜单。
+- 归属操作必须验证目标菜单存在、类型为 MENU、租户/作用域允许、权限编码唯一、权限当前确属 unmapped。
+- 重复提交必须幂等；并发修改必须返回明确 revision conflict；事务失败不得留下半迁移状态。
+- 未确认归属的权限不可自动删除或隐藏。
+- 该映射只改变资源树归属，不改变后端 API 的实际鉴权规则；每个 API 仍由服务端强制授权。
+
+## 实施顺序
+
+### 阶段 A：后端语义核实
+
+检查 `MenuController.syncPermission()`、菜单保存服务、权限 Repository、`onevue_permission` 唯一约束、`onevue_role_permission` 外键/关系及租户字段。形成“已有权限复用”证据；若现有保存 API 不具备安全幂等语义，新增专用归属命令，不复用普通 CRUD 写入。
+
+### 阶段 B：后端归属命令与统一资源树
+
+实现带 revision/幂等校验的归属操作；事务中完成菜单 BUTTON 子节点创建/关联与资源目录一致性校验，保留历史权限身份和授权关系。统一目录返回中，成功归属的记录只出现在目标 MENU.children，不再出现在 unmapped 集合。
+
+### 阶段 C：Admin 单树交互
+
+移除树外独立历史权限面板，将待归属记录纳入菜单树管理视图；提供目标菜单选择、归属确认、失败提示、刷新与缓存失效。按钮权限的新增/编辑仍在所属菜单节点下完成。
+
+### 阶段 D：验收
+
+- 已归属权限不再出现在待归属分组，且作为正确 MENU 的 BUTTON 子节点返回。
+- 原 permission ID/code/name/status 不变。
+- 所有角色的 role_permission 关联前后完全一致。
+- 归属前后既有 API 权限码行为不变。
+- 跨租户、GLOBAL/TENANT、禁用菜单、重复 code、已归属记录、并发 revision 冲突均有正反向测试。
+- 失败事务无部分写入；重复命令幂等。
+- MenuPage 初次加载只调用一次统一资源树 GET；归属后刷新同一资源树，不额外请求权限目录。
+- 本地与在线验收独立记录 exact SHA、命令、退出码、测试数、失败数和日志路径；未执行标记 NOT_RUN/NOT_VERIFIED。
+
+## 当前状态
+
+- Admin 主干源码已静态复核：统一资源目录单次加载已存在，但历史未关联权限仍在树外治理面板。
+- Backend Issue #1464 已记录上述下一阶段方案与安全门禁。
+- 本文为实施记录/验收标准，不代表产品代码已修改。
+- 本地测试：NOT_RUN；在线验收：NOT_RUN（尚未为本文触发验收）。
+- 不合并、不部署，不改生产授权数据。
+
+
+## 2026-12-12 后端真实映射路径与阻断风险复核
+
+本轮读取 Backend main 真实源码，确认现有实现并非完全没有映射能力：
+
+- `AuthorizationResourceTreeService.loadCatalog/load` 从当前可见菜单的 `permission` 字段构造 code 集合，再过滤 `onevue_permission`；菜单 BUTTON 子节点写入历史权限的原 code 后，该 code 会从 `unmappedPermissions` 过滤掉。
+- `MenuController.save` 在保存 type=3 菜单后调用 `syncPermission`。该方法按当前 tenantId + code 执行 UPDATE，不存在才 INSERT。对当前租户同 code 记录，UPDATE 保留 permission ID，因此不会直接破坏 `onevue_role_permission.permission_code` 引用。
+- `OnevueMenuServiceImpl.validateParent` 已限制 BUTTON 必须挂在 type=2 MENU 下，且不允许根按钮、目录下按钮或 BUTTON 父节点。
+
+### 发现的 P1/P0 风险
+
+1. **GLOBAL/TENANT 作用域不匹配**：`MenuController.syncPermission` 无视 menu.scopeType，始终使用当前租户 ID 查找/插入权限；平台权限目录使用 `tenant_id=0`，GLOBAL 菜单按钮应绑定平台权限。现有逻辑可能在租户下插入同 code 的新记录，导致 GLOBAL 菜单和 GLOBAL 角色无法按平台权限作用域正常关联。
+2. **按 code 隐式去重存在歧义**：`AuthorizationResourceTreeService` 的 mapped 判断只比较 permission code；平台权限和租户权限可同时存在同 code。只要菜单节点出现该 code，就会把所有同 code 权限记录从 unmapped 隐藏，未证明其 scope 归属正确。
+3. **跨服务调用事务边界不完整**：`OnevueMenuServiceImpl.save` 的事务覆盖菜单树锁和菜单写入；`MenuController.save` 在 service 返回后才执行 `syncPermission`，该同步没有被证明处于同一个 R2DBC 事务。权限同步失败可能留下已创建的菜单按钮。
+4. **历史字段被覆盖**：`syncPermission` 对已有 permission 记录会用菜单 name/status 覆盖权限 name/status。归属历史权限应默认保留既有权限记录字段，只建立菜单引用。
+
+### 修复原则
+
+- 不删除/重建权限表记录，不修改原 permission ID/code，不改写 role_permission 关系。
+- 新增专用历史权限归属命令，接收 permissionId、targetMenuId 和并发版本/幂等信息。
+- 在一个 R2DBC 事务内锁定并验证权限记录和目标菜单，确认目标菜单为 type=2、权限当前确属 unmapped、作用域兼容后创建 type=3 子节点。
+- TENANT 菜单绑定当前租户权限；GLOBAL 菜单绑定平台权限 tenant_id=0。作用域错配和同 code 多记录歧义必须显式拒绝，不允许靠插入重复租户权限绕过。
+- 映射目录按权限记录身份与作用域解析，不能只凭 code 把不同作用域的权限一起隐藏。
+- 历史归属操作不覆盖 permission name/status；菜单状态和权限状态分别治理。
+- 菜单节点和权限引用同事务提交，失败整体回滚；重复命令幂等；并发冲突明确返回。
+- 角色授权快照仍保留菜单与权限码两个独立分区语义；归属不自动修改角色授权集合。
+
+### 新增 PostgreSQL 验收矩阵
+
+| 场景 | 预期 |
+|---|---|
+| TENANT 菜单绑定当前租户历史权限 | 创建 BUTTON；permission ID/code/name/status 和所有 role refs 不变 |
+| GLOBAL 菜单绑定平台历史权限 | 创建 GLOBAL BUTTON；继续引用 tenant_id=0 原权限 |
+| GLOBAL/TENANT 作用域错配 | 拒绝且无任何写入 |
+| 同 code 在平台与租户同时存在 | 依据目标作用域精确选择；无法唯一解析时拒绝 |
+| 权限/菜单并发修改 | revision 冲突或串行成功，不出现重复节点 |
+| 菜单保存或权限校验失败 | 整个事务回滚 |
+| 重复提交相同归属 | 幂等返回既有 BUTTON，不重复创建 |
+| 角色已分配历史权限 | role_permission 关系不变，用户鉴权结果不变 |
+
+### 当前状态更新
+
+- 后端静态源码复核：已完成；发现作用域、事务原子性、历史字段覆盖三个必须先处理的问题。
+- Backend Issue #1464 新评论：`7649105627`。
+- 产品代码：本轮未修改。
+- 本地/在线测试：NOT_RUN。
+- 不合并、不部署、不改生产授权数据。
+
+
+## 2026-12-12 Backend 实施进展：菜单按钮权限作用域与事务边界
+
+已创建 Backend Draft PR #1680：
+https://github.com/jake1012wj/onevue-webflux/pull/1680
+
+Head SHA：`00d609a7743dc4e62292a872ba572cd8073e2f50`
+
+### 已修改内容
+
+- `MenuController.save` 增加响应式 `@Transactional(transactionManager = "transactionManager")`，外层事务覆盖菜单保存、权限同步和操作审计；菜单 Service 原有事务加入该事务上下文。
+- `syncPermission` 按菜单 scope 选择权限租户：GLOBAL -> `tenant_id=0`；TENANT -> 当前可信 tenantId。
+- 发现同作用域未删除的历史权限时只复用，不再更新 name/status；避免覆盖历史字段并保留 permission ID / role_permission 引用。
+- 对软删除记录仍占用唯一编码的情况返回 `PERMISSION-CODE-RESERVED`，不执行重复 INSERT。
+
+### 代码审查边界
+
+- 改动目前集中在 `MenuController.java`，尚未实现 permissionId 显式归属命令，也尚未改造资源目录的跨作用域同 code 解析。
+- Admin 菜单页待归属权限仍需后续改为树内治理；不能把当前后端修复说成已完成用户要求的整套迁入。
+- 需要在线编译、单测、PostgreSQL 集成测试验证事务代理、GLOBAL/TENANT 查询、软删除唯一键行为。
+- 本地 Maven/PostgreSQL：NOT_RUN。
+- Workflow `48957857725` 当前 PENDING，Jobs 尚未返回；在线验收未完成。
+- Backend Issue #1464 新增实施评论：`7649157970`。
+- PR 保持 Draft，不合并、不部署。
