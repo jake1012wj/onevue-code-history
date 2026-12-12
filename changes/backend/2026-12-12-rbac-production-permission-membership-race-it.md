@@ -553,3 +553,19 @@ Issue #1559 最新评论更新为 `7643022920`。
 - 修复提交：`0b90f961e44e3b620153804dd7c6bbfdc1f6d1c6`。
 - 新 Run 尚未获得执行结果；旧 Run 为 coverage gate failure，不是 PostgreSQL IT 测试失败。Maven/PostgreSQL suite 仍 NOT_VERIFIED。
 - Backend Issue #1464 评论 `7645301803`。
+
+
+## 2026-12-12：菜单树更新路径加固——禁止非叶子 MENU 转为 BUTTON
+
+静态复核 PR #1669 发现原校验覆盖创建 BUTTON、BUTTON 的父级类型和禁止 BUTTON 作为父级，但更新既有 MENU 的 type=3 时未检查该 MENU 是否已有子节点，可能遗留 BUTTON 下的历史子树。
+
+已在 `OnevueMenuServiceImpl.update` 补充检查：
+- 仍处于 `@Transactional(transactionManager = "transactionManager")` 与 `acquireMenuTreeWriteLock()` 串行化保护内。
+- 更新后的类型为 BUTTON 时，通过 `findListByParentId(existing.getId(), tenantId).hasElements()` 检查可见子节点。
+- 有子节点则拒绝 `MENU-BUTTON-CANNOT-HAVE-CHILDREN`；无子节点才允许保存。
+- 新增 `rejectsConvertingMenuWithChildrenIntoButton` 回归测试，覆盖现有菜单、同租户父级及已有按钮子节点。
+
+实现提交：`3c63cfffd976b3d49643be745b3b7ae5156b0ab1`。
+测试提交：`a77a08175760e1f9812d23879c18669766f7a444`。
+最新 Backend Run #9936 / `48936173181` 为 PENDING，Jobs 尚未分配；本地 Maven 未执行，测试状态 NOT_RUN。
+Backend Issue #1464 评论：`7645390074`。
