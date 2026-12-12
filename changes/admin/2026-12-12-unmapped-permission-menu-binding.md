@@ -142,3 +142,44 @@ Head SHA：`00d609a7743dc4e62292a872ba572cd8073e2f50`
 - Workflow `48957857725` 当前 PENDING，Jobs 尚未返回；在线验收未完成。
 - Backend Issue #1464 新增实施评论：`7649157970`。
 - PR 保持 Draft，不合并、不部署。
+
+
+## 2026-12-12 本轮实施：历史权限显式挂载前后端 Draft PR
+
+### Backend PR #1683
+
+链接：https://github.com/jake1012wj/onevue-webflux/pull/1683
+
+当前 Head SHA：`251ee6c84f125e81fd97fb4958da1f3d4f0de876`
+
+- 新增 `MenuPermissionMountRequest` / `MenuPermissionMountResult`。
+- 新增 `MenuPermissionMountService`，使用统一菜单树事务写锁、`PermissionRepositoty.findByIdForUpdate` 和 `OnevueMenuService.save`。
+- 新增 `POST /system/menu/permissions/attach`，从可信 TenantContext 读取 tenantId/platformAdmin。
+- 校验原权限未软删除、编码和名称有效、权限作用域与目标菜单作用域一致、目标菜单为 MENU。
+- 同一权限已挂载到同一 MENU 时幂等返回；已挂载到其他 MENU 或出现多个映射时拒绝。
+- 创建 BUTTON 时沿用原权限 code/name/status，不更新或删除 `onevue_permission`，不写 `onevue_role_permission`。
+- 新增服务单元测试：普通租户成功挂载、重复挂载、其他菜单冲突、跨租户拒绝、目录节点拒绝、GLOBAL 权限与同 code TENANT BUTTON 不互相误判。
+- 结果中的 Long ID 采用字符串 JSON 序列化，避免 JS 精度损失。
+
+### Admin PR #454
+
+链接：https://github.com/jake1012wj/onevue-admin/pull/454
+
+当前 Head SHA：`d067720705619acf2cbf33572cebfa07b1279c61`
+
+- MenuPage 将当前菜单树传入历史未关联权限治理面板。
+- 治理面板增加“挂载到菜单”操作和树形目标选择；目录禁选，只允许 MENU 作为目标。
+- 成功后刷新统一授权资源目录。
+- 新增中英文文案。
+- 本轮进一步将治理面板改为只读：移除单条编辑、单条删除、批量删除及行选择，只保留挂载动作；挂载按钮要求同时具备 `system:menu:edit` 和 `system:permission:list`。
+
+### 当前未完成项与验收边界
+
+- 两个 PR 均为 Draft，未合并、未部署。
+- Backend 最新 PR Run `48963830472`：PENDING；Jobs 尚未返回。
+- Admin 最新 PR Run `48963766640`：QUEUED。
+- 本地 Maven、PostgreSQL 真实事务/并发测试、前端 lint/typecheck/build、前端交互测试均未执行，统一标记 NOT_RUN / NOT_VERIFIED。
+- 当前 Admin 仍将未关联权限作为 MenuPage 内的治理面板呈现，尚未将“待归属”记录直接嵌入菜单树的节点层级；挂载完成后才进入目标 MENU 的 BUTTON 子节点。若要求树内待归属分组，需要作为后续 UI 收敛项单独实现。
+- 尚需补 PostgreSQL 真实事务验证：挂载失败回滚、同权限并发挂载、GLOBAL/TENANT 同编码、角色权限关联不变。
+- 还需核对通用权限编辑/删除服务，确保已挂载权限不能通过其他管理入口被破坏。
+- 以上为代码提交记录，不构成验收通过证明。
