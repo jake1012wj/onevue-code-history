@@ -284,3 +284,14 @@ Backend PR #1683 最新追加：
 - TypeScript/Build 仍 IN_PROGRESS，不能提前判定整条工作流通过。
 
 后端最新 SHA 仍待拉取最新工作流状态；之前 `48964771100` 对应旧 SHA 且 Jobs API 空数组，不能作为最新提交的验收证据。
+
+
+### 静态复核新增编译风险修复与最新 SHA
+
+再次检查后端新增代码时发现 `OnevueMenuRepository` 使用了 `Mono<Boolean>` 返回类型，但原文件只导入 `Flux`。已补充 `reactor.core.publisher.Mono` 导入。
+
+- 修复提交：`55c2b6129535de251f18339c0a1d8fe39c2dc34f`
+- Backend PR #1683 最新 Head：`55c2b6129535de251f18339c0a1d8fe39c2dc34f`
+- 对应 Run：`48965084989`，PENDING，Jobs API 暂无 Job 记录。
+- Admin PR #454：单元测试与页面标准检查 SUCCESS；Typecheck/Build 仍 IN_PROGRESS。
+- 本地编译和 Maven/PostgreSQL 仍 NOT_RUN。
