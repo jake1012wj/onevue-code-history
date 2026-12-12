@@ -55,3 +55,43 @@ Mockito、单连接顺序调用和静态检查不能替代以上验收。
 资源：核心 API 与本地/JAR Provider 已提交，统一验收矩阵已补充；当前 CI PENDING。  
 本地执行：NOT_RUN。  
 生产部署：未执行。
+
+
+## 五、后续复核与本轮修正（2026-12-12）
+
+### 资源版本语义修正
+
+- Backend PR：[#1693](https://github.com/jake1012wj/onevue-webflux/pull/1693)
+- 分支：`fix/resource-provider-version-semantics-20261212`
+- Head：`19803913dc324229f845765a2cc982b6ce39e483`
+- LocalFile、Classpath exploded/JAR 不再把修改时间+大小、URL 或 CRC32 当作可信内容版本；来源无法提供可信版本时返回 null。
+- 补充 LocalFile 与 Classpath exploded/JAR 测试断言。
+- CI Run：`48975491029` / #10086，PENDING，Jobs 为空。
+- 本地 Maven/JUnit：NOT_RUN。
+
+### 权限锁原语测试确定性改进
+
+- Backend PR：[#1694](https://github.com/jake1012wj/onevue-webflux/pull/1694)
+- 分支：`test/authz-menu-tree-lock-deterministic-20261212`
+- Head：`56f5af6b065ba6c62b12fc496c2144468e0f0a09`
+- 移除固定 250ms 等待；先通过两个 `pg_backend_pid()` 断言连接独立，再通过 `pg_try_advisory_xact_lock` 立即验证持锁期间 false、提交释放后 true。
+- CI Run：`48975576785` / #10087，QUEUED，Jobs 尚未分配。
+- 本地 Maven/JUnit：NOT_RUN。
+- 仍只验证 PostgreSQL advisory lock 原语，不能替代权限挂载服务的真实双请求并发验收。
+
+### 当前明确未完成项
+
+- 权限挂载服务级 attach/attach、attach/update、attach/delete 真实双请求竞争。
+- GLOBAL/TENANT 真实隔离和多表事务失败回滚。
+- LocalFile 符号链接检查与打开之间的并发替换（TOCTOU）防护，需要基于安全目录句柄/平台能力进一步设计和验证。
+- 资源内容强版本（如显式 SHA-256）尚未实现；当前 null 是诚实表达“未知”，不是缺陷性伪值。
+- 远程 Provider 尚未实现；真实协议集成测试未运行。
+
+### 最新总体验收状态
+
+- #1691 CI：Run `48974995907` PENDING，Jobs 为空。
+- #1692 CI：Run `48974699130` PENDING，Jobs 为空；其固定等待测试由 #1694 提供确定性替代版本。
+- #1693 CI：Run `48975491029` PENDING，Jobs 为空。
+- #1694 CI：Run `48975576785` QUEUED，Jobs 尚未分配。
+- 本地 Maven/JUnit：均 NOT_RUN。
+- 所有以上 PR 均未合并、未部署。
