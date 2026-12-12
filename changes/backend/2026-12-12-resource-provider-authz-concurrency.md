@@ -209,3 +209,26 @@ Mockito、单连接顺序调用和静态检查不能替代以上验收。
 
 - 屏障只同步两个请求的启动，不等同于精确控制数据库事务内部交错；需要进一步在测试层观测两个业务事务实际 backend PID/事务边界。
 - 其他业务竞争矩阵仍未完成。
+
+
+## 九、LocalFile 根目录属性与异常清理修复（2026-12-12）
+
+### 本轮实现
+
+- Backend PR：[#1697](https://github.com/jake1012wj/onevue-webflux/pull/1697)
+- 最新 Head：`3475c8bc138faff6bc9453d9d5c78d3e3ec26227`
+- 根目录 `stat` 不再通过 `Files.readAttributes(root, ...)` 普通路径读取；改用 SecureDirectoryStream 根句柄的 `BasicFileAttributeView`。
+- `stat/list` 关闭目录句柄时保留主异常，关闭异常通过 suppressed 附加，不覆盖原始失败。
+- `read` 在关闭目录句柄失败时关闭已打开的文件 channel；只有清理成功后才将 channel 交给 ResourceContent，避免资源泄漏。
+- CI Run：`48976841705` / #10097，PENDING，jobs 列表为空。
+- 本地 Maven/JUnit：NOT_RUN。
+- PR #1697 Open、Draft、mergeable=true；未合并。
+- 剩余安全边界：每次操作仍从根路径重新打开目录句柄，尚未用持久化根目录句柄固定挂载根身份。
+
+### 权限并发验收状态
+
+- Backend PR #1698 最新 Head：`c9a8d964457f41b0b45d8ef9f00b5738018f3346`。
+- 最新 Head workflow Run：`48976613341` / #10096，PENDING。
+- 旧 Head `63192cdc54910ad1b005c40d09cbb8b2df6ba04a` 的 Run `48976378747` / #10092 已 CANCELLED；不能视为测试失败或通过。
+- 本地 Maven/JUnit：NOT_RUN。
+- 业务并发屏障仅同步两个请求启动，尚未直接采集各事务 backend PID 和事务边界；Issue #1696 的证据要求仍未完成。
