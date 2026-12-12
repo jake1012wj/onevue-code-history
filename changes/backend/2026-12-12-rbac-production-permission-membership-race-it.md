@@ -507,3 +507,12 @@ Issue #1559 最新评论更新为 `7643022920`。
 - 主干已有的双向角色成员/权限 PostgreSQL 锁竞争覆盖不重复新增；下一层重点仍是 Worker→Redis→BFF Session→Gateway JWT 真实执行、失败重试、Redis fail-closed 与租户语义。
 - RBAC Issue #1559 最新状态评论：`7644641028`。Ops Runner 调度问题同步评论：`7644641470`。
 - 本轮没有运行 Local Maven Runner；所有未启动/未执行测试仍为 NOT_RUN / NOT_VERIFIED，不得标记 PASS。
+
+
+## 2026-12-12 继续验收：Backend Runner 状态仍未执行
+
+- Backend main SHA `71f801715acff57975372a0e0cea4715ba2f2e9b` 的 push Run `48931298415`：PENDING，Jobs 为空。
+- PR #1668 head `95e944d9f28de5da9b33408037cfecb734786c69` 的 Run `48931635384`：Alert adapter security smoke、PostgreSQL integration tests、Unit tests 三个 Job 全部 QUEUED。
+- PR #1667 跨模块撤权 Run `48930550007`：Jobs 为空；Local Maven Runner 未执行。
+- 所以 Outbox→Worker→Redis→BFF Session→Gateway JWT 端到端撤权仍 NOT_VERIFIED。既有角色成员/角色权限双向 PostgreSQL 锁竞争测试保持为已覆盖边界，不再重复实现。
+- RBAC Issue #1559 最新评论 `7644694074`；Ops Issue #132 最新评论 `7644694503`。
