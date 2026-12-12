@@ -556,3 +556,16 @@ PR #1673 已于 2026-12-12 07:22:14Z 关闭且未合并。主干当前 SHA 为 `
 - 对应 CI Run `48949330653`：Changed admin page standard Job 已 SUCCESS；Admin page standard unit tests、Typecheck and build 仍 QUEUED。不能据此宣称前端全量 CI 通过。
 - 后端配套 PR #1678 仍 OPEN / Draft，Head `d851ffb07533f63808b2153319386d34b6fb8b26`，ahead 4 / behind 0；Run `48953447088` 仍 PENDING，Jobs API 空数组。
 - 前后端尚未完成联合验收；本地前端 lint/typecheck/unit/build 与本地 Maven/PostgreSQL IT 均 NOT_RUN。不得部署。
+
+
+### 2026-12-12 加强复核：用户授权变更 Outbox 已进入主干，修正 #1559 旧结论
+
+- Backend main 复核 SHA：`8b41417bfe677b6483899442e2a3b66532e8f575`。
+- `AdminServiceImpl.assignRoles` 已通过 `replaceRolesAndRecord` 在用户行锁保护下比较角色集合；真实变更才替换 `onevue_user_role` 并写 `USER_ROLE_ASSIGNMENT` Outbox。
+- `AdminServiceImpl.saveUserDataPermissions` 已在事务中锁用户、比较规范化前后四维数据范围；真实变更才替换 `onevue_user_data_scope` 并写 `USER_DATA_SCOPE` Outbox。
+- 因此 #1559 早期“上述两个入口未见 authVersion bump/outbox”的历史源码结论已经过期，本次 issue 评论已明确更正，不能继续按旧结论重复开发。
+- `AuthVersionStore.set` 已通过 `AuthVersionProjectionStore.advance` 单调推进 Redis 投影；`AuthVersionFilter` 对普通 JWT 缺少 userId/authVersion 时拒绝放行，Redis key 缺失 fail-closed，Redis 故障返回 503。
+- 剩余重点：角色权限变更后逐用户 BFF session revoke 与 JWT 版本撤权的边界；Outbox 投影重试/积压和 Redis 清空重建；user-global 版本跨租户影响；过滤器公开/受保护路径与 Redis 故障测试。
+- Admin PR #453 已合并；其历史本地验收记录显示 SHA `0f9468f5f3da3587635652e74b322d53d526ceaf` 的标准检查、18/18 页面规范单测、5/5 RBAC catalog 单测、lint/build 均退出码 0。但该 SHA 不是当前 Admin main，也不是 PR #453 合并后完整树；对应 artifacts 后被清理，故只能作为历史 SHA 的本地验收证据，不能替代当前主干验收。
+- 当前 Admin PR #453 CI Run `48949330653` 页面规范 Job SUCCESS，其余 unit tests 与 typecheck/build 仍 QUEUED；Backend #1678 Run `48953447088` PENDING，Jobs API 暂无结果；本地后端 Maven/PostgreSQL IT NOT_RUN。
+- 本轮未修改产品代码、未重复触发同 SHA CI、未合并/部署。Issue #1559 评论 `7648599597`。
