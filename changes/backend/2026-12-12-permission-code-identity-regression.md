@@ -59,13 +59,13 @@
 Backend PR #1684 Run：`48968355850`（Run #10053），Head：`eff788765f371f299974c0173157c51dbeab283f`。
 
 最近查询时：
-- Alert adapter security smoke：IN_PROGRESS
+- Alert adapter security smoke：SUCCESS
 - Unit tests：QUEUED
 - PostgreSQL integration tests：QUEUED
 - 本地 Maven/JUnit：NOT_RUN
 - PostgreSQL 服务级事务与并发验收：NOT_RUN / NOT_VERIFIED
 
-Admin 主干 Run：`48967987743`（Run #3034），Head：`2d53c3974e0c7c900f0da2da2953d2f93f54cfdb`。最近查询：Admin page standard unit tests：SUCCESS；Changed admin page standard：IN_PROGRESS；Typecheck and build：QUEUED。
+Admin 主干 Run：`48967987743`（Run #3034），Head：`2d53c3974e0c7c900f0da2da2953d2f93f54cfdb`。最近查询：Admin page standard unit tests：SUCCESS；Changed admin page standard：SUCCESS；Typecheck and build：IN_PROGRESS。
 
 以上排队状态不构成通过。不得将 Mock、静态分析或 repository-only SQL 测试等同于真实 Spring R2DBC service transaction 验收。
 
@@ -123,4 +123,4 @@ Admin 主干 Run：`48967987743`（Run #3034），Head：`2d53c3974e0c7c900f0da2
 
 ## 操作边界
 
-PR #1684 当前为 Draft/Open，未合并、未部署。未获得明确授权前不合并、不部署。验收结论以对应 SHA 的实际运行记录为准。
+PR #1684 已由仓库状态确认于 2026-12-12T11:36:33Z 合并，主干合并提交为 `c865b838c403c516ea0d90e44c116e04f8e2d415`。本轮没有执行合并或部署操作。该 PR 的 CI Run `48968355850` 最近仍有 Job `in_progress/queued`，所以代码已合并不等于全部验收通过；仍须追踪最终结果。未获得明确授权前，不合并其他 PR、不部署。验收结论以对应 SHA 的实际运行记录为准。
