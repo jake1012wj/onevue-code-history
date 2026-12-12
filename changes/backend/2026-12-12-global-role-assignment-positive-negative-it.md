@@ -290,3 +290,16 @@ PR #1673 已于 2026-12-12 07:22:14Z 关闭且未合并。主干当前 SHA 为 `
 
 后续需独立的 role authorization revision：读取授权树返回 revision；三个分区 PUT 携带 expectedRevision；在角色行锁内比较，并与授权关系、Outbox/audit 同事务递增；冲突返回稳定错误码，前端重新加载；增加 PostgreSQL stale snapshot 冲突 IT。不得混用 user authVersion，不改 Core login/JWT/TenantContext。
 关联问题 #1558 comment `7647333305`。静态审查完成，未提交代码改动，未运行测试。
+
+
+### 角色授权树跨表读取一致性补充
+
+继续追踪 `AuthorizationResourceTreeService.load(roleId)` 与 DTO：
+- 先调用 `getRoleMenuSnapshot(roleId)`，再由 `Mono.zip` 并行读取菜单目录、权限目录、角色权限码、角色机构范围和机构目录。
+- 聚合服务未声明覆盖这些读取的统一只读事务，DTO `AuthorizationResourceTree` 没有 revision/snapshotVersion。
+- 这意味着并发授权写入可能导致菜单选择状态与权限码/机构范围来自不同时间点；行锁只保护写入，不会自动让多个独立读取组成一致快照。
+- 不能简单给当前聚合结果事后附加 revision，也不能未经验证就加 `@Transactional(readOnly=true)`：必须确认 R2DBC 事务上下文传播到所有并行 publisher，并评估 PostgreSQL READ COMMITTED 多语句快照语义。必要时使用 REPEATABLE READ 或单条聚合 SQL。
+- 读取端应在一个一致性边界中取 role/menu/permissions/depts 并返回 authorizationRevision；写端 expectedRevision 比较、关系变更、revision 递增、Outbox/audit 原子提交。无实际变化不递增。
+- PostgreSQL IT 覆盖读取中并发写、旧快照竞争、无变化不递增、Outbox 失败回滚 revision 和关系。
+
+关联问题 #1558 comment `7647357004`。本轮静态审查，未改代码、未运行测试。
