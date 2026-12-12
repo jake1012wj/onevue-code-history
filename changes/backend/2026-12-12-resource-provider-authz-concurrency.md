@@ -462,3 +462,10 @@ Backend PR #1698 新增与既有非平台管理员 GLOBAL 拒绝用例配对的�
 - `957ce26101f02fff1a6496d0fd9661d0c8538b1f`：平台管理员 GLOBAL 成功路径测试。
 
 最新 Backend PR #1698 Head：`957ce26101f02fff1a6496d0fd9661d0c8538b1f`，Hosted CI Run #10144（48981152979）PENDING，Jobs 尚未分配；本地 Maven/JUnit NOT_RUN。该正向用例尚未执行，不标记 PASS。attach/update、attach/delete 和更完整的故障回滚矩阵仍待补齐。
+
+
+## 十七、权限挂载失败回滚证据闭环（2026-12-12）
+
+Backend PR #1698 的 `failureAfterButtonInsertRollsBackTheWholeMountTransaction` 原本已验证 BUTTON 主记录回滚、历史 role_permission 授权关系保留。本轮再增加 `onevue_menu_mount_tx_evidence` 断言，要求 AFTER INSERT 触发器写入的 backend PID / transaction ID 证据也随事务回滚，避免主表无记录但事务证据残留。
+
+提交：`9215f6c513999b5ac644143fc3741336adabbe2b`。最新 Head CI Run #10145（48981422887）PENDING；本地 PostgreSQL IT NOT_RUN。新增断言未执行，不标记 PASS。
