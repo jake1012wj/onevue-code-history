@@ -332,3 +332,14 @@ Issue #1559 最新评论更新为 `7643022920`。
 - 初始 SHA 的 Run `48925377984` 为 QUEUED；该结果不能用于修正后 SHA。修正后 SHA 的 PR workflow Runs API 当前为空，尚无 CI 证据。
 - Local Runner：NOT_RUN。修正后新增用例仍需 PostgreSQL CI 实际执行验证。
 - 此次为测试夹具修复，不涉及生产代码或授权语义变更。
+
+
+## 2026-12-12 11:40 +08:00：#1664 修正后 SHA 已创建独立 CI Run
+
+- 修正提交：`47ef209630abd106199534bf7c28fc86b63f3d34`。
+- 对应 Hosted CI Run：`48925573412`（backend-ci，run_number 9912），当前 `PENDING`；Jobs API 暂无已分配 Job。
+- 旧 SHA `52dd676...` 的 Run `48925377984` 三个 Job 仍为 QUEUED；不得继承为修正后 SHA 的验收。
+- PR #1664：OPEN / Draft / 未合并；base main `29240967bebb21cb778fd7d801e6a6f703034b7a`。
+- Local Runner：NOT_RUN。
+- 本轮静态复核 Worker → Redis → BFF session 的现有覆盖：`AuthVersionOutboxWorkerRedisPostgresIT` 使用真实 PostgreSQL、Redis Lua ProjectionStore、RedisAuthSessionStore，覆盖 ACK 故障重试收敛、ACK 已提交但响应丢失、auth version 投影、session key/user index 删除及 WebSocket tombstone；`AuthVersionFilterSignedJwtRedisIT` 覆盖真实签名 JWT 的旧版本拒绝、新版本放行和 Redis 不可用 fail-closed；`RedisAuthSessionStoreIT` 覆盖双实例、并发撤销、Redis 故障和恢复重试。
+- 边界：以上是分层集成覆盖，不等同于跨服务部署拓扑下的单条端到端系统测试；该端到端证据仍待补齐。
