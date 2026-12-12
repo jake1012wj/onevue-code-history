@@ -610,3 +610,10 @@ Admin Issue #386：`7645487022`；Ops Issue #132：`7645487639`。
 测试提交：`9b00df0d513baa51ecc4294294db3894ffac13b5`。
 最新 PR #1669 Run #9942 / `48937066314` PENDING，Jobs 0；本地 Maven NOT_RUN。
 Backend Issue #1464 评论：`7645529092`；Ops Issue #132：`7645529452`。
+
+
+## 2026-12-12：父节点作用域与类型约束
+
+继续检查菜单树写入路径发现：GLOBAL 子节点此前可能挂到 TENANT 父节点下；历史未知类型父节点也可能继续承载普通菜单子节点。已调整 `validateParent`：GLOBAL 子节点仅允许挂 GLOBAL 父节点；父节点只允许目录(1)/菜单(2)，BUTTON(3) 和未知类型均不可作为父节点；BUTTON 仍必须直接挂 MENU(2)。新增 GLOBAL→TENANT 与未知类型父节点两条回归测试。
+
+实现提交 `7db287ec72178f2131e8d71c8d96373cfb22d722`；测试提交 `d7cd56c0034860e61de83ab27524720da2a9f5e9`。PR #1669 Run #9944 / `48937304213` PENDING、Jobs 0；本地 Maven NOT_RUN、验收 NOT_VERIFIED。Backend Issue #1464 评论 `7645569626`；Ops Issue #132 评论 `7645570145`。
