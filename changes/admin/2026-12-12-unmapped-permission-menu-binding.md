@@ -597,3 +597,17 @@ Run `48964503662`，Head `2a3b1dc3ef515bd388d88338d32634ddc9adf8ee`：
 - Admin PR #454：OPEN / DRAFT；3 个基础 Job SUCCESS；AI Dev E2E 两步骤 FAILURE、一项 IN_PROGRESS；AI Studio/video QUEUED；权限挂载专项 E2E NOT_RUN。
 - Code History PR #69：OPEN / DRAFT；最新文档提交后 ahead/behind 需重新核实。
 - 未合并、未部署、未更改生产授权数据。
+
+
+### 同一轮 CI 后续状态增量（再次轮询）
+
+再次读取 Run `48964503662` 的 Job/Step 状态后，AI Dev isolation E2E 的第三个步骤也已结束：
+- `Run AI Dev navigation, configuration and MCP grant E2E`：FAILURE
+- `Run AI Dev requirement analysis review E2E`：FAILURE
+- `Run AI Dev proposal/request race E2E`：FAILURE
+- `Dump AI Dev frontend log on failure`：SUCCESS（仅表示日志转储步骤执行成功，不代表 E2E 成功）
+- `Preserve AI Dev Playwright evidence`：IN_PROGRESS
+- AI Studio/video E2E：仍 QUEUED
+- Run API 状态仍返回 queued，不能误判为 workflow 已完成。
+
+失败 Job 当前仍未拿到可读日志/Playwright artifacts，失败原因、断言内容、测试数量仍未知。三项 E2E 均记为 FAILURE，但根因保持 UNKNOWN；权限专项 E2E 仍 NOT_RUN。
