@@ -240,3 +240,18 @@ Backend PR #1683 因此继续扩展：
 - 批量删除必须整体拒绝，且不调用 deleteAll。
 
 当前 Backend PR 的基线已落后 main 5 个提交，比较结果为 diverged（ahead 14 / behind 5）。不要将旧 SHA 的 Run 视为新 SHA 验收；需在后续基线同步时一并解决。当前新 SHA 尚未出现 PR workflow run；本地 Maven/PostgreSQL 仍 NOT_RUN。
+
+
+### Backend 分支同步与最新验收状态
+
+- Backend PR #1683 原分支落后 main 5 个提交。比较分叉点到 main 后，主线仅修改 `MenuController.java` 和 `MenuControllerPaginationTest.java`，与本 PR 的 9 个变更文件无重叠。
+- 已将 main `090ea79273fc3d5caf386f90aabbbcc449adeb3f` 以双父 merge commit 合入功能分支，未 force push。
+- 同步提交：`2c25cd23e1139f1f4a15cdf5c463d95ecf4e7675`。
+- 最新比较结果：ahead 16 / behind 0，文件差异仍仅为本 PR 的 9 个文件。
+- 最新 Backend Run `48964650664`：PENDING，Jobs 尚未返回。
+
+### Admin 修复后工作流
+
+- Admin PR #454 修复提交：`2a3b1dc3ef515bd388d88338d32634ddc9adf8ee`。
+- 新 Run `48964503662`：QUEUED；Unit tests IN_PROGRESS，Changed admin page standard 与 Typecheck/build QUEUED。
+- 上一 Run 的 TypeScript 失败根因已修复，但必须等待新 SHA 的 Typecheck/build 结果，不能提前判 PASS。
