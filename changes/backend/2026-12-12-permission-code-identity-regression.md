@@ -107,6 +107,40 @@ Admin 主干 Run：`48967987743`（Run #3034），Head：`2d53c3974e0c7c900f0da2
 - 本地 Maven/JUnit：NOT_RUN；PostgreSQL 服务级验收：NOT_RUN / NOT_VERIFIED。
 - PR #1686 为 Draft/Open，未合并、未部署。
 
+## 第四处修复：旧资源树 PR 基线重放
+
+旧 PR #1685 的 base 仍停留在 #1684 合并前的旧 SHA。没有直接合并旧分支，而是基于当前 main `c865b838c403c516ea0d90e44c116e04f8e2d415` 重新应用相同窄范围修复。
+
+新 PR：[#1687](https://github.com/jake1012wj/onevue-webflux/pull/1687)
+
+- 分支：`fix/authz-resource-tree-exact-code-rebased-20261212`
+- 服务提交：`c34c5bd368b6d18baa4e70b120f89fef1e6b9650`
+- 测试提交 / Head：`8f67873e3d1c38722385e0d08467722a1df071b2`
+- 基线：`c865b838c403c516ea0d90e44c116e04f8e2d415`
+- 服务 Blob：`fd5f99d34cee640205c8600b9f600dc4b9663b8d`
+- 测试 Blob：`6ffd3a49234315944fb2841a74d6b2ad630a37b6`
+- 重新基于当前 main 的测试文件追加原始编码差异回归用例，避免覆盖主干新增测试。
+- CI Run：`48970096688`（Run #10057），最近三项 Job 均 QUEUED。
+- 本地 Maven/JUnit：NOT_RUN；PostgreSQL 服务级验收：NOT_RUN / NOT_VERIFIED。
+- PR #1687 Draft/Open，未合并、未部署。旧 PR #1685 保留供追踪，不作为当前可合并版本。
+
+## 第五处补齐：挂载服务真实 PostgreSQL 事务验收
+
+新建 [PR #1688](https://github.com/jake1012wj/onevue-webflux/pull/1688)，分支：`test/authz-menu-permission-mount-postgres-it-20261212`。
+
+- 基线：`c865b838c403c516ea0d90e44c116e04f8e2d415`
+- Head：`38d681b18f2ff3e925e164c6f969dbc2907d1b7`
+- 新增 `MenuPermissionMountServicePostgresIT`，使用真实 PostgreSQL 临时表、Spring Data R2DBC repository、`R2dbcTransactionManager` 和 `TransactionInterceptor`。
+- 成功路径断言：真实 BUTTON 写入；原 `onevue_permission` 和 `onevue_role_permission` 保持不变。
+- 回滚路径断言：BUTTON insert 后注入异常，整个挂载事务回滚，角色权限关系保持不变。
+- Backend CI 新增独立 PostgreSQL step，并纳入现有 `check_postgres_suite_coverage.py --strict` 覆盖审计。
+- CI Run：`48970404128`（Run #10058），最近三项 Job 均 QUEUED。
+- 本地 Maven/JUnit：NOT_RUN。
+- 双连接并发挂载、attach 与权限更新/删除竞争：尚未覆盖，NOT_VERIFIED。
+- PR #1688 Draft/Open，未合并、未部署。
+
+该 IT 不是完整并发验收；必须等待 CI 实际运行，并检查测试报告与退出码后才能判定成功。
+
 ## PostgreSQL 服务级验收缺口
 
 现有 `PermissionRepositoryLockingPostgresIT` 通过真实 PostgreSQL 验证仓储 SQL 与行锁行为；`OnevueMenuServiceImplTransactionalProxyTest` 使用模拟事务管理器验证代理回滚调用路径。两者都没有覆盖真实 `MenuPermissionMountService` 的完整 Spring R2DBC 服务事务。
