@@ -72,3 +72,29 @@ Hosted 与 Local 两条泳道独立。Queued 不等于执行，步骤成功不�
 - 两条PR均未合并、未获得测试PASS；Local Runner仍为 `NOT_RUN`。
 - 两条PR分开是为了让请求链路断言与生产错误可见性各自可审查；不能把#445的错误提示视为Provider后端故障已经修复，也不能把#444的mock请求断言视为真实服务端集成验证。
 - 下一步：待CI真正执行后，先按registry请求是否命中、model catalog请求是否命中、页面options是否生成分层定位；再补充registry失败、单Provider模型目录失败的组件/E2E覆盖。若UI文案纳入i18n，应在独立差异中补齐中英文资源，避免硬编码文案扩散。
+
+
+## 2026-12-12 14:32 +08:00：AI Studio 工作流页面标准门禁修复
+
+### Run #3003 根因复核
+
+Admin main SHA：`abf6a9f28037f2a8fd720fabce0cff69085e0deb`。
+
+- Run #3003 / ID `48919229876`。
+- Typecheck and build Job `150453917776` 的实际失败步骤为 `Enforce admin page standard`，错误精确指向 `src/pages/admin/AiStudioWorkflowsPage.tsx`。
+- Changed admin page standard Job `150453918112` 也因同一文件失败。
+- TypeScript typecheck、lint、guard syntax/unit、BFF session expiry contract 的实际步骤通过；Vite build 因前置 guard 失败而跳过。
+- Unit tests Job SUCCESS。
+- Authenticated AI Dev 与 AI Studio E2E 均 SKIPPED，不能记为 PASS/FAIL。
+- 两个失败 Job 的诊断 Artifact 上传同时报 `Artifact storage quota has been hit`；这是独立的证据存储问题。
+
+### 修复 PR #449
+
+- PR：https://github.com/jake1012wj/onevue-admin/pull/449
+- 分支：`fix/ai-studio-workflows-page-standard-exception-20261212`
+- Head SHA：`68b6fbb79104e31906b1170e20ff548ae2f06a07`
+- 仅为 `AiStudioWorkflowsPage.tsx` 添加 `@admin-page-special` 例外注释，说明该页面是工作流节点画布/版本编辑/参数配置/素材关联/执行工作台，列表只是选择入口；现有列表仍使用 `AdminPagedTable` 分页。
+- 不把复杂工作流编辑器错误重构为普通 CRUD AdminListPage，也不修改业务行为、API、权限和分页。
+- 新 Hosted Run #3004 / ID `48931295053` 对应准确 head SHA；当前 Changed admin page standard Job `150493939867` IN_PROGRESS，另外两个 Jobs QUEUED。尚无验收结论。
+- Local typecheck/build/E2E：NOT_RUN。
+- 不删除 Artifact、不修改 Runner group/配额/并发；Ops Issue #132 评论 `7644485753` 记录了最新 Runner 与配额证据。
