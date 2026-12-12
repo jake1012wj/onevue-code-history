@@ -207,3 +207,13 @@ Admin Run #3004 / `48931295053`，Job `150497569400` 日志已可读取。真实
 - 三个 Admin page standard / unit / typecheck-build Job SUCCESS；不能覆盖 E2E 失败。
 - AI Dev isolation Job `150497569393` 仍 IN_PROGRESS，停留依赖安装阶段，Playwright 尚未开始。
 - Admin Issue #435 评论 `7645300782`；Ops Issue #132 评论 `7645301235`。
+
+
+## 2026-12-12：RBAC 未关联权限治理面板国际化
+
+Admin #450 的历史孤儿权限治理面板不再复用“权限管理”通用标题，也移除中文硬编码空状态：
+- zh-CN 增加 `system.field.unmappedPermissions` / `system.field.unmappedPermissionsEmpty`，提交 `1733990af4ac84f7e289f3e44628c43b347d3781`。
+- en-US 对应翻译提交 `7f63306eb30a8b1fe2502a6d1582110cb7c5725c`。
+- `PermissionPage.tsx` 使用新 key，提交 `f9c8fae911a5eb3ed67e0007ee732fbbdf0d22a5`。
+- Admin Run #3009 / `48936265663` QUEUED，尚未验证。
+- Admin Issue #386 评论：`7645390602`。
