@@ -521,3 +521,12 @@ PR #1673 已于 2026-12-12 07:22:14Z 关闭且未合并。主干当前 SHA 为 `
 - 同时保留 PostgreSQL 相同 expectedRevision 双事务锁竞争测试、Outbox 原子提交/回滚测试、GLOBAL no-op 和 V292 Flyway 迁移断言。
 - Issue #1558 评论 `7648354433`；PR #1677 保持 Draft。
 - 前一 Head Run `48952671432` PENDING 且 Jobs API 无任务明细；最新 Head 暂无对应 Actions Run。Maven NOT_RUN，PostgreSQL IT NOT_RUN。
+
+### 新 PR #1678：迁移断言修正与并发验收分支重建（2026-12-12）
+
+- 原 Backend PR #1677 已关闭且未合并；未重开。基于最新 main `8b41417bfe677b6483899442e2a3b66532e8f575` 创建新分支 `test/rbac-revision-hardening-20261212` 和 Draft PR #1678。
+- 新 PR URL：https://github.com/jake1012wj/onevue-webflux/pull/1678；Head `2b20c534b3456543775173c03bf19b43003f15ef`，ahead 3 / behind 0，3 个测试文件，生产代码未修改。
+- 复核 FlywayMigrationIT：`assertRoleAuthorizationRevisionSchema` 已在增量升级成功后调用；历史角色 fixture 对应 ID 1、2、990003、990004。修正 PostgreSQL 约束目录查询 SQL，将保留字/错误别名统一为 `pg_constraint c`，并用 `c.conrelid/c.conname/c.oid`。
+- 承接菜单、权限码、机构范围三分区 revision 增量断言与 stale revision 拒绝测试；承接双事务相同 expectedRevision 行锁竞争测试。
+- Issue #1558 评论 `7648410633`。
+- 新 Head 暂无 Actions Run；本地 Maven NOT_RUN，PostgreSQL IT NOT_RUN。旧 PR #1677 的 Run 不作为新 PR 验收依据。PR #1678 保持 Draft，不合并、不部署。
