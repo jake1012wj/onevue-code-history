@@ -83,7 +83,7 @@ Admin 主干 Run：`48967987743`（Run #3034），Head：`2d53c3974e0c7c900f0da2
 - 测试 Blob：`dd002ee6ecf3cafced3030d8dbc4c81fe6164282`
 - 新增回归测试：同一 TENANT 作用域下，首尾空格编码精确映射到既有 BUTTON，去空格的另一个编码仍必须保留在未关联权限列表。
 - CI Run：`48969382360`（Run #10054），最近查询状态 QUEUED；本地 Maven/JUnit：NOT_RUN；PostgreSQL 服务级验收：NOT_RUN / NOT_VERIFIED。
-- PR #1685 为 Draft/Open，未合并、未部署。因 PR #1684 已进入 main，PR #1685 当前 base `main` 已前移至 `c865b838c403c516ea0d90e44c116e04f8e2d415`，GitHub 最近报告 mergeable=false；需要在后续重新基于最新 main 复核/重放差异，不能直接合并。Run `48969382360` 最近三个 Job 均 QUEUED。
+- PR #1685 为 Draft/Open，未合并、未部署。因 PR #1684 已进入 main，PR #1685 当前 base `main` 已前移至 `c865b838c403c516ea0d90e44c116e04f8e2d415`，GitHub 最近一次重新查询报告 mergeable=true，但 PR base_sha 仍记录旧基线 `647403ba6813d7c8809ec9944de5250343247f47`，而当前 main 已前进至 `c865b838c403c516ea0d90e44c116e04f8e2d415`；合并前仍需确认 PR 基线同步和最新 CI，不可仅依赖 mergeable 标志。Run `48969382360` 最近三个 Job 均 QUEUED。
 
 此修复与 PR #1684 分离：#1684 修复挂载写入身份，#1685 修复资源目录识别身份；两者共同保证历史权限编码全链路不被 trim。
 
