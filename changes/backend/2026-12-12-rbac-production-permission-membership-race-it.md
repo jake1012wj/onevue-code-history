@@ -541,3 +541,15 @@ Issue #1559 最新评论更新为 `7643022920`。
 因此 #1559 旧描述“assignRolePermissions 缺 Outbox、非原子”已经过期；已通过评论 `7644962008` 纠正。后续验收应聚焦实际执行 PostgreSQL IT、跨模块 Worker→Redis→BFF→Gateway、普通 Bearer JWT 失效、租户过度撤权语义及即时 revoke 失败语义。
 
 本轮为静态源码和测试用例审阅，未执行 PostgreSQL IT / Maven Runner；状态 NOT_RUN / NOT_VERIFIED。
+
+
+## 2026-12-12：Backend PR #1669 PostgreSQL coverage gate 缺项已定位并修复声明
+
+- Run #9933 / `48933728666`，PostgreSQL Job `150501957446` 在测试执行前 strict gate 失败。
+- 命令：`python3 scripts/acceptance/check_postgres_suite_coverage.py --strict`
+- 输出：Java 测试类 523；PostgreSQL 测试类 35；CI 显式声明 61；唯一缺项 `AdminServiceRealOutboxAtomicPostgresIT`。
+- 测试源码实际存在：`onevue-system/src/test/java/com/onevue/system/admin/service/impl/AdminServiceRealOutboxAtomicPostgresIT.java`。
+- 已在 PR #1669 的 `.github/workflows/backend-ci.yml` 添加单独执行 suite：`-pl onevue-system -am -Dtest=AdminServiceRealOutboxAtomicPostgresIT`。
+- 修复提交：`0b90f961e44e3b620153804dd7c6bbfdc1f6d1c6`。
+- 新 Run 尚未获得执行结果；旧 Run 为 coverage gate failure，不是 PostgreSQL IT 测试失败。Maven/PostgreSQL suite 仍 NOT_VERIFIED。
+- Backend Issue #1464 评论 `7645301803`。
