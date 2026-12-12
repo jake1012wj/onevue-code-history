@@ -657,3 +657,12 @@ Admin `src/pages/admin/MenuPage.tsx` blob SHA `4f665b3e8229d2b5c75daa57b13d274bb
 - Jobs：PostgreSQL integration tests queued；Unit tests queued；Alert adapter security smoke queued。
 - PR #1679 仍 Draft/open/mergeable；不合并。当前 queued 不是 PASS；本地 PostgreSQL IT NOT_RUN。
 - Issue #1558 评论 `7648770024` 已同步精确 Run 与 Job 状态。
+
+
+### 2026-12-12 后续复核：PR #1679 测试夹具与菜单数据策略边界
+
+- PR #1679 当前 `open` / draft=`true` / mergeable=`true`，Head SHA `7d27543cc7a9bcac888cb5093c451609891aa77d`。
+- 最新 workflow Run 查询：`48955164094` queued/no conclusion。
+- Run 48955164094 Jobs：`Alert adapter security smoke` queued/no conclusion; `PostgreSQL integration tests` queued/no conclusion; `Unit tests` queued/no conclusion。仍未执行完成，不是 PASS。
+- 进一步对照主干源码：菜单测试 stub 对应 `OnevueMenuRepository.findVisibleForUpdateByIds` 的真实两参数接口，状态字段继承自 BaseEntity；机构测试使用真实 `findExistingOfficeCodesInTenant` 查询（status='0'、租户条件、FOR UPDATE）。授权服务在两个分区分别调用 `recordRoleMemberChanges`，事件类型分别为 `ROLE_PERMISSION` 与 `ROLE_DATA_SCOPE`，测试闸门通过真实 `AuthVersionOutboxProducer.recordUserChanges` 在 INSERT 后暂停。仍需 CI 实际执行确认完整夹具和 SQL。
+- Admin MenuPage 主干只读取 `menuDataPolicySummaries` 并展示 schemaKey/revision 摘要；未见编辑/发布/停用/审计/回滚交互。Backend application.yml 中 `ONEVUE_SYSTEM_MENU_DATA_POLICY_EXECUTION_ENABLED` 默认 false；实际 Nacos 运行态 NOT_VERIFIED。Issue #1464 评论 `7648859807` 已记录，要求保持默认关闭并先设计完整生命周期。
