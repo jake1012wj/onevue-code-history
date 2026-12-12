@@ -61,7 +61,7 @@ Run `48919100354`，main SHA `9cec25b56e83e2e74ca5689ae3c4040a170c2d7c` 的 Post
 PR #1656 重新打开后触发 Run `48921441636`：Unit tests IN_PROGRESS，PostgreSQL 与 Alert jobs QUEUED。PR 分支相对 main ahead_by=4、behind_by=1，仅修改 `RolePermissionMembershipRacePostgresIT.java`（64 additions / 21 deletions）。更新基线后必须对新 SHA 重新验收。PR 保持 Draft、未合并；Local Runner NOT_RUN。
 
 
-## 2026-12-12 14:xx JST：重新打开后的 CI 刷新与权限写路径审计
+## 2026-12-12：重新打开后的 CI 刷新与权限写路径审计
 
 ### Run 48921441636（PR #1656 当前 head）
 - PR head 仍为 `c2e721200ca8d24dd02abce50ece55efb391ae99`。
