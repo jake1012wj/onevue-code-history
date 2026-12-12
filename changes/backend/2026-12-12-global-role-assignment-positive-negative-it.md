@@ -362,3 +362,13 @@ PR #1673 已于 2026-12-12 07:22:14Z 关闭且未合并。主干当前 SHA 为 `
 - 当前 Backend SHA `e4e29f95875ff3b19020b86a711724343ef2ade6` Run `48948941389` PENDING（无 job 结果）；Admin SHA `6c35f28d5f6e08b7501db64cfea2b239c1aeadd7` Run `48948994562` PENDING（三个 job QUEUED）。
 - 本地 Maven/PostgreSQL、前端 lint/typecheck/build 均 NOT_RUN。尚未合并、未部署。
 - 待补 PostgreSQL 并发竞争、Outbox 失败回滚和 V292 Flyway 升级集成测试。
+
+
+### revision 分支最新验收快照
+
+- Backend #1675 最新 SHA `702078b6f51491959b40007f31ab44dc40545d71`，Run `48949161743` PENDING（尚无 job 结果）。
+- Admin #453 最新 SHA `6c35f28d5f6e08b7501db64cfea2b239c1aeadd7`，Run `48948994562` PENDING（三个 job QUEUED）。
+- revision 已改为字符串 JSON 传输和前端十进制字符串回传，避免 64 位整数经 JavaScript Number 丢失精度。
+- Swagger 已注明 expectedRevision 参数和冲突码；测试新增三类 stale revision 拒绝、菜单真实变更递增、菜单 no-op 不递增。
+- Issue #1558 comment `7647642897`。
+- 本地 Maven/PostgreSQL、lint、typecheck/build 均 NOT_RUN；CI 尚未 PASS；Draft PR 未合并、未部署。
