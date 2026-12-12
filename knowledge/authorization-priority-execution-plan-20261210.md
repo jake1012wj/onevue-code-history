@@ -748,3 +748,8 @@ Admin #450 未关联权限治理面板新增 zh-CN/en-US 国际化，移除硬�
 Admin PR #450 已合并，merge commit `f9c8fae911a5eb3ed67e0007ee732fbbdf0d22a5`。合并后静态核验 Backend main 的 `GET /system/authorization/resource-tree`、`AuthorizationPermissionResource.status` 与 Admin 页面字段兼容，故当前前端资源目录读路径无需等待 Backend #1669。
 
 Backend PR #1669 仍 OPEN/Draft，最新 head `c8d64678759d82ae86fad65c9cca5f9b1b3b1abf`，Run #9940 / `48936656631` PENDING、Jobs 0。新增 MENU→BUTTON 更新保护的测试夹具已修正 scopeType，仍须等真实 CI 执行。Admin Run #3009 / `48936265663` 三项 Job QUEUED，不得记 PASS。
+
+
+## 2026-12-12：资源节点类型白名单
+
+菜单树节点只允许三种类型：1=目录、2=菜单、3=按钮。Backend #1669 的 create/update 已增加最终节点类型校验，拒绝 type=4 等未知类型，避免资源树和授权快照出现未知语义。新增创建、更新回归测试。实现 `196a68b0a36977a67408e6aed94f4af5cd79b8b5`，测试 `9b00df0d513baa51ecc4294294db3894ffac13b5`。Run #9942 / `48937066314` PENDING、Jobs 0，NOT_VERIFIED。
