@@ -232,3 +232,22 @@ Mockito、单连接顺序调用和静态检查不能替代以上验收。
 - 旧 Head `63192cdc54910ad1b005c40d09cbb8b2df6ba04a` 的 Run `48976378747` / #10092 已 CANCELLED；不能视为测试失败或通过。
 - 本地 Maven/JUnit：NOT_RUN。
 - 业务并发屏障仅同步两个请求启动，尚未直接采集各事务 backend PID 和事务边界；Issue #1696 的证据要求仍未完成。
+
+
+## 十、通用资源格式解析与转换首批实现（2026-12-12）
+
+- Backend PR：[#1699](https://github.com/jake1012wj/onevue-webflux/pull/1699)
+- 分支：`feat/resource-format-codec-conversion-20261212`
+- Head：`24e93e6fd17cbffa7392fe5dd29e16abdfa9aaf9`
+- 在已合并的 `onevue-common-resource` 模块上新增 `ResourceFormatConverter`，使用 JSON 树作为中间表示。
+- 格式入口：JSON、XML、Properties、HTML、SQL、ZIP。
+- XML：安全 DOM 解析/输出；属性映射 `$attributes`、文本映射 `$text`、重复同名节点映射数组；禁用 DOCTYPE/外部实体/XInclude/外部 DTD Schema。
+- Properties：UTF-8 键值解析和标量 JSON 对象输出。
+- HTML/SQL：作为不透明文本封装到 JSON `content` 字段；结构化树输出到 HTML/SQL 时用稳定 JSON 文本表达。尚不提供 HTML DOM 语义解析、SQL AST/方言解析或 SQL 执行。
+- ZIP：相对路径到 Base64 内容映射，可重建 ZIP；拒绝绝对路径、盘符路径、`.`/`..` 段，限制条目数量和展开总量；不自动写入文件系统。
+- 默认限制输入 8 MiB、输出 16 MiB、ZIP 条目 2000、展开总量 64 MiB。首版转换中间树有界内存处理，不宣称大文件流式转换。
+- 新增测试覆盖 Properties 往返、XML 属性/重复节点、XXE 拒绝、HTML/SQL 文本保真、ZIP 往返、Zip Slip、大小限制、JSON/XML 与结构化/文本跨格式转换。
+- 本地 Maven/JUnit：NOT_RUN。
+- 最新 Head workflow 查询尚未返回 run；CI：NOT_VERIFIED。
+- PR #1699 Open/Draft，mergeable=false；未合并、未部署。
+- 后续：独立 Codec SPI/注册表、HTML5 parser adapter、SQL AST adapter、YAML/CSV/TOML/Markdown、归档流式 Provider、转换链与 schema 校验。
