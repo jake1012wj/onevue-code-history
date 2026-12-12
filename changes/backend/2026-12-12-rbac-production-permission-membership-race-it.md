@@ -370,3 +370,17 @@ Issue #1559 最新评论更新为 `7643022920`。
 - Outbox 故障由测试专用 PostgreSQL BEFORE INSERT trigger 注入；夹具清理成员关系、角色关联、范围、Outbox、用户、角色、租户和 trigger/function。
 - 仅新增测试代码，未改生产授权语义。
 - 最新 head 对应 Hosted CI Run `48927140767` 状态 PENDING，Job 尚未分配；Local Runner NOT_RUN。静态审查和 PR 创建均不算 PASS。
+
+
+## 2026-12-12 12:18 +08:00：#1666 在最新 main 重建真实 Outbox 集成验收
+
+- 新 PR：`https://github.com/jake1012wj/onevue-webflux/pull/1666`，OPEN / Draft / 未合并 / mergeable=true。
+- Head SHA：`95eed55127435c9bf57a584c07dde71614a619f6`。
+- Base SHA：`6dd8ef0033d2c4ffcc54a93603e826910caade79`，即当前 main（已包含 #1662 的 Mock Producer 服务调用契约测试）。
+- 为避免继续依赖旧 base 的 #1665 分支，本轮从最新 main 新建独立分支，并重建同一真实 Producer 集成验收；未 rebase 或改写旧 PR。
+- 唯一新增文件：`onevue-system/src/test/java/com/onevue/system/admin/service/impl/AdminServiceRealOutboxAtomicPostgresIT.java`，349 行新增。
+- 四条路径：USER_DATA_SCOPE 成功/no-op/失败回滚；USER_ROLE_ASSIGNMENT 成功/no-op/失败回滚。真实 Producer 与 AdminService 共用 app DatabaseClient 和 transactionManager；PostgreSQL trigger 在 Outbox INSERT 阶段注入失败。
+- 角色夹具显式提供 `scope_type/is_protected/data_scope/biz_scope/field_permissions/sort/status/is_deleted`，与现有 PostgreSQL 角色集成测试字段契约一致。
+- PR Run：`48927501645`，已分配 PostgreSQL integration、Unit tests、Alert adapter security smoke 三个 Job，当前均 QUEUED；尚无测试执行结论。
+- Local Runner：NOT_RUN。禁止将 QUEUED 记为 PASS。
+- 仅测试代码，无生产授权逻辑修改。
