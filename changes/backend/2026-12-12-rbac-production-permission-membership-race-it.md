@@ -395,3 +395,13 @@ Issue #1559 最新评论更新为 `7643022920`。
 - Runtime 撤权分层验收复核：Worker IT 使用真实 PostgreSQL + Redis，覆盖投影/会话撤销后 ACK 失败重试收敛、ACK 已提交但响应丢失不降级；Gateway IT 使用签名 JWT + Redis，覆盖过期版本拒绝、当前版本放行、受保护 OAuth/BFF 路径和 Redis 故障 fail-closed。仍未证明一个跨服务部署拓扑下的完整 PostgreSQL→Worker→Redis→Gateway JWT/BFF Session 单链路 E2E。
 - Provider Migration Issue #1655 最新复核 main `08ab9d910f0dcabe59615fa3651e7ffe5c4b017e`、源码 SHA `9299de56749a98f70c90f3786c5acd2f8f026995`：生产 `migrate()` 仍执行 `.all().collectList().flatMap(this::migrateSnapshot)`；Keyset 分页、`writePage`、`commitPage` helper 未串接到生产入口。已向 #1655 添加评论 `7643917115`，明确生产路径缺口和设计顺序。
 - RBAC Issue #1559 评论 `7643917723` 已记录最新 main、合入覆盖边界、#1666 CI 等待状态及后续跨服务 E2E 方向。
+
+
+## 2026-12-12 13:02 +08:00：跨服务撤权验收的模块依赖边界
+
+- 复核 `onevue-gateway/pom.xml`：Gateway 不依赖 `onevue-auth`，当前模块依赖方向不允许把 Auth Worker 测试类直接搬入 Gateway IT；不得为了拼接测试而引入循环依赖或改变生产模块依赖。
+- 已有 auth 层真实 PostgreSQL + Redis Worker IT 覆盖 Outbox 投影、BFF Session/index/tombstone 撤销、ACK 失败重试及响应丢失收敛。
+- 已有 gateway 层真实签名 JWT + Redis Filter IT 覆盖旧版本 JWT 拒绝、当前版本通过、OAuth/BFF 受保护路由和 Redis fail-closed。
+- 两段测试仍不是一个完整部署拓扑的端到端 PASS。建议独立 integration-test/部署级编排：启动 PG/Redis，写 Outbox，运行 Auth Worker，核对 Redis 投影与会话撤销，再通过 Gateway HTTP 入口发送旧/新签名 JWT 并验证下游调用次数。状态保持 NOT_IMPLEMENTED/NOT_VERIFIED，直到精确 SHA 的实际执行证据完成。
+- RBAC Issue #1559 补充评论：`7643972672`。
+- PR #1666 Run `48927501645` 截至本轮仍 QUEUED（三个 Job 均未开始）；Local Runner NOT_RUN。
