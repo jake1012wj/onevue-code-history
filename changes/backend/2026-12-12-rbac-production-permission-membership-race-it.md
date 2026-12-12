@@ -405,3 +405,13 @@ Issue #1559 最新评论更新为 `7643022920`。
 - 两段测试仍不是一个完整部署拓扑的端到端 PASS。建议独立 integration-test/部署级编排：启动 PG/Redis，写 Outbox，运行 Auth Worker，核对 Redis 投影与会话撤销，再通过 Gateway HTTP 入口发送旧/新签名 JWT 并验证下游调用次数。状态保持 NOT_IMPLEMENTED/NOT_VERIFIED，直到精确 SHA 的实际执行证据完成。
 - RBAC Issue #1559 补充评论：`7643972672`。
 - PR #1666 Run `48927501645` 截至本轮仍 QUEUED（三个 Job 均未开始）；Local Runner NOT_RUN。
+
+
+## 2026-12-12 13:14 +08:00：AdminService 并发角色替换真实 Outbox 验收扩展
+
+- PR #1666 最新 head：`8368d13cfc6feda502b164d6a46a9a12c0dd62b0`，在原真实 Producer PostgreSQL IT 上增加并发场景。
+- 新增 `concurrentIdenticalRoleAssignmentsCommitOnlyOneOutboxEvent`：两个独立 Reactor 订阅同时调用 `AdminService.assignRoles`，目标为同一用户、同一角色集合；断言最终只有一条目标角色关联、auth_version 仅从 41 增至 42、Outbox 仅有一条 USER_ROLE_ASSIGNMENT/PENDING 事件。
+- 场景验证生产实现中的用户行 `SELECT ... FOR UPDATE` 与事务内当前角色集合比较共同保证并发相同请求幂等；仅测试代码，无生产授权逻辑变更。
+- 原四条 USER_DATA_SCOPE / USER_ROLE_ASSIGNMENT 成功、no-op、Outbox 失败回滚路径保留。
+- 新 Hosted Run `48928519439` 当前 PENDING、尚无 Job；旧 Run `48927501645` 仍 QUEUED；Local Runner NOT_RUN。未声称测试通过。
+- RBAC Issue #1559 评论：`7644004592`。
