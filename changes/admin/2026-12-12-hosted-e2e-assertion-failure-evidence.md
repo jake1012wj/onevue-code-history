@@ -161,3 +161,11 @@ Admin main SHA：`abf6a9f28037f2a8fd720fabce0cff69085e0deb`。
 - 对应最新 Run #3007 / `48934060936`，状态 QUEUED；尚无 Job 执行证据。
 - 旧 head `4ccf0c6937ebf4ec538d596f6118a266680bd5e6` 的 Run #3006 不再是最新验收基线。
 - Admin Issue #386 最新 head 更新评论：`7644977865`。
+
+
+## 2026-12-12 13:04 +08:00：Admin PR #450 最新 UI 约束
+
+- PR #450 最新 head：`fb752318d638ba7d90712b6aba99a9a6530fff06`。
+- BUTTON(type=3) 表单选择父级时，TreeSelect 只允许 type=2 MENU，根节点、目录、BUTTON 禁选；后端 #1669 仍执行权威服务端校验。
+- 最新 Run #3008 / `48934166868` 为 PENDING，尚无 Job 执行结果；本地检查 NOT_RUN。
+- Admin Issue #386 最新状态评论：`7645001465`。
