@@ -99,3 +99,31 @@ V285 migration 顶部仍写“在查询执行器接入前不得将配置视为�
 - 最新提交：`6b48b1644d92e08cb814a46088aa85cfc106f6b0`
 - Run #9974 / ID `48946184732`：`pending`，Jobs API 当前为空。
 - 本地 PostgreSQL IT：`NOT_RUN`。
+
+
+## 角色授权并发撤权验收缺口（2026-12-12）
+
+### 静态审查确认的锁语义
+
+- `RoleServiceImpl.assignPermissionsAndReportChange`、`assignUsers`、`assignMenus`、`assignDataDepts` 均先通过 `requireManagedRoleForUpdate` 锁定角色行。
+- 角色权限变更在写权限关系前读取受影响成员快照；角色成员替换也在同一角色锁下读取旧成员、校验新成员、替换关系并写 Outbox。
+- `AdminServiceImpl.assignRoles` 先按角色 ID 排序执行 `FOR SHARE` 作用域校验，再锁用户行替换用户角色关系。当前静态代码路径没有证明锁顺序存在死锁，但必须通过真实并发 PostgreSQL 场景验证。
+- 已有 `AdminServiceRealOutboxAtomicPostgresIT` 覆盖角色分配事务 commit、no-op、Outbox 写入失败回滚；没有发现角色权限变更与成员替换同时竞争的真实 PostgreSQL 测试。
+
+### P0 并发测试要求
+
+1. 权限变更先锁角色，成员替换并发进入：验证成员替换等待角色锁；权限变更事件快照不会遗漏旧成员；成员替换完成后的新增成员按最终授权语义正确失效。
+2. 成员替换先锁角色，权限变更并发进入：验证权限变更等待成员替换，快照覆盖最终成员集合。
+3. 同一用户跨多个角色并发授权：验证 auth_version 单调递增、Outbox 不丢事件、无死锁。
+4. GLOBAL 角色跨租户成员并发变更：验证所有租户成员均进入快照，且 user-global authVersion 语义一致。
+5. 每个场景断言最终关系表、受影响用户 auth_version、Outbox event_type/tenant_id/aggregate_key、无孤儿事件，并记录 PostgreSQL SQLSTATE、超时与事务回滚结果。
+
+### 验收状态
+
+- 静态代码审查：已完成。
+- 角色权限/成员并发 PostgreSQL IT：`NOT_VERIFIED`（当前主干未找到对应测试覆盖）。
+- 本地 Runner：`NOT_RUN`。
+- PR #1673 Run #9974 / ID `48946184732`：当前查询仍 pending，Jobs API 返回空数组。
+- 不修改生产锁策略，先补确定性并发测试，确认缺陷后再修改生产代码。
+
+Issue #1558 跟踪评论：`7647167238`。
