@@ -255,3 +255,16 @@ Backend PR #1683 因此继续扩展：
 - Admin PR #454 修复提交：`2a3b1dc3ef515bd388d88338d32634ddc9adf8ee`。
 - 新 Run `48964503662`：QUEUED；Unit tests IN_PROGRESS，Changed admin page standard 与 Typecheck/build QUEUED。
 - 上一 Run 的 TypeScript 失败根因已修复，但必须等待新 SHA 的 Typecheck/build 结果，不能提前判 PASS。
+
+
+### 后端接口错误状态契约收敛
+
+复核 `GlobalExceptionHandler.statusOf` 发现：接口 Swagger 已声明 404/409，但新增业务错误码此前均默认映射 HTTP 400，造成文档与运行时不一致。
+
+Backend PR #1683 新增：
+- `PERMISSION-ALREADY-MAPPED`、`PERMISSION-MULTIPLE-MAPPED`、`PERMISSION-IN-USE` → 409 Conflict。
+- `PERMISSION-NOT-FOUND`、`MENU-NOT-FOUND` → 404 Not Found。
+- `PERMISSION-SCOPE-FORBIDDEN`、`MENU-SCOPE-FORBIDDEN` → 403 Forbidden。
+- `GlobalExceptionHandlerTest.mapsHistoricalPermissionMountBusinessErrorsToHttpStatus` 参数化测试覆盖以上 7 个错误码。
+
+该调整仅扩展明确的权限/菜单错误码映射，不改变其他业务错误的默认 400 语义。
