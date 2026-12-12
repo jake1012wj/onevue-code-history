@@ -557,3 +557,43 @@ Workflow Run：`48964503662`（run number 3033）。
 - Backend：CI PENDING / Jobs 空；本地 Maven 与 PostgreSQL 服务级 IT：NOT_RUN。
 - 权限挂载专项 Admin E2E：NOT_RUN。
 - 未合并、未部署、未更改生产授权数据。
+
+
+## 2026-12-12 再核验：Backend PR 已关闭未合并，Admin E2E 失败扩大
+
+### Backend PR #1683 状态纠正
+
+重新读取 GitHub PR 与 Issue Events 后确认：
+- PR #1683 当前为 `closed`，`merged=false`，关闭时间 `2026-12-12T11:13:11Z`。
+- 关闭事件执行者为仓库所有者账号；事件引用提交 `647403ba6813d7c8809ec9944de5250343247f47`。
+- PR Head 记录仍为 `b7d4e5d0bfa16cc74ebe20de9eef3ce5752ca772`；PR 不存在合并提交，不能把关闭误记为合并或验收完成。
+- 对应 Backend Run `48966352523` 仍 PENDING，Jobs API 空；Maven/PostgreSQL 服务级 IT 仍 NOT_RUN。
+- 本轮不擅自重开 PR、不另建替代 PR、不推送到已关闭分支；后续后端提交必须先确定新的承载 PR/分支基线，且保留原 PR 作为未合并历史记录。
+
+### Admin PR #454 E2E 状态更新
+
+Run `48964503662`，Head `2a3b1dc3ef515bd388d88338d32634ddc9adf8ee`：
+- 基础 Job：3 项 SUCCESS（Admin page standard unit tests、Changed admin page standard、Typecheck and build）。
+- AI Dev isolation E2E Job `150603174467` 仍 IN_PROGRESS，但以下两个步骤已完成并 FAILURE：
+  - `Run AI Dev navigation, configuration and MCP grant E2E`
+  - `Run AI Dev requirement analysis review E2E`
+- `Run AI Dev proposal/request race E2E` 仍 IN_PROGRESS。
+- AI Studio/video E2E Job `150603174471` 仍 QUEUED。
+- Workflow Run API 显示 queued，Job API 却已返回上述部分执行结果；以 Job 级 step 状态记录，不将整个 Run 宣告完成。
+- 失败 Job 的日志下载端点当前返回 BlobNotFound，Run artifacts 列表为空。因此失败根因、测试数、日志路径尚不可核实，明确标记 `FAILURE_DETAILS_UNAVAILABLE`，不能猜测根因或直接改业务代码。
+- Admin PR 的 changed-file 清单仅包含 API、国际化、MenuPage、PermissionPage，没有权限挂载专项 Playwright 测试文件；现有 `e2e/onevue-permissions.spec.ts` 是通用权限矩阵测试，不覆盖历史权限挂载的成功、幂等、跨菜单冲突、刷新后树关系。
+
+### 当前执行边界与下一步
+
+1. Admin：先获取 AI Dev 两个失败步骤的可读 Playwright trace/log；若 GitHub 已清理日志，则重跑失败的单项测试前必须确认不会重复执行仍 queued/running 的同一测试。不能用失败 Job 作为权限专项回归结论。
+2. Admin：补充挂载专项 E2E，至少覆盖真实 UI 选择 MENU、提交 permissionId/menuId、成功刷新后 BUTTON 真实出现在指定 MENU children、待挂载列表移除；另覆盖同目标幂等反馈、跨菜单 409、目录/BUTTON 目标禁选、请求失败不乐观更新。
+3. Backend：由于 #1683 已关闭未合并，不向该 PR 假装继续开发；新的后端代码/IT 需要在明确的新 PR 上承载。真实事务 IT 继续使用隔离 onevue_it 与 Spring R2DBC 事务代理。
+4. Code History：记录本轮 PR 关闭、Job 失败/运行状态、证据缺失与未完成专项验收，避免后续交接继续沿用“Backend PR OPEN”的旧状态。
+
+### 本轮状态
+
+- Backend PR #1683：CLOSED / NOT MERGED；不能作为开放中的实现 PR。
+- Backend CI Run 48966352523：PENDING / Jobs 空；本地 Maven 与 PostgreSQL：NOT_RUN。
+- Admin PR #454：OPEN / DRAFT；3 个基础 Job SUCCESS；AI Dev E2E 两步骤 FAILURE、一项 IN_PROGRESS；AI Studio/video QUEUED；权限挂载专项 E2E NOT_RUN。
+- Code History PR #69：OPEN / DRAFT；最新文档提交后 ahead/behind 需重新核实。
+- 未合并、未部署、未更改生产授权数据。
