@@ -451,3 +451,14 @@ Backend PR [#1698](https://github.com/jake1012wj/onevue-webflux/pull/1698) 的�
 本轮为 `backendPid`、`currentSchema`、`executeAdminSql`、`gatedMount`、`transactionalService`、`seedTenantMenuAndPermission`、`createTables` 补充中文方法备注，明确调用位置、连接所有权、资源释放、并发门闩及真实实现/故障注入 Mock 的边界。
 
 提交：`fe02e7f6a61f0f554f554f80a30585d9ac1455e5`。最新 Head 对应 CI Run #10143（48981086386）PENDING，Jobs 尚未分配；本地 Maven/JUnit NOT_RUN。attach/update、attach/delete、平台管理员 GLOBAL 成功和完整失败回滚矩阵仍待实现，不将备注完善记作业务验收完成。
+
+
+## 十六、平台管理员 GLOBAL 权限挂载正向验收用例（2026-12-12）
+
+Backend PR #1698 新增与既有非平台管理员 GLOBAL 拒绝用例配对的正向测试：平台管理员将 tenant_id=0 的历史权限挂载到 tenant_id=NULL、scope_type=GLOBAL 的菜单，断言返回作用域、原权限码、父菜单关系及数据库中唯一 BUTTON 记录。
+
+同时前一提交已补齐 PostgreSQL 集成测试辅助方法的中文方法级备注。相关 Backend 提交：
+- `fe02e7f6a61f0f554f554f80a30585d9ac1455e5`：连接身份、Schema DDL、并发屏障、事务代理、数据准备及表结构初始化辅助方法备注。
+- `957ce26101f02fff1a6496d0fd9661d0c8538b1f`：平台管理员 GLOBAL 成功路径测试。
+
+最新 Backend PR #1698 Head：`957ce26101f02fff1a6496d0fd9661d0c8538b1f`，Hosted CI Run #10144（48981152979）PENDING，Jobs 尚未分配；本地 Maven/JUnit NOT_RUN。该正向用例尚未执行，不标记 PASS。attach/update、attach/delete 和更完整的故障回滚矩阵仍待补齐。
