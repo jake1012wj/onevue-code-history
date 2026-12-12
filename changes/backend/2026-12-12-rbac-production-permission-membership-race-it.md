@@ -61,3 +61,13 @@ CI 已将 `RolePermissionMembershipRacePostgresIT` 加入既有 RBAC PostgreSQL 
 - 真实 Outbox Producer 的数据库原子写入由现有 `RoleServiceAuthVersionOutboxPostgresIT` 等测试独立覆盖；本次 suite summary 该类 2 个测试通过，但没有证明新增双向竞态中的 Outbox 表事件与成员快照一致。
 - 下一批补本竞态与真实 Outbox 表联合的版本/事件集合断言，并覆盖 Outbox 插入失败时角色权限与成员事务回滚。
 - 继续独立验证 JWT authVersion、Outbox Worker、Redis故障恢复、Gateway fail-closed 与 BFF Session revoke；不能将 BFF Session 撤销等同于旧 JWT 撤销。
+
+
+## 2026-12-12 第二轮补强：真实 Outbox 写入纳入双向竞态
+
+- Backend PR #1656 最新 head：`c2e721200ca8d24dd02abce50ece55efb391ae99`。
+- 将原先 Mockito Outbox Producer 闸门替换为真实 `AuthVersionOutboxProducer`；测试子类只在调用真实 Producer 完成 DB `auth_version` 递增及 `onevue_auth_version_outbox` INSERT 后设置事务内闸门，确保并发事务在前一事务提交前等待。
+- Fixture 增加用户 `auth_version` 和真实 Outbox 表结构；两个竞态方向分别断言真实 `ROLE_PERMISSION` 与 `ROLE_MEMBERSHIP` 事件的用户集合、递增版本、tenant_id 和 PENDING 状态，并继续断言最终成员及权限关系。
+- PR 描述已同步，明确当前覆盖是 PostgreSQL 真实生产 Producer/角色服务双向竞态，不是 Worker/Redis/Gateway/BFF 全链路。
+- 新 head 的 Hosted Run：`48918454210`，当前 PENDING；尚无该新版本测试结论。Local Runner：NOT_RUN。
+- 现有 `RoleServiceAuthVersionOutboxPostgresIT` 已单独覆盖真实 Outbox 插入失败时角色权限和 auth_version 回滚；本轮双向竞态测试暂未将失败注入并入并发场景，仍列为下一项。
