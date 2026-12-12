@@ -45,3 +45,14 @@
 - `AdminServiceRoleIsolationIT` PostgreSQL 集成测试。
 - 额外验证角色状态更新与用户角色分配并发时，行锁保证先后顺序正确。
 - 确认数据库 schema 的 `is_deleted` 默认值和非空约束；代码对 NULL 采取与现有 RoleService 一致的兼容处理。
+
+## 第二轮静态对照补充：受保护租户角色
+
+进一步逐行对照 `RoleServiceImpl.validateManagedRole` 后发现，原分配入口还存在一个同类差异：角色管理入口把 `GLOBAL` 或 `is_protected=true` 都视为平台级保护对象，要求 platformAdmin；用户角色分配入口此前只在 GLOBAL 分支检查保护标志，可能让普通租户管理员分配 `TENANT + is_protected=true` 角色。
+
+已在同一 PR 补齐：
+- 校验条件改为 `(validGlobal || role.isProtected()) && !platformAdmin`。
+- 新增 PostgreSQL IT `rejectsProtectedTenantRoleForTenantAdminAndDoesNotWriteRevocationEvent`，验证普通租户管理员不能分配受保护租户角色，原关联不变且不写 Outbox。
+- 最新代码提交：`0d33b8a5d0117983e974fcecc100be6e471fb45a`。
+- 最新测试提交：`9e5be0e7666d397286b8e645dd9ad69685d5fa73`。
+- 验收仍 NOT_RUN，等待 CI。
