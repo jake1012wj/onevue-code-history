@@ -472,3 +472,17 @@ Issue #1559 最新评论更新为 `7643022920`。
 - 当前 PR base 仍为 `c276d3085c4219528fc0d3f1f9682ad443fc6630`；与最新 main diverged（ahead 13 / behind 11），未 rebase。
 - 最新 Hosted Run `48930550007` 对应当前 SHA，状态 PENDING、Jobs 列表为空；Local Maven Runner NOT_RUN。旧 SHA Run 的取消结果不继承；无测试 PASS 证据。
 - RBAC Issue #1559 评论：`7644356419`。
+
+
+## 2026-12-12 14:28 +08:00：RBAC 主干合入与双向竞态覆盖边界刷新
+
+- PR #1666 已于 `2026-12-12T04:18:27Z` 合并；merge commit：`ed1fa98379b3c7f96a12b00c52a02e4daa4850ca`。
+- 当前 Backend main SHA：`fb95ae28198c68158a79cec3fa057219847d2e8c`。
+- main 上已有 `RolePermissionMembershipRacePostgresIT.java`，blob SHA：`3f0f10b298bd0cbf594ae82f2db23b673b765e6b`，包含两个真实 PostgreSQL 双向竞态：
+  1. 成员替换先持有角色行锁，权限替换等待并捕获提交后的成员快照。
+  2. 权限替换先持有角色行锁，成员替换等待并保持权限快照。
+- 两个用例使用真实 RoleServiceImpl、真实 RoleRepositoty、真实 AuthVersionOutboxProducer/Outbox 表，并通过 pg_stat_activity 的 Lock 等待状态证明事务确实竞争同一角色行锁。
+- 不再重复开发相同 ROLE_PERMISSION / ROLE_MEMBERSHIP 双向竞态测试。下一阶段优先跨模块 Worker→Redis→Gateway 撤权闭环、失败回滚组合和租户边界。
+- PR #1667 仍 OPEN / Draft / 未合并；head `284d2b0158143b73391eb33319a5fe498b09ec20`，原 base `c276d3085c4219528fc0d3f1f9682ad443fc6630`，当前 main 已前进到 `fb95ae28198c68158a79cec3fa057219847d2e8c`；compare ahead 13 / behind 11。未 rebase。
+- Run `48930550007` 对应 PR #1667 最新 head，状态 PENDING、Jobs 列表为空；Local Maven Runner NOT_RUN。无测试 PASS 证据。
+- RBAC Issue #1559 评论：`7644406289`。
