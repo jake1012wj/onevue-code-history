@@ -725,3 +725,12 @@ Redis owner 写入的具体副作用：
 - Admin #450 仍 Draft / 未合并。
 - 新后端 PR run 必须验证 coverage guard 与 PostgreSQL IT。
 - 角色授权 revisioned atomic command、DATA_SCOPE 可执行 PEP、历史孤儿按钮治理仍未完成。
+
+
+## 2026-12-12 最新触发状态
+
+- Backend PR #1669 head `0b90f961e44e3b620153804dd7c6bbfdc1f6d1c6` 已触发 Run #9934 / `48935751444`，PENDING，尚无 Jobs。
+- Admin PR #450 head `fb752318d638ba7d90712b6aba99a9a6530fff06` 的 Run #3008 / `48934166868` 已分配 3 个标准检查 Job，全部 QUEUED。
+- Admin Run #3004 的 AI Dev isolation Job `150497569393` 已通过 Setup/Checkout/依赖/Chromium/前端启动/Preflight，step 9 `Run AI Dev navigation, configuration and MCP grant E2E` IN_PROGRESS；尚无用例结果。
+- Admin Run #3004 的 AI Studio/video Job `150497569400` 为 cancelled，Playwright 多项失败且 Artifact 上传因 GitHub Actions storage quota exhausted 失败。
+- Admin Issue #435 最新补充评论 `7645322353`；Backend Issue #1464 `7645321830`；Ops Issue #132 `7645322881`。
