@@ -303,3 +303,15 @@ PR #1673 已于 2026-12-12 07:22:14Z 关闭且未合并。主干当前 SHA 为 `
 - PostgreSQL IT 覆盖读取中并发写、旧快照竞争、无变化不递增、Outbox 失败回滚 revision 和关系。
 
 关联问题 #1558 comment `7647357004`。本轮静态审查，未改代码、未运行测试。
+
+
+### 角色授权 revision：数据库与事务边界核验（主干静态审查）
+
+- V1 baseline 的 `onevue_role` 无 authorization_revision/version；V8 只增加 sort；当前 migration tree 到 V291，没有既有角色授权 revision migration。
+- `OnevueRole`、`AuthorizationRoleResource` 均无 revision 字段。
+- 三个分区写入 `assignMenus` / `assignPermissionsAndReportChange` / `assignDataDepts` 都是独立 R2DBC 事务，并通过 `requireManagedRoleForUpdate` 锁角色行。保留三个 API 和各自部分保存语义。
+- 角色快照读取 `findRoleMenuSnapshot` 未声明事务，仅读 role + menuIds；`AuthorizationResourceTreeService.load` 后续独立读取 permissionCodes/deptCodes 等，确认不存在统一读取快照。
+- 建议新增 `onevue_role.authorization_revision BIGINT NOT NULL DEFAULT 0`（版本号以迁移树实时核验），不复用 user.auth_version。三个写 API 增加 expectedRevision，锁内比较，实际变化时关系、revision、Outbox 同事务递增；无变化不递增。
+- 读端将 role/menuIds/permissionCodes/deptCodes 置于一个明确 PostgreSQL 一致性边界；不建议在同一 R2DBC 事务内直接 `Mono.zip` 并行执行多条 SQL，优先顺序读取或单 SQL/CTE 聚合，并用真实 PostgreSQL IT 验证。
+- 角色目录/菜单目录/权限目录的变更属于另一层目录快照，需防止目录与已选关系的映射漂移。
+- issue #1558 comment `7647394453` 记录本轮结论。仅静态审查，未改业务代码、未执行测试。
