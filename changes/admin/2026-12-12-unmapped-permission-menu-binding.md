@@ -295,3 +295,17 @@ Backend PR #1683 最新追加：
 - 对应 Run：`48965084989`，PENDING，Jobs API 暂无 Job 记录。
 - Admin PR #454：单元测试与页面标准检查 SUCCESS；Typecheck/Build 仍 IN_PROGRESS。
 - 本地编译和 Maven/PostgreSQL 仍 NOT_RUN。
+
+
+### 挂载服务边界测试继续扩展
+
+Backend PR #1683 的 `MenuPermissionMountServiceTest` 新增：
+- 软删除历史权限拒绝挂载；
+- 非平台管理员不能挂载 GLOBAL 权限；
+- 权限和目标菜单作用域不匹配时拒绝；
+- 同一权限身份已存在多个 BUTTON 时拒绝，不任意挑选。
+
+结合原有成功挂载、同菜单幂等、其他菜单冲突、跨租户拒绝、目录不能作为按钮父级、GLOBAL/TENANT 相同 code 隔离测试，挂载服务的主要输入边界均已有单元测试覆盖。
+
+新增提交：`74429cdff92635775f131259fbf04cdb4f5852c3`。
+最新后端 CI 仍受 pending/no jobs 状态影响；这些测试没有本地或在线执行证据，仍 NOT_VERIFIED。
