@@ -187,3 +187,33 @@ PR #1673 已于 2026-12-12 07:22:14Z 关闭且未合并。主干当前 SHA 为 `
 - PR #1674 Head SHA：`060ae2f56a1a3f02f3f37cff878c1bedd1832796`。
 - 本地 PostgreSQL Runner：`NOT_RUN`。
 - 角色双向竞争测试源码存在，但仍未取得实际运行通过证据。
+
+
+## 既有 GLOBAL 快照与跨模块旧 JWT 测试覆盖复核（2026-12-12）
+
+全仓测试树复核发现，此前将 GLOBAL 跨租户成员快照和旧 JWT 闭环列为“缺少测试”不准确，主干已有以下测试：
+
+1. `RoleServiceAuthVersionOutboxPostgresIT.globalRoleAuthorizationChangeInvalidatesMembersAcrossTenantsWithNullTenantOutbox`
+   - GLOBAL role 的 tenant_id=NULL；
+   - 角色成员关系跨 tenant 7/8，且同一用户跨租户关联；
+   - 角色授权修改后验证所有受影响用户 auth_version 递增；
+   - Outbox event_type 为 `ROLE_PERMISSION`、aggregate_key 为 `role:<id>`、tenant_id 为 NULL；
+   - no-op 保存不重复写事件。
+2. `RoleServiceAuthVersionOutboxPostgresIT.globalRoleAuthorizationOutboxFailureRollsBackRoleAndAllMemberAuthVersions`
+   - 验证 GLOBAL 角色 Outbox 写入失败时角色授权和全部成员认证版本一起回滚。
+3. `AuthVersionRevocationCrossModuleIT.outboxWorkerRevokesBffSessionAndGatewayRejectsOldSignedJwt`
+   - 真实 PostgreSQL Outbox、Redis、Worker；
+   - 断言事件 DELIVERED、Redis authVersion 推进、BFF Session 删除、WebSocket 撤销标记；
+   - 同一 Gateway Filter 拒绝旧版本签名 JWT，并放行当前版本 JWT。
+
+### 当前覆盖矩阵（源码覆盖，不代表执行通过）
+
+| 场景 | 已有测试源码 | 真实执行验收 |
+|---|---|---|
+| 角色权限/成员替换双向行锁竞争 | RolePermissionMembershipRacePostgresIT 两用例 | NOT_VERIFIED |
+| GLOBAL 角色跨租户成员快照 | RoleServiceAuthVersionOutboxPostgresIT | NOT_VERIFIED |
+| GLOBAL Outbox 失败原子回滚 | RoleServiceAuthVersionOutboxPostgresIT | NOT_VERIFIED |
+| Worker→Redis/BFF→Gateway 旧 JWT 拒绝 | AuthVersionRevocationCrossModuleIT | NOT_VERIFIED |
+| GLOBAL 普通租户管理员拒绝及测试 fixture 清理 | 新 PR #1674 | CI queued；本地 NOT_RUN |
+
+关联问题 #1558 最新补充：comment `7647252854`。验收策略从“重复补写已存在测试”转为“取得并核验每个已有 IT 的真实本地/在线执行证据，针对实际缺口修复”。
