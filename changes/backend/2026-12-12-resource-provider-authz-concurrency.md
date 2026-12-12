@@ -281,3 +281,13 @@ Mockito、单连接顺序调用和静态检查不能替代以上验收。
 - YAML 注释、锚点原始形式、键顺序、标量样式不承诺往返保留。
 - 测试新增嵌套结构往返、重复键拒绝、多文档拒绝、自定义对象标签拒绝。
 - 最新 Head workflow 未返回 Run：CI NOT_VERIFIED；本地 Maven/JUnit NOT_RUN；PR 未合并、未部署。
+
+
+### YAML 深层安全边界补充（2026-12-12）
+
+- Backend PR #1699 最新 Head：`c4ed2e9b9f8843b1fbe03093c3f8375550a95f1e`。
+- YAML 安全解析后，不直接把 SnakeYAML 对象图交给 Jackson；先显式归一化为 JSON 节点。
+- 检测并拒绝循环别名，最多 100,000 个归一化节点、最大嵌套深度 50。
+- 时间戳转换为 ISO-8601 文本；二进制标量转换为 Base64；非字符串映射键及 JSON 不支持的类型拒绝。
+- 数值不经过 double 中转，避免大整数精度损失。
+- 新增循环别名拒绝和时间戳规范化测试；本地及最新 Head CI 仍 NOT_RUN/NOT_VERIFIED。
