@@ -459,3 +459,16 @@ Issue #1559 最新评论更新为 `7643022920`。
 - 当前 main/base SHA：`c276d3085c4219528fc0d3f1f9682ad443fc6630`；分支与 main diverged（ahead 8 / behind 7），未 rebase。
 - Hosted Run `48929598123` 为 QUEUED，3 个 Job 均 QUEUED；Local Maven Runner NOT_RUN。测试尚无执行结论，不得标记 PASS。
 - RBAC Issue #1559 评论：`7644194945`。
+
+
+## 2026-12-12 14:24 +08:00：PR #1667 跨模块撤权测试的静态复核修正
+
+- PR #1667：`https://github.com/jake1012wj/onevue-webflux/pull/1667`。
+- 最新 head SHA：`284d2b0158143b73391eb33319a5fe498b09ec20`；当前 main SHA：`fb95ae28198c68158a79cec3fa057219847d2e8c`。
+- 静态复核发现聚合测试模块不能引用 Auth 模块的 test-source helper；已改为复用 `onevue-test-support` 主代码中的 `PostgresIntegrationTestEnvironment`，提交修正。
+- README 明确隔离测试数据库必须预先应用 V290/V291 Flyway migration；测试不自动迁移、不重置数据库。
+- Worker `runOnce()` 会认领队列事件；测试现将 batchSize 限制为 1，并在执行前断言不存在其它可认领的 PENDING/RETRY/过期 CLAIMED 事件，避免消费其它测试事件。
+- Gateway repackage 仅在 integration profile 跳过；生产默认打包行为不变。
+- 当前 PR base 仍为 `c276d3085c4219528fc0d3f1f9682ad443fc6630`；与最新 main diverged（ahead 13 / behind 11），未 rebase。
+- 最新 Hosted Run `48930550007` 对应当前 SHA，状态 PENDING、Jobs 列表为空；Local Maven Runner NOT_RUN。旧 SHA Run 的取消结果不继承；无测试 PASS 证据。
+- RBAC Issue #1559 评论：`7644356419`。
