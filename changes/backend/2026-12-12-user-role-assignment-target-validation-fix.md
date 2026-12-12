@@ -87,3 +87,23 @@
 - 最新 HEAD `0b21912ab69edb8a99f10fea4a402220a799a5ef` 对应 Workflow Run `48944327936`，状态 `pending`。
 - Jobs API 当前返回空数组，尚未分配/返回可核验的 Job；不能记为 PASS。
 - 前一轮“最新 SHA 尚无新 Run”的观察已被后续刷新结果更正；Run 已创建，当前处于 pending。
+
+
+## 2026-12-12 主干状态再纠正：角色分配校验修复已进入 main
+
+此前根据 PR #1672 的 `state=closed, merged=false` 将其改动判定为“未进入主干”，这个结论不准确。重新检查 main 分支、提交父链和文件内容后确认：
+
+- 当前 Backend main SHA：`827520630c743f94fd43152e3f4ddc0da1e898ce`。
+- main 最新提交：`fix(authz): validate active role scope before user assignment (#1672)`。
+- 该提交父节点包含基线 `4d0bcc9fc8833088fba60c5083d52a6e62500376` 和角色校验提交 `1ce792ff44f528fd5a62e7839734d29d2fe0ae22`，并且 main 的 `AdminServiceImpl.assignRoles` 已实际包含目标角色 status/is_deleted、严格 GLOBAL/TENANT 组合、受保护角色 platformAdmin 校验及排序 `FOR SHARE`。
+- main 的 `AdminServiceRoleIsolationIT` 当前包含：停用拒绝、软删除拒绝、未知 scope 拒绝、GLOBAL 带 tenant_id 拒绝、租户管理员分配受保护角色拒绝、平台管理员分配受保护租户角色允许。原有跨租户拒绝用例也保留。
+- 关闭 PR #1672 的 PR API 状态仍是 `closed / merged=false`，但不能据此否认代码已经通过独立提交进入 main；后续以 main SHA 和实际文件为准。
+- 最新 PR 分支 HEAD `0b21912ab69edb8a99f10fea4a402220a799a5ef` 上额外的 `allowsPlatformAdminToAssignGlobalRoleToTenantMember` 正向用例目前未出现在 main 测试文件中，不能计入主干覆盖。
+
+### 当前验收状态
+- main SHA `827520630c743f94fd43152e3f4ddc0da1e898ce` 对应 Push Run `48944932125`：当前 `pending`，Jobs API 为空，Combined Status 无检查项。
+- Maven/JUnit/PostgreSQL 本地验收：`NOT_RUN`。
+- 因此生产代码已进入 main，但目标 PostgreSQL 集成测试尚未获得可核验执行证据，整体验收仍 `NOT_VERIFIED`。
+- 下一步：在当前 main 上补齐合法 GLOBAL 角色正向用例（确认其未被后续提交引入），然后对专用 PostgreSQL 数据库执行相关 IT；同时检查角色状态更新与分配的锁竞争。不得重复复制 main 已有六个用例。
+
+本次结论来自 main 文件与 commit diff 的直接核对，不依据 PR 的 merged 标志推断代码是否进入主干。
