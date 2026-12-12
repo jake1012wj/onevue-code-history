@@ -180,3 +180,14 @@ Admin main SHA：`abf6a9f28037f2a8fd720fabce0cff69085e0deb`。
 - 页面标准、页面标准单测、Typecheck/build 三个 Job 仍 SUCCESS。
 - Admin Issue #435 最新评论：`7645014459`；Ops Issue #132 最新评论：`7645016703`。
 - AI Studio E2E 状态：RUNNER_SETUP_IN_PROGRESS / NOT_VERIFIED；AI Dev E2E：QUEUED / NOT_VERIFIED。
+
+
+## 2026-12-12 13:06 +08:00：Admin Run #3004 首个认证用例已开始
+
+- Job `150497569400` 已完成 setup、checkout、Node setup、认证凭据验证、依赖安装、Chromium 安装、PR 前端启动、FFmpeg H.264 检查与登录页 preflight。
+- `Run AI Chat per-conversation model picker E2E` step 10 当前 IN_PROGRESS。
+- 后续 Video continuation、AI Studio、AI Configuration isolation、历史 workflow restore、T2I/I2I、image editor、Wan scheduler、video recovery 等步骤仍 PENDING。
+- Job logs endpoint 仍返回 `BlobNotFound`，没有可读取的 Playwright 断言输出。
+- AI Dev isolation E2E Job `150497569393` 仍 QUEUED。
+- 因此当前只能标记 AI Chat picker 用例 RUNNING / NOT_VERIFIED，不能标记 PASS；AI Studio 后续用例尚未开始。
+- Admin Issue #435 最新评论：`7645029492`；Ops Issue #132 最新评论：`7645030061`。
