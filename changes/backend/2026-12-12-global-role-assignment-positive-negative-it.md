@@ -547,3 +547,12 @@ PR #1673 已于 2026-12-12 07:22:14Z 关闭且未合并。主干当前 SHA 为 `
 - 静态复核 RoleServiceImpl：三个授权分区写操作均在角色行锁后校验 expectedRevision；角色自身授权属性变化递增 revision 并写成员 Outbox；角色权限/成员替换使用同一角色锁保护成员快照。
 - FlywayMigrationIT 的 V292 断言覆盖 BIGINT、NOT NULL、默认 0、命名非负 CHECK、历史角色初始化为 0，以及无 NULL/负值。
 - 本地 Maven / PostgreSQL IT 仍为 `NOT_RUN`；Run PENDING 且 Jobs 为空，不得标记 PASS。PR 保持 Draft，不合并、不部署。
+
+
+### Admin 角色授权 revision 前端 PR #453 合并状态复核（2026-12-12）
+
+- GitHub PR API 已确认 Admin PR #453 状态 CLOSED、merged=true；合并提交/Head SHA：`7f7ce12c0cd466aaa3bd8963309b54f484971a4e`。
+- 当前 Admin main 为 `d0b919c9be18f139c2f3aadba9dee05010c81d5d`；比较显示该前端提交已包含在 main（head 相对 main ahead 0、behind 3）。
+- 对应 CI Run `48949330653`：Changed admin page standard Job 已 SUCCESS；Admin page standard unit tests、Typecheck and build 仍 QUEUED。不能据此宣称前端全量 CI 通过。
+- 后端配套 PR #1678 仍 OPEN / Draft，Head `d851ffb07533f63808b2153319386d34b6fb8b26`，ahead 4 / behind 0；Run `48953447088` 仍 PENDING，Jobs API 空数组。
+- 前后端尚未完成联合验收；本地前端 lint/typecheck/unit/build 与本地 Maven/PostgreSQL IT 均 NOT_RUN。不得部署。
