@@ -232,3 +232,41 @@ Mockito、单连接顺序调用和静态检查不能替代以上验收。
 - 旧 Head `63192cdc54910ad1b005c40d09cbb8b2df6ba04a` 的 Run `48976378747` / #10092 已 CANCELLED；不能视为测试失败或通过。
 - 本地 Maven/JUnit：NOT_RUN。
 - 业务并发屏障仅同步两个请求启动，尚未直接采集各事务 backend PID 和事务边界；Issue #1696 的证据要求仍未完成。
+
+
+## 十、通用资源格式解析、转换与 Codec SPI（2026-12-12）
+
+- Backend PR：[#1699](https://github.com/jake1012wj/onevue-webflux/pull/1699)
+- 分支：`feat/resource-format-codec-conversion-20261212`
+- 最新 Head：`56416098c0ffaceef1e07a7f5f4b651f47b376f5`
+
+### 首批格式
+
+- JSON：结构化解析和序列化。
+- XML：安全 DOM 解析/输出；属性映射 `$attributes`，文本映射 `$text`，重复同名子节点映射数组。
+- Properties：UTF-8 键值读取和标量 JSON 对象输出；补充前导空格、分隔符、制表符、换行等转义。
+- HTML/SQL：当前按不透明文本封装到 JSON `content` 字段；结构化树输出到文本格式时使用稳定 JSON 表达，不宣称 HTML DOM/SQL AST 语义转换，不执行 SQL。
+- ZIP：相对路径到 Base64 内容的 JSON 清单和 ZIP 重建；拒绝绝对路径、盘符、`.`/`..` 段和重复条目名，不自动解压落盘。
+
+### Codec 扩展机制
+
+- `ResourceFormatCodec`：独立格式 SPI。
+- `ResourceFormatCodecRegistry`：并发安全注册/卸载、重复注册冲突拒绝、不可变快照。
+- `BuiltInResourceFormatCodecs`：将六种内置格式接入注册表。
+- `ResourceFormatConversionService`：统一执行源 Codec 解码为 JSON 树、目标 Codec 编码；自定义格式无需修改核心枚举。
+- 新增测试覆盖注册冲突、并发注册、不可变快照、自定义格式互转、内置 JSON 到 Properties 转换和 Properties 特殊字符往返。
+
+### 安全和性能边界
+
+- XML 禁止 DOCTYPE、外部实体、外部 DTD/Schema 和 XInclude。
+- ZIP 限制条目数量和展开总量，拒绝 Zip Slip 路径。
+- 默认输入 8 MiB、输出 16 MiB、ZIP 条目 2000、展开总量 64 MiB。
+- 当前 Codec SPI 使用 `byte[]` 与 `JsonNode`，转换中间树是有界内存实现；不是大文件流式转换。
+- HTML5 DOM、SQL 方言 AST、YAML/CSV/TOML/Markdown、归档流式访问仍待后续阶段。
+
+### 验收
+
+- 最新 Head workflow 查询未返回 Run：CI NOT_VERIFIED。
+- 旧 Head Run `48977816736` / #10098：Unit tests、PostgreSQL integration tests、Alert adapter security smoke 均 QUEUED；不代表最新代码验收。
+- 本地 Maven/JUnit：NOT_RUN。
+- PR #1699 Open/Draft、mergeable=true；未合并、未部署。
