@@ -599,3 +599,34 @@ PR #1673 已于 2026-12-12 07:22:14Z 关闭且未合并。主干当前 SHA 为 `
 - Issue #1464 已更新评论 `7648651873`，澄清上述架构边界，避免重复创建“移除独立按钮权限页”任务。
 - Backend main `1334cdc0ce633c770491754e61e5b949f3d459b0` 的 push Run `48954178214` 仍 PENDING，Jobs API 空；Admin Run `48949330653` 当前页面规范 Job SUCCESS、Admin page unit tests IN_PROGRESS、Typecheck/Build QUEUED。
 - 本地 Maven/PostgreSQL IT NOT_RUN；Admin 当前 main 本地完整 lint/typecheck/build NOT_VERIFIED。
+
+
+### 2026-12-12 撤权链路与 MenuPage 资源树二次源码复核
+
+#### 用户级授权变更 Outbox
+
+Backend `AdminServiceImpl.java` blob SHA `23e1551fc912c5171e83e7440503f25aa625f83f`：
+
+- `assignRoles` 在 `@Transactional` 内锁定用户、校验成员关系和目标角色 scope/status/protected，实际关系变化才替换并写 `USER_ROLE_ASSIGNMENT` Outbox。
+- `saveUserDataPermissions` 在主 transactionManager 内锁定用户、规范化 scope 并比较；仅实际变化才替换 `onevue_user_data_scope` 并写 `USER_DATA_SCOPE` Outbox。
+- 角色权限码变更由 `RoleServiceImpl.assignPermissionsAndReportChange` 事务处理；实际关系变化、authorization_revision 递增和成员 Outbox 写入在同一事务链。
+- 因此 Issue #1559 旧正文声称上述用户级入口“未见 Outbox”的判断过期。Issue #1559 新评论 `7648684146` 已修正：剩余重点是 worker 运行时启用、事件 DELIVERED/积压/重试/死信告警、旧 JWT/BFF 会话实效和 user-global 跨租户撤销边界。
+- `AuthVersionStore.set` 使用 `AuthVersionProjectionStore.advance` 单调投影；Gateway `AuthVersionFilter` 缺 claim / Redis key 缺失 fail-closed，Redis 故障 503；Outbox Worker 只有 enabled=true 才装配，投影及 BFF（启用时）撤销成功后 ACK，失败重试/死信。运行时配置及事件积压仍 NOT_VERIFIED。
+- 本轮未执行 Maven/PostgreSQL/Redis/BFF 运行验收：NOT_RUN。
+
+#### MenuPage 当前实现
+
+Admin `src/pages/admin/MenuPage.tsx` blob SHA `4f665b3e8229d2b5c75daa57b13d274bbb1d1ddb`：
+
+- `loadMenus()` 单次请求 `fetchAuthorizationResourceCatalog()`，从同一响应读取 menus、unmappedPermissions、menuDataPolicySummaries。
+- 菜单表显示 data policy 的 schemaKey/revision 摘要，但这不等于策略节点完整编辑能力或执行开关启用。
+- `PermissionPage` 仅治理历史 unmapped 权限，不提供独立按钮创建入口；正常 BUTTON 仍为菜单 type=3 子节点。
+- 旧 `fetchAllMenus()` / `fetchAllMenusPage()` API 定义仍存在，不代表 MenuPage 当前调用它们。
+- 当前剩余差距：历史 unmapped 清理/审计、菜单级策略配置与执行生命周期、后端资源树的父子关系/租户/permission 唯一性验证。
+- Issue #1464 新评论 `7648684588` 已修正旧正文与当前 main 不一致的问题。
+
+#### CI 状态（刷新后）
+
+- Backend main merge SHA `1334cdc0ce633c770491754e61e5b949f3d459b0` push Run `48954178214` 仍 PENDING，Jobs API 空。
+- Admin main SHA `d0b919c9be18f139c2f3aadba9dee05010c81d5d` push Run `48951168049` QUEUED；PR #453 Run 页面规范 Job SUCCESS、单测 IN_PROGRESS、Typecheck/Build QUEUED。
+- 不重复触发同 SHA 的 CI；未运行本地验收仍 NOT_RUN / NOT_VERIFIED。
