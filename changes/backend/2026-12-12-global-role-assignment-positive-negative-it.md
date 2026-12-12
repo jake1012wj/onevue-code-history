@@ -649,3 +649,11 @@ Admin `src/pages/admin/MenuPage.tsx` blob SHA `4f665b3e8229d2b5c75daa57b13d274bb
 - 两测试断言最终 authorization_revision=1、对应授权关系仅一条、对应 Outbox 仅一条；没有修改生产代码、迁移或认证/租户核心逻辑。
 - PR 目前 Draft；Head SHA 的 pull_request workflow runs 查询为空，本地 PostgreSQL IT NOT_RUN。需要 CI/本地执行验证 fixture 与 SQL，不可视为 PASS。
 - Issue #1558 评论 `7648763399`；PR #1679 review 边界评论 `7648763803`。
+
+
+#### PR #1679 精确 SHA CI 运行状态
+
+- Run `48955164094`，event=pull_request，Head SHA `7d27543cc7a9bcac888cb5093c451609891aa77d`，status=queued，conclusion=null。
+- Jobs：PostgreSQL integration tests queued；Unit tests queued；Alert adapter security smoke queued。
+- PR #1679 仍 Draft/open/mergeable；不合并。当前 queued 不是 PASS；本地 PostgreSQL IT NOT_RUN。
+- Issue #1558 评论 `7648770024` 已同步精确 Run 与 Job 状态。
