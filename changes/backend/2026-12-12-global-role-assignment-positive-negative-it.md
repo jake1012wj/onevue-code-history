@@ -485,3 +485,13 @@ PR #1673 已于 2026-12-12 07:22:14Z 关闭且未合并。主干当前 SHA 为 `
 - Issue #1558 评论 `7648145802`。
 - 最新 Head 暂未发现 Actions Run；旧 Run `48951751861` 对应前一 Head，不作为最新验收证据。本地 Maven NOT_RUN。
 - PostgreSQL 同 revision 并发写、Outbox 失败原子回滚、V292 Flyway 升级仍待补专项验收。PR 保持 Draft，不合并、不部署。
+
+### 角色授权版本 PostgreSQL 专项测试补齐（2026-12-12）
+
+- 主干最新基线：`bac5c05cb37f63f53e738be04618ee18fa8c2bf9`；角色授权属性变更递增 `authorization_revision` 的生产逻辑已在主干，本轮不重复修改生产代码。
+- 此前 Backend PR #1676 已关闭且未合并；基于最新 main 新建 Draft PR #1677：`https://github.com/jake1012wj/onevue-webflux/pull/1677`。
+- PR #1677 Head：`895677583f1d7d4749fc72d341d057f81e697b09`；ahead 2 / behind 0；仅修改 `RoleServiceImplTest` 与 `RoleServiceAuthVersionOutboxPostgresIT` 两个测试文件。
+- 单元测试新增：多授权属性组合变更只递增一次、角色编码/平台保护标记变更递增、revision 溢出拒绝。
+- PostgreSQL IT 新增：角色授权属性、revision、成员 auth_version 与 Outbox 同步提交；Outbox 约束失败时角色属性、revision、成员 auth_version 全部回滚且无残留 Outbox。
+- Issue #1558 评论 `7648214186`。
+- 最新提交暂未发现 Actions Run；本地 Maven NOT_RUN；PostgreSQL IT NOT_RUN（需具备 `ONEVUE_IT_DB_URL`、`ONEVUE_IT_DB_APP_USER`、`ONEVUE_IT_DB_APP_PASSWORD` 的本地 runner）。PR 保持 Draft，不合并、不部署。
