@@ -343,3 +343,13 @@ Mockito、单连接顺序调用和静态检查不能替代以上验收。
 
 
 - 最新权限 Head `d3a74bed53ce1a05dbf279914331cdac0b16c15c` 已关联 Hosted CI Run `48979295285` / #10129：PENDING，Jobs 尚未分配；本地 Maven/JUnit NOT_RUN。
+
+
+### GLOBAL/TENANT 权限挂载隔离测试（2026-12-12）
+
+- Backend PR #1698 最新 Head：`4ffd5ac158468f7976779c639248a91309ff0960`。
+- 新增 TENANT 77 权限挂载至 TENANT 88 菜单的拒绝测试，要求 `PERMISSION-SCOPE-MISMATCH` 且无 BUTTON 写入。
+- 新增 GLOBAL 权限由非平台管理员挂载的拒绝测试，要求 `PERMISSION-SCOPE-FORBIDDEN` 且无 BUTTON 写入。
+- 已有不同 BUTTON/同一 MENU 场景通过 AFTER INSERT 触发器采集真实 backend PID 和 transaction ID，断言两个独立事务完成两次 BUTTON 写入。
+- 最新 Head workflow 查询尚未返回 Run；前一 Head Run `48979295285` / #10129 为 PENDING，不覆盖最新改动。本地 Maven/JUnit NOT_RUN。
+- PR #1698 Open/Draft、mergeable=true，未合并、未部署。
