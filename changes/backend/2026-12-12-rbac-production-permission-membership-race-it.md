@@ -260,3 +260,25 @@ Issue #1559 最新评论更新为 `7643022920`。
 - PR #1660 head `5d33b8f769f22409657e0cc3de2e0635002bdd81`，base `ed752411832dfc716b849cd2f32f9fc9255a30ab`，main 已前进，当前 mergeable=false；不 rebase/force-push。
 - PR #1661 head `9aa9058d194cecd56b61a222863c2be53a4fda00`，同样因 main 前进而 mergeable=false；Run `48924087002` 三 Job 仍 QUEUED。
 - PR #1660 最新 head Run `48923776737` 当前未分配 Jobs。
+
+
+## 第七轮：GLOBAL / TENANT 角色授权属性撤权验收
+
+### Draft PR #1663
+- URL：https://github.com/jake1012wj/onevue-webflux/pull/1663
+- base main：`e6d43d05bb28fef6372a4fc0dec38c1d52e63d3b`
+- 最新 head：`e93bc6597759961cc338df7d66fd6f350e56c6e9`
+- 仅修改 `RoleServiceAuthVersionOutboxPostgresIT`，该类已纳入 backend-ci PostgreSQL integration 显式执行。
+- GLOBAL：跨租户成员（同一用户跨租户重复关系）验证 DISTINCT 用户失效、auth_version +1、Outbox tenant_id=NULL。
+- TENANT：只使当前 tenant 成员失效，其他 tenant 的关联用户不变。
+- GLOBAL 相同授权属性重复保存验证 no-op。
+- Outbox INSERT 约束失败验证 role 属性、成员 auth_version、Outbox 同事务回滚。
+- 使用真实 RoleServiceImpl / R2DBC Repository / AuthVersionOutboxProducer / 响应式事务管理器。
+- 最新 SHA Run `48924875527` pending，尚无 Jobs 结果；旧 head Run `48924794586` 三 Job QUEUED，不可继承。PR Draft / OPEN / 未合并；Local Runner NOT_RUN。
+- Issue #1559 最新评论：`7643354160`。
+
+### 并行验收队列
+- PR #1662 最新 head `07b993f43c9bed1a019f4d25067e086ac809488e`，Run `48924425515` PostgreSQL/Unit/Alert 三 Job QUEUED。
+- PR #1661 head `9aa9058d194cecd56b61a222863c2be53a4fda00`，Run `48924087002` 三 Job QUEUED。
+- PR #1660 head `5d33b8f769f22409657e0cc3de2e0635002bdd81`，当前无可确认的最新 SHA Jobs 结果。
+- 均保持 Draft；Local Runner NOT_RUN。
