@@ -355,3 +355,18 @@ Issue #1559 最新评论更新为 `7643022920`。
 - 仅新增测试文件；未修改生产代码。
 - PR 创建后 head 的 Hosted workflow Runs API 当前为空；CI 仍 `NOT_STARTED / NOT_VERIFIED`，Local Runner `NOT_RUN`。不得将 PR 创建或静态审查记作测试通过。
 - 该测试补足 #1662 的边界：#1662 仍使用 Mockito Outbox Producer，仅验证服务调用契约；#1665 直接验证真实 PostgreSQL Outbox 持久化及同事务失败回滚。
+
+
+## 2026-12-12 12:05 +08:00：#1665 扩展为 AdminService 两类真实 Outbox 事务验收
+
+- PR：`https://github.com/jake1012wj/onevue-webflux/pull/1665`，OPEN / Draft / 未合并。
+- 当前 head SHA：`9b45a268d84e0706d24911054ee4edffd61b7bf3`；base SHA：`29240967bebb21cb778fd7d801e6a6f703034b7a`。
+- 真实 Producer 与 AdminService 共享 `appDatabaseClient` 对应的 `transactionManager`，测试上下文仍复用原有 AdminService 组件装配。
+- 四条 PostgreSQL 集成验收：
+  1. USER_DATA_SCOPE 成功提交：数据范围、auth_version 递增、PENDING Outbox 事件一致。
+  2. USER_DATA_SCOPE 规范化 no-op：不递增版本、不重复发事件。
+  3. USER_ROLE_ASSIGNMENT 成功提交及 no-op：角色关联、auth_version、Outbox 一致，重复分配无重复事件。
+  4. 两种授权写路径分别注入 Outbox INSERT 故障，验证数据范围/角色关联、auth_version 和 Outbox 同事务回滚。
+- Outbox 故障由测试专用 PostgreSQL BEFORE INSERT trigger 注入；夹具清理成员关系、角色关联、范围、Outbox、用户、角色、租户和 trigger/function。
+- 仅新增测试代码，未改生产授权语义。
+- 最新 head 对应 Hosted CI Run `48927140767` 状态 PENDING，Job 尚未分配；Local Runner NOT_RUN。静态审查和 PR 创建均不算 PASS。
