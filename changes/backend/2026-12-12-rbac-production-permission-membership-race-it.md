@@ -105,3 +105,11 @@ PR 分支仍 ahead 4 / behind 1，只有竞态测试文件一个差异。没有�
 - Local Runner 仍 NOT_RUN。
 
 此方案避免了旧分支历史改写，同时让真实 Producer 双向竞态测试基于当前 main 的精确基线重新验收。
+
+## 2026-12-12：原 PR PostgreSQL Job 与新 PR Run 再次刷新
+
+- 原 PR #1656 Run `48921441636`：Unit SUCCESS、Alert SUCCESS；PostgreSQL Job IN_PROGRESS。已完成 Flyway migrations、空库/升级迁移 IT、Ollama model lifecycle IT；当前运行 Auth persistence and MFA concurrency IT。后续 Tenant isolation、routing、RBAC、Outbox/Worker/Gateway 等数据库测试仍待执行。
+- 新 PR #1657 head `15748f2a3bb520d9cda3077aa195693acb6ebe84` 的 Run `48922173855` 已创建，PostgreSQL、Unit、Alert 三个 Jobs 均 QUEUED。
+- 新分支相对 main ahead 1 / behind 0，只有 `RolePermissionMembershipRacePostgresIT.java` 一个文件变更。
+- Issue #1559 最新验收同步评论：`7642875735`。
+- Local Runner 仍 NOT_RUN；新旧 PR 的 CI 结果严格按各自 SHA 记录。
