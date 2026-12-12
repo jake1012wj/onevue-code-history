@@ -248,3 +248,33 @@ PR #1673 已于 2026-12-12 07:22:14Z 关闭且未合并。主干当前 SHA 为 `
 下一步先设计可审计状态机（草稿→校验→发布→停用/回滚），并补真实 PostgreSQL enabled policy 的列表/count 一致性、跨租户不可见、空维度 deny-all、非法配置 fail-closed 测试；随后才可安全调整 V285 约束。不得直接删除约束、打开总开关或宣称策略已生效。
 
 关联问题 #1558 最新补充：comment `7647288624`。本轮源码追踪完成，PostgreSQL IT 未执行验收。
+
+
+## 角色授权分区保存语义复核（2026-12-12）
+
+复核仓库：`jake1012wj/onevue-admin` 主干 RolePage.tsx / api/admin.ts；`jake1012wj/onevue-webflux` 主干 AdminServiceImpl.java / RoleServiceImpl.java。
+
+### 前端交互事实
+
+角色菜单、权限码、机构数据范围是三个互斥弹窗，各自独立提交：
+- `PUT /system/role/{id}/menus`
+- `PUT /system/role/{id}/permissions`
+- `PUT /system/role/{id}/depts`
+
+每次弹窗从同一角色授权树快照取数，单维度保存成功即关闭并失效缓存。用户现有语义允许分次保存各维度；不是一个全量编辑后统一提交的授权表单。
+
+### 后端事务事实
+
+三条写操作各自由 RoleServiceImpl 的 R2DBC `@Transactional(transactionManager="transactionManager")` 管理。菜单/权限码写入角色授权关系并在真实变化时写 ROLE_PERMISSION Outbox；机构数据范围写入机构关联并写 ROLE_DATA_SCOPE Outbox。权限码端点还会触发受影响用户 SessionRevoker。三者事件及撤权传播语义并不完全相同。
+
+### 设计结论
+
+不应为了接口统一而直接合并现有三条 PUT，这会改变当前分区保存语义。兼容的演进方向：
+1. 三个分区写端点保留。
+2. 统一授权快照 revision/authVersion，三个写端点都携带 expectedRevision，锁定角色后进行版本比较、资源预校验、关系替换、Outbox/audit 原子提交。
+3. 并发版本冲突返回明确错误并要求重新读取快照，避免两个管理员用旧快照互相覆盖。
+4. 只有未来明确新增“全量授权编辑”工作流时，才新增一次性跨维度事务命令；不破坏当前分区弹窗。
+5. 持续保证 BUTTON 只作为 MENU 子节点，不成为平行页面或独立授权主键。
+
+本轮为静态源码审查；revision/authVersion 是否已完整覆盖三个分区写端点仍待核实，不能标记为已实现。
+关联问题 #1558 comment `7647321778`。
