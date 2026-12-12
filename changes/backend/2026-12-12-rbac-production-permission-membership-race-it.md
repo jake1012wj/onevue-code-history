@@ -598,3 +598,15 @@ Admin PR #450 merge commit `f9c8fae911a5eb3ed67e0007ee732fbbdf0d22a5`。对照 B
 - `AuthorizationResourceTreeService.loadCatalog()` 返回未关联权限兼容目录，并通过 DTO from 映射 status。
 因此 Admin 资源目录读路径不依赖 Backend #1669 的未合并写入约束；后者继续独立验收 BUTTON 树写入安全。
 Admin Issue #386：`7645487022`；Ops Issue #132：`7645487639`。
+
+
+## 2026-12-12：菜单资源类型白名单
+
+继续审查菜单树写入路径发现 create/update 原先只对 BUTTON=3 做特殊约束，没有拒绝未知 type（例如 4），可能让非法资源类型进入授权树，造成服务端与前端对节点语义的分歧。
+
+修复：`OnevueMenuServiceImpl` 创建后对最终类型、更新后对最终类型统一执行 `isSupportedMenuType` 校验，仅允许 1=目录、2=菜单、3=按钮；否则返回 `MENU-TYPE-INVALID`。新增 create/update 两个回归测试。
+
+实现提交：`196a68b0a36977a67408e6aed94f4af5cd79b8b5`。
+测试提交：`9b00df0d513baa51ecc4294294db3894ffac13b5`。
+最新 PR #1669 Run #9942 / `48937066314` PENDING，Jobs 0；本地 Maven NOT_RUN。
+Backend Issue #1464 评论：`7645529092`；Ops Issue #132：`7645529452`。
