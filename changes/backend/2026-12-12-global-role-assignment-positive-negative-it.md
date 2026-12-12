@@ -588,3 +588,14 @@ PR #1673 已于 2026-12-12 07:22:14Z 关闭且未合并。主干当前 SHA 为 `
 - 本地 Maven/PostgreSQL IT NOT_RUN；前端当前主干本地完整验收 NOT_VERIFIED。合并不等于验收通过或部署。
 - Issue #1558 已更新评论 `7648635644`；Issue #1464 已更新评论 `7648636046`。
 - 下一步：取得精确 main SHA CI Job 结果；补菜单与机构范围 PostgreSQL 并发竞争；继续验证用户角色/数据范围 Outbox、JWT/BFF/Redis 撤权和 GLOBAL/TENANT 隔离。
+
+
+### 2026-12-12 Admin MenuPage 当前主干复核（资源树与未关联权限治理）
+
+- Admin main：`d0b919c9be18f139c2f3aadba9dee05010c81d5d`；`src/pages/admin/MenuPage.tsx` blob SHA `4f665b3e8229d2b5c75daa57b13d274bbb1d1ddb`。
+- `MenuManagement.loadMenus()` 单次调用 `fetchAuthorizationResourceCatalog()`；该响应包含 menus、unmappedPermissions、menuDataPolicySummaries，不再用三次目录请求拼装菜单/权限/数据策略摘要。
+- `PermissionPage` 只接收 unmappedPermissions；明确无独立按钮创建入口（`canCreate=false`），只治理历史上尚未关联菜单按钮节点的权限。正常 BUTTON 仍以菜单 type=3 子节点表达。因此这不是按钮权限重新拆页的设计缺陷，而是历史 unmapped 权限治理工作尚未完成。
+- 当前 menu data policy summary 跟随资源树同一请求返回；摘要返回不等于执行已启用，USER_DIRECTORY 执行开关/disabled 限制仍需单独验收。
+- Issue #1464 已更新评论 `7648651873`，澄清上述架构边界，避免重复创建“移除独立按钮权限页”任务。
+- Backend main `1334cdc0ce633c770491754e61e5b949f3d459b0` 的 push Run `48954178214` 仍 PENDING，Jobs API 空；Admin Run `48949330653` 当前页面规范 Job SUCCESS、Admin page unit tests IN_PROGRESS、Typecheck/Build QUEUED。
+- 本地 Maven/PostgreSQL IT NOT_RUN；Admin 当前 main 本地完整 lint/typecheck/build NOT_VERIFIED。
