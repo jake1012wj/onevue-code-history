@@ -530,3 +530,11 @@ PR #1673 已于 2026-12-12 07:22:14Z 关闭且未合并。主干当前 SHA 为 `
 - 承接菜单、权限码、机构范围三分区 revision 增量断言与 stale revision 拒绝测试；承接双事务相同 expectedRevision 行锁竞争测试。
 - Issue #1558 评论 `7648410633`。
 - 新 Head 暂无 Actions Run；本地 Maven NOT_RUN，PostgreSQL IT NOT_RUN。旧 PR #1677 的 Run 不作为新 PR 验收依据。PR #1678 保持 Draft，不合并、不部署。
+
+### PR #1678 最新补强：过期版本必须跳过授权关系读取（2026-12-12）
+
+- 最新 Head：`d851ffb07533f63808b2153319386d34b6fb8b26`，基于 main ahead 4 / behind 0，3 个测试文件，生产代码未修改。
+- 在 `RoleServiceImplTest.allAuthorizationPartitionsRejectStaleRevisionBeforeMutation` 中，除验证三个授权分区的 stale revision 均返回 `ROLE-AUTHORIZATION-REVISION-CONFLICT`、不执行删除/插入、不写 Outbox 外，新增 `never()` 断言：不查询菜单关系、权限码关系、机构范围关系。确保版本校验发生在任何授权关系集合读取之前。
+- PR #1678 描述已同步最新 SHA 与验收状态；链接：https://github.com/jake1012wj/onevue-webflux/pull/1678。
+- 最新 SHA Actions Run `48953447088` PENDING，Jobs API 暂无明细；上一 SHA Run `48953238230` 仍 QUEUED，不得作为最新 SHA 验收结果。Local Maven / PostgreSQL IT NOT_RUN。
+- Issue #1558 评论 `7648463293`。PR 保持 Draft，不合并、不部署。
