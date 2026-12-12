@@ -384,3 +384,14 @@ Issue #1559 最新评论更新为 `7643022920`。
 - PR Run：`48927501645`，已分配 PostgreSQL integration、Unit tests、Alert adapter security smoke 三个 Job，当前均 QUEUED；尚无测试执行结论。
 - Local Runner：NOT_RUN。禁止将 QUEUED 记为 PASS。
 - 仅测试代码，无生产授权逻辑修改。
+
+
+## 2026-12-12 12:35 +08:00：主干验收刷新与下一阶段覆盖边界
+
+- Backend main 最新 SHA：`08ab9d910f0dcabe59615fa3651e7ffe5c4b017e`。
+- #1662、#1663 已关闭并合入 main。当前主干已包含 AdminService 写路径契约验收，以及 GLOBAL/TENANT 角色授权属性的 Outbox 成功、no-op 和故障回滚测试。
+- 复核 `RoleServiceAuthVersionOutboxPostgresIT`（当前文件 SHA `d0f1743f3c7f88429424e5d8d9749c7adf6495fa`）：已覆盖 ROLE_DATA_SCOPE、ROLE_MENU/ROLE_PERMISSION、ROLE_MEMBERSHIP 的真实 PostgreSQL Outbox 提交、no-op 与失败回滚；不应重复增加相同覆盖。
+- #1666 仍 OPEN / Draft / 未合并，Head `95eed55127435c9bf57a584c07dde71614a619f6`，Base `6dd8ef0033d2c4ffcc54a93603e826910caade79`。main 比其基线前进 6 个提交；未 rebase、合并或关闭。Hosted Run `48927501645` 仍 QUEUED，三个 Job 均未开始；Local Runner NOT_RUN。
+- Runtime 撤权分层验收复核：Worker IT 使用真实 PostgreSQL + Redis，覆盖投影/会话撤销后 ACK 失败重试收敛、ACK 已提交但响应丢失不降级；Gateway IT 使用签名 JWT + Redis，覆盖过期版本拒绝、当前版本放行、受保护 OAuth/BFF 路径和 Redis 故障 fail-closed。仍未证明一个跨服务部署拓扑下的完整 PostgreSQL→Worker→Redis→Gateway JWT/BFF Session 单链路 E2E。
+- Provider Migration Issue #1655 最新复核 main `08ab9d910f0dcabe59615fa3651e7ffe5c4b017e`、源码 SHA `9299de56749a98f70c90f3786c5acd2f8f026995`：生产 `migrate()` 仍执行 `.all().collectList().flatMap(this::migrateSnapshot)`；Keyset 分页、`writePage`、`commitPage` helper 未串接到生产入口。已向 #1655 添加评论 `7643917115`，明确生产路径缺口和设计顺序。
+- RBAC Issue #1559 评论 `7643917723` 已记录最新 main、合入覆盖边界、#1666 CI 等待状态及后续跨服务 E2E 方向。
