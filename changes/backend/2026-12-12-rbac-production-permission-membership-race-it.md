@@ -424,3 +424,14 @@ Issue #1559 最新评论更新为 `7643022920`。
 - #1666 仍 OPEN / Draft / 未合并；Hosted Run `48928519439` PENDING 且尚无 Job，旧 Run `48927501645` QUEUED；Local Runner NOT_RUN。
 - 未 rebase、未关闭、未合并该 PR。后续若需要最新 main 版本，先评估重复覆盖和分支策略，使用独立新分支，不改写现有验收证据。
 - RBAC Issue #1559 补充评论：`7644021785`。
+
+
+## 2026-12-12 13:40 +08:00：跨模块撤权 E2E 的测试聚合模块方案
+
+- 当前 main 已存在 `onevue-test-support`，其能力是安全校验 PostgreSQL 测试库、构建 R2DBC 连接、fixture namespace 与显式清理；不承载 Redis 或业务服务。
+- Gateway 生产模块不依赖 Auth；不得将 Auth Worker 代码搬入 Gateway 或改变生产模块依赖方向。
+- 建议新建测试专用聚合模块（暂定 `onevue-security-integration-tests`），仅在该模块测试依赖中同时引用 `onevue-auth`、`onevue-gateway` 和 `onevue-test-support`。生产依赖图不变，也不形成模块循环依赖。
+- 测试拓扑：真实 PostgreSQL Outbox → AuthVersionOutboxRepository/Worker → Redis Projection + RedisAuthSessionStore → 真实签名 JWT → Gateway AuthVersionFilter/WebFlux 入口；断言旧 JWT 拒绝且下游 0 次、新 JWT 放行且下游 1 次。
+- 故障矩阵：Redis 不可用 fail-closed、Outbox ACK 提交后响应丢失、Worker 重试幂等、重复事件与并发处理。
+- 当前仅完成方案与模块边界核实，聚合模块尚未实现（NOT_IMPLEMENTED），跨服务 E2E 未执行（NOT_RUN）。RBAC Issue #1559 评论：`7644055427`。
+- PR #1666 最新 Run `48928519439` 仍 PENDING、无 Job；Local Runner NOT_RUN。不得标记 PASS。
