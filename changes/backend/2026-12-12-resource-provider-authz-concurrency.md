@@ -442,3 +442,12 @@ Backend PR [#1699](https://github.com/jake1012wj/onevue-webflux/pull/1699) 在�
 - `f1648486b4c9248e55bb7bd3e162855efe8ac725`：增加 HTML、SQL、Properties 非法 UTF-8 拒绝测试，以及公共解析/序列化入口空参数测试。
 
 最新 Backend PR #1699 Head：`f1648486b4c9248e55bb7bd3e162855efe8ac725`。该 SHA 的 pull_request workflow 查询未返回 Run；本地 Maven/JUnit NOT_RUN。PR Open/Draft、mergeable=true，未合并、未部署。新增测试尚未执行，不标记 PASS。
+
+
+## 十五、权限 PostgreSQL 并发测试辅助方法备注补齐（2026-12-12）
+
+Backend PR [#1698](https://github.com/jake1012wj/onevue-webflux/pull/1698) 的隔离 Schema、多连接 PostgreSQL 集成测试中，主测试方法已有场景备注，但连接身份查询、管理连接 DDL、并发屏障、事务代理、基线数据和表/触发器初始化等私有辅助方法此前缺少独立方法级备注。
+
+本轮为 `backendPid`、`currentSchema`、`executeAdminSql`、`gatedMount`、`transactionalService`、`seedTenantMenuAndPermission`、`createTables` 补充中文方法备注，明确调用位置、连接所有权、资源释放、并发门闩及真实实现/故障注入 Mock 的边界。
+
+提交：`fe02e7f6a61f0f554f554f80a30585d9ac1455e5`。最新 Head 对应 CI Run #10143（48981086386）PENDING，Jobs 尚未分配；本地 Maven/JUnit NOT_RUN。attach/update、attach/delete、平台管理员 GLOBAL 成功和完整失败回滚矩阵仍待实现，不将备注完善记作业务验收完成。
