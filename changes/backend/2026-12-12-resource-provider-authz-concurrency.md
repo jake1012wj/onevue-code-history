@@ -393,3 +393,39 @@ Mockito、单连接顺序调用和静态检查不能替代以上验收。
 
 
 - 最新复核：Resource PR #1699 Head `e1e2747692513bcc65fc3d89d8b3f9e544c1f2e4` 对应 Hosted CI Run #10138（48980278308）：PENDING，Jobs 尚未分配；本地 Maven/JUnit NOT_RUN。
+
+
+
+## 十三、21:34 并行工作状态复核与文档纠偏（2026-12-12）
+
+本节以本轮 GitHub 实时查询结果为准；较早章节中的“六种格式”“待支持 YAML”等历史快照保留为当时记录，不代表当前状态。
+
+### Resource 格式转换
+
+- Backend PR [#1699](https://github.com/jake1012wj/onevue-webflux/pull/1699)，分支 `feat/resource-format-codec-conversion-20261212`。
+- 当前 Head：`e1e2747692513bcc65fc3d89d8b3f9e544c1f2e4`；Open、Draft、mergeable=true；未合并、未部署。
+- 当前首批七种格式为 YAML、JSON、XML、Properties、ZIP、HTML、SQL；YAML 已进入内置 Codec 注册表，不再属于“待支持”。
+- YAML 采用 SafeConstructor、严格 UTF-8、重复键/多文档/循环别名/非字符串键拒绝、节点与深度限制；数值不经 double 中转。
+- HTML/SQL 仍为有界不透明文本封装；Codec 仍基于 byte[]/JsonNode，不是大文件流式语义转换。
+- 当前 Head 对应 Run #10138（48980278308），状态 PENDING；本轮查询 Jobs 返回空数组，尚无可报告的 Job 结果。本地 Maven/JUnit NOT_RUN。
+
+### 权限业务并发
+
+- Backend PR [#1698](https://github.com/jake1012wj/onevue-webflux/pull/1698)，分支 `test/authz-postgres-isolated-schema-20261212`。
+- 当前 Head：`2b8a52847add4faeb02fa82432daef3f3152c6be`；Open、Draft、mergeable=true；未合并、未部署。
+- 已覆盖真实 PostgreSQL 隔离 Schema、多连接 backend PID、同 BUTTON/同 MENU 幂等、同 BUTTON/不同 MENU 冲突、不同 BUTTON/同 MENU 双事务写入，以及 TENANT 跨租户和非平台管理员 GLOBAL 拒绝。
+- advisory lock 会串行化菜单树结构写操作；当前证据不宣称事务临界区并行执行。
+- 尚缺 attach/update、attach/delete、平台管理员 GLOBAL 成功路径、失败回滚矩阵及对应数据库快照。
+- 当前 Head 对应 Run #10136（48979950432），状态 PENDING；本轮查询 Jobs 返回空数组。本地 Maven/JUnit NOT_RUN。
+
+### AI Dev 与 AI Studio 并行边界
+
+- AI Studio Issue [#1192](https://github.com/jake1012wj/onevue-webflux/issues/1192) 仍 OPEN；目标部署环境 Docker、Gateway readiness、七菜单逐项 HTTP 回归和 AI 对话/AI Dev 隔离回归均不得以 mock 或普通集成测试替代。
+- AI Dev Issue [#1193](https://github.com/jake1012wj/onevue-webflux/issues/1193) 仍 OPEN；Outbox claim/lease/retry、可信进程环境、真实 Backend↔Ops stdio、PostgreSQL 并发和崩溃恢复验收仍按 Issue 边界执行。
+- 两条 Issue 与权限及 Resource 独立并行；不开放未完成门禁的 Worker 自动应用/晋升，不以文档或 Issue 评论代替代码实现与真实验收。
+
+### 本轮方法备注与验收规则
+
+- 新增/修改方法必须同步写中文备注，覆盖调用方/调用位置、输入输出、异常、事务、权限/租户和资源所有权（适用项）；测试方法明确真实依赖边界。
+- CI Jobs 为空只表示尚无 Job 结果，不代表成功或失败；旧 SHA 的 Run 不覆盖当前 Head。
+- 本轮未执行本地 Maven/JUnit、Docker 部署或目标环境 HTTP 回归，均保持 NOT_RUN；未合并、未部署。
