@@ -68,3 +68,16 @@
 - Admin main Run `48942521023`：Changed admin page standard Job `150530628046` SUCCESS；Typecheck/build Job `150530628252` QUEUED；Admin page standard unit tests Job `150530628547` QUEUED。
 - 本地 Maven/JUnit/PostgreSQL 仍 NOT_RUN。
 - 本轮再次确认 `assignRoles` 方法带 `@Transactional`；角色 `FOR SHARE` 锁与用户 `FOR UPDATE`、关系替换及 authVersion/Outbox 在同一事务边界内。角色目标行按 ID 排序，后续需用并发 PostgreSQL IT 验证与停用/软删除事务的竞争顺序。
+
+## 第三轮兼容性补充：GLOBAL 角色正向路径
+
+新增 PostgreSQL IT：`allowsPlatformAdminToAssignGlobalRoleToTenantMember`。
+- 将测试角色改为合法 GLOBAL（`tenant_id=NULL`、`scope_type=GLOBAL`、`is_protected=false`）。
+- 平台管理员在当前租户上下文中为该租户成员分配 GLOBAL 角色应成功。
+- 验证 user_role 关联仍按当前租户保存，并写入对应租户的 `USER_ROLE_ASSIGNMENT` Outbox 事件。
+- 最新测试提交：`0b21912ab69edb8a99f10fea4a402220a799a5ef`。
+
+最新 CI 观察：
+- 之前最新 SHA `1ce792ff44f528fd5a62e7839734d29d2fe0ae22` 的 Run `48943873813` 已 CANCELLED；不是测试失败，也不是 PASS。
+- 该分支最新 SHA `0b21912ab69edb8a99f10fea4a402220a799a5ef` 当前未发现新的 workflow run。
+- 因最新代码没有可用 CI 结果，本地 Maven/PostgreSQL 仍 NOT_RUN，验收 NOT_VERIFIED。
