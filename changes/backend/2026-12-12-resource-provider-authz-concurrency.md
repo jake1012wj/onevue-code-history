@@ -299,3 +299,13 @@ Mockito、单连接顺序调用和静态检查不能替代以上验收。
 - 新增超出 signed 64-bit 范围的大整数往返测试，确保不经 double 中转、不丢精度。
 - 上一 Head 的 CI Run `48978571043` / #10121 为 PENDING，Jobs 尚未分配；不覆盖最新 SHA。
 - 最新 SHA workflow 查询未返回 Run：CI NOT_VERIFIED；本地 Maven/JUnit NOT_RUN。
+
+
+### YAML 严格 UTF-8 与安全回归修复（2026-12-12）
+
+- Backend PR #1699 最新 Head：`1e128c4d8402b747cc253566254ef72c4c8d9778`。
+- 修复循环别名、时间戳和大整数测试输入中的换行字面量，确保测试实际提交多行 YAML，而不是带反斜杠的普通标量。
+- YAML 解析改为严格 UTF-8 Decoder；非法/不可映射字节拒绝，不以 U+FFFD 替换后继续解析。
+- 新增非法 UTF-8 输入拒绝测试。
+- Hosted CI Run `48978942839` / #10125 对应测试代码提交 `a4568032046ddf05ba7e7b405b8e9b8607127c6e`，当前 PENDING、Jobs 尚未分配。
+- PR #1699 最新 Head 为文档提交 `1e128c4d8402b747cc253566254ef72c4c8d9778`，PR Open/Draft、mergeable=true；本地 Maven/JUnit NOT_RUN，未合并、未部署。
