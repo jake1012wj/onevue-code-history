@@ -478,3 +478,12 @@ Backend PR #1699 新增 `preservesCallerStreamOwnershipAndDoesNotWriteOversizedO
 - 成功和失败路径均不关闭调用方持有的 InputStream / OutputStream；流生命周期由调用方管理。
 
 提交：`b8137a06d2512381197c704af50e04e9a1d8e75b`、`d5bcdfc014305e1bd605c8032ab59fdeeea4f629`。最新 Head 的 Actions Run 暂未返回，本地 Maven/JUnit NOT_RUN；不标记 PASS。
+
+
+## 十九、权限验收 PR 状态迁移说明（2026-12-12）
+
+Backend PR #1698 在本轮复核时已被关闭，状态为 CLOSED、merged=false；未执行重新打开原 PR。为保留既有代码和审计轨迹，从其最终提交 `9215f6c513999b5ac644143fc3741336adabbe2b` 建立跟进分支 `test/authz-postgres-isolated-schema-followup-20261212`，新建 Backend PR #1700（Draft/Open）。新 PR 当前 mergeable=false，需检查 GitHub 返回的冲突/合并状态，不合并、不部署。
+
+PR #1700 复用原有测试提交，未声称新增测试已执行。原 Head 对应 CI #10145（48981422887）仍 PENDING，Jobs 为空；本地 PostgreSQL IT NOT_RUN。
+
+Resource PR #1699 最新 Head `d5bcdfc014305e1bd605c8032ab59fdeeea4f629` 对应 CI #10148（48981585180）PENDING，Jobs 为空；本地 Maven/JUnit NOT_RUN。
