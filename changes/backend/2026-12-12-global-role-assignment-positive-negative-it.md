@@ -458,3 +458,12 @@ PR #1673 已于 2026-12-12 07:22:14Z 关闭且未合并。主干当前 SHA 为 `
 - PR #1676 仍为 Draft；CI Run `48951401398` pending，Jobs API 暂无 job 记录；本地 Maven NOT_RUN。
 - Issue #1558 追加评论 `7648054828`。
 - PostgreSQL revision 专项测试仍缺并发同版本写入冲突、revision+角色属性+Outbox 原子回滚、V292 Flyway 升级验证。
+
+### PR #1676 revision 溢出保护加固（2026-12-12）
+
+- 最新 Backend PR Head：`49e78fd647cf591e4bff455f185234c108ba03c0`，与 main ahead 4 / behind 0。
+- 新增测试：revision 为 `Long.MAX_VALUE` 时修改授权属性，必须失败并返回 `ROLE-AUTHORIZATION-REVISION-EXHAUSTED`，不得保存角色或写 Outbox。
+- 当前单测覆盖：租户/GLOBAL 角色授权属性变更递增；名称/排序等非授权字段不递增；版本溢出 fail-closed。
+- PR #1676 仍 Draft；最新 Head 暂未发现 Actions Run；旧 Run `48951401398` 属于旧 SHA，不作为当前验收证据。本地 Maven NOT_RUN。
+- Issue #1558 追加评论 `7648085885`。
+- PostgreSQL 同版本并发冲突、Outbox 失败原子回滚、V292 Flyway 升级仍待补专项验收。
