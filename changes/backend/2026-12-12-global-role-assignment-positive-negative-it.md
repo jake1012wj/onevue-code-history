@@ -576,3 +576,15 @@ PR #1673 已于 2026-12-12 07:22:14Z 关闭且未合并。主干当前 SHA 为 `
 - 当前真实 PostgreSQL 两事务竞争测试只覆盖权限码分区 `assignPermissionsAndReportChange`；菜单、机构范围目前覆盖 stale revision 单元测试，不应描述成已完成真实数据库并发验收。
 - 已在 PR #1678 留言 `7648606671`，明确要求后续补菜单与机构范围 PostgreSQL 并发竞争用例，或提供经过审查的共用锁/版本校验集成证据。
 - 该差异属于真实覆盖缺口，不改变当前 PR 代码；CI 仍 PENDING，本地 Maven/PostgreSQL IT NOT_RUN。
+
+
+### 2026-12-12 合并后主干状态刷新（PR #1678）
+
+- Backend PR #1678 已合并；merge commit 与 Backend main 当前 HEAD 均为 `1334cdc0ce633c770491754e61e5b949f3d459b0`。此前“OPEN / Draft”的记录已过期。
+- PR #1678 描述已更新为合并后事实，保留实现范围和验收边界；更新结果确认 state=closed、merged=true。
+- 合并后 main push Run `48954178214`，Head SHA 精确匹配 merge commit，当前 PENDING，Jobs API 返回空数组；不能将旧 PR Run `48953447088` 代替 main push 验收。
+- Admin PR #453 同样已合并；Admin main 当前 `d0b919c9be18f139c2f3aadba9dee05010c81d5d`。Run `48949330653` 页面规范 Job SUCCESS，单元测试与 Typecheck/Build 两个 Job QUEUED。
+- #1678 合并内容仅修改 3 个测试文件，生产代码未修改。三个授权分区 stale revision 单元测试覆盖；真实 PostgreSQL 两事务竞争仅覆盖权限码分区；V292 迁移断言已进入测试源码但尚未有运行证据。
+- 本地 Maven/PostgreSQL IT NOT_RUN；前端当前主干本地完整验收 NOT_VERIFIED。合并不等于验收通过或部署。
+- Issue #1558 已更新评论 `7648635644`；Issue #1464 已更新评论 `7648636046`。
+- 下一步：取得精确 main SHA CI Job 结果；补菜单与机构范围 PostgreSQL 并发竞争；继续验证用户角色/数据范围 Outbox、JWT/BFF/Redis 撤权和 GLOBAL/TENANT 隔离。
