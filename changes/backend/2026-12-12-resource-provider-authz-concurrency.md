@@ -309,3 +309,25 @@ Mockito、单连接顺序调用和静态检查不能替代以上验收。
 - 新增非法 UTF-8 输入拒绝测试。
 - Hosted CI Run `48978942839` / #10125 对应测试代码提交 `a4568032046ddf05ba7e7b405b8e9b8607127c6e`，当前 PENDING、Jobs 尚未分配。
 - PR #1699 最新 Head 为文档提交 `1e128c4d8402b747cc253566254ef72c4c8d9778`，PR Open/Draft、mergeable=true；本地 Maven/JUnit NOT_RUN，未合并、未部署。
+
+
+## 十一、权限历史挂载业务并发矩阵扩展（2026-12-12）
+
+- Backend PR：[#1698](https://github.com/jake1012wj/onevue-webflux/pull/1698)
+- Issue：[#1696](https://github.com/jake1012wj/onevue-webflux/issues/1696)
+- 分支：`test/authz-postgres-isolated-schema-20261212`
+- 最新 Head：`070516eb2705b662967c762552f26251985f9545`
+
+新增两个真实业务并发场景，均调用真实 `MenuPermissionMountService.mount`、R2DBC Repository、事务代理和 PostgreSQL 隔离 Schema：
+
+1. 同一历史 BUTTON 并发挂到不同 MENU：根据现有业务契约，一个成功，另一个因 `PERMISSION-ALREADY-MAPPED` 被拒绝，数据库最终只保留一个 BUTTON。
+2. 不同 BUTTON 并发挂到同一 MENU：两个请求均成功，数据库最终保留两个 BUTTON。
+
+沿用 #1698 的 Reactor Sinks 请求启动屏障，无固定 sleep。屏障只证明请求分支同时启动，尚未在真实服务事务内部采集和断言 backend PID、事务边界；因此不能宣称事务内部交错验收已完成。
+
+待补场景：attach/update、attach/delete、GLOBAL/TENANT 隔离、并发失败回滚；并补充事务内部连接身份和 DB snapshot 证据。
+
+验收：
+- Hosted CI Run `48979132894` / #10127：PENDING，Jobs 尚未分配。
+- 本地 Maven/JUnit：NOT_RUN。
+- PR #1698 Open/Draft、mergeable=true，未合并、未部署。
