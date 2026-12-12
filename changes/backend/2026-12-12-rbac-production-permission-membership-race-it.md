@@ -206,3 +206,14 @@ Issue #1559 最新评论更新为 `7643022920`。
 - Issue #1559 最新评论：`7643128661`。
 
 约束：不把旧 SHA 结果继承给新 SHA；不把 QUEUED 当 PASS；旧 PR #1659 保持 OPEN，不擅自 rebase/关闭/合并。
+
+
+### 第五轮权限写路径：assignMenus + assignUsers
+在替代 PR #1660 的同一个测试文件变更中继续增加角色成员替换覆盖，避免多个分支同时修改同一测试类：
+- 最新 head：`5d33b8f769f22409657e0cc3de2e0635002bdd81`，base main：`ed752411832dfc716b849cd2f32f9fc9255a30ab`。
+- `assignMenus` 两项测试：删除后 ROLE_PERMISSION Outbox 字段断言/no-op；Outbox 失败时菜单关系和 auth_version 回滚。
+- `assignUsers` 两项测试：成员替换只对移除/新增用户写 ROLE_MEMBERSHIP 事件，校验双方 auth_version 和事件字段；重复提交 no-op；Outbox INSERT 失败时角色成员关系及双方 auth_version 回滚。
+- 增加 onevue_user_tenant 临时 fixture，并按生产查询字段补充 onevue_user.status/is_deleted 默认值。
+- 最新 SHA Run `48923776737` 已创建，首次查询未分配 Jobs，尚无测试结果；此前 SHA 的 Run `48923572671` 仍为旧版本 QUEUED，不可继承。
+- PR #1660 Draft / OPEN / 未合并；Local Runner NOT_RUN。
+- Issue #1559 最新评论：`7643170667`。
