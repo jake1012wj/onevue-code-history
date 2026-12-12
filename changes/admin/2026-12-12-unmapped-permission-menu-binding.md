@@ -408,3 +408,30 @@ Backend PR #1683 分支新增两笔提交：
 - 新 Head 查询 PR workflow runs：当前返回空数组；旧 Run 48965389782 仍 PENDING 且 Jobs API 为空，不作为新提交验收证据。
 - Maven / JUnit / PostgreSQL：NOT_RUN / NOT_VERIFIED。
 - 未合并、未部署。
+
+
+## 2026-12-12 第二轮专项测试：锁顺序与失败关闭
+
+### 新增测试
+
+Backend PR #1683 新增提交：
+
+- `b7d4e5d0bfa16cc74ebe20de9eef3ce5752ca772`
+
+新增两项单元测试：
+
+1. `acquiresTreeLockBeforePermissionRowLockAndMenuReads`
+   - 使用 Mockito InOrder 约束调用顺序：菜单树事务锁 → 权限行 FOR UPDATE → 目标菜单读取 → 已有 BUTTON 查重 → 复用菜单服务写入。
+   - 防止后续重构把权限行锁或菜单读取提前，破坏统一锁顺序。
+2. `doesNotReadOrWriteWhenTreeLockCannotBeAcquired`
+   - 模拟菜单树锁获取失败。
+   - 断言不继续读取权限行、不读取菜单、不调用菜单写服务，确保锁失败时失败关闭。
+
+### 当前验收
+
+- 已重新读取 Backend 分支测试文件，确认两个测试方法均存在。
+- 最新 Head：`b7d4e5d0bfa16cc74ebe20de9eef3ce5752ca772`。
+- Backend CI Run：`48966352523`，状态 PENDING，尚无 Jobs 结果。
+- Maven / JUnit / PostgreSQL 实际执行：NOT_RUN / NOT_VERIFIED。
+- 当前分支相对 main：ahead 26 / behind 0（以最新 compare 为准）。
+- 仍需真实 PostgreSQL 验证事务回滚、锁竞争和并发挂载；上述 Mockito 顺序测试不能替代数据库集成测试。
