@@ -516,3 +516,14 @@ Issue #1559 最新评论更新为 `7643022920`。
 - PR #1667 跨模块撤权 Run `48930550007`：Jobs 为空；Local Maven Runner 未执行。
 - 所以 Outbox→Worker→Redis→BFF Session→Gateway JWT 端到端撤权仍 NOT_VERIFIED。既有角色成员/角色权限双向 PostgreSQL 锁竞争测试保持为已覆盖边界，不再重复实现。
 - RBAC Issue #1559 最新评论 `7644694074`；Ops Issue #132 最新评论 `7644694503`。
+
+
+## 2026-12-12 13:00 +08:00：按钮父级服务端约束进入 PR #1669
+
+- Backend PR #1669：https://github.com/jake1012wj/onevue-webflux/pull/1669
+- 分支：`feat/rbac-resource-tree-permission-governance-20261212`
+- head SHA：`eec0f2c55b9376aa09c5acf16cb85871d63bca8f`
+- 修改 `OnevueMenuServiceImpl.validateParent`：type=3 BUTTON 必须指定非根 parentId，父节点必须是可见的 type=2 MENU；BUTTON 不能作为任何新资源的父节点。
+- 增加 4 个服务测试：根 BUTTON 拒绝、DIR 父节点拒绝、MENU 父节点允许、BUTTON 父节点拒绝。
+- `AuthorizationPermissionResource` 增加 status 显式字段，序列化测试验证状态字段可用且敏感租户/审计字段仍不泄漏。
+- CI Run `48933728666` 三 Job 全部 QUEUED；本地 Maven Runner NOT_RUN。不得将 PR 创建视为测试通过。
