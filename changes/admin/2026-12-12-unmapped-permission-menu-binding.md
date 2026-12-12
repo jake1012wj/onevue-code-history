@@ -69,3 +69,51 @@ Admin `src/pages/admin/MenuPage.tsx` 当前通过一次 `fetchAuthorizationResou
 - 本文为实施记录/验收标准，不代表产品代码已修改。
 - 本地测试：NOT_RUN；在线验收：NOT_RUN（尚未为本文触发验收）。
 - 不合并、不部署，不改生产授权数据。
+
+
+## 2026-12-12 后端真实映射路径与阻断风险复核
+
+本轮读取 Backend main 真实源码，确认现有实现并非完全没有映射能力：
+
+- `AuthorizationResourceTreeService.loadCatalog/load` 从当前可见菜单的 `permission` 字段构造 code 集合，再过滤 `onevue_permission`；菜单 BUTTON 子节点写入历史权限的原 code 后，该 code 会从 `unmappedPermissions` 过滤掉。
+- `MenuController.save` 在保存 type=3 菜单后调用 `syncPermission`。该方法按当前 tenantId + code 执行 UPDATE，不存在才 INSERT。对当前租户同 code 记录，UPDATE 保留 permission ID，因此不会直接破坏 `onevue_role_permission.permission_code` 引用。
+- `OnevueMenuServiceImpl.validateParent` 已限制 BUTTON 必须挂在 type=2 MENU 下，且不允许根按钮、目录下按钮或 BUTTON 父节点。
+
+### 发现的 P1/P0 风险
+
+1. **GLOBAL/TENANT 作用域不匹配**：`MenuController.syncPermission` 无视 menu.scopeType，始终使用当前租户 ID 查找/插入权限；平台权限目录使用 `tenant_id=0`，GLOBAL 菜单按钮应绑定平台权限。现有逻辑可能在租户下插入同 code 的新记录，导致 GLOBAL 菜单和 GLOBAL 角色无法按平台权限作用域正常关联。
+2. **按 code 隐式去重存在歧义**：`AuthorizationResourceTreeService` 的 mapped 判断只比较 permission code；平台权限和租户权限可同时存在同 code。只要菜单节点出现该 code，就会把所有同 code 权限记录从 unmapped 隐藏，未证明其 scope 归属正确。
+3. **跨服务调用事务边界不完整**：`OnevueMenuServiceImpl.save` 的事务覆盖菜单树锁和菜单写入；`MenuController.save` 在 service 返回后才执行 `syncPermission`，该同步没有被证明处于同一个 R2DBC 事务。权限同步失败可能留下已创建的菜单按钮。
+4. **历史字段被覆盖**：`syncPermission` 对已有 permission 记录会用菜单 name/status 覆盖权限 name/status。归属历史权限应默认保留既有权限记录字段，只建立菜单引用。
+
+### 修复原则
+
+- 不删除/重建权限表记录，不修改原 permission ID/code，不改写 role_permission 关系。
+- 新增专用历史权限归属命令，接收 permissionId、targetMenuId 和并发版本/幂等信息。
+- 在一个 R2DBC 事务内锁定并验证权限记录和目标菜单，确认目标菜单为 type=2、权限当前确属 unmapped、作用域兼容后创建 type=3 子节点。
+- TENANT 菜单绑定当前租户权限；GLOBAL 菜单绑定平台权限 tenant_id=0。作用域错配和同 code 多记录歧义必须显式拒绝，不允许靠插入重复租户权限绕过。
+- 映射目录按权限记录身份与作用域解析，不能只凭 code 把不同作用域的权限一起隐藏。
+- 历史归属操作不覆盖 permission name/status；菜单状态和权限状态分别治理。
+- 菜单节点和权限引用同事务提交，失败整体回滚；重复命令幂等；并发冲突明确返回。
+- 角色授权快照仍保留菜单与权限码两个独立分区语义；归属不自动修改角色授权集合。
+
+### 新增 PostgreSQL 验收矩阵
+
+| 场景 | 预期 |
+|---|---|
+| TENANT 菜单绑定当前租户历史权限 | 创建 BUTTON；permission ID/code/name/status 和所有 role refs 不变 |
+| GLOBAL 菜单绑定平台历史权限 | 创建 GLOBAL BUTTON；继续引用 tenant_id=0 原权限 |
+| GLOBAL/TENANT 作用域错配 | 拒绝且无任何写入 |
+| 同 code 在平台与租户同时存在 | 依据目标作用域精确选择；无法唯一解析时拒绝 |
+| 权限/菜单并发修改 | revision 冲突或串行成功，不出现重复节点 |
+| 菜单保存或权限校验失败 | 整个事务回滚 |
+| 重复提交相同归属 | 幂等返回既有 BUTTON，不重复创建 |
+| 角色已分配历史权限 | role_permission 关系不变，用户鉴权结果不变 |
+
+### 当前状态更新
+
+- 后端静态源码复核：已完成；发现作用域、事务原子性、历史字段覆盖三个必须先处理的问题。
+- Backend Issue #1464 新评论：`7649105627`。
+- 产品代码：本轮未修改。
+- 本地/在线测试：NOT_RUN。
+- 不合并、不部署、不改生产授权数据。
