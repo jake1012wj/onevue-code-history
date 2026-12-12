@@ -334,3 +334,14 @@ PR #1673 已于 2026-12-12 07:22:14Z 关闭且未合并。主干当前 SHA 为 `
 - 版本元数据不应重构三个 body 或合并接口。建议在 HTTP `If-Match`/ETag 与必填 `expectedRevision` query 参数中择一；优先检查 HTTP helper 对 headers 的支持和 412 错误映射后再定。只采用一种合同。
 - 读端 RoleService 应在一个 REPEATABLE_READ 事务中顺序读取 role/menuIds/permissionCodes/deptCodes；避免在同一 R2DBC 连接上 `Mono.zip` 并行发 SQL。目录读取可分层，但不能冒充授权关系快照版本。
 - issue #1558 comment `7647436060`。本轮静态审查，未改业务代码、未运行测试。
+
+
+### revision 元数据传输合同选择
+
+- `src/api/admin.ts` 的 `getData(url, params)` 已支持 query params，`putData(url, body)` 可通过可选 Axios config 扩展。
+- 全局请求元数据拦截器只允许固定 X-Client-* 白名单，不应为此扩大公共 header 白名单。
+- 建议三个现有 PUT 保持 body 不变，增加必填 `expectedRevision` query 参数：menus body `number[]`，permissions body `string[]`，depts body `{officeCodes:[]}`。
+- Controller 以必填 `@RequestParam` 接收；前端三个 handler 从同一个授权树快照取 revision；缺失 revision 不得默认 0 或绕过。
+- 冲突使用稳定业务码 `ROLE-AUTHORIZATION-REVISION-CONFLICT`；HTTP status 以 GlobalResponseHandler 实际契约为准。
+- 需要前后端同步发布或明确版本兼容策略，不能让旧客户端无 revision 写入。
+- issue #1558 comment `7647447718`。本轮合同审查，未改代码、未执行测试。
