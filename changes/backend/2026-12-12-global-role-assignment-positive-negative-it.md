@@ -127,3 +127,39 @@ V285 migration 顶部仍写“在查询执行器接入前不得将配置视为�
 - 不修改生产锁策略，先补确定性并发测试，确认缺陷后再修改生产代码。
 
 Issue #1558 跟踪评论：`7647167238`。
+
+
+## 主干复核纠正与 GLOBAL 测试清理修复 PR #1674（2026-12-12）
+
+### 纠正此前并发测试覆盖判断
+
+此前记录“主干未找到角色权限变更与成员替换并发 PostgreSQL 测试”不准确。复核发现主干已存在：
+
+`onevue-common/onevue-common-database/src/test/java/com/onevue/database/repository/RolePermissionMembershipRacePostgresIT.java`
+
+包含两个确定性竞争方向：
+- 权限替换先持有角色锁，成员替换等待；
+- 成员替换先持有角色锁，权限替换等待。
+
+测试使用真实 PostgreSQL、真实 `RoleServiceImpl`、真实 `RoleRepositoty` 和真实 `AuthVersionOutboxProducer`，通过事务内 Outbox 闸门和 `pg_stat_activity` 锁等待检测验证顺序，并断言最终成员、权限关系及 Outbox/auth_version。该测试文件存在不等于已执行通过；本地 PostgreSQL 状态仍为 `NOT_RUN`，CI 运行结果需按具体 SHA 核对。原有 issue 中“未发现对应测试”的表述应以本节为准。
+
+### PR #1673 关闭状态及主干实际吸收范围
+
+PR #1673 已于 2026-12-12 07:22:14Z 关闭且未合并。主干当前 SHA 为 `517d22628c0de7babda4f2f6d9e1bdb0d9f137e3`，包含其 GLOBAL 正向测试提交，但未包含原 PR 分支后续的合法 GLOBAL 负向测试与 fixture 清理修复。
+
+主干 `AdminServiceRoleIsolationIT.allowsPlatformAdminToAssignGlobalRoleToTenantMember` 会临时将 `roleANew.tenant_id` 更新为 NULL、`scope_type='GLOBAL'`；原 `@AfterEach removeFixture` 仅按 `tenant_id IN (tenantA, tenantB)` 删除角色，因此 GLOBAL 测试角色会逃逸租户范围清理。该问题已通过新 PR 修复，不重开 #1673。
+
+### 新 PR #1674
+
+- PR: https://github.com/jake1012wj/onevue-webflux/pull/1674
+- Branch: `fix/test-global-role-fixture-cleanup-20261212`
+- Base SHA: `517d22628c0de7babda4f2f6d9e1bdb0d9f137e3`
+- Head SHA: `060ae2f56a1a3f02f3f37cff878c1bedd1832796`
+- 修改：`AdminServiceRoleIsolationIT.java`，+33 行。
+- 在 `removeFixture` 删除租户角色前恢复 `roleANew` 到 tenantA/TENANT，且在测试失败/异常时也执行清理。
+- 新增合法 GLOBAL 角色由普通租户管理员分配时必须拒绝、原有关联不变且不写 Outbox 的 PostgreSQL IT。
+- 静态 diff 检查完成；本地 PostgreSQL IT `NOT_RUN`。
+- PR #1674 Run #9980 / ID `48946740836`：当前 `queued`，尚未执行完成；不得标记 PASS。
+- Draft、未合并、未部署。
+
+本轮发现属于测试隔离/验收质量问题，不修改生产授权逻辑。
