@@ -378,3 +378,15 @@ Mockito、单连接顺序调用和静态检查不能替代以上验收。
   - 最新 Head `2b8a52847add4faeb02fa82432daef3f3152c6be`
   - CI Run `48979950432` / #10136：PENDING，Jobs 尚未分配。
 - 两条 PR 本地 Maven/JUnit 均 NOT_RUN；PR 均 Open/Draft、未合并、未部署。
+
+
+### Resource Codec 方法备注二次复核（2026-12-12）
+
+复核发现接口契约与转换编排入口的调用方/流所有权说明还不够明确，本轮继续补充：
+- `ResourceFormatCodec.formatId/decode/encode`：补充注册表唯一键、转换服务调用方、IOException 失败语义和 Options 资源限制契约。
+- `ResourceFormatConverter.convert`：说明由 ResourceService/格式转换 API 调用，输入输出流由调用方持有且本方法不关闭。
+- `ResourceFormatConverter.ConversionResult`：说明格式标识和字节计数用途。
+- `normalizeYamlValue`：说明祖先集合循环引用检测、共享节点计数器、字符串键约束。
+- 合并重复的 `parseYaml` Javadoc，避免相邻注释导致安全限制说明不再附着于方法。
+
+最新 Resource PR #1699 Head：`e1e2747692513bcc65fc3d89d8b3f9e544c1f2e4`。该 SHA 暂未查询到 pull_request workflow run；前一 SHA Run #10135（`48979925632`）仍 PENDING，不能作为最新 SHA 的验收。本地 Maven/JUnit NOT_RUN。PR Open/Draft、mergeable=true，未合并、未部署。
