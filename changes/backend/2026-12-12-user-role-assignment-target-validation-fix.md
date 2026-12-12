@@ -56,3 +56,6 @@
 - 最新代码提交：`0d33b8a5d0117983e974fcecc100be6e471fb45a`。
 - 最新测试提交：`9e5be0e7666d397286b8e645dd9ad69685d5fa73`。
 - 验收仍 NOT_RUN，等待 CI。
+
+同时增加兼容性正向测试 `allowsPlatformAdminToAssignProtectedTenantRole`：平台管理员分配受保护租户角色仍然允许，并验证用户角色关联更新及 `USER_ROLE_ASSIGNMENT` Outbox 事件。这样覆盖“租户管理员拒绝、平台管理员允许”的权限边界两侧。
+最新测试提交：`1ce792ff44f528fd5a62e7839734d29d2fe0ae22`。
