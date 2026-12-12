@@ -144,3 +144,32 @@ PR 分支仍 ahead 4 / behind 1，只有竞态测试文件一个差异。没有�
 - 后续 Provider migration、AI Redis、文件对象、global Outbox、Worker dispatcher 与最终诊断仍待执行；PostgreSQL Job 整体尚未结束。
 - PR #1658 新 Run `48922548279` 三个 Job 仍 QUEUED；PR #1657 Run `48922173855` 三个 Job 仍 QUEUED。
 - Issue #1559 最新同步评论：`7642953112`。
+
+
+## 2026-12-12：RBAC 双向竞态验收合入与菜单 Outbox 测试扩展
+
+### PR #1656 最终结果
+- PR #1656 已合并，merge commit：`c1039415dd7f7ca15e8ac73cc0cd33686fac12ca`。
+- 精确 Run `48921441636` 的 PostgreSQL integration、Unit、Alert 三个 Jobs 均 completed / SUCCESS。
+- PostgreSQL Job 51 个步骤全部 SUCCESS，包括 RBAC 用户/角色/机构/菜单、Outbox 状态机/R2DBC并发、Worker Redis恢复、权限行锁、Auth Redis session、Gateway JWT、Auth limiter、Refresh Token，以及 AI Studio、ComfyUI、AI Dev、Provider migration双库、AI Redis、文件对象和最后 Worker Stage Outbox dispatcher、XML gate。
+- 这是一条真实 Hosted CI 全绿记录；Local Runner 仍 NOT_RUN，不能写成 Local PASS。
+
+### PR #1657 收尾
+- PR #1657 已 CLOSED 且 merged=false；GitHub body 说明变更已被当前 main 合入，无剩余 diff。它不是独立合并 PR，不将其 QUEUED Run 记为 PASS。
+
+### 第四轮补强：角色菜单替换 Outbox
+新建 Draft PR #1659：https://github.com/jake1012wj/onevue-webflux/pull/1659
+- head `962bc5eb9877fff168910f7c2a4f84ec09531eab`，base main `0b114fd842ccbb386f066a916028719aefb2ffc0`，ahead 1 / behind 0。
+- 仅改 `RoleServiceAuthVersionOutboxPostgresIT.java`，新增两个真实 `RoleServiceImpl.assignMenus` 测试：
+  1. 清空已有菜单后验证关系删除、`ROLE_PERMISSION` Outbox 的用户/版本/租户/事件/聚合键/PENDING；重复清空验证 no-op。
+  2. Outbox INSERT 约束失败时，验证旧菜单关系保留、auth_version 不变、Outbox 无记录。
+- 使用空菜单输入路径，不触发 Mock 菜单校验仓储；RoleRepository、事务代理、Producer 和 PostgreSQL 均为真实实例。
+- Run `48922962348` 三个 Jobs 初始 QUEUED；PR 未合并，尚无该 SHA 测试结果。Local Runner NOT_RUN。
+
+### ROLE_DATA_SCOPE PR #1658 验收状态
+- head `a3495afd1ddd6fbdb10748a8c9890063d2319cee`，Run `48922548279` 三个 Jobs仍QUEUED。
+- 变更/no-op/失败回滚测试尚未取得 Hosted 或 Local 执行结果。
+
+### Issue 同步
+- Issue #1559 最新评论：`7643022920`。
+- Issue #1655 Provider 迁移生产入口仍 OPEN；其明确要求生产 `migrate()` 接入有界分页、源快照身份、租约 fencing、页级事务和断点恢复。#1656 的双 PostgreSQL Provider migration IT SUCCESS 不能替代该生产入口改造。
