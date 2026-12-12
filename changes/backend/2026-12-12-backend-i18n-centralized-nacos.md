@@ -59,9 +59,9 @@ PR：[#1689](https://github.com/jake1012wj/onevue-webflux/pull/1689)
 ## 验收状态
 
 最新已查询 CI：
-- Run：`48971996638`（Run #10065）
-- Head：`fbb4e165c41ed266f4ca09ed519758e11f4b2612`；后续资源一致性修复将 PR Head 更新为 `d10cfa144df145a5b27921a4abde3117dc0b8cd5`，需以新 SHA 对应的最新 workflow 为准。
-- 查询时 Run #10065：`pending`，尚无分配的 Job。
+- Run：`48972138191`（Run #10066）
+- Head：`d10cfa144df145a5b27921a4abde3117dc0b8cd5`
+- 查询时 Run #10066：`pending`，尚无分配的 Job。
 - 本地 Maven/JUnit：`NOT_RUN`。
 - Nacos 实例级发布/热刷新验收：`NOT_RUN / NOT_VERIFIED`。
 - PR #1689：Draft/Open，未合并、未部署。
