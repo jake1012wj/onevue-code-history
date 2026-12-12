@@ -13,7 +13,7 @@
 - 原功能分支正确实现 Blob：`4f061971dd9da0ba8c35f4a8997173aaca1d2ce3`
 - 修复 PR：[#1684](https://github.com/jake1012wj/onevue-webflux/pull/1684)
 - 修复分支：`fix/authz-preserve-historical-permission-code-20261212`
-- 修复 Head：`eff788765f371f299974c0173157c51dbeab283f)
+- 修复 Head：`eff788765f371f299974c0173157c51dbeab283f`
 - 修复提交：`c0c072c6d045a46c1aeb01139c8984ff039ab012`（源码）；`eff788765f371f299974c0173157c51dbeab283f`（测试）
 
 ## 修复范围
@@ -23,6 +23,36 @@
 3. 增加首尾空格编码的精确保留回归测试。
 4. 恢复并覆盖锁顺序、锁获取失败关闭等既有测试边界。
 5. 保持变更仅涉及挂载服务与对应单元测试，不改权限目录和 role_permission 关联。
+
+## 前后端链路复核
+
+### Admin
+
+- `src/pages/admin/MenuPage.tsx` Blob：`955a506cc4752342fe64365acc4d004ecc1cfd7a`
+- `src/pages/admin/PermissionPage.tsx` Blob：`7b29c90d01ff637c76bc1164e2d2238d87387ef6`
+- `src/pages/admin/menuResourceCatalog.mjs` Blob：已核实递归映射保留子节点结构。
+- `src/api/admin.ts` Blob：`6d4bfc0a0fc5153cf8f08f21ae91d7bb1b653e72`
+
+复核结论：
+
+1. 菜单管理页通过 `fetchAuthorizationResourceCatalog()` 一次读取菜单树、未关联权限和菜单数据策略摘要。
+2. 菜单树映射递归保留 BUTTON 子节点；菜单管理页在所属菜单下创建 BUTTON，不依赖独立按钮权限页面。
+3. `PermissionPage` 仅作为未关联权限治理面板，提供挂载到 MENU 的操作，不提供独立创建、编辑、删除按钮权限的入口。
+4. 目标菜单选择器排除 BUTTON，并将非 MENU 节点设为不可选。
+5. 上述为源码静态复核，不代表浏览器 E2E 已通过。
+
+### Backend
+
+- `OnevueMenuRepository` Blob：`8ec3e36ce69f56a2ee4712ca097e52456e022471`
+- `PermissionServiceImpl` Blob：`b6755f5253c1f4e5c1b79379d95ce4b1dc811c35`
+- `MenuPermissionMountController` Blob：`07f4e8437fea3357297f7104d4fd7b525092ddc7`
+
+复核结论：
+
+1. 用户菜单查询同时连接角色菜单授权，并通过 `role_permission.permission_code` 校验带权限码的菜单节点。
+2. 权限更新、单条删除、批量删除与挂载采用菜单树事务锁优先、权限行锁随后的一致锁顺序；批量删除先全部校验再统一删除。
+3. 因此集成验收必须同时覆盖角色菜单授权与按钮权限码授权，不能仅断言 BUTTON 节点写入成功。
+4. 本节为静态源码复核，不等于并发测试或真实数据库验收。
 
 ## 验收状态（按实际查询记录）
 
@@ -41,6 +71,8 @@ Admin 主干 Run：`48967987743`（Run #3034），Head：`2d53c3974e0c7c900f0da2
 
 ## PostgreSQL 服务级验收缺口
 
+现有 `PermissionRepositoryLockingPostgresIT` 通过真实 PostgreSQL 验证仓储 SQL 与行锁行为；`OnevueMenuServiceImplTransactionalProxyTest` 使用模拟事务管理器验证代理回滚调用路径。两者都没有覆盖真实 `MenuPermissionMountService` 的完整 Spring R2DBC 服务事务。
+
 必须使用隔离测试数据库、完整权限/菜单/角色关联 schema、独立连接和生产式 R2DBC TransactionManager/Spring transactional proxy，覆盖：
 
 1. 成功挂载后原 permission 与 role_permission 关联不变。
@@ -49,6 +81,7 @@ Admin 主干 Run：`48967987743`（Run #3034），Head：`2d53c3974e0c7c900f0da2
 4. attach 与 permission code 更新/删除竞争，验证锁顺序与保护规则。
 5. GLOBAL/TENANT 同编码隔离。
 6. 同一事务重复获取 advisory lock 不死锁，释放符合预期。
+7. 角色菜单授权与按钮权限码授权组合下，用户菜单树返回结果正确。
 
 ## 操作边界
 
