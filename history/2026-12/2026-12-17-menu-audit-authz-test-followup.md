@@ -107,3 +107,15 @@ PR #2008 继续 Draft，不合并。未修改生产菜单、角色授权、数�
 2. 插入 parent_id 指向不存在节点的有效菜单，确认审计目录保留该节点。
 3. HTTP 验证仅 `system:audit:menu` 可访问，缺少权限返回 403，客户端 tenantId 无法覆盖 TenantContext。
 4. 核对前端审计树对孤儿节点的呈现方式，不得因无法构树而静默丢弃；应明确显示结构异常。
+
+
+## 2026-12-17 CI 复查：PR #2010 已开始运行
+
+- 后端 PR #2010 HEAD：`a6082c0a67a4f03bbe2e3c4112ec111c1b17c6b7`。
+- Workflow run：`49908549927`，backend-ci #11443。
+- Unit tests：IN_PROGRESS；前置步骤（权限源码清单回归、AI 模块边界检查与回归、Maven 模块检查）均 SUCCESS；实际 `Run unit tests` 步骤仍运行中。
+- PostgreSQL integration tests：QUEUED。
+- Alert adapter security smoke：QUEUED。
+- 无最终测试数/退出码，不能标 PASS。
+- PR #2010 已追加 CI 跟进评论：`7786312087`。
+- PR #2009 workflow `49907873812` 三个 Job 仍 QUEUED，暂不重复启动。
