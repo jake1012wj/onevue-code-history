@@ -1,0 +1,45 @@
+# 2026-12-17 菜单审计接口编译风险修复与权限测试补充
+
+## 分支与提交
+
+仓库：`jake1012wj/onevue-webflux`
+PR：[#2008](https://github.com/jake1012wj/onevue-webflux/pull/2008)
+分支：`feat/authz-audit-menu-catalog-20261217)
+当前 PR HEAD：`cbaacae69d4fb4725264457556ed56773145eeed)
+
+1. `e710add30cb21f5e0649072c91d9399665301a55)：为 `MenuAuditController.java` 补充 `java.util.List` import。此前新增返回类型使用 List 但缺少 import，存在明确编译失败风险。
+2. `cbaacae69d4fb4725264457556ed56773145eeed)：新增 `MenuAuditCatalogControllerAuthzTest`。
+
+## 测试模式依据
+
+已检查 `onevue-system` 当前主线测试目录与现有测试类：
+- `AccessLogControllerAuthzTest`
+- `MenuDataPolicyControllerAuthzTest`
+- `MenuDataPolicySummaryControllerAuthzTest`
+
+它们采用 `@SpringJUnitConfig`、`@EnableReactiveMethodSecurity`、`ReactiveSecurityContextHolder`、`StepVerifier`，因此新测试沿用项目现存模式，不凭空引入不适配的 WebFlux 测试基座。
+
+## 新增测试覆盖
+
+`MenuAuditCatalogControllerAuthzTest` 验证：
+- 只有 `system:audit:menu`：允许调用菜单目录服务；
+- 缺少审计权限：`AccessDeniedException`，服务不被调用；
+- 只有 `system:menu:list`：仍然拒绝，服务不被调用。
+
+这属于响应式方法级授权测试，不是 HTTP WebTestClient E2E。服务层已有 `MenuAuditCatalogContractTest` 覆盖可信 TenantContext、最小 DTO 字段、缺少租户上下文失败关闭。
+
+## 尚未完成的验收
+
+- 新 HEAD 的 hosted workflow：尚未发现对应 workflow run（NOT_VERIFIED）。
+- 本地 Maven 测试：NOT_RUN。
+- HTTP 层 WebTestClient：NOT_RUN。
+- PostgreSQL 双租户隔离：NOT_RUN。
+- 原菜单目录接口权限保持：尚需额外回归验证。
+
+PR #2008 继续 Draft，不合并。未修改生产菜单、角色授权、数据策略开关、OAuth 或核心登录。
+
+## 下一步
+
+1. 检查新 HEAD 的 CI 派发与 Job 状态；未派发则排查触发规则，不重复创建相同工作流。
+2. 执行 `onevue-system` 模块单测并保存命令、退出码、测试数和日志。
+3. 在测试环境补充旧接口授权回归及 PostgreSQL 租户隔离。
