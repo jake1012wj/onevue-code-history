@@ -119,3 +119,35 @@ PR #2008 继续 Draft，不合并。未修改生产菜单、角色授权、数�
 - 无最终测试数/退出码，不能标 PASS。
 - PR #2010 已追加 CI 跟进评论：`7786312087`。
 - PR #2009 workflow `49907873812` 三个 Job 仍 QUEUED，暂不重复启动。
+
+
+## 2026-12-17 前后端联动复查：前端树也会丢弃孤儿节点
+
+### 前端缺陷
+- 前端 main 基线：`87870419451817721016bd52ca9bd55664ca4eeb`。
+- 文件：`src/pages/admin/MenuAuditPage.tsx`。
+- 原 `buildTree(items, parentId=0)` 仅从根节点构树；后端返回但无法从根到达的节点不在 TreeDataNode 中。
+- 搜索祖先链原先无 visited 防环，历史循环关系可能导致无限循环。
+- 因此仅修后端目录接口不足以完成审计：前端也必须显式呈现孤儿/循环节点。
+
+### 前端修复 PR
+- PR [#549](https://github.com/jake1012wj/onevue-admin/pull/549)
+- 分支：`fix/authz-menu-audit-orphan-tree-visibility-20261217`
+- HEAD：`9e394dbb1815a0b1d9cb886a604628d2d20e7808`
+- Compare：基于 `87870419451817721016bd52ca9bd55664ca4eeb`，ahead 3 / behind 0。
+- 变更文件：`MenuAuditPage.tsx`、`zh-CN.ts`、`en-US.ts`。
+- 正常树保持原层级；未被正常树遍历的 MENU 节点放入“结构异常节点”分组，孤儿与无根循环节点均显示为独立节点；搜索祖先链加 visited 防环。
+- 中英文新增异常组、异常节点及 tooltip 文案。
+- 不自动移动、修复或删除任何数据。
+- PR 保持 Draft。HEAD 的 pull_request 与 push workflow 查询均未返回 run；CI 为 NOT_VERIFIED，不是 PASS。
+
+## 2026-12-17 后端 PR #2010 CI 更新
+
+- PR #2010 HEAD：`a6082c0a67a4f03bbe2e3c4112ec111c1b17c6b7`。
+- Workflow `49908549927`（backend-ci #11443）：
+  - Unit tests：SUCCESS；Run unit tests、OneVue model Agent tests、WAL retention regression 均完成成功。
+  - PostgreSQL integration tests：QUEUED。
+  - Alert adapter security smoke：QUEUED。
+- 因两个 Job 仍未执行，PR 总体验收仍未通过；不能把 Unit tests 的 SUCCESS 扩大解释为 PostgreSQL 租户隔离或运行时权限通过。
+- PR #2010 CI 评论：`7786355046`。
+- PR #549 CI 状态评论：`7786356780`。
