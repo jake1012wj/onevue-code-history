@@ -43,3 +43,15 @@ PR #2008 继续 Draft，不合并。未修改生产菜单、角色授权、数�
 1. 检查新 HEAD 的 CI 派发与 Job 状态；未派发则排查触发规则，不重复创建相同工作流。
 2. 执行 `onevue-system` 模块单测并保存命令、退出码、测试数和日志。
 3. 在测试环境补充旧接口授权回归及 PostgreSQL 租户隔离。
+
+
+## 2026-12-17 后续复核：DTO/服务契约与 CI 派发
+
+- 复核分支：`feat/authz-audit-menu-catalog-20261217`。
+- 复核 HEAD：`cbaacae69d4fb4725264457556ed56773145eeed`。
+- 逐文件核对 `MenuAuditDtos.MenuCatalogItem` record 字段为 `(Long, Long, String, String, Integer, Boolean)`；服务和控制器返回类型均为 `Mono<List<MenuCatalogItem>>`；授权测试构造参数与实际类型/顺序一致。
+- `MenuAuditCatalogContractTest` 已覆盖 endpoint 注解、仅从可信 TenantContext 取租户、最小 DTO 字段、缺失租户上下文失败关闭，并验证不调用 DatabaseClient。
+- 新 HEAD 关联 GitHub Actions run `49906629943`（workflow: `backend-ci`），查询状态为 `pending`；同一时点 Jobs API 返回空数组，尚无可验证测试步骤。标记为 `QUEUED/PENDING`，不是 PASS。
+- 已在 PR #2008 追加验收说明，评论 ID：`7786097797`。
+- 本地 Maven、HTTP WebTestClient、PostgreSQL 双租户隔离、原菜单接口权限回归均为 `NOT_RUN` 或待补。
+- 结论：源码契约复核未发现 DTO 构造器或返回类型不匹配；运行时验收仍未完成，PR 保持 Draft，不合并。
