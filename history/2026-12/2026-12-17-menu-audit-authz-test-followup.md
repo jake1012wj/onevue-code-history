@@ -151,3 +151,28 @@ PR #2008 继续 Draft，不合并。未修改生产菜单、角色授权、数�
 - 因两个 Job 仍未执行，PR 总体验收仍未通过；不能把 Unit tests 的 SUCCESS 扩大解释为 PostgreSQL 租户隔离或运行时权限通过。
 - PR #2010 CI 评论：`7786355046`。
 - PR #549 CI 状态评论：`7786356780`。
+
+
+## 2026-12-17 后端单元测试最终结果与前端 CI 首次启动
+
+### 后端 PR #2010
+- HEAD：`a6082c0a67a4f03bbe2e3c4112ec111c1b17c6b7`
+- workflow run：`49908549927`，Unit tests Job：`153815042424`。
+- Job：completed / SUCCESS。
+- 日志汇总：`TOTAL: tests=3122 failures=0 errors=0 skipped=5`。
+- `MenuAuditCatalogContractTest`：3 tests / 0 failures / 0 errors / 0 skipped。
+- OneVue Model Agent tests、WAL retention regression 均成功。
+- diagnostics artifact 上传因 GitHub Actions artifact storage quota hit 失败；该失败只影响 artifact 保存，不改变日志中已输出的 3122 项测试汇总。
+- PostgreSQL integration tests Job `153815043150`：QUEUED。
+- Alert adapter security smoke Job `153815043277`：QUEUED。
+- PR #2010 已追加单测汇总评论：`7786388023`。
+- 因数据库与安全 Job 未完成，PR 整体验收仍 NOT_COMPLETE。
+
+### 前端 PR #549
+- HEAD：`9e394dbb1815a0b1d9cb886a604628d2d20e7808`。
+- workflow run：`49909192189`，frontend-ci #3451。
+- Changed admin page standard Job：SUCCESS。
+- Typecheck and build Job：IN_PROGRESS；已完成依赖安装、TypeScript project references、全仓 lint audit、改动文件 ESLint、admin page guard syntax；当前在运行 admin page standard guard test，后续 menu resource tree single-load、BFF session expiry、page standard、Vite build 尚待执行。
+- Admin page standard unit tests Job：QUEUED。
+- 前端 PR 尚未通过验收。
+- PR #549 已追加 CI 状态评论：`7786356780`（该评论在 run 出现前记录无 workflow；现以 run `49909192189` 最新状态为准）。
