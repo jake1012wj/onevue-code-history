@@ -176,3 +176,22 @@ PR #2008 继续 Draft，不合并。未修改生产菜单、角色授权、数�
 - Admin page standard unit tests Job：QUEUED。
 - 前端 PR 尚未通过验收。
 - PR #549 已追加 CI 状态评论：`7786356780`（该评论在 run 出现前记录无 workflow；现以 run `49909192189` 最新状态为准）。
+
+
+## 2026-12-17 CI 后续状态刷新
+
+### 前端 PR #549
+- workflow run `49909192189`（frontend-ci #3451），HEAD `9e394dbb1815a0b1d9cb886a604628d2d20e7808`。
+- Changed admin page standard：SUCCESS。
+- Typecheck and build：SUCCESS。所有步骤完成，包括 TypeScript project references、lint audit、改动文件 ESLint、admin page guard、menu resource tree single-load contract、BFF session expiry contract、admin page standard enforcement、Vite build。
+- Admin page standard unit tests：QUEUED。
+- Authenticated AI Studio/video E2E：QUEUED。
+- Authenticated AI Development Workbench isolation E2E：QUEUED。
+- 注意：menu resource tree single-load contract 不是孤儿节点展示行为测试；孤儿/循环节点展示仍需专项测试。
+- PR #549 最新 CI 评论：`7786398880`。
+
+### 后端 PR #2010
+- workflow `49908549927`：Unit tests SUCCESS，3122 tests / 0 failures / 0 errors / 5 skipped；`MenuAuditCatalogContractTest` 3 tests / 0 failures。
+- PostgreSQL integration tests、Alert adapter security smoke 仍 QUEUED。
+- PR #2010 最新队列复查评论：`7786399635`。
+- 旧 PR #2009 workflow `49907873812` 的 Alert smoke、Unit tests、PostgreSQL 三个 Job 仍 QUEUED；不重复触发重型 CI。
