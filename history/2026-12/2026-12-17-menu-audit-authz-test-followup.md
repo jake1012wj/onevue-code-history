@@ -55,3 +55,17 @@ PR #2008 继续 Draft，不合并。未修改生产菜单、角色授权、数�
 - 已在 PR #2008 追加验收说明，评论 ID：`7786097797`。
 - 本地 Maven、HTTP WebTestClient、PostgreSQL 双租户隔离、原菜单接口权限回归均为 `NOT_RUN` 或待补。
 - 结论：源码契约复核未发现 DTO 构造器或返回类型不匹配；运行时验收仍未完成，PR 保持 Draft，不合并。
+
+
+## 2026-12-17 主线状态纠偏与测试 PR 拆分
+
+- 复核确认后端 main HEAD 为 `48b15cc00cb8ee6dc8dd9603a8891254c33e7ef3`，该主线已包含最小菜单目录接口、DTO、TenantContext 服务实现及 Controller `java.util.List` 导入；Controller 与 DTO 在 main 和旧分支的 Blob SHA 相同。
+- 旧 PR #2008 当前已关闭且未合并（`merged=false`）；其功能实现已在 main 的提交 `48b15cc00cb8ee6dc8dd9603a8891254c33e7ef3` 中落地。旧分支后续新增的 107 行方法授权测试尚未进入 main。
+- 为避免旧分支落后、混有重复接口差异，已从当前 main 单独建立测试分支 `test/authz-menu-audit-method-authorization-20261217`，仅新增 `MenuAuditCatalogControllerAuthzTest.java`。
+- 测试提交：`99fa86eb2e9386f225f2f9074f60a787508d40bd`。
+- 新 Draft PR：[#2009](https://github.com/jake1012wj/onevue-webflux/pull/2009)，Compare ahead 1 / behind 0，变更仅 1 个测试文件。
+- PR #2008 已恢复关闭，后续测试由 #2009 独立跟踪。
+- 新 HEAD 对应 backend-ci Run `49907873812`，当前 `QUEUED`；未取得 Job 结果，不能标 PASS。
+- 前端 PR #548 已合并（合并时间记录为 2026-12-16T21:17:34Z），前端 main 的 `MenuAuditPage.tsx` 当前调用 `fetchMenuAuditMenuCatalog()`；对应历史 workflow Run `49904603549` 的 E2E 预检失败，业务 E2E 未运行。
+- 尚未完成：本地 Maven、HTTP WebTestClient 200/403、旧菜单目录接口权限回归、PostgreSQL 双租户隔离，以及真实菜单快照核验。
+- 结论：接口已在后端 main、前端调用已在前端 main；现在剩余重点是把方法授权测试纳入主线，并补足 HTTP/数据库级安全验收。PR #2009 保持 Draft，不合并。
