@@ -69,3 +69,41 @@ PR #2008 继续 Draft，不合并。未修改生产菜单、角色授权、数�
 - 前端 PR #548 已合并（合并时间记录为 2026-12-16T21:17:34Z），前端 main 的 `MenuAuditPage.tsx` 当前调用 `fetchMenuAuditMenuCatalog()`；对应历史 workflow Run `49904603549` 的 E2E 预检失败，业务 E2E 未运行。
 - 尚未完成：本地 Maven、HTTP WebTestClient 200/403、旧菜单目录接口权限回归、PostgreSQL 双租户隔离，以及真实菜单快照核验。
 - 结论：接口已在后端 main、前端调用已在前端 main；现在剩余重点是把方法授权测试纳入主线，并补足 HTTP/数据库级安全验收。PR #2009 保持 Draft，不合并。
+
+
+## 2026-12-17 追加追踪：菜单审计目录遗漏孤儿节点
+
+### 源码证据
+- 后端 main 基线：`48b15cc00cb8ee6dc8dd9603a8891254c33e7ef3`。
+- `MenuAuditService.menuCatalog()` 原先调用 `OnevueMenuService.findAllList(tenantId)`。
+- `OnevueMenuServiceImpl.findAllList` 委托 `OnevueMenuRepository.findAllList(tenantId)`。
+- Repository 的 `findAllList` SQL 使用递归 CTE，锚点为 `parent_id = 0`，只返回从根节点可达的菜单。
+- 同一 Repository 已有 `findAllForTenant(tenantId)`，SQL 直接查询全部未删除节点，并严格限制：
+  - GLOBAL：`scope_type = 'GLOBAL' AND tenant_id IS NULL`
+  - TENANT：`scope_type = 'TENANT' AND tenant_id = :tenantId`
+- 因此旧目录会漏掉父级缺失、孤儿或未连接根节点的菜单，无法满足权限治理对历史结构异常的审计发现要求。这是查询语义缺陷，不是已证实的租户数据泄漏。
+
+### 修复分支与 PR
+- 分支：`fix/authz-menu-audit-catalog-include-orphans-20261217`
+- PR：[#2010](https://github.com/jake1012wj/onevue-webflux/pull/2010)
+- 精确 HEAD：`a6082c0a67a4f03bbe2e3c4112ec111c1b17c6b7`
+- 基线：`48b15cc00cb8ee6dc8dd9603a8891254c33e7ef3`
+- Compare：ahead 4 / behind 0。
+- 变更文件 4 个：OnevueMenuService 接口、OnevueMenuServiceImpl、MenuAuditService、MenuAuditCatalogContractTest。
+- 修复为审计目录增加独立 `findAllForTenant` 服务方法，复用已有 Repository 全量作用域查询；不改变现有菜单管理接口的树遍历语义。
+- 测试契约调整为确认目录查询返回包含孤儿父级关系的记录。
+- PR 保持 Draft，未合并。
+
+### 验收状态
+- 本地 Maven：NOT_RUN。
+- 契约测试：NOT_RUN。
+- PostgreSQL 双租户隔离与孤儿节点集成测试：NOT_RUN。
+- HTTP WebTestClient 授权/响应测试：NOT_RUN。
+- PR HEAD combined status：空；workflow runs 查询暂未返回记录。不能标记 PASS。
+- 既有 PR #2009 的三个 Job 仍 QUEUED：Alert adapter security smoke、Unit tests、PostgreSQL integration tests；不重复启动等价 CI。
+
+### 后续门禁
+1. 对 `findAllForTenant` 做 PostgreSQL 双租户测试：租户 A 返回 GLOBAL+A，不得返回 B；并确认软删除过滤。
+2. 插入 parent_id 指向不存在节点的有效菜单，确认审计目录保留该节点。
+3. HTTP 验证仅 `system:audit:menu` 可访问，缺少权限返回 403，客户端 tenantId 无法覆盖 TenantContext。
+4. 核对前端审计树对孤儿节点的呈现方式，不得因无法构树而静默丢弃；应明确显示结构异常。
