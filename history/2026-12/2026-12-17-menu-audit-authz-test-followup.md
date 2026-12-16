@@ -195,3 +195,32 @@ PR #2008 继续 Draft，不合并。未修改生产菜单、角色授权、数�
 - PostgreSQL integration tests、Alert adapter security smoke 仍 QUEUED。
 - PR #2010 最新队列复查评论：`7786399635`。
 - 旧 PR #2009 workflow `49907873812` 的 Alert smoke、Unit tests、PostgreSQL 三个 Job 仍 QUEUED；不重复触发重型 CI。
+
+
+## 2026-12-17 后续复查：前端旧 CI 结果拆分与孤儿根节点分类修正
+
+### 前端旧 HEAD `9e394dbb1815a0b1d9cb886a604628d2d20e7808` / workflow `49909192189`
+- Changed admin page standard：SUCCESS。
+- Typecheck and build：SUCCESS。
+- Admin page standard unit tests Job：SUCCESS；日志汇总 `# tests 120 / # pass 120 / # fail 0 / # skipped 0`。
+- 该 Job 日志随后执行 admin page inventory，盘点候选页面 92、识别列表页 63、标准入口 10、特殊例外 8；报告列出大量页面仍不符合 AdminListPage 标准。该盘点是独立迁移治理问题，不能与 120 项测试结果混淆。
+- Authenticated AI Studio/video E2E：FAILURE，唯一失败步骤 `Verify E2E proxy configuration`；Job 环境 `E2E_PROXY_ORIGIN` 为空，Vite 未启动，localhost 探测失败，没有进入 Playwright 业务用例。属于代理环境预检阻塞，不是业务用例失败或通过。
+- Authenticated AI Development Workbench isolation E2E：CANCELLED，未执行。
+- 不能把旧 HEAD 的 CI 通过结果套用到后续提交。
+
+### 前端孤儿节点分类缺陷修复
+- PR #549 分支：`fix/authz-menu-audit-orphan-tree-visibility-20261217`。
+- 原逻辑 `parentId === 0 || !ids.has(parentId)` 会将缺失父级节点误当作正常根节点。
+- 修正为仅 `(item.parentId ?? 0) === 0` 进入正常树；剩余未访问节点（包括缺失父级与无根循环节点）统一进入结构异常分组。
+- 在 `tools/menu-audit-page-catalog-contract.test.mjs` 增加缺失父级分类和循环访问保护源码契约。
+- 最新 HEAD：`fba8c3e2bfcd70908460fcde3c6dcde5c0dc636d`；基线 `87870419451817721016bd52ca9bd55664ca4eeb`；ahead 5 / behind 0。
+- 新 workflow `49909833133` 已创建，当前 Typecheck/build IN_PROGRESS，Admin page standard unit tests 与 Changed admin page standard QUEUED。新 HEAD 结果尚未产生。
+- PR #549 最新精确结果评论：`7786445661`。
+
+### 后端 PR #2010
+- HEAD：`a6082c0a67a4f03bbe2e3c4112ec111c1b17c6b7`。
+- Unit tests SUCCESS：3122 tests / 0 failures / 0 errors / 5 skipped；MenuAuditCatalogContractTest 3/3。
+- PostgreSQL integration tests 与 Alert adapter security smoke 仍 QUEUED，无执行步骤和日志。
+- 旧 PR #2009 workflow 的三个 Job 仍 QUEUED。
+- PR #2010 最新复查评论：`7786446484`。
+- 双租户作用域、软删除过滤、孤儿记录 PostgreSQL 读回、HTTP 方法授权仍 NOT_VERIFIED。
