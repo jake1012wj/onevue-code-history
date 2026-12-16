@@ -224,3 +224,17 @@ PR #2008 继续 Draft，不合并。未修改生产菜单、角色授权、数�
 - 旧 PR #2009 workflow 的三个 Job 仍 QUEUED。
 - PR #2010 最新复查评论：`7786446484`。
 - 双租户作用域、软删除过滤、孤儿记录 PostgreSQL 读回、HTTP 方法授权仍 NOT_VERIFIED。
+
+
+## 2026-12-17 前端新 HEAD 类型检查失败与修复记录
+
+- 前端 HEAD `fba8c3e2bfcd70908460fcde3c6dcde5c0dc636d` 对应 workflow `49909833133`。
+- Typecheck project references 失败，唯一定位错误：`src/pages/admin/MenuAuditPage.tsx(27,9): error TS6133: 'ids' is declared but its value is never read.`
+- 原因：根节点判断收紧后，先前用于识别父级是否存在的 `ids` Set 已不再使用。
+- 已删除未使用声明，提交 HEAD：`424b7b3f2647e2f8502be7f393c2f6b5b45a74e4`。
+- compare 基线 `87870419451817721016bd52ca9bd55664ca4eeb`：ahead 6 / behind 0。
+- 旧 workflow 的 Admin page standard unit tests 因前置 Typecheck 失败而 CANCELLED；不得将其算作新 HEAD 测试结果。
+- 旧 HEAD 的 120 项测试为 SUCCESS（120 pass / 0 fail / 0 skipped），但不覆盖最新提交。
+- 新 HEAD 查询时尚无 pull_request workflow run，状态 NOT_VERIFIED，等待 GitHub Actions 派发。
+- 前端 PR #549 最新错误定位/修复评论：`7786457096`。
+- PR #549 仍 Open / Draft / 未合并。
