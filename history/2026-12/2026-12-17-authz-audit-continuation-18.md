@@ -205,3 +205,16 @@ Workflow `50000032956` 最新状态：
 - 因此应区分：138 项 guard unit tests 全部通过；全量存量页面标准化报告仍有失败项且非阻断；Job 总体 SUCCESS。
 
 Studio E2E 当前只到 Install dependencies IN_PROGRESS，不能将测试结果预判为成功/失败。未手动 dispatch/rerun。
+
+
+## 第46轮：认证 E2E 进入执行阶段并发现视频续帧专项失败
+
+复核 workflow run `50000032956`，未手动 dispatch/rerun：
+
+- Authenticated AI Studio and video E2E Job `154124896695`：环境配置、依赖安装、Playwright Chromium 安装、PR 前端对接集成后端、FFmpeg H.264 检查、登录页预检均 SUCCESS。
+- 下列专项步骤 SUCCESS：菜单资源树单次加载、统一历史权限工作台、AI Chat 会话模型选择器、AI Provider 模型目录配置。
+- `Run video last-frame continuation E2E`（step 16）：FAILURE。该失败只说明此专项步骤失败，不代表 Job 后续综合 E2E 已结束；step 17 `Run authenticated AI Studio and video E2E` 当前 IN_PROGRESS，后续配置菜单、工作流恢复、T2I/I2I、图片编辑器、Wan 调度器与视频分段步骤仍待执行。
+- Authenticated AI Development Workbench isolation E2E Job `154124896659`：步骤接口返回空数组，未取得可验证的开始/结束步骤；保持 QUEUED / 状态待复核，不标记 PASS。
+- 拉取 AI Studio Job logs 返回 GitHub BlobNotFound（HTTP 404），因此当前缺少 step 16 的断言详情、请求响应和堆栈。根因 NOT_VERIFIED；不以猜测替代日志，不放宽视频续帧断言，不移除产品权限门禁。
+- 之前已完成的 138/138 guard 单测与本轮 E2E 独立记录，不将单测通过推导为 E2E 通过。
+- PR #558 保持 Draft，未合并；本轮未创建额外 CI 任务。
