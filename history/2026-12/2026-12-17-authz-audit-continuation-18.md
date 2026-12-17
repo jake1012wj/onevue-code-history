@@ -218,3 +218,17 @@ Studio E2E 当前只到 Install dependencies IN_PROGRESS，不能将测试结果
 - 拉取 AI Studio Job logs 返回 GitHub BlobNotFound（HTTP 404），因此当前缺少 step 16 的断言详情、请求响应和堆栈。根因 NOT_VERIFIED；不以猜测替代日志，不放宽视频续帧断言，不移除产品权限门禁。
 - 之前已完成的 138/138 guard 单测与本轮 E2E 独立记录，不将单测通过推导为 E2E 通过。
 - PR #558 保持 Draft，未合并；本轮未创建额外 CI 任务。
+
+
+## 第47轮：视频续帧 E2E 失败路径静态溯源（尚未取得运行时根因）
+
+本轮复核 workflow `50000032956`、测试规格与页面/API 实现，未重跑 CI：
+
+- AI Studio/video Job `154124896695` 仍为 IN_PROGRESS；step 16 `Run video last-frame continuation E2E` 为 FAILURE；step 17 综合 E2E 仍 IN_PROGRESS。AI Dev isolation Job `154124896659` 仍 QUEUED，步骤接口为空。
+- 再次下载 AI Studio Job logs 返回 BlobNotFound（HTTP 404），运行时失败断言/trace 不可读取。运行时根因仍 NOT_VERIFIED。
+- 静态确认测试文件 `e2e/ai-studio-video-last-frame-continuation.spec.ts` 对三种视频 MIME 分别断言 `calls.lastFrame === 1`，然后断言输入资产上传、Provider 上传及 sessionStorage 来源链；测试在执行历史详情页点击“从末帧继续生成”后等待调用计数。
+- 静态确认按钮渲染条件：`canReadFiles`（权限 `system:file:read`）、`hasWorkflowWrite()`（权限 `ai:studio:workflow:write`）、资产 INGESTED、视频 MIME、媒体探测通过、文件大小不超过 32 MiB；按钮 disabled 条件还包含 `isVideoPlaybackVerified(asset)`、文件大小和并发提取状态。
+- 测试 mock 的资产字段为 `assetStatus=INGESTED`、`mediaProbeStatus=PROBED`、`frameContractStatus=MATCH`、`fileSize=5`，符合静态 readiness helper 和大小约束。API 函数 POST `/ai/studio/executions/{executionId}/assets/{assetId}/last-frame`，并校验返回 JPEG MIME、大小及 SOI/EOI 签名。
+- 因而当前最值得优先验证的分支是：认证 E2E 账号是否同时具备 `system:file:read` 与 `ai:studio:workflow:write`，以及页面上的末帧按钮是否实际 enabled。若按钮不可用，调用计数为 0 是权限/按钮门禁路径；若按钮 enabled，则继续检查 click handler、代理路由与 API 请求。此为静态排查顺序，不是已证实根因。
+- 修复验收要求：在测试中先显式断言按钮可见且 enabled，并输出必要权限状态/可读 UI 证据；随后断言实际 POST 的 method/path/status，再检查两段上传及 lineage/sessionStorage。不要绕过生产权限判断，也不要为了通过测试把按钮改为无条件可用。
+- 本轮未改源代码、未运行新测试；没有把静态推断记录成运行时结论。
