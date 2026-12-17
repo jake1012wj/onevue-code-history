@@ -703,3 +703,11 @@ Workflow `49908549927`（backend-ci #11443）：
 
 - Issue #544 新增第27轮排队和失败步骤说明：comment `7797344973`。
 - 历史文件持续追加，不覆盖先前第24至26轮记录。
+
+
+### 第27轮末次复核增量
+
+- 后端 PostgreSQL integration Job `154091962683`：51 SUCCESS、0 FAILURE；`Publish per-suite test summaries` IN_PROGRESS，5 PENDING；Job仍未结束。
+- 前端 main run `49991295033` 三个Job仍 QUEUED。
+- #556旧认证 E2E Job `154092490650`：13 SUCCESS、5 FAILURE；`Run AI Studio historical workflow restore E2E` IN_PROGRESS，12 PENDING。日志详情仍 NOT_VERIFIED。
+- Issue #544 末次评论：`7797353896`。
