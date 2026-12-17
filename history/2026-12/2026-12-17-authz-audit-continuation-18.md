@@ -232,3 +232,17 @@ Studio E2E 当前只到 Install dependencies IN_PROGRESS，不能将测试结果
 - 因而当前最值得优先验证的分支是：认证 E2E 账号是否同时具备 `system:file:read` 与 `ai:studio:workflow:write`，以及页面上的末帧按钮是否实际 enabled。若按钮不可用，调用计数为 0 是权限/按钮门禁路径；若按钮 enabled，则继续检查 click handler、代理路由与 API 请求。此为静态排查顺序，不是已证实根因。
 - 修复验收要求：在测试中先显式断言按钮可见且 enabled，并输出必要权限状态/可读 UI 证据；随后断言实际 POST 的 method/path/status，再检查两段上传及 lineage/sessionStorage。不要绕过生产权限判断，也不要为了通过测试把按钮改为无条件可用。
 - 本轮未改源代码、未运行新测试；没有把静态推断记录成运行时结论。
+
+
+## 第48轮：认证 E2E 队列复核与阻塞边界确认
+
+复核 workflow run `50000032956`，没有触发 rerun/dispatch：
+
+- Typecheck and build Job `154123819986`：completed / SUCCESS。
+- Admin page standard unit tests Job `154123820497`：completed / SUCCESS（此前已取到 TAP 138 tests / 138 pass / 0 fail；存量标准化盘点命令 exit 1 属非阻断迁移报告）。
+- Changed admin page standard Job `154123820524`：completed / SUCCESS。
+- Authenticated AI Studio and video E2E Job `154124896695`：仍 IN_PROGRESS。步骤 1–15 SUCCESS；step 16 `Run video last-frame continuation E2E` FAILURE；step 17 `Run authenticated AI Studio and video E2E` IN_PROGRESS；step 18–25 均 PENDING（配置菜单、历史工作流恢复、T2I/I2I、图片编辑器、Wan 调度、视频分段恢复/重试）。
+- Authenticated AI Development Workbench isolation E2E Job `154124896659`：步骤列表为空，仍 QUEUED / 状态待复核。
+- AI Studio Job logs 仍返回 BlobNotFound；不能取得失败测试输出。没有运行时证据证明 E2E 账号缺少 `system:file:read` 或 `ai:studio:workflow:write`，也不能证明按钮未启用；两项均 NOT_VERIFIED。
+- 本轮进一步确认工作流后续综合 E2E 尚未执行完，不能把 step 16 单项 FAILURE 等同 Job 最终 FAILURE，也不能将步骤 1–15 SUCCESS 等同整套 E2E 通过。
+- 本轮未修改代码、未重复派发 CI；保持权限门禁和 E2E 断言不变。下一步需要恢复可读的 step 16 日志/Playwright evidence，或在下一次受控测试中增加按钮 enabled 与 POST method/path/status 的显式诊断断言。
