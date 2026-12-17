@@ -818,3 +818,43 @@ PostgreSQL 集成日志原文汇总：
 - Backend workflow `.github/workflows/backend-ci.yml` 已设置成功Job artifact保留2天、失败Job保留7天；本轮不重复缩短 retention。Artifact quota已满需要进一步清理历史占用或核对组织级配额。
 - 当前可用GitHub工具未提供删除artifact或runner状态查询能力；不声称已清理，也不把Runner忙碌写成已证实原因。
 - Issue #544 补充评论：`7797460252`。
+
+
+---
+
+# 第30轮：菜单操作扫描器能力复核与前端队列再次核验
+
+## 1. 修正上一轮扫描器缺口判断
+
+本轮直接核对 main 当前源码及自动化测试后，修正第29轮“hook callback 追踪能力不足”的概括性判断：
+
+- `tools/authz-frontend-source-inventory.mjs` 已实现 `collectHookSubmitEvidence()`：识别 `hookVariable.submit()`，定位 `useCrudForm({...})`，解析对象字面量 `onSave` 回调，追踪回调内导入 API 函数，并调用 `verifyCrudHookSubmitDelegation()` 核对 hook 实现是否执行 `options.onSave(...)`。
+- `tools/authz-frontend-source-inventory.test.mjs` 已有真实 MenuPage 自动化测试，断言 `menuCrud.submit`、`useCrudForm.onSave`、`saveMenu` 及 endpoint evidence，并核对局部权限守卫 `system:menu:edit`。
+- `src/pages/admin/components/useCrudForm.ts` 当前实现确认：默认提交路径执行 `options.onSave(values, editing)`；存在 actions 时则转交 `runAction()`，该分支需分别按 action.onSubmit / options.onSave 分析。
+- 因此，“MenuPage 的 useCrudForm submit 完全未被扫描”不成立；现有 scanner 已覆盖该具体调用链。仍需补足的是对 `options.actions` 分支、非对象字面量/间接引用回调、跨模块动态导入等复杂情况的边界测试，不能把现有静态证据泛化为完整调用图。
+
+## 2. 工具栏新增按钮的组件契约复核
+
+- `MenuPage.tsx` 将 `canCreate={has('system:menu:edit')}` 和 `onCreate={() => openCreate()}` 传入 AdminTableToolbar。
+- `src/pages/admin/components/AdminTableToolbar.tsx` 明确通过 `onCreate && canCreate` 条件决定是否渲染 create I18nButton，并将 `onCreate` 传入按钮 click handler。
+- `openCreate()` 只负责进入表单工作流；真实写入仍由表单提交链调用 `saveMenu`。因此新增入口和表单提交是两个不同阶段，必须分别记录，不能将 openCreate 误判为写 API。
+- 组件守卫源码和扫描器的组件属性契约测试均存在；但这只证明静态 UI 守卫与回调转发，不证明后端 endpoint 鉴权或数据库 BUTTON 挂载。
+
+## 3. 当前证据边界
+
+- 当前菜单扫描/对账工具仍只接受显式 menuId、可信 tenantId、revision 与精确 route/file/line/control/event 绑定；没有真实租户快照及绑定清单时，禁止推断 MENU/BUTTON 归属。
+- MenuPage 的10项写操作 fixture menuId 仍全部为 null；生产菜单挂载状态和孤儿反向核验继续 NOT_VERIFIED。
+- 未对生产权限目录执行写入；未自动创建、移动或删除 BUTTON。
+
+## 4. CI 状态（本轮再次核验）
+
+- Frontend main run `49991295033`：Job `154095332020`、`154095332379`、`154095332504` 仍全部 QUEUED，无执行步骤；不得标记 PASS。
+- 旧 #556 run `49989556867`：基础单测 `154089633603`、changed-admin `154089633921`、typecheck/build `154089634122` 为 SUCCESS；认证 E2E `154092490650` 仍 IN_PROGRESS，已执行的若干 E2E 步骤存在 FAILURE；AI Dev isolation `154092490790` 仍 QUEUED。
+- 旧认证 E2E Job 日志接口本轮返回 BlobNotFound，无法读取失败断言详情；保留 FAILURE 状态，不臆测根因。
+- 不重复触发 workflow，不把旧 PR 结果替代合并后 main 验收。
+
+## 5. 本轮结论与后续
+
+- 已更正扫描器能力判断：基础 useCrudForm submit → onSave → imported API 追踪及真实 MenuPage 测试已经存在。
+- 后续应围绕 action-specific submit、间接 callback 引用和组件属性守卫的负向/边界场景补测；真实租户快照与精确 menuId 仍是生产双向对账的前置条件。
+- 后端 main 权限/集成验收此前已 SUCCESS；前端 main 仍 QUEUED。整体验收状态按模块分别记录，不合并推断。
