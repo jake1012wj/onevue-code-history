@@ -7,9 +7,8 @@
 - 代码分支：`fix/authorization-default-deny-mainline-v2-20261217`
 - 当前记录的代码提交：`0d07d7d58a25ddecec73d23604225c03a3699d23`
 - PR 创建时基线：`e7b4c32d95fc21c7ca9a3a0e4d663d8021a1d735`
-- PR 状态：OPEN，未合并；最近核验 mergeable=true。
-- CI：`backend-ci` Run `50057699354`，状态 PENDING，尚无可核验 Job 结果。
-- 本地测试：NOT_RUN。不得将未运行、排队或 pending 记为通过。
+- 验收状态：已于 2026-12-17 验收合并（#2030，主线 `710ae88dc`）；同轮 #2032/#2033 继续加固后主线为 `e34d3b1d984c6ba091fb50217ce4749ea90db593`。
+- 最终验收：合并后本地 `./mvnw -o -B -ntp test` PASS，PostgreSQL `-Pintegration verify -pl '!onevue-fencing'` PASS。GitHub Actions 未作为验收依据。
 
 ## 本轮发现的关键缺口
 
@@ -57,8 +56,8 @@
 
 ## 未完成事项与边界
 
-- PR #2030 尚未合并。
-- 本地测试尚未运行；CI pending，尚不能宣称通过。
+- #2030 已验收合并；本地 unit 与 PostgreSQL IT 均已通过。
+- 文中的 GitHub Actions pending 仅为提交时的历史观察，不用于验收。
 - 本 PR 收紧的是用户目录与角色配置中的既有授权路径，不表示统一生产 PEP 已完成。
 - PBAC/RBAC/ABAC/ReBAC 仍需在真实 Controller → Service → Repository/SQL 路径中统一决策并验证。
 - MFA 只用于认证强度、新鲜度与敏感操作 step-up，不作为业务授权来源。
