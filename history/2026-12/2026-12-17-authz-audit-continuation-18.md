@@ -147,3 +147,28 @@ PR workflow run `50000032956`（frontend-ci）已启动。Typecheck and build Jo
 - Authenticated AI Studio and video E2E `154124896695`：QUEUED。
 
 上述 E2E 是 PR workflow 自动触发的队列任务，不是本轮手动重复触发；不再额外 dispatch 或 rerun。PR 保持 Draft，未合并。
+
+## 第43轮补充：统一管理页门禁的 AST 上下文盲区
+
+复核 `tools/check-admin-page-standard.mjs`（main blob `980929d102c8baf28ba6aaa66d2be64b16012ede`）与 `tools/check-admin-page-standard.test.mjs`（main blob `7185d2586cf18dcbbc1ec1aef51f411bf510afb3`）：
+
+- 当前 `visit()` 对整个 SourceFile 递归，任何位置遇到 `Table/AdminTable/AdminPagedTable/AdminDataView/AdminListPage` 就置 `hasListComponent=true`；遇到任意直接表格就置 `hasDirectTable=true`。
+- 当前逻辑没有区分 route 主内容、Modal、Drawer、详情区、Tab pane、嵌入式数据表或复合组件 slot。
+- 若一个页面在 Modal/Drawer/详情 Tab 中嵌入只读表格，可能被误分类为整页 CRUD 列表。
+- 若同一文件既有 AdminListPage 又在另一处直接使用底层 Table，当前全局布尔值可能把两者混合判断，未建立主列表入口与旁路表格的结构关联。
+- 现有测试 18 项，覆盖 JSX/React.createElement、别名、namespace、rowKey、special annotation、BigInt 风险、数据策略/BPM 权限等，但没有嵌套上下文分类 fixture。
+
+建议的下一轮实现边界（尚未改代码）：建立 JSX/React element ancestor context，至少区分 route-level main content、Modal、Drawer、Tabs/TabPane、Detail/Descriptions/section、slot/embedded component；同一页面存在 AdminListPage + secondary table 时分别记录主列表与嵌套表格，不能用单一全局 hasDirectTable 代替。新增 standalone route CRUD、Modal、Drawer、detail nested、Tabs、多表混合、complex special page 六类 fixture。不得以批量添加 `@admin-page-special` 绕过门禁。
+
+本轮仅完成源码与测试覆盖静态审查，未修改门禁实现，未执行测试；状态 NOT_RUN。此项与 PR #558 的权限交互扫描器验收分开跟踪。
+
+## 第43轮 PR #558 验收队列状态
+
+Workflow `50000032956` 最新检查：
+- Typecheck and build Job `154123819986`：completed / SUCCESS；全仓 lint、scanner 所在聚合 guard test 步骤、build 均 SUCCESS。
+- Changed admin page standard Job `154123820524`：已完成 Enforce changed admin page standard、diagnostics 等步骤，最后 Complete job 仍 IN_PROGRESS；不得提前标记 SUCCESS。
+- Admin page standard unit tests Job `154123820497`：QUEUED。
+- Authenticated AI Development Workbench isolation E2E `154124896659`：QUEUED。
+- Authenticated AI Studio and video E2E `154124896695`：QUEUED。
+
+没有重新 dispatch/rerun。
