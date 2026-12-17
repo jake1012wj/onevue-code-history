@@ -1137,3 +1137,60 @@ Frontend workflow run `49991295033`，Job `154095332020`（Admin page standard u
 - 单独梳理 AdminListPage 门禁失败的 45 个列表页与 8 个例外的真实差异，区分权限治理相关页面与通用框架迁移，不做盲目全量替换。
 - 在不增加无谓 runner 负载的前提下，为独立分支新增测试安排验收；测试未执行前保持 NOT_RUN。
 - 继续争取真实租户 snapshot，完成页面操作到 MENU/BUTTON 的双向证据核验。
+
+
+---
+
+# 第37轮：主线管理端三项验收通过，认证 E2E 暴露视频续帧失败
+
+## 1. 前端主线 workflow
+
+Run `49991295033` 最新 Job 状态：
+
+- `154095332020` Admin page standard unit tests：SUCCESS
+- `154095332379` Changed admin page standard：SUCCESS
+- `154095332504` Typecheck and build：SUCCESS
+
+其中 Changed admin page standard Job 的步骤全部 SUCCESS，包括 Install TypeScript parser dependency、Enforce changed admin page standard。管理端单测原始日志已在第36轮记录：131/131 pass、0 fail。Typecheck/build Job 最终 SUCCESS。
+
+## 2. 认证 E2E 进度与失败
+
+- `154111781067` Authenticated AI Studio and video E2E：IN_PROGRESS
+- `154111781276` Authenticated AI Development Workbench isolation E2E：QUEUED
+
+读取 Job steps 确认：
+- Load local runner E2E configuration：SUCCESS
+- Verify E2E proxy configuration：SUCCESS
+- Verify authenticated E2E credentials：SUCCESS
+- Install dependencies / Playwright Chromium：SUCCESS
+- Start PR frontend against integrated backend：SUCCESS
+- Preflight login page：SUCCESS
+- Run menu resource tree single-load E2E：SUCCESS
+- Run menu unified workspace historical permission lazy-load E2E：SUCCESS
+- Run AI Chat per-conversation model picker E2E：SUCCESS
+- Run AI Provider model catalog configuration E2E：SUCCESS
+- **Run video last-frame continuation E2E：FAILURE**
+- Run authenticated AI Studio and video E2E：IN_PROGRESS；其后 AI Configuration isolation、AI Studio restore、T2I/I2I、image editor、Wan、video refresh/retry 等步骤尚 pending。
+
+尝试读取完整 Job logs 返回 BlobNotFound / HTTP 404，失败断言细节不可用。因此该失败原因保持 `NOT_VERIFIED`，不猜测是视频后端、续帧参数或前端状态问题。需要获取 runner 新日志或可复现记录后再定位。
+
+## 3. Scanner 分支审查
+
+分支 `fix/authz-run-action-evidence-review-20261217` 最新 SHA `5337cc846f67c44549f7ca192e974b56a52f4a95`，与基线比较 ahead 16 / behind 0，只有：
+- `tools/authz-frontend-source-inventory.mjs`
+- `tools/authz-frontend-source-inventory.test.mjs`
+
+该分支相对 main 增加了 useCrudForm 的真实 runAction 实现委派核验（定位 hook import、解析 hook 文件、检查 actions.find / action.onSubmit / options.onSave）、const action key/action array/action object/callback alias 解析及同名 const 歧义测试。主线当前尚未包含这部分变更。分支测试仍未执行，保持 `NOT_RUN`；不把源码静态复核写成测试通过。
+
+考虑到认证 E2E 当前正在占用/排队专用 runner，本轮不创建 PR 触发额外工作流，避免增加并发负载。待当前队列释放后，再安排分支验收。
+
+## 4. 权限治理状态
+
+菜单资源树单次加载与统一工作台历史权限懒加载 E2E 在本次 run 中均 SUCCESS；但真实租户 snapshot / menuId 尚未取得，生产 MENU/BUTTON 双向挂载继续 `NOT_VERIFIED`。本轮无生产权限写入。
+
+## 5. 下一步
+
+1. 追踪视频续帧 E2E 的失败详情，取得可读日志或稳定复现，不以 BlobNotFound 作为根因。
+2. 等待剩余认证 E2E 完成，避免重复触发 runner。
+3. 在 runner 资源允许时，对 scanner 分支执行 `npm run test:unit:authz-source` 和完整 admin page standard 套件，再决定 Draft PR。
+4. 继续获取可信租户快照，做真实 MENU/BUTTON 双向核验。
