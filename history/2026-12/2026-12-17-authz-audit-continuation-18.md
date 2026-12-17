@@ -187,3 +187,21 @@ PR #558 当前分支 HEAD 仍为 `5337cc846f67c44549f7ca192e974b56a52f4a95`，sc
 建议新增 fixtures：两个不同函数作用域都声明 `save`、局部 const 遮蔽导入 API 名、default import wrapper、namespace import、barrel re-export、wrapper 两层调用、闭包内同名标识符。预期：只在符号绑定唯一且调用链可证明时输出 endpoint candidate；其余必须显式 REVIEW/ambiguous。
 
 Workflow `50000032956` 最新状态：Typecheck/build Job `154123819986` SUCCESS；Changed admin page standard `154123820524` SUCCESS；Admin page standard unit tests `154123820497` IN_PROGRESS（当前步骤仅 Set up job in progress）；两个认证 E2E Jobs `154124896659`、`154124896695` 仍 QUEUED。未手动 rerun/dispatch，PR #558 保持 Draft。
+
+
+## 第45轮：PR #558 单测完成，门禁报告与 E2E 运行状态复核
+
+Workflow `50000032956` 最新状态：
+- Typecheck and build Job `154123819986`：SUCCESS。
+- Changed admin page standard Job `154123820524`：SUCCESS。
+- Admin page standard unit tests Job `154123820497`：SUCCESS。
+- Authenticated AI Development Workbench isolation E2E Job `154124896659`：QUEUED（尚无可读取步骤）。
+- Authenticated AI Studio and video E2E Job `154124896695`：IN_PROGRESS；本次读取时依赖安装正在运行，Playwright/浏览器安装、集成后端启动、登录预检及测试步骤尚未开始。
+
+已读取 Admin page standard unit tests 原始 Job log：
+- `Run guard unit tests`：TAP `tests=138, pass=138, fail=0, cancelled=0, skipped=0, todo=0`，duration 18.5s。
+- 后续全量盘点命令 `node tools/check-admin-page-standard.mjs --all` 输出 exit code 1，但该步骤标注为 non-blocking migration report，Job 的该步骤与 Job 最终结论仍 SUCCESS。该报告并未通过：候选页面 92、识别列表页 63、标准入口 10、特殊例外 8；仍列出多个待迁移/待核验页面。
+- 诊断 artifact 上传失败：GitHub Actions artifact storage quota reached。日志本身已通过 Job logs 读取，不能声称 artifact 上传成功。
+- 因此应区分：138 项 guard unit tests 全部通过；全量存量页面标准化报告仍有失败项且非阻断；Job 总体 SUCCESS。
+
+Studio E2E 当前只到 Install dependencies IN_PROGRESS，不能将测试结果预判为成功/失败。未手动 dispatch/rerun。
