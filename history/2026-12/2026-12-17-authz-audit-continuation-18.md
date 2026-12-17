@@ -499,3 +499,15 @@ Studio E2E 当前只到 Install dependencies IN_PROGRESS，不能将测试结果
 - PostgreSQL integration Job `154149195704` 仍 QUEUED。
 - 这证明至少一个 `onevue-mac` Runner 已接收并执行后端 Job；前端 #560 和 main 的 queued 状态不能简单归因为所有 Runner 离线。前端队列的具体等待原因仍未取得证据。
 - 由于后端验收仍在运行，本轮不追加新 commit，不重复触发 PR CI，以免同一修复产生并发验收资源浪费。
+
+
+### 第68轮：PR #2012 单元测试通过，PostgreSQL 集成测试执行中
+
+- 后端 Run `50007702957` 仍对应精确 HEAD `e1f3b2de4f77f3cb21cd1c16676e13ace445a77d`。
+- Unit tests Job `154149195531` 已完成，结论 SUCCESS；其中 Run unit tests、OneVue model Agent tests、WAL retention regression 步骤均 SUCCESS。
+- Alert adapter security smoke Job `154149195040` SUCCESS。
+- PostgreSQL integration tests Job `154149195704` 已从 QUEUED 进入 IN_PROGRESS；当前只看到 Set up job，尚未运行集成测试命令，不能标记 PASS。
+- 核验 Provider pin SQL 函数已存在于 main 的 `onevue-system/src/main/resources/db/migration/V271__ai_provider_runtime_pin_functions.sql`：`ai_provider_runtime_id(tenant_id, provider_key)` 和 `ai_provider_runtime_version(tenant_id, provider_key)`，因此 PR #2012 在 TaskService 快照 SQL 中调用的函数名有 migration 定义依据。
+- 重新检查 PR #2012 的 5 个文件：绑定测试覆盖 Profile route override、旧快照同路由兼容、旧快照独立路由缺 Provider 时 fail-closed；snapshot validator 覆盖 providerId/providerVersion 成对校验。尚未由测试结果证明 PostgreSQL CTE 的新增字段写入成功，等待集成 Job。
+- 前端 PR #560 Run `50005713584` 的三个 Jobs 仍 QUEUED；main push Run `50005595027` 的三个 Jobs 仍 QUEUED。未重复触发。
+- PR #2012 与 #560 均保持 OPEN + DRAFT；没有合并、没有改动生产授权数据。
