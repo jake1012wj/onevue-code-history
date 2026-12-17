@@ -61,3 +61,15 @@ PostgreSQL Job：`154149195704`
 - PR #2012、PR #560 不在本轮合并；不把排队、执行中或日志不可读写为 PASS。
 
 状态口径：明确 SUCCESS 的 Job/step 单独记录；整个 PostgreSQL Job 当前 IN_PROGRESS；前端 Jobs 为 QUEUED；真实租户权限审计为 NOT_VERIFIED。
+
+## 第70轮补充：AI Dev PostgreSQL 验收继续推进
+
+再次读取 Job `154149195704` 后，步骤状态已向前推进：
+- step 43「AI Dev snapshot lease and parent admission PostgreSQL IT」：SUCCESS。
+- step 44「AI Dev acceptance receipt PostgreSQL IT」：SUCCESS。
+- step 45「AI Dev MCP, Plugin and Vector registry PostgreSQL IT」：SUCCESS。
+- step 46「AI Dev task and workspace lifecycle PostgreSQL IT」：SUCCESS。
+- step 47「AI Dev patch approval and grant lifecycle PostgreSQL IT」：IN_PROGRESS。
+- step 48-52 仍待执行，包括 Provider 双 PostgreSQL migration、AI Redis shared-state、file staging/cleanup、AI Dev Worker Stage Outbox dispatcher。
+- PostgreSQL Job 整体仍 IN_PROGRESS；不得标记 PR 全部验收通过。
+- 前端 PR #560 三个 Jobs 仍 QUEUED；未重复触发。
