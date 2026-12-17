@@ -858,3 +858,39 @@ PostgreSQL 集成日志原文汇总：
 - 已更正扫描器能力判断：基础 useCrudForm submit → onSave → imported API 追踪及真实 MenuPage 测试已经存在。
 - 后续应围绕 action-specific submit、间接 callback 引用和组件属性守卫的负向/边界场景补测；真实租户快照与精确 menuId 仍是生产双向对账的前置条件。
 - 后端 main 权限/集成验收此前已 SUCCESS；前端 main 仍 QUEUED。整体验收状态按模块分别记录，不合并推断。
+
+
+---
+
+# 第31轮：区分 useCrudForm.submit 与 runAction 的权限证据
+
+## 1. 发现并修正误判风险
+
+- 当前扫描器 `collectHookSubmitEvidence()` 同时收集 hook 的 `submit()` 与 `runAction()`，此前对两者都进入 `options.onSave` 静态委托核验，可能把配置动作分派误报为直接 onSave 调用。
+- `useCrudForm.ts` 的真实逻辑是：`submit()` 在存在 actions 时选择 submit/primary/首个 action 并调用 `runAction(key)`；`runAction()` 再选择 `action.onSubmit` 或 fallback `options.onSave`。仅凭 `runAction(key)` 不能确定实际执行的回调和 endpoint。
+- 新增分支：`HOOK_RUN_ACTION_CONFIGURED_ACTION_DISPATCH_REVIEW`，不为 runAction 直接生成 endpointEvidence；要求后续解析 action 配置及其回调后再提升证据等级。
+- 新增负向自动化测试：`runAction 配置动作分派不得误报为直接 onSave/API 调用`，断言 runAction 保持 REVIEW、endpointEvidence 为空。
+- 原有真实 MenuPage `menuCrud.submit → onSave → saveMenu` 正向测试不变，保留已验证的静态证据链。
+
+## 2. 代码分支与差异
+
+- Repo：`jake1012wj/onevue-admin`
+- Base commit：`0bcb2b77a61fa43e899602d602f05ce4428e9007`
+- Branch：`fix/authz-run-action-evidence-review-20261217`
+- 最新 commit：`dd1c06393989046a3e24ab4187cc43f5283179ed`
+- 文件：`tools/authz-frontend-source-inventory.mjs`（+9）
+- 文件：`tools/authz-frontend-source-inventory.test.mjs`（+15）
+- Compare：ahead 2 commits，仅上述2个文件变更。
+- 本轮通过 GitHub Contents API 更新源码与测试并复核分支文件/compare；未在本地执行 Node 测试，状态 `NOT_RUN`。未创建 PR，避免在主线三个 Job 仍排队时额外触发重复 CI。
+
+## 3. 主线验收状态
+
+- Frontend main run `49991295033`：Jobs `154095332020`、`154095332379`、`154095332504` 仍 QUEUED，无新的步骤执行；不得记为 PASS。
+- 后端 main 权限/集成验收此前已 SUCCESS（run `49990266200`；PostgreSQL integration 759 tests、0 failures、0 errors、1 skipped）。
+- 生产租户快照仍未取得；10项 MenuPage 写操作 fixture 的 menuId 仍未由可信 DB 证据填充。生产 MENU/BUTTON 双向挂载核验维持 `NOT_VERIFIED`。
+
+## 4. 安全边界与后续
+
+- 本轮只修正扫描器证据分级与增加负向测试，没有写入生产权限数据。
+- 下一步待主线 CI 队列释放后，执行该分支测试并创建 Draft PR；进一步实现 action key → options.actions 配置 → action.onSubmit/fallback onSave 的静态关联。
+- 仍需取得真实租户 snapshot，逐项确认 MENU 父节点和 BUTTON 直接子节点关系；route、permissionCode、按钮名称均不能代替 menuId。
