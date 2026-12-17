@@ -104,9 +104,11 @@
 
 | 项目 | 当前证据 | 状态 |
 |---|---|---|
+| 用户停用 updateUser | AdminServiceImpl.updateUser 带主 PG `@Transactional`，事务链内先调用远程 SessionRevoker 再写用户状态/Outbox | GAP_CONFIRMED：保持 fail-closed，但远程 HTTP 不应在 DB 事务上下文内执行；需分阶段协议与并发 fencing |
+| 用户删除 deleteUser/deleteUsers | deleteUser 带主 PG `@Transactional`，deleteUsers 批量入口也带事务并复用 deleteUser；远程 revoke 在 DB 删除/Outbox 写入前执行 | GAP_CONFIRMED：PG 回滚无法恢复已撤销 Session；批量 PG IT 明确验证外部撤销不随 DB 回滚，需设计可恢复的两阶段安全协议 |
 | 角色权限授权 DB + authVersion Outbox | RoleService 授权变化在事务内写 Outbox | SOURCE_REVIEW |
 | 角色授权后 BFF Session revoke | AdminService 在授权事务返回后串行 revoke；失败可能造成 DB 已提交但 API 返回错误 | GAP_CONFIRMED |
-| 强制撤销调用方分级 | SessionRevoker 注释规定改密/停用/删除失败必须失败；全调用点尚未盘点 | PARTIAL |
+| 强制撤销调用方分级 | AdminServiceImpl 中已定位 updateUser 停用、deleteUser/deleteUsers、resetPassword、changeOwnPassword 四类强制撤销路径；角色授权两处为事务后撤销 | PARTIAL：仍需全仓调用方盘点及每条完整调用链核对 |
 | Gateway 权威 authVersion | 源码已有权威版本校验；本轮未执行端到端验证 | SOURCE_REVIEW / NOT_RUN |
 | Outbox Worker 生产启用与积压 | 实际环境开关、实例、PENDING/RETRY/DEAD 未核实 | NOT_VERIFIED |
 | 移动端 Refresh Controller | 两阶段组件存在，但 HTTP Refresh 尚未接入完整轮换与 MFA freshness | GAP_CONFIRMED |
@@ -114,5 +116,7 @@
 | BFF Session generation | 历史主线有设计/审查记录；当前 main 的完整落地需重新核实 | NOT_VERIFIED |
 | PBAC/ABAC 生产执行 | Shadow-only；生产 PEP 未完成 | NOT_IMPLEMENTED |
 | ReBAC | 仅作为未来架构候选 | DEFERRED |
+
+本轮额外源码复核（Backend main `104e80683d7b029e47966d818cdd6a2518d2c378`）定位到 AdminServiceImpl 的六处 SessionRevoker 调用：updateUser 停用（约 1572 行）、deleteUser（约 1633 行）、resetPassword（约 2660 行）、changeOwnPassword（约 2721 行）、saveRoleAuthorization（约 2989 行）、assignRolePermissions（约 4868 行）。其中 updateUser、deleteUser 均在带主 PostgreSQL `@Transactional` 的响应式 Publisher 链中调用远程撤销；deleteUsers 自身也带事务并复用 deleteUser。现有 `AdminServiceBatchDeleteAtomicityPostgresIT`（blob `7d7516dde1f3456f863b60c8b3fc06a9f35a1f93`）在 Outbox 失败回滚时仍断言 SessionRevoker 已调用，说明外部撤销不受数据库回滚恢复。该测试只证明副作用边界，不证明事务时序符合工程规则；必须设计独立的强制撤销预处理/持久化恢复与并发 fencing 协议，不能直接移动调用顺序。
 
 本规则定义未来开发必须遵守的边界，不代表上述差距已经修复。任何实施状态必须以当前精确 SHA 和真实验收证据更新。
