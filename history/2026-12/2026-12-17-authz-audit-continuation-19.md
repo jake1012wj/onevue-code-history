@@ -121,3 +121,36 @@ Job `154149195704` 的 steps 1-57 均已结束；所有执行步骤 SUCCESS，�
 - 继续对前端 PR #560 和 main push workflow 独立轮询，不重复触发。
 - 继续核实真实租户菜单目录快照的授权调用与数据完整性，完成双向映射证据后再报告审计结论。
 - 对 PR #2012 做 PR 状态/Review 核验；不因 CI 成功自动合并。
+
+
+## 第72轮：复核精确 SHA 验收与前端队列
+
+日期：2026-12-17
+
+### 后端 PR #2012
+
+- PR 状态：OPEN、DRAFT、未合并；HEAD `e1f3b2de4f77f3cb21cd1c16676e13ace445a77d`。
+- Workflow `50007702957` 再次读取：Alert adapter security smoke Job `154149195040` SUCCESS；Unit tests Job `154149195531` SUCCESS；PostgreSQL integration Job `154149195704` SUCCESS。
+- PostgreSQL Job steps 1-57 全部结束；所有执行步骤 SUCCESS，step 5 和 9 为 SKIPPED。RBAC、Redis/Auth、AI Studio、AI Dev 及 Provider dual-PostgreSQL、Redis shared-state、Worker Stage Outbox suites 均在该 Job 内成功。
+- 不将 PR CI 成功等同于合并；不将此结果等同于历史需求分析 HTTP 500 根因已确认。
+
+### 前端 PR #560 与主线 push
+
+- PR #560 仍 OPEN、DRAFT、未合并；HEAD `c158227dc723d3d6a612cd6b40553bf8d1354f3f`。
+- PR workflow `50005713584`：Changed admin page standard `154142608982`、Typecheck and build `154142609377`、Admin page standard unit tests `154142609427` 均 QUEUED。
+- main push workflow `50005595027`：Typecheck and build `154142205499`、Changed admin page standard `154142206142`、Admin page standard unit tests `154142206144` 均 QUEUED。
+- 本轮没有重复 dispatch。PR #560 的 fixture preparation 顺序修复仍未进入 main。
+
+### 真实租户权限审计
+
+- 本轮没有取得真实租户 MENU/BUTTON snapshot；生产菜单/按钮挂载和页面操作双向映射继续 NOT_VERIFIED。
+- 尝试按猜测路径读取后端 Controller 源文件返回 404；该路径不作为证据，也不据此推断接口不存在。
+- 前端 API 文件 `src/api/admin.ts` 可读取，但本轮未取得可引用的后端 Controller 路径/真实租户响应，因此不宣称端到端授权调用已完成。
+- 不推断 menuId，不写生产权限数据。
+
+### 下一步
+
+- 前端队列维持独立轮询；Runner 未开始执行前不重复触发。
+- 从后端仓库实际目录索引定位 menu catalog snapshot Controller，再核实调用方、权限拦截器、tenant context 和响应数据。
+- 真实租户快照取得后，逐项完成页面操作 → MENU/BUTTON 与 MENU/BUTTON → 页面/API 双向核验；所有歧义项维持 REVIEW。
+- PR #2012 保持 Draft，待复核 Review 与后续真实任务回归，不自动合并。
