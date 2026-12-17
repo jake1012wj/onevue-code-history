@@ -103,3 +103,22 @@ AdminListPage 门禁：此前已确认只要文件任意位置出现表格组件
 7. 取得可信租户快照后，继续菜单 BUTTON 双向逐项对账与真实挂载整改。
 
 状态口径：通过项仅限明确 SUCCESS 的 Job/测试；失败、跳过、未执行和未验证分别记录，不合并口径。
+
+
+## 第42轮补充：Scanner Draft PR 与独立 CI 排队
+
+认证 E2E run `49991295033` 的两个认证 Job 均已 completed / FAILURE，runner 不再处于此前等待状态。为继续权限扫描器开发与验收，已创建 Draft PR：
+
+- PR：[#558 权限扫描：补齐 useCrudForm runAction 委派与别名证据](https://github.com/jake1012wj/onevue-admin/pull/558)
+- 分支：`fix/authz-run-action-evidence-review-20261217`
+- HEAD：`5337cc846f67c44549f7ca192e974b56a52f4a95`
+- base：`main` / `0bcb2b77a61fa43e899602d602f05ce4428e9007`
+- ahead 16 / behind 0；仅 scanner 与测试两个文件变更（+291 / -1）。
+- PR 保持 Draft，未合并；本地测试仍 NOT_RUN。
+
+PR workflow run `50000032956`（frontend-ci）已创建，当前 QUEUED；Job：
+- Typecheck and build：`154123819986`，IN_PROGRESS（目前仅 Set up job 步骤运行中）。
+- Admin page standard unit tests：`154123820497`，QUEUED。
+- Changed admin page standard：`154123820524`，QUEUED。
+
+本次 PR workflow 未包含认证 E2E Job，避免再次运行本轮已完成且失败的长时认证 E2E；scanner 专项测试预计由 Admin page standard unit tests 覆盖，必须等实际日志确认。以上没有任何测试结果标记 PASS。
