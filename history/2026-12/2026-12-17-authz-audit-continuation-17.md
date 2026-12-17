@@ -376,3 +376,54 @@ Workflow `49908549927`（backend-ci #11443）：
 - 前端 #557：typecheck/build IN_PROGRESS；2 个 Job QUEUED。
 - 真实租户快照及10项 MENU_BUTTON挂载：`NOT_VERIFIED`。
 - 没有把 queued/in_progress 当 PASS；#556/#557 继续 Draft，未自动合并。
+
+
+---
+
+# 2026-12-17 权限治理继续推进（第 23 轮：修复 #557 CI 确定性语法错误）
+
+## 1. #557 exact-head CI 失败根因
+
+- Repo：`jake1012wj/onevue-admin`
+- PR #557：`fix/menu-page-embed-policy-summary-20261217`，保持 Draft/open。
+- 失败提交：`dba111e84fe6277927b242100e4b706d03fd8e50`。
+- Workflow #3474 / run `49989948481`。
+- Typecheck and build Job `154090909873`：FAILURE，exit code 1。
+- 日志精确定位 `tools/menu-tree-policy-summary-contract.test.mjs:15`：正则 `/fetchMenuDataPolicy\(|saveMenuDataPolicy\()/` 多出未转义右括号，ESLint 报 `Invalid regular expression: Unmatched ')'`。
+- 同Job还报告 GitHub Actions artifact storage quota 已满，诊断日志上传失败；这是独立的工件存储问题，不是 TypeScript/构建根因。
+- 原 run 的两个 E2E 因依赖 Job 失败而 SKIPPED；不能计为通过。Changed admin page standard 被取消。
+
+## 2. 已修复并触发新 exact-head workflow
+
+- 修复提交：`7c78fe4ff44e211e13b52d6d8db1978be117953b`。
+- 文件：`tools/menu-tree-policy-summary-contract.test.mjs`，blob `07b00c29ebe7df092d3f50e3e931edc148dc02a4`。
+- 修复只移除正则表达式中多余的右括号，使其匹配旧API函数调用前缀；未改菜单聚合接口、策略摘要行为或放宽断言。
+- 自动触发新 workflow #3475 / run `49990856871`，head SHA 精确等于修复提交；截至本轮查询仍为 PENDING，jobs 尚未生成。新提交尚未验收。
+- 已在 PR #557 评论记录根因、修复SHA和新 workflow 状态。
+
+## 3. 其他验收状态复核
+
+### 前端 PR #556
+
+- HEAD `07ba068d7c93e48710bb7a29b11dfba6ef241ee0)。
+- Workflow #3473 / run `49989556867` 状态回到 QUEUED，两个认证 E2E Job `154092490650` 与 `154092490790` 仍 QUEUED。
+- 三个基础 Job（单测、changed admin page、typecheck/build）均 SUCCESS；整条 workflow 未完成。
+
+### 后端主线
+
+- PR #2011 已合并，merge commit `95714da0afdbdcaf0f33c74d2287435d1e693038`。
+- 合并后 main workflow `49990266200)：Alert adapter security smoke Job `154091962215` SUCCESS；Unit tests Job `154091962672` IN_PROGRESS；PostgreSQL integration Job `154091962683` QUEUED。
+- 真实租户菜单快照尚未导出，MenuPage 10项写操作的 menuId 和数据库实际 BUTTON 挂载仍 NOT_VERIFIED。
+
+## 4. 本轮外部记录
+
+- PR #557 已追加 CI 根因修复评论，comment id `7797163441`。
+- 本轮未重复触发旧 workflow，修复提交通过push自动触发新 run。
+
+## 总体进度（第 23 轮）
+
+- 后端可信菜单快照 API：已合并；合并后 main CI 仍 1 SUCCESS / 1 IN_PROGRESS / 1 QUEUED。
+- 前端 #556：基础 3 Job SUCCESS；2 个认证 E2E QUEUED。
+- 前端 #557：原 Typecheck/build 失败已定位并修复；新 exact-head workflow #3475 PENDING，未验收。
+- 真实租户快照及逐条 MENU/BUTTON 挂载：NOT_VERIFIED。
+- Artifact storage quota：仍满，工件上传失败为独立运维问题。
