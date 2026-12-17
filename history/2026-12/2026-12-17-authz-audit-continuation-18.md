@@ -511,3 +511,12 @@ Studio E2E 当前只到 Install dependencies IN_PROGRESS，不能将测试结果
 - 重新检查 PR #2012 的 5 个文件：绑定测试覆盖 Profile route override、旧快照同路由兼容、旧快照独立路由缺 Provider 时 fail-closed；snapshot validator 覆盖 providerId/providerVersion 成对校验。尚未由测试结果证明 PostgreSQL CTE 的新增字段写入成功，等待集成 Job。
 - 前端 PR #560 Run `50005713584` 的三个 Jobs 仍 QUEUED；main push Run `50005595027` 的三个 Jobs 仍 QUEUED。未重复触发。
 - PR #2012 与 #560 均保持 OPEN + DRAFT；没有合并、没有改动生产授权数据。
+
+
+### 第68轮补充：PostgreSQL 集成环境已启动，进入空库检查
+
+- PostgreSQL integration Job `154149195704` 已完成 Runner setup、checkout、PostgreSQL suite coverage gate regression、coverage verify、Runner/Docker diagnostics、Compose 清理、依赖启动、动态端口导出、file storage fixture、Java setup。
+- 当前步骤 `Verify the CI database is empty` 为 IN_PROGRESS；尚未初始化 schema，尚未执行 Flyway upgrade/empty IT 或 AI Dev PostgreSQL suites。
+- 后续待执行 suites 中包含 AI Dev snapshot lease/parent admission、acceptance receipt、MCP/Plugin/Vector registry、task/workspace lifecycle 等；当前均 pending。
+- 因此 PR #2012 的 PostgreSQL 验收仍 IN_PROGRESS，不能据此声称本次 Provider 快照 SQL 已被 PostgreSQL 测试覆盖通过。
+- 前端 PR #560 与主线 push workflow 仍各 3 Jobs QUEUED。
