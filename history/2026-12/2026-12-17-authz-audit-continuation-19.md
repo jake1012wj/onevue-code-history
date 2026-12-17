@@ -382,3 +382,11 @@ PR #560 的差异范围符合已知 ENOENT 根因，顺序修复本身没有引�
 - 继续以只读方式取得真实租户菜单快照及授权调用证据，完成页面操作 ↔ MENU/BUTTON 双向对账前不宣称生产权限验收通过。
 
 状态口径：后端 Unit tests SUCCESS；后端 Alert smoke SUCCESS；后端 PostgreSQL integration IN_PROGRESS；前端 PR #560 Jobs QUEUED；前端 main push Jobs CANCELLED；生产权限双向审计 NOT_VERIFIED。
+
+
+### 第77轮补充轮询
+
+- 后端 PostgreSQL Job `154161016650` 仍 IN_PROGRESS；活动步骤已继续推进至「授权版本 Outbox Worker PostgreSQL + Redis 故障恢复集成测试」。
+- 后端 Unit tests 与 Alert adapter security smoke 仍为 SUCCESS。
+- 前端 PR #560 三个 Job 仍 QUEUED。
+- 本次只刷新状态，未重复 dispatch；PostgreSQL Job 最终结果仍待定。
