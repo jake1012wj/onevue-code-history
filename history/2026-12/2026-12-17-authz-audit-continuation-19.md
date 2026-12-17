@@ -259,3 +259,42 @@ Job `154149195704` 的 steps 1-57 均已结束；所有执行步骤 SUCCESS，�
 - BUTTON 挂载服务端具备显式目标、租户作用域、父级类型、锁顺序、幂等和审计约束。
 - 仍缺真实租户快照响应、生产菜单节点与页面操作双向审计、真实历史权限候选列表的核验。
 - 继续维持所有无法以明确 menuId / permissionId / endpoint 证据闭环的项目为 REVIEW；不进行自动挂载。
+
+
+## 第75轮：AI Studio fixture 顺序修复变更范围复核与 CI 状态刷新
+
+日期：2026-12-17
+
+### 1. PR #560 最新元数据
+
+- PR：`https://github.com/jake1012wj/onevue-admin/pull/560`
+- 状态：OPEN、DRAFT、未合并；mergeable=true。
+- Base：`main`，Base SHA `7c036e7d33b1c4b30e39c07d3552c7ddab34259e`。
+- Head：`fix/ai-studio-e2e-fixture-order-20261217`，SHA `c158227dc723d3d6d612cd6b40553bf8d1354f3f`。
+- 仅修改 `.github/workflows/frontend-ci.yml` 一个文件，11 additions / 11 deletions。
+- Diff 明确把 `Prepare AI Studio image editor upload fixtures` 从 quick T2I/I2I sampler 之后移动到之前；生成 `/tmp/e2e_ref.png`、`/tmp/e2e_inpaint.png`、`/tmp/e2e_inpaint_mask.png` 的脚本保持原样；sampler 的 env、命令、项目、worker 数和 reporter 不变；image editor round-trip 仍在 fixture preparation 之后。
+- 本轮确认这是最小化顺序修复，没有改测试断言、模型配置或认证配置。
+- 本轮没有运行本地 E2E，也没有新增代码变更；修复是否消除失败必须等待 PR HEAD 的真实 workflow 运行。
+
+### 2. CI 最新状态
+
+- PR #560 workflow `50005713584`：
+  - Job `154142608982` Changed admin page standard：QUEUED。
+  - Job `154142609377` Typecheck and build：QUEUED。
+  - Job `154142609427` Admin page standard unit tests：QUEUED。
+- main push workflow `50005595027`：
+  - Job `154142205499` Typecheck and build：QUEUED。
+  - Job `154142206142` Changed admin page standard：QUEUED。
+  - Job `154142206144` Admin page standard unit tests：QUEUED。
+- 未重复 dispatch，所有 Job 均非 PASS，也没有失败日志可供分析。
+- PR #2012 仍 OPEN/DRAFT/未合并；本轮未取得新的后端 workflow run 证据，不将上轮 3 Job SUCCESS 作为本轮重新验收。
+
+### 3. 权限模块治理边界
+
+- 第74轮源码复核继续有效：管理端菜单树服务端批量附加策略摘要；BUTTON 挂载服务端要求显式 permissionId/menuId、MENU type=2、BUTTON type=3、作用域一致和幂等保护。
+- 本轮未取得真实租户 snapshot，不执行任何生产权限挂载。
+- 全站页面操作 ↔ MENU/BUTTON 生产双向映射仍 NOT_VERIFIED；未证实绑定继续 REVIEW。
+
+### 4. 本轮结论
+
+PR #560 的差异范围符合已知 ENOENT 根因，顺序修复本身没有引入测试参数变更；但所有相关 CI 仍排队，故修复验收仍 QUEUED。下一步需等 workflow 真正启动后检查该 SHA 的所有 Job/step 和 E2E 日志，尤其确认 fixture prepare step 成功且早于两个依赖用例。
