@@ -1357,3 +1357,52 @@ Job logs endpoint 仍返回 BlobNotFound / HTTP 404，无法读取失败断言�
 2. 一旦 Job 完成，尝试读取失败日志及 artifact；若 BlobNotFound 继续存在，明确记录证据缺失并寻求 runner 侧日志，而不是猜测。
 3. 为 AdminListPage 门禁增加 Modal/Drawer/Tab 嵌套结构测试和页面分类输出，再决定是否更改 enforcement。
 4. Runner 释放后安排 scanner 专项测试；取得可信租户快照后再做真实权限挂载整改。
+
+
+---
+
+# 第41轮：认证 E2E 长时间未收尾，日志与产物不可用
+
+## 1. 重新轮询主线工作流
+
+Frontend workflow run `49991295033` 最新状态：
+
+- `154095332020` Admin page standard unit tests：SUCCESS。
+- `154095332379` Changed admin page standard：SUCCESS。
+- `154095332504` Typecheck and build：SUCCESS。
+- `154111781067` Authenticated AI Studio and video E2E：仍 IN_PROGRESS。
+- `154111781276` Authenticated AI Development Workbench isolation E2E：仍 QUEUED。
+
+重新读取 `154111781067` 的 step 状态：
+- 前序视频续帧、AI Studio/video、AI Configuration 隔离、历史工作流恢复、Quick T2I/I2I：FAILURE。
+- Image editor upload fixture：SKIPPED。
+- Image editor round-trip：仍 IN_PROGRESS。
+- Wan scheduler、video live refresh recovery、RUNNING 状态失败片段 retry：PENDING。
+- 菜单资源树单次加载与统一工作台历史权限懒加载：SUCCESS。
+
+重新请求 Job logs 返回 GitHub 日志存储 BlobNotFound / HTTP 404；重新查询 workflow artifacts 返回空列表。当前没有可用日志/trace/artifact 支持失败根因分析。Job 仍运行，因此不能将其最终结论写成 completed failure，也不重跑。
+
+## 2. Scanner 分支基线复核
+
+重新 compare：
+- base main：`0bcb2b77a61fa43e899602d602f05ce4428e9007`
+- head：`5337cc846f67c44549f7ca192e974b56a52f4a95`
+- ahead 16 / behind 0。
+- 仅 scanner 与 scanner tests 两个文件变化。
+
+没有新增 main drift；scanner 测试仍 NOT_RUN。认证 E2E / AI Dev isolation 仍占用或排队，不新建 PR，不额外触发 CI。
+
+## 3. 当前阻塞边界
+
+- GitHub job 日志存储返回 404，artifact 列表为空；现有 GitHub API 无法提供失败断言。
+- AI Dev isolation 仍 QUEUED，不能据此认定 runner 已空闲。
+- 真实租户菜单 snapshot / 可信 menuId 未取得，生产 MENU/BUTTON 双向核验仍 NOT_VERIFIED。
+- 本轮未对生产权限数据执行写入。
+
+## 4. 下一步
+
+1. 等待 image editor round-trip 和剩余 E2E steps 完成，再读取最终 Job conclusion。
+2. 结束后继续尝试 Job logs 与 artifacts；若依旧不可用，需由 runner 本机日志目录/Playwright 报告提供证据，不能靠模型推断。
+3. 保持 scanner branch 不变，待 runner 队列释放后执行本地专项测试和独立 CI。
+4. 继续推进 AdminListPage 门禁的嵌套表格分类设计，但不在未补 fixture 的情况下扩大 enforcement。
+5. 取得可信租户快照后才进行生产菜单按钮挂载整改。
