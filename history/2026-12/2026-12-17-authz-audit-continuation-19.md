@@ -425,3 +425,43 @@ PR #560 的差异范围符合已知 ENOENT 根因，顺序修复本身没有引�
 - RBAC PostgreSQL 集成测试 SUCCESS 是代码/数据库集成证据，不等同于生产租户菜单目录审计。
 
 状态口径：后端 Unit tests SUCCESS；后端 Alert smoke SUCCESS；后端 PostgreSQL integration IN_PROGRESS（当前 step 50）；前端 PR #560 页面规范 Job IN_PROGRESS、另两个 Job QUEUED；生产权限双向审计 NOT_VERIFIED。
+
+
+## 第79轮：后端 PostgreSQL 全部测试步骤通过，前端页面规范检查通过
+
+日期：2026-12-17
+
+### 1. 后端合并提交 workflow `50011202005`
+
+- 合并提交：`1fac80114c94034d29b085ba4c91eb175dbf7a80`。
+- Unit tests Job `154161016121`：COMPLETED / SUCCESS。
+- Alert adapter security smoke Job `154161016720`：COMPLETED / SUCCESS。
+- PostgreSQL integration Job `154161016650`：顶层 Job 在最后一次轮询仍显示 IN_PROGRESS，活动项为 checkout 的 Post Run 清理步骤；不得提前把 Job 顶层状态改写为 COMPLETED。
+- 已检查 PostgreSQL Job 步骤 50-57，全部 COMPLETED / SUCCESS：
+  - File object staging and cleanup IT；
+  - run-scoped disposable database gate；
+  - AI Dev Worker Stage Outbox dispatcher PostgreSQL IT（last DB suite）；
+  - Stop CI dependencies；
+  - Publish per-suite test summaries；
+  - AI Dev PostgreSQL XML gate regression tests；
+  - Verify scheduled AI Dev PostgreSQL suite XML；
+  - Preserve PostgreSQL integration diagnostics。
+- 因最后清理步骤仍在运行，PostgreSQL Job 顶层状态暂记 IN_PROGRESS（test suites / XML gate steps all SUCCESS）；待顶层 Job 结束再确认最终结论。
+- 原始 job log 下载接口返回 BlobNotFound / HTTP 404；不补写无法取得的测试数量与日志内容。
+
+### 2. 前端 PR #560 workflow `50005713584`
+
+- HEAD：`c158227dc723d3d6d612cd6b40553bf8d1354f3f`。
+- Changed admin page standard Job `154142608982`：COMPLETED / SUCCESS。
+- Admin page standard unit tests Job `154142609427`：IN_PROGRESS；最近读取到 Set up job 正在执行。
+- Typecheck and build Job `154142609377`：QUEUED。
+- 页面规范 Job 通过仅证明该 Job 的标准检查通过，不代表整个 PR 或 fixture-order E2E 已验收。
+- 未重复 dispatch。
+
+### 3. 权限审计
+
+- 真实租户 snapshot HTTP 响应尚未取得。
+- 生产 MENU/BUTTON 与页面操作/API 双向映射仍 NOT_VERIFIED。
+- 不推断 menuId，不执行生产权限写入；生产对账与代码/数据库集成测试保持不同验收口径。
+
+状态口径：后端 Unit tests SUCCESS；后端 Alert smoke SUCCESS；后端 PostgreSQL 所有测试套件及 XML gate 步骤 SUCCESS、Job 顶层等待收尾；前端页面规范 Job SUCCESS、单测 IN_PROGRESS、构建 QUEUED；生产权限双向审计 NOT_VERIFIED。
