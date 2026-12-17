@@ -154,3 +154,63 @@ Job `154149195704` 的 steps 1-57 均已结束；所有执行步骤 SUCCESS，�
 - 从后端仓库实际目录索引定位 menu catalog snapshot Controller，再核实调用方、权限拦截器、tenant context 和响应数据。
 - 真实租户快照取得后，逐项完成页面操作 → MENU/BUTTON 与 MENU/BUTTON → 页面/API 双向核验；所有歧义项维持 REVIEW。
 - PR #2012 保持 Draft，待复核 Review 与后续真实任务回归，不自动合并。
+
+
+## 第73轮：定位并核实租户 MENU/BUTTON 快照真实后端链路
+
+日期：2026-12-17
+
+### 1. 快照 Controller 路径纠正
+
+通过 GitHub 仓库目录索引确认后端真实文件位置：
+`onevue-system/src/main/java/com/onevue/system/controller/audit/MenuAuditController.java`
+此前猜测的 `controller/audit/MenuCatalogAuditController.java` 不存在；此前 404 是路径猜测错误，不代表接口缺失。
+
+真实接口：
+- `GET /system/audit/menu-catalog/snapshot`
+- `@PreAuthorize("hasAuthority('system:audit:menu')")`
+- `MenuAuditController.menuCatalogSnapshot()` 委托 `MenuAuditService.menuCatalogSnapshot()`。
+- Controller Swagger 描述明确调用方为权限治理扫描器；不接受客户端 tenantId。
+
+### 2. 后端快照服务核验
+
+文件：`onevue-system/src/main/java/com/onevue/system/service/audit/MenuAuditService.java`
+- `menuCatalogSnapshot()` 通过 `TenantContext.requireTenantId()` 获取可信租户。
+- 调用 `onevueMenuService.findAllForTenant(tenantId)`。
+- 按菜单 ID 稳定排序，投影 id、parentId、name、path、component、type、permission、status、scopeType、tenantId、hidden。
+- 快照包含租户与 GLOBAL 作用域的未删除节点；DTO 返回 tenantId、revision、tenantSource、nodes。
+- revision 为确定性 SHA-256。
+- 不包含角色授权关系或数据权限策略正文。
+- 当前证据证明服务端实现链路存在；本轮未执行真实租户 HTTP 请求，因此生产数据结果仍 NOT_VERIFIED。
+
+### 3. 菜单树与数据权限摘要聚合链路
+
+文件：`onevue-system/src/main/java/com/onevue/system/controller/MenuController.java`
+- 管理端 `GET /system/menu/list`、`/findAllList`、分页树及按父节点查询会通过 `attachPolicySummaries()` 附加数据策略摘要。
+- 摘要通过当前可信 tenantId 与 menuIds 批量查询，按最多 100 个 ID 分批，不是 N+1。
+- 当前用户导航 `/findListByUserId` 不附加租户级策略摘要，源码明确说明没有 Subject/Role 策略授权投影，避免把租户策略摘要误当作用户授权。
+- 数据策略摘要独立只读 Controller `GET /system/menu/data-policy/summaries` 仍存在；MenuPage 的聚合展示路径与独立策略编辑/摘要 API 的用途需要区分，不能仅凭后端存在独立 API 就断言前端重复请求。
+
+### 4. BUTTON 挂载维护链路
+
+文件：`onevue-system/src/main/java/com/onevue/system/controller/MenuPermissionMountController.java`
+- `POST /system/menu/permissions/attach`
+- 需要角色 ADMIN/TENANT_OWNER/TENANT_ADMIN、`system:menu:edit` 与 `system:permission:list`。
+- 请求显式携带 permissionId 与目标 menuId；服务层负责锁定历史权限、校验 MENU 与作用域、创建 BUTTON 子节点。
+- 幂等、冲突及原权限/角色授权关系保留语义已写入 Controller 描述。
+- 不推断 menuId，不执行挂载写操作。
+
+### 5. 前端验收复查
+
+- PR #560 workflow `50005713584` 三个 Jobs `154142608982`、`154142609377`、`154142609427` 仍 QUEUED。
+- main push workflow `50005595027` 三个 Jobs `154142205499`、`154142206142`、`154142206144` 仍 QUEUED。
+- 未重复 dispatch。
+- PR #560 仍 OPEN、DRAFT、未合并；HEAD `c158227dc723d3d6a612cd6b40553bf8d1354f3f`。
+- PR #2012 仍 OPEN、DRAFT、未合并；HEAD `e1f3b2de4f77f3cb21cd1c16676e13ace445a77d`；三个后端 Jobs 仍 SUCCESS。
+
+### 6. 未关闭事项
+
+- 尚未以具备 `system:audit:menu` 的真实租户凭证调用 snapshot endpoint；未取得真实 tenantId/revision/node 数据。
+- 页面操作 → MENU/BUTTON 与 MENU/BUTTON → 页面操作/API 的生产双向对账仍 NOT_VERIFIED。
+- 快照不包含 role grants / data policies；角色权限关系需要独立审计证据，不能从节点目录推断。
+- 后续先通过授权调用获取只读快照，再将 revision 与扫描结果绑定；每个写操作需保留显式 menuId、permissionId、API 源码证据；歧义项 REVIEW。
