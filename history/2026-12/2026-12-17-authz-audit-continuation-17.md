@@ -711,3 +711,61 @@ Workflow `49908549927`（backend-ci #11443）：
 - 前端 main run `49991295033` 三个Job仍 QUEUED。
 - #556旧认证 E2E Job `154092490650`：13 SUCCESS、5 FAILURE；`Run AI Studio historical workflow restore E2E` IN_PROGRESS，12 PENDING。日志详情仍 NOT_VERIFIED。
 - Issue #544 末次评论：`7797353896`。
+
+
+---
+
+# 2026-12-17 权限治理继续推进（第 28 轮：后端 main 集成验收完整通过）
+
+## 1. 后端 main workflow 最终状态
+
+- Repository：`jake1012wj/onevue-webflux`
+- main commit：`95714da0afdbdcaf0f33c74d2287435d1e693038`
+- Workflow：`backend-ci`，run `49990266200`（push）。
+- Alert adapter security smoke Job `154091962215`：SUCCESS。
+- Unit tests Job `154091962672`：SUCCESS。
+- PostgreSQL integration Job `154091962683`：SUCCESS。
+- 三个 Job 全部 completed/conclusion success。
+
+## 2. 原始日志测试计数
+
+PostgreSQL 集成日志原文汇总：
+- `TOTAL: tests=759 failures=0 errors=0 skipped=1`。
+- AI Dev 专项汇总：`AI_DEV_TOTAL: tests=123 failures=0 errors=0 skipped=1`。
+- 其中 AI Dev 专项汇总独立记录，不与759重复相加。
+- 唯一 skipped 1 来自 `AiDevPatchApprovalLifecyclePostgresIT`：tests=25、failures=0、errors=0、skipped=1。
+- 权限与菜单相关测试均为0失败/0错误：
+  - `OnevueMenuRepositoryPostgresIT`：15 tests；
+  - `MenuPermissionMountServicePostgresIT`：23 tests；
+  - `PermissionRepositoryUnmappedPagePostgresIT`：5 tests；
+  - `AdminServiceRoleIsolationIT`：41 tests；
+  - `MenuDataPolicyRepositoryPostgresIT`：3 tests。
+- Scoped Authorization Policy、权限菜单同步适配器、角色作用域、数据库隔离门禁、授权版本 Outbox 等步骤均 SUCCESS。
+
+## 3. Artifact 存储问题
+
+- 原始 Job 日志明确记录：GitHub Actions artifact storage quota reached，`postgres-integration-diagnostics` 上传失败。
+- 此上传失败没有改变 PostgreSQL integration Job 最终 conclusion SUCCESS。
+- 本轮 artifacts 查询无可用 artifact；使用 Job 原始日志中的 XML summary 进行计数。
+- 后续需治理 GitHub Actions artifact 保留/配额；不能将 artifact upload error 误报为测试失败，也不能声称 diagnostics artifact 已成功保存。
+
+## 4. 前端 main 验收状态
+
+- Frontend main push run `49991295033`：
+  - Admin page standard unit tests Job `154095332020`：QUEUED；
+  - Changed admin page standard Job `154095332379`：QUEUED；
+  - Typecheck and build Job `154095332504`：QUEUED。
+- 前端仍需等待主线验收，不以已通过的后端验收替代。
+
+## 5. 权限治理剩余关键项
+
+- 当前源码 fixture 的 MenuPage 10项写操作全部 `menuId:null`；测试明确要求不按 route/permissionCode 猜测。
+- 尚无真实租户可信菜单快照，因此无法判断实际生产 MENU/BUTTON 挂载或孤儿情况。
+- 下一步必须获取 snapshot API 返回的 tenantId、revision、tenantContextSource、exportedAt、raw nodes，并将 10项操作逐条绑定到可信 MENU id；无法证明者保持 REVIEW。
+- 然后执行操作→直接子 BUTTON、BUTTON→源码/API操作双向审计；孤儿仅候选，不自动删除。
+- 不修改生产权限数据。
+
+## 6. Issue 与历史
+
+- Issue #544 第28轮评论：`7797383628`。
+- 本轮通过 backend-ci 原始日志核验了最终 SUCCESS、759/123 测试计数与 artifact quota 问题。
