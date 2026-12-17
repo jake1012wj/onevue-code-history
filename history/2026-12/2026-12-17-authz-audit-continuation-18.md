@@ -122,3 +122,28 @@ PR workflow run `50000032956`（frontend-ci）已创建，当前 QUEUED；Job：
 - Changed admin page standard：`154123820524`，QUEUED。
 
 本次 PR workflow 未包含认证 E2E Job，避免再次运行本轮已完成且失败的长时认证 E2E；scanner 专项测试预计由 Admin page standard unit tests 覆盖，必须等实际日志确认。以上没有任何测试结果标记 PASS。
+
+
+## 第42轮第二次补充：PR #558 首轮 CI 状态与扫描器测试确认
+
+PR workflow run `50000032956`（frontend-ci）已启动。Typecheck and build Job `154123819986` 最终 SUCCESS，以下步骤均 SUCCESS：
+- Install dependencies
+- Typecheck project references
+- Full repository lint audit
+- ESLint changed quick-sampler files
+- Validate admin page guard syntax
+- Test admin page standard guard
+- Test menu resource tree single-load contract
+- Test BFF session expiry response contract
+- Enforce admin page standard
+- Build Vite application
+
+重要核验：`package.json` 的 `test:unit:admin-page-standard` 脚本实际聚合运行多份 Node test 文件，其中明确包含 `tools/authz-frontend-source-inventory.test.mjs`、`tools/menu-button-reconciliation.test.mjs`、`tools/authz-menu-button-audit.test.mjs`。因此上述 `Test admin page standard guard` 步骤 SUCCESS 已包含 scanner 专项单测；此前根据 workflow 步骤名称误判“未包含 scanner test”已更正。GitHub Job logs 当前 BlobNotFound，无法取得 TAP 测试总数，故只记录步骤级 SUCCESS，不伪造测试数。
+
+同一 workflow 中其他 Job 当前状态：
+- Admin page standard unit tests `154123820497`：QUEUED。
+- Changed admin page standard `154123820524`：QUEUED。
+- Authenticated AI Development Workbench isolation E2E `154124896659`：QUEUED。
+- Authenticated AI Studio and video E2E `154124896695`：QUEUED。
+
+上述 E2E 是 PR workflow 自动触发的队列任务，不是本轮手动重复触发；不再额外 dispatch 或 rerun。PR 保持 Draft，未合并。
