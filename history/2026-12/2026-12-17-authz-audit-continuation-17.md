@@ -994,3 +994,58 @@ PostgreSQL 集成日志原文汇总：
 - runner 可用后运行 `node --test tools/authz-frontend-source-inventory.test.mjs`，并执行相关 inventory/reconciliation tests。
 - 将 scanner 的 Hook 静态分派核验扩展到变量引用、间接 callback 和跨模块 actions 配置；不支持的形态保持 REVIEW。
 - 继续争取真实租户 snapshot，依据精确 menuId、parentId 和权限码证据完成双向核对。
+
+
+---
+
+# 第34轮：扩展 runAction 的 const 别名解析并复核主线验收队列
+
+## 1. 本轮代码推进
+
+在 `fix/authz-run-action-evidence-review-20261217` 继续增强 scanner：
+
+- 新增 `createConstAliasResolver()`，只解析当前源码文件中的 `const` 声明，设置最大递归深度并防止循环引用。
+- `runAction(key)` 支持解析 const 字符串别名。
+- 支持 `actions` 数组通过 const 变量引用。
+- 支持数组中的 action 对象通过 const 变量引用。
+- 支持 action 对象的 `key` 字段通过 const 字符串别名引用。
+- 支持 `action.onSubmit` / `options.onSave` 回调通过 const 函数变量引用。
+- 非 const、动态表达式、未解析标识符仍不推断，保持 REVIEW。
+- 保留 Hook 实际分派静态核验：actions 查找、action.onSubmit 调用、options.onSave fallback 三项分别取证。
+
+## 2. 测试覆盖
+
+新增测试覆盖 const action key、actions 数组、action 对象和 callback 别名同时存在的调用；保留静态 onSubmit、onSave fallback、动态 key、未知静态 key 等场景。源码和测试文件均已通过 GitHub Contents 读取复核，但没有本地执行结果，测试仍为 `NOT_RUN`。
+
+## 3. 分支证据
+
+- Repo：`jake1012wj/onevue-admin`
+- Branch：`fix/authz-run-action-evidence-review-20261217`
+- Base：`0bcb2b77a61fa43e899602d602f05ce4428e9007`
+- 最新 commit：`4961a96e6d2c4a950480d8a5d75458bc5dffc761`
+- Compare ahead：14 commits
+- 仅 2 个文件修改：
+  - scanner：+157/-1
+  - tests：+111
+- scanner blob：`7a6383f8283377e7d490d90b9e3d8b4e36e6360c`
+- test blob：`fc27f2a508c004344d4094d39ba3f9db96aac2c8`
+
+## 4. 前端主线验收进展
+
+Frontend main run `49991295033` 状态发生变化：
+- `154095332020` Admin page standard unit tests：IN_PROGRESS；最近步骤仅 `Set up job` IN_PROGRESS，尚无测试执行证据。
+- `154095332379` Changed admin page standard：QUEUED。
+- `154095332504` Typecheck and build：QUEUED。
+- 当前 job logs 返回 BlobNotFound，不能据此判断测试通过或失败。
+- 不重复触发 workflow；等待现有 Job 运行并继续轮询。
+
+## 5. 权限真实数据状态
+
+真实租户 snapshot / 可信 menuId 仍未取得；生产 MENU/BUTTON 双向挂载仍为 `NOT_VERIFIED`。本轮没有对生产权限数据执行写入。
+
+## 6. 下一步
+
+- 继续跟踪现有 frontend main Job，取得真实 steps/logs 和最终 conclusion。
+- 在可执行 runner 环境运行 scanner tests；不得以源码存在或 GitHub 文件读取成功代替测试通过。
+- 继续扩展间接回调与跨模块 action 配置；所有动态无法解析的路径保留 REVIEW。
+- 继续争取真实租户快照，按显式 menuId、parentId、精确 permission 和页面操作证据双向核对。
