@@ -1265,3 +1265,52 @@ Frontend workflow run `49991295033` 最新状态：
 3. 对明确 CRUD 页面逐项核对标准入口、分页、rowKey、bigint 主键和按钮权限；不对弹窗/子表机械迁移。
 4. 在 runner 释放后执行 scanner 分支测试，再决定 Draft PR。
 5. 继续获取真实租户菜单快照，完成页面操作→MENU/BUTTON 与 MENU/BUTTON→页面操作/API 双向核验。
+
+
+---
+
+# 第39轮：认证 E2E 继续推进并新增多项失败，失败根因仍待日志证据
+
+## 1. 前端主线与认证 E2E 最新状态
+
+Frontend main workflow run `49991295033`：
+
+- `154095332020` Admin page standard unit tests：SUCCESS。
+- `154095332379` Changed admin page standard：SUCCESS。
+- `154095332504` Typecheck and build：SUCCESS。
+- `154111781067` Authenticated AI Studio and video E2E：仍 IN_PROGRESS。
+- `154111781276` Authenticated AI Development Workbench isolation E2E：仍 QUEUED。
+
+重新读取 Job `154111781067` steps，确认新增进展：
+
+- 菜单资源树单次加载、菜单统一工作台历史权限懒加载、AI Chat 会话模型选择器、AI Provider 模型目录配置：SUCCESS。
+- Video last-frame continuation：FAILURE。
+- Authenticated AI Studio and video：FAILURE。
+- Authenticated AI Configuration menu/page isolation：FAILURE。
+- AI Studio historical workflow restore：FAILURE。
+- Quick T2I/I2I sampler：当前 IN_PROGRESS。
+- Image editor、Wan scheduler、video refresh recovery、RUNNING 状态失败片段 retry 等后续步骤仍 PENDING。
+
+再次读取 Job logs 返回 GitHub 日志存储 BlobNotFound / HTTP 404，不能取得断言输出、trace 或服务日志。以上失败原因均保持 NOT_VERIFIED，不将相关 E2E 结果概括为通过，也不臆测根因。没有重新触发 workflow。
+
+## 2. Scanner 分支复核
+
+分支 `fix/authz-run-action-evidence-review-20261217` 与 main 比较：
+
+- main/base：`0bcb2b77a61fa43e899602d602f05ce4428e9007`
+- 分支 HEAD：`5337cc846f67c44549f7ca192e974b56a52f4a95`
+- ahead 16 / behind 0。
+- 仅修改 `tools/authz-frontend-source-inventory.mjs` 与对应测试文件，分别 +161/-1、+130。
+
+该分支新增 useCrudForm.runAction 静态分派证据、actions key/callback 别名解析和同名 const 歧义保护。源码及 compare 已复核，但本地测试没有执行证据，仍为 NOT_RUN；由于认证 E2E runner 仍 IN_PROGRESS/QUEUED，本轮没有新建 PR 或触发额外 CI。
+
+## 3. 权限真实数据与生产写入
+
+真实租户菜单 snapshot、可信 menuId 仍未取得。生产 MENU/BUTTON 双向挂载与孤儿反向核验保持 NOT_VERIFIED。本轮未对生产权限数据执行任何写入。
+
+## 4. 下一步
+
+1. 等待当前认证 E2E job 收尾；优先取得可读日志、Playwright trace 或失败报告，再按断言定位各失败项。
+2. 认证 runner 未释放前不叠加 scanner PR CI；runner 可用后执行 scanner 专项测试和 admin page standard 测试。
+3. 继续完善 AdminListPage 页面类型识别，按独立 CRUD 列表、复合页、Modal/Drawer 内嵌表格、详情/监控子表分类，避免错误门禁。
+4. 继续获取可信租户 snapshot；没有明确 menuId / parentId / permission 证据前，不自动挂载、不写生产数据。
