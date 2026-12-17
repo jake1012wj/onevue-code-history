@@ -217,3 +217,62 @@ Workflow `49908549927`（backend-ci #11443）：
 - 权限扫描：快照身份 fail-closed 已具备；action→MENU 显式映射和真实快照双向核验仍未完成。
 - MenuPage 10 项写操作：真实 menuId / BUTTON 挂载继续 `NOT_VERIFIED`。
 - 验收纪律：PR #556 本地测试 NOT_RUN，workflow 未完成，不宣称 PASS；不恢复旧孤儿权限列表，不自动修改生产权限数据。
+
+
+---
+
+# 2026-12-17 权限治理继续推进（第 20 轮）
+
+## 1. 前端菜单资源树超时根因：页面请求与 E2E 聚合契约不一致
+
+- main：`jake1012wj/onevue-admin` SHA `067a197a6e70666758eca1030a2691eddb156f86`。
+- E2E：`e2e/authz-menu-tree-policy-single-load.spec.ts` 等待 GET `/system/authorization/resource-tree/menus-with-policies`，并断言聚合接口只调用一次、旧 `/menus` 与独立 `/system/menu/data-policy/summaries` 不调用、字符串大主键精确保留、策略摘要显示。
+- 但 main 的 `src/pages/admin/MenuPage.tsx` 实际调用 `fetchAuthorizationMenuTree()`，请求 `/system/authorization/resource-tree/menus`；聚合接口根本不会从菜单页面发出。故 120 秒超时是产品代码/API契约回退，不是简单的 Playwright listener timing 问题。
+- `menuResourceCatalog.d.mts` 和 `menuResourceCatalog.mjs` 已支持 `dataPolicySummary` 字段及 `updateMenuDataPolicySummary`，但 MenuPage 未加载/显示策略摘要。
+- 这也不符合菜单首屏随菜单返回数据策略摘要的既定方向。
+
+## 2. 前端 Draft PR #557：恢复菜单与数据策略摘要聚合加载
+
+- PR：https://github.com/jake1012wj/onevue-admin/pull/557
+- Branch：`fix/menu-page-embed-policy-summary-20261217`
+- Base：main `067a197a6e70666758eca1030a2691eddb156f86`
+- HEAD：`dba111e84fe6277927b242100e4b706d03fd8e50`
+- Commit 1：`d40f1290c60ace6f0a5c186edd6402a9e7f32e3d`，MenuPage 改为 `fetchAuthorizationMenuTreeCatalog()`，用聚合响应的 menuDataPolicySummaries 按字符串 menuId 通过 `updateMenuDataPolicySummary` 回挂到节点，并展示 `SCHEMA · vREVISION`。
+- Commit 2 / HEAD：`dba111e84fe6277927b242100e4b706d03fd8e50`，更新 `menu-tree-policy-summary-contract.test.mjs`，约束菜单首屏单次聚合加载和策略编辑职责分离。
+- 数据策略配置编辑仍由独立数据权限页面负责；菜单管理展示其随菜单返回的摘要，不把策略编辑写操作移回菜单页面。
+- 原有 E2E 不放宽，继续验证单次请求、旧接口零调用、字符串大主键和摘要展示。
+- PR Draft / open / 未合并；本地 typecheck、lint、Playwright 均 `NOT_RUN`。
+- Workflow：`49989948481`（frontend-ci #3474），head SHA 与 PR 一致。查询时三个 Job 均 queued，尚未运行。
+
+## 3. 前端 Draft PR #556：exact-head 单测成功，其他 Job 仍排队
+
+- PR #556 HEAD：`07ba068d7c93e48710bb7a29b11dfba6ef241ee0`。
+- Workflow：`49989556867`（frontend-ci #3473）。
+- Admin page standard unit tests Job `154089633603`：SUCCESS，guard unit tests 与页面 inventory migration report 完成。
+- Changed admin page standard Job `154089633921`：查询时仍 in_progress，但只到 Set up job。
+- Typecheck and build Job `154089634122`：仍 queued。
+- 因此 workflow 未结束，PR 保持 Draft；只记录单测 Job 成功，不扩展成整条验收通过。
+- 已在 PR #556 追加 exact-head 状态说明。
+
+## 4. 后端可信菜单快照 PR #2011 状态
+
+- HEAD：`60442e57c732590ae7faa34e261c8b738bf35774`。
+- PR 仍 Draft / open / 未合并；最新 workflow #11448 三个 Job 均 SUCCESS（PostgreSQL integration 759/0/0/1 skipped，unit tests 3131/0/0/5 skipped，security smoke SUCCESS）。
+- 真实租户快照尚未导出；MenuPage 10 个 MENU_BUTTON 写操作的 menuId 及真实 BUTTON parentId 挂载仍 `NOT_VERIFIED`。
+
+## 5. 当前执行约束与下一步
+
+1. 前端 #556、#557 workflow 均使用 self-hosted onevue-mac Runner；#556 已有 Job 只运行到 Set up job，#557 尚全部 queued。不要再重复触发同类 workflow，先释放/确认 Runner 队列，再跟踪 exact-head 结果。
+2. #557 首先检查 TypeScript、菜单页规范与 `menu-tree-policy-summary-contract`；若失败，按具体错误修复，不放宽现有 E2E。
+3. #556 只有全部 Job 完成后才能判断 PR 验收状态。
+4. 对后端 #2011 的真实快照调用，需要具备 `system:audit:menu` 的可信租户会话；不能通过猜测或普通菜单权限代替。
+5. 扫描器必须继续 fail-closed；未提供 tenantId/revision 的快照不得产出孤儿/未挂载结论。
+6. 继续保持菜单操作→MENU/BUTTON 与 MENU/BUTTON→页面操作双向核验，历史角色授权/审计证据保留。
+
+## 总体进度（第 20 轮）
+
+- 真实根因：MenuPage 使用旧 `/menus` 接口，导致 E2E 等待的 `/menus-with-policies` 从未发出；已用 Draft PR #557 恢复聚合数据契约。
+- 历史权限旧 E2E：Draft PR #556 已删除退役页面契约；其单测 Job SUCCESS，其他 Job 未结束。
+- 后端快照 API：CI 全部 SUCCESS，真实租户快照未导出。
+- MenuPage 10 项写操作真实 BUTTON 挂载：`NOT_VERIFIED`。
+- 本地测试未运行；PR #556/#557 均未合并；未把 queued/in_progress 视为 PASS。
