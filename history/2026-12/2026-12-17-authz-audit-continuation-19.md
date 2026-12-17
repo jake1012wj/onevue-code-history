@@ -343,3 +343,42 @@ PR #560 的差异范围符合已知 ENOENT 根因，顺序修复本身没有引�
 - 若后端主线验收失败，按失败 Job 的精确日志修复，不回滚或重触发无关作业。
 - 继续等待 PR #560 与 main 前端队列，取得执行结果后验证 fixture prepare step 与依赖 E2E 的先后关系。
 - AI Dev 真实 HTTP 500 仍单独追踪，避免把 Provider 快照修复的静态链路推断成线上根因已闭环。
+
+
+
+## 第77轮：后端合并提交验收继续推进，前端队列状态纠偏
+
+日期：2026-12-17
+
+### 1. 后端 PR #2012 合并提交 workflow
+
+- 仓库：`jake1012wj/onevue-webflux`
+- 合并提交：`1fac80114c94034d29b085ba4c91eb175dbf7a80`
+- Push workflow：`50011202005`
+- Unit tests Job `154161016121`：COMPLETED / SUCCESS；步骤中 Authorization source inventory regression tests、AI domain/database boundaries、AI domain boundary regression tests、Run unit tests、OneVue model Agent tests、WAL retention regression 均 SUCCESS。
+- Alert adapter security smoke Job `154161016720`：COMPLETED / SUCCESS。
+- PostgreSQL integration Job `154161016650`：本轮持续 IN_PROGRESS。轮询时活动步骤从 RBAC 菜单树双连接事务锁测试推进到「RBAC 机构授权 PostgreSQL 集成测试」，随后推进到「RBAC 菜单与数据适配器 PostgreSQL 集成测试」；不能据此将整个 Job 标记 SUCCESS。
+- 读取 Job 原始日志时 GitHub 返回 BlobNotFound / HTTP 404；本轮仅采用 Job/step 元数据，不填写未取得的测试数量、报告路径或日志结论。
+- 该 push workflow 的 PostgreSQL Job 尚未完成，故合并提交主线验收仍 IN_PROGRESS。
+
+### 2. 前端 PR #560 与 main push 状态
+
+- PR #560 HEAD：`c158227dc723d3d6d612cd6b40553bf8d1354f3f`。
+- PR workflow `50005713584`：Changed admin page standard `154142608982`、Typecheck and build `154142609377`、Admin page standard unit tests `154142609427` 仍 QUEUED。
+- main push workflow `50005595027` 的三个基础 Job `154142205499`、`154142206142`、`154142206144`，以及 Authenticated AI Development Workbench isolation E2E `154162238103`、Authenticated AI Studio and video E2E `154162239117`，当前均为 COMPLETED / CANCELLED。
+- 对 PR HEAD SHA 查询 pull_request 与 push event workflow runs 均未返回新 runs；不把旧的 QUEUED Job 或已 CANCELLED 的 main workflow 算作通过，也不重复 dispatch。
+- PR #560 的 fixture 顺序修复尚无该 SHA 的实际 CI 执行结果，仍未进入 main。
+
+### 3. 权限审计边界
+
+- 本轮未取得真实租户 snapshot HTTP 响应；生产 MENU/BUTTON 节点与页面操作/API 双向映射继续 NOT_VERIFIED。
+- PostgreSQL 中相关 RBAC 集成步骤的状态属于自动化测试证据，不等同于生产租户挂载清单。
+- 不推断 menuId，不执行生产权限写入；歧义项保持 REVIEW。
+
+### 4. 下一步
+
+- 继续轮询后端合并提交 workflow `50011202005` 的 PostgreSQL Job，重点检查当前活动步骤及后续 AI Dev/Provider/Redis/Outbox suites，直到 Job 有最终结论。
+- 对前端 PR #560 继续等待其既有 workflow；只有 workflow 真正启动后才读取对应 SHA 的步骤与日志，不创建重复 run。
+- 继续以只读方式取得真实租户菜单快照及授权调用证据，完成页面操作 ↔ MENU/BUTTON 双向对账前不宣称生产权限验收通过。
+
+状态口径：后端 Unit tests SUCCESS；后端 Alert smoke SUCCESS；后端 PostgreSQL integration IN_PROGRESS；前端 PR #560 Jobs QUEUED；前端 main push Jobs CANCELLED；生产权限双向审计 NOT_VERIFIED。
