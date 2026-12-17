@@ -393,3 +393,13 @@ Studio E2E 当前只到 Install dependencies IN_PROGRESS，不能将测试结果
 - 当前 PR #559 workflow `50003326017` 最新复核仍只有 Typecheck/build Job `154134660864` SUCCESS；Changed admin page standard `154134661234`、Admin page standard unit tests `154134661290`、AI Studio/video E2E `154140367704`、AI Dev isolation E2E `154140367714` 均 QUEUED，workflow 状态仍 queued。不得重复派发。
 - PR #558 最新 HEAD `8d899e33d04a507a0ea45ab1f58e6794f8e9ae1d` 的最新对应 CI 仍未建立；旧 SHA E2E 结果不代表当前 HEAD。
 - 本轮补齐历史 workflow 失败日志证据；未修改业务代码、未合并 PR、未修改生产 MENU/BUTTON。生产租户 snapshot 与 MENU/BUTTON 双向挂载核验仍 NOT_VERIFIED；继续禁止推断 menuId。
+
+
+## 第61轮：CI 触发配置排除项与 AI Studio fixture 顺序根因定位
+
+- 再次轮询 PR #559 workflow `50003326017`：Typecheck/build Job `154134660864` SUCCESS；Changed admin page standard `154134661234`、Admin page standard unit tests `154134661290`、AI Studio/video E2E `154140367704`、AI Dev isolation E2E `154140367714` 仍 QUEUED。没有重复派发。
+- 检查 `main:.github/workflows/frontend-ci.yml`：文件明确配置 `on.pull_request`、`on.push.branches: [main]`、`workflow_dispatch`；未发现 PR #558 最新 SHA 无匹配 workflow 的原因。该发现只排除“workflow 文件完全没有 pull_request 触发器”，不能据此断定事件被过滤/跳过；仍需 GitHub event/commit 状态侧证。
+- 新定位 AI Studio fixture 的顺序问题：同一 workflow 的 AI Studio job 中，`Run authenticated quick T2I and I2I sampler E2E`（run-9）先于 `Prepare AI Studio image editor upload fixtures` 执行；后者才写入 `/tmp/e2e_ref.png`、`/tmp/e2e_inpaint.png`、`/tmp/e2e_inpaint_mask.png`。因此 run-9 内出现 `ENOENT /tmp/e2e_ref.png`、`ENOENT /tmp/e2e_inpaint.png` 的直接原因是 workflow 在生成 fixture 前先运行依赖这些路径的测试（基于 YAML 执行顺序与日志中的 ENOENT）；不是模型服务或认证凭据问题。应将 fixture 准备步骤移到 run-9 之前，或让依赖测试独立准备 fixture。当前尚未提交此修复。
+- 其它 AI Studio 失败（locator 不可见、按钮状态断言不符、请求超时、输入资产错误码不符）不能由 fixture 顺序一并解释，仍需逐项 trace / 请求响应证据。
+- PR #558 最新 HEAD `8d899e33d04a507a0ea45ab1f58e6794f8e9ae1d` 的 pull_request 与 push 两类 commit workflow runs 查询仍为空；workflow YAML 有 pull_request 触发器，但未确认实际事件为何未建立 run。保持不触发空提交。
+- 本轮只完成配置与日志取证；未改业务代码、未合并 PR、未修改生产授权。生产租户 MENU/BUTTON 双向核验仍 NOT_VERIFIED。
