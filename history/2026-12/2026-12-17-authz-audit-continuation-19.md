@@ -214,3 +214,48 @@ Job `154149195704` 的 steps 1-57 均已结束；所有执行步骤 SUCCESS，�
 - 页面操作 → MENU/BUTTON 与 MENU/BUTTON → 页面操作/API 的生产双向对账仍 NOT_VERIFIED。
 - 快照不包含 role grants / data policies；角色权限关系需要独立审计证据，不能从节点目录推断。
 - 后续先通过授权调用获取只读快照，再将 revision 与扫描结果绑定；每个写操作需保留显式 menuId、permissionId、API 源码证据；歧义项 REVIEW。
+
+
+## 第74轮：菜单策略摘要与历史权限挂载服务端约束复核
+
+日期：2026-12-17
+
+### 1. 菜单树策略摘要的真实调用链
+
+文件：`onevue-system/src/main/java/com/onevue/system/controller/MenuController.java`
+- 管理端 `GET /system/menu/list` 直接执行 `getAllList()` → `attachPolicySummaries(tenantId, menus)`。
+- 管理端 `GET /system/menu/findAllList`、`/findAllList/page`、`/findListByParentId` 执行 `apply()` → `attachPolicySummaries()`。
+- 摘要按菜单 ID 收集后每批最多 100 个调用 `menuDataPolicyService.summaries(tenantId, batch)`，汇总后附加到 MenuVO，避免逐节点 N+1。
+- `findListByUserId` 和分页用户导航明确不附加租户级策略摘要，因为当前未建立 Subject/Role 策略授权投影；这条边界是正确的，不能将配置摘要当成当前用户授权。
+- 前端已合并 PR #557 使用聚合接口获取菜单树与摘要；独立策略编辑流程保留，不应被误删。
+
+### 2. 历史权限挂载服务端约束复核
+
+文件：
+- `onevue-system/src/main/java/com/onevue/system/controller/MenuPermissionMountController.java`
+- `onevue-system/src/main/java/com/onevue/system/admin/service/MenuPermissionMountService.java`
+- `onevue-system/src/main/java/com/onevue/system/admin/dto/MenuPermissionMountRequest.java`
+
+源码确认：
+- 请求必须显式传入 permissionId 与 menuId；缺失/非正数/租户上下文缺失拒绝。
+- 使用菜单树事务锁后锁定权限行；菜单树写入遵循统一锁顺序。
+- 历史权限必须未删除、启用、code/name 有效，且权限作用域必须与可信租户或平台管理员身份匹配。
+- 目标节点必须是启用、未删除的 MENU(type=2)，作用域必须与历史权限完全一致；GLOBAL 只能由平台管理员维护。
+- 按同一作用域 + permission code 查找既有挂载；同一 BUTTON、同一 parentMenuId 幂等返回；挂载到其他父节点、重复映射或同权限非 BUTTON 映射拒绝。
+- 创建节点使用 type=3、parentId=目标 MENU id、permission=原权限 code，复用 OnevueMenuService.save。
+- Controller 还要求角色 ADMIN/TENANT_OWNER/TENANT_ADMIN、`system:menu:edit` 与 `system:permission:list`，并记录操作审计。
+- 本轮仅源码核查，没有执行 POST 写入，也没有改动任何生产权限数据。
+
+### 3. 本轮 CI 与 PR 状态复查
+
+- 前端 PR #560：OPEN、DRAFT、未合并；HEAD `c158227dc723d3d6a612cd6b40553bf8d1354f3f`。Workflow `50005713584` 的 Jobs `154142608982`、`154142609377`、`154142609427` 仍 QUEUED。
+- 前端 main push Workflow `50005595027` 的 Jobs `154142205499`、`154142206142`、`154142206144` 仍 QUEUED。
+- 后端 PR #2012：OPEN、DRAFT、未合并；HEAD `e1f3b2de4f77f3cb21cd1c16676e13ace445a77d`。上轮核实的 3 个 Jobs SUCCESS；本轮未取得新的 workflow run 证据，不重复宣称本轮重验。
+- 未重复触发任何 Workflow。
+
+### 4. 当前结论与下一步
+
+- 管理端菜单树数据策略摘要是后端聚合返回；用户导航不误附加租户级摘要。
+- BUTTON 挂载服务端具备显式目标、租户作用域、父级类型、锁顺序、幂等和审计约束。
+- 仍缺真实租户快照响应、生产菜单节点与页面操作双向审计、真实历史权限候选列表的核验。
+- 继续维持所有无法以明确 menuId / permissionId / endpoint 证据闭环的项目为 REVIEW；不进行自动挂载。
