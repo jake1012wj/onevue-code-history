@@ -172,3 +172,18 @@ Workflow `50000032956` 最新检查：
 - Authenticated AI Studio and video E2E `154124896695`：QUEUED。
 
 没有重新 dispatch/rerun。
+
+## 第44轮：权限扫描器跨作用域与跨文件别名边界复核
+
+PR #558 当前分支 HEAD 仍为 `5337cc846f67c44549f7ca192e974b56a52f4a95`，scanner blob `12cedd3b0eb745205c941e28ea729f8548811999`，tests blob `d5898d26ea7fa652de7fb178ba3be7df57235186`。本轮只做静态审查，未改代码、未执行新测试。
+
+发现后续需要用测试明确约束的保守性边界：
+
+1. `resolveHandlerApiEvidence()` 与 `collectImportedApiEvidenceForExpression()` 用全文件级 `Map<name, declaration>` 建立局部变量/函数索引；相同标识符在不同函数/块作用域声明时，后写入者覆盖前者。当前行为可能将某个 JSX handler 的同名局部引用错误解析到另一个作用域的函数/API。应改为按 lexical scope/声明符号解析，或遇到同名多声明直接标记 ambiguous REVIEW。
+2. `collectImportedApiEvidence()` 当前只识别 named imports；default import、namespace import、re-export/barrel export 与多层 wrapper 不完整时必须保持 unresolved REVIEW，不能因为同名符号就推断 endpoint。
+3. 跨文件 wrapper 索引对目标模块所有 function/variable 声明建立单一 Map，且递归深度/visited 以名称为键；模块内部同名局部函数或闭包变量可能遮蔽真实导出函数。应从准确 export symbol 出发，限定导出绑定与词法作用域，遇歧义保留 REVIEW。
+4. 当前 runAction const resolver 对重复 const 名采取 ambiguous，较为保守；新增 lexical resolver 时不得退化成全局最后写入覆盖。
+
+建议新增 fixtures：两个不同函数作用域都声明 `save`、局部 const 遮蔽导入 API 名、default import wrapper、namespace import、barrel re-export、wrapper 两层调用、闭包内同名标识符。预期：只在符号绑定唯一且调用链可证明时输出 endpoint candidate；其余必须显式 REVIEW/ambiguous。
+
+Workflow `50000032956` 最新状态：Typecheck/build Job `154123819986` SUCCESS；Changed admin page standard `154123820524` SUCCESS；Admin page standard unit tests `154123820497` IN_PROGRESS（当前步骤仅 Set up job in progress）；两个认证 E2E Jobs `154124896659`、`154124896695` 仍 QUEUED。未手动 rerun/dispatch，PR #558 保持 Draft。
