@@ -271,3 +271,13 @@ Studio E2E 当前只到 Install dependencies IN_PROGRESS，不能将测试结果
   - Typecheck and build Job `154130048679`：QUEUED。
   - Changed admin page standard Job `154130048844`：QUEUED。
 - 新提交 CI 尚无结论；不得把 QUEUED/IN_PROGRESS 记为通过。
+
+
+## 第50轮：默认导入 API 追踪扩展与验收状态复核
+
+- PR #558 Draft 分支新增 default import 符号解析；具名形式 `export default function saveUser` 可追踪到 endpoint 字面量。
+- 匿名 default export、默认导出变量重导出等未覆盖场景仍保持 unresolved/review。
+- 新增默认导入 API 回归测试，期望识别 `/system/user/save` 与 `CROSS_FILE_API_WRAPPER_ENDPOINT`。
+- 提交：扫描器 `e0d948e035185bea0365dcbfeb864eac02779712`；测试 `242f522c721353a64c30b50e6e13129c3c5de120`。最新 HEAD 尚无可见 CI run；测试 NOT_RUN/NOT_VERIFIED。
+- 旧 run `50001900496`：Admin page standard unit tests `154130048262` IN_PROGRESS；Typecheck/build `154130048679` CANCELLED；Changed admin page standard `154130048844` CANCELLED；AI Dev isolation `154130778286` CANCELLED；AI Studio/video `154130778439` CANCELLED。该 run 不构成最新提交验收。
+- 本轮未启动重复 workflow；生产 MENU/BUTTON 双向审计仍 NOT_VERIFIED，未推断 menuId、未写生产权限。
