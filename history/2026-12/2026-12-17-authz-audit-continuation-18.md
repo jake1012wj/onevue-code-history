@@ -435,3 +435,13 @@ Studio E2E 当前只到 Install dependencies IN_PROGRESS，不能将测试结果
 - PR #560 仍 OPEN + DRAFT，HEAD `c158227dc723d3d6a612cd6b40553bf8d1354f3f`，base SHA `7c036e7d33b1c4b30e39c07d3552c7ddab34259e`；workflow `50005713584` 三个 Jobs 仍 QUEUED，未重复触发。
 - 旧 AI Dev E2E 日志 `154134094330`：需求分析失败仅能确认请求在 87ms 返回 HTTP 500、通用错误响应 `MESSAGE-SYS-ERROR` 且 traceId 缺失；日志没有服务端异常栈、响应请求 ID或 provider 诊断，后端根因仍 NOT_VERIFIED。菜单测试确认实际 children 多出 `/ai/configuration/provider-network-policy`，不能在未确认菜单契约前删除页面或简单放宽断言。
 - 未执行合并、未修改生产权限、未把无状态/排队验收写为 PASS。
+
+
+## 第65轮：确认 AI Studio fixture 修复尚未进入主线
+
+- 重新读取 `jake1012wj/onevue-admin` 的 main 分支 `.github/workflows/frontend-ci.yml`，当前仍是 quick T2I/I2I sampler（run-9）先执行、`Prepare AI Studio image editor upload fixtures` 后执行；因此主线历史 ENOENT 根因目前仍存在，不能写为已修复。
+- PR #560 的 patch 已确认将 fixture 准备步骤移到 sampler 前，改动方向正确；但 PR #560 仍 OPEN + DRAFT，HEAD `c158227dc723d3d6a612cd6b40553bf8d1354f3f`，workflow `50005713584` 仍 QUEUED（三个 Jobs：Changed admin page standard、Typecheck and build、Admin page standard unit tests），没有独立验收结论。
+- 对 PR #560 HEAD 查询 pull_request event 返回 workflow `50005713584`；push event 无 run。没有再次触发 CI。
+- 这意味着本轮不能将 fixture 修复算作主线已修复；在 CI 结果出来前保持 PR Draft。
+- PR #558/#559 已 merged 的事实不变；合并提交 statuses / 相关 workflow 查询未提供通过证据，仍需 mainline 验收。
+- AI Dev HTTP 500 仍只有客户端观测的通用错误，没有服务端堆栈/traceId，后端根因 NOT_VERIFIED。
