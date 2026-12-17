@@ -382,3 +382,14 @@ Studio E2E 当前只到 Install dependencies IN_PROGRESS，不能将测试结果
 - 同一旧 workflow 的 AI Dev isolation E2E Job `154134094330` 最终 FAILURE（两项流程测试失败、一项 proposal/request race 测试成功，16 项）；AI Studio/video E2E Job `154134094303` 仍 QUEUED。AI Dev 三个失败/差异线索及 artifact quota 问题按第58轮继续追踪。
 - 对 PR #558 当前 HEAD `8d899e33d04a507a0ea45ab1f58e6794f8e9ae1d` 的 commit status 返回 pending、total_count=0；check-runs total_count=0；pull_request 与 push 两类 commit workflow 查询均无记录。仓库 Actions 最近运行列表中，PR #558 的最近 workflow 仍是旧 SHA 的 `50002781996`。原因尚未证实，不能声称最新 HEAD 已验收，也不通过空提交制造运行记录。
 - 本轮未修改业务代码、未触发重复 CI、未合并 PR。生产租户菜单快照仍未取得；生产 MENU/BUTTON 双向核验 NOT_VERIFIED，不根据路由、名称或权限码推断 menuId，不修改生产授权数据。
+
+
+## 第60轮：历史主线失败分层取证与 AI Studio / AI Dev E2E 失败证据补全
+
+- 重新检查主线 push workflow `49991295033`（head SHA `0bcb2b77a61fa43e899602d602f05ce4428e9007`）及此前失败分支 workflow `49990856871`（分支 `fix/menu-page-embed-policy-summary-20261217`）。主线该次普通构建 Job `154095332504`、变更页面门禁 Job `154095332379`、门禁单测 Job `154095332020` 均 SUCCESS；但认证 AI Studio/video E2E Job `154111781067` 与 AI Dev isolation E2E Job `154111781276` 均 FAILURE。说明不能因静态检查通过就宣称 AI 模块验收通过。
+- 主线 AI Dev isolation Job `154111781276`：导航/配置/MCP E2E 两项失败，其中日志明确记录 AI 配置子菜单实际多出 `/ai/configuration/provider-network-policy`；需求分析测试 initial requirement analysis 返回 HTTP 500，响应 code=5000、msgCode=MESSAGE-SYS-ERROR、traceId=null；proposal/request race 测试 15 passed、1 skipped。Artifact 上传因 GitHub Actions storage quota hit 失败，trace 未形成可下载 artifact。以上均是 SHA `0bcb2b77...` 的证据，不能自动归因到 PR #558 最新 HEAD。
+- 主线 AI Studio/video Job `154111781067` 失败项包含历史工作流恢复、视频末帧续写、AI Studio 主流程、AI 配置菜单/页面隔离、快速 T2I/I2I、图像编辑 round-trip、Wan scheduler/precision。日志可见的具体现象包括：历史恢复相关 sessionStorage readback/cleanup 失败时目标元素不可见；视频交互 locator.click 超时；T2I/I2I 测试引用的 `/tmp/e2e_ref.png`、`/tmp/e2e_inpaint.png` 文件缺失；部分请求等待 30 秒超时；断言期望 `AI_STUDIO_INPUT_ASSET_UNAVAILABLE` 但实际返回不匹配；部分页面元素不可见；Wan 任务状态按钮 enabled/disabled 与断言不一致。以上是失败症状，不等于已确认根因。视频 segment live refresh recovery 与 RUNNING 状态下失败 segment retry 两项通过。
+- 前序失败分支 workflow `49990856871` 的 admin page standard unit tests Job `154094121817` 失败，测试报告为 131 tests / 127 pass / 4 fail：MenuPage FormDialog submit 被归类为 `DIRECT_ACTION_OR_UNRESOLVED_REVIEW` 而期望 `FORM_SUBMIT_TRIGGER_REVIEW`；MenuPage AST 清单定位不一致；数据权限分离测试误把 `dataPolicySummary` 文本匹配到错误上下文。随后主线 workflow `49991295033` 同类门禁单测 Job `154095332020` 已 SUCCESS，因此该失败属于此前分支快照，不能直接称为当前主线仍失败；但应保留为 scanner regression 历史并确认后续修复证据。
+- 当前 PR #559 workflow `50003326017` 最新复核仍只有 Typecheck/build Job `154134660864` SUCCESS；Changed admin page standard `154134661234`、Admin page standard unit tests `154134661290`、AI Studio/video E2E `154140367704`、AI Dev isolation E2E `154140367714` 均 QUEUED，workflow 状态仍 queued。不得重复派发。
+- PR #558 最新 HEAD `8d899e33d04a507a0ea45ab1f58e6794f8e9ae1d` 的最新对应 CI 仍未建立；旧 SHA E2E 结果不代表当前 HEAD。
+- 本轮补齐历史 workflow 失败日志证据；未修改业务代码、未合并 PR、未修改生产 MENU/BUTTON。生产租户 snapshot 与 MENU/BUTTON 双向挂载核验仍 NOT_VERIFIED；继续禁止推断 menuId。
