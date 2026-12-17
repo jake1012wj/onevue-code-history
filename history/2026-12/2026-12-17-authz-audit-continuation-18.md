@@ -372,3 +372,13 @@ Studio E2E 当前只到 Install dependencies IN_PROGRESS，不能将测试结果
 - Artifact 上传步骤因 GitHub Actions artifact storage quota hit 而失败，尽管证据收集/清理步骤完成；本次 run 没有可下载的 artifacts。保留在日志里的 Playwright trace 路径只是 Runner 本地路径，不代表已上传。
 - PR #558 当前 HEAD `8d899e33d04a507a0ea45ab1f58e6794f8e9ae1d`；该旧 workflow head SHA `3bff61f9a2048a6ab452fb437a9411da52b01a7e`，不可替代最新 HEAD 的 CI。PR #559 三个 Job `154134660864`、`154134661234`、`154134661290` 仍 QUEUED；AI Studio/video Job `154134094303` 仍 QUEUED，未重复触发。
 - 本轮未修改源代码、未合并 PR、未触碰生产权限。菜单额外节点的归属、snapshot HTTP 失败根因、需求分析 500 根因仍待进一步证据。
+
+
+## 第59轮：管理页门禁全量步骤通过、认证 E2E 队列与 HEAD 差异复核
+
+- PR #559 workflow `50003326017`，HEAD `26f180f67ea8c096177cbd887646bf431b6458f6`。Typecheck and build Job `154134660864` 的依赖安装、项目引用类型检查、全仓 lint、变更文件 ESLint、门禁脚本语法、门禁单测、菜单树单次加载契约、BFF session expiry 契约、管理页标准执行、Vite build、诊断保留等步骤均已 SUCCESS；Job 在本次轮询时仍停留于 Complete job / IN_PROGRESS，不能写最终 Job SUCCESS。Changed admin page standard Job `154134661234` 与 Admin page standard unit tests Job `154134661290` 仍 QUEUED。Workflow API 仍返回 status=queued、conclusion=null。
+- PR #559 保持 OPEN + DRAFT；没有合并。已验证的是 Job 内列出的步骤，不将 workflow 或尚未完成的 Job 整体记为 PASS。
+- PR #558 旧 workflow `50002781996` 的 Typecheck/build Job `154133133619`、Changed admin page standard Job `154133134063`、Admin page standard unit tests Job `154133134291` 均最终 completed / SUCCESS；但该 workflow head SHA 是旧版本 `3bff61f9a2048a6ab452fb437a9411da52b01a7e`，不是 PR 当前 HEAD `8d899e33d04a507a0ea45ab1f58e6794f8e9ae1d`。因此只能记录为旧 SHA 的通过证据。
+- 同一旧 workflow 的 AI Dev isolation E2E Job `154134094330` 最终 FAILURE（两项流程测试失败、一项 proposal/request race 测试成功，16 项）；AI Studio/video E2E Job `154134094303` 仍 QUEUED。AI Dev 三个失败/差异线索及 artifact quota 问题按第58轮继续追踪。
+- 对 PR #558 当前 HEAD `8d899e33d04a507a0ea45ab1f58e6794f8e9ae1d` 的 commit status 返回 pending、total_count=0；check-runs total_count=0；pull_request 与 push 两类 commit workflow 查询均无记录。仓库 Actions 最近运行列表中，PR #558 的最近 workflow 仍是旧 SHA 的 `50002781996`。原因尚未证实，不能声称最新 HEAD 已验收，也不通过空提交制造运行记录。
+- 本轮未修改业务代码、未触发重复 CI、未合并 PR。生产租户菜单快照仍未取得；生产 MENU/BUTTON 双向核验 NOT_VERIFIED，不根据路由、名称或权限码推断 menuId，不修改生产授权数据。
