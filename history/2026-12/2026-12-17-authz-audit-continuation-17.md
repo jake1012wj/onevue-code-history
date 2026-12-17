@@ -311,3 +311,68 @@ Workflow `49908549927`（backend-ci #11443）：
 - 后端 #2011：CI已通过；真实租户快照待导出。
 - MenuPage 10项写操作与BUTTON直接父级挂载：`NOT_VERIFIED`。
 - 没有合并 PR，没有把 queued/in_progress 当 PASS。
+
+
+---
+
+# 2026-12-17 权限治理继续推进（第 22 轮：后端快照主线合并）
+
+## 1. 后端可信菜单快照 PR #2011 已合并
+
+- Repo：`jake1012wj/onevue-webflux`
+- PR #2011：closed / merged。
+- Head：`60442e57c732590ae7faa34e261c8b738bf35774`
+- Merge commit：`95714da0afdbdcaf0f33c74d2287435d1e693038`
+- main 已包含 `GET /system/audit/menu-catalog/snapshot`，Controller 文件 SHA `7045c22299784992753db5e56b6e4eb6f84f34aa`。
+- 端点无客户端 tenantId 参数，`system:audit:menu` 授权；租户来自 `TenantContext.requireTenantId()`；输出节点包含 id/parentId/name/path/component/type/permission/status/scopeType/tenantId/hidden，保留当前租户及GLOBAL未删除节点；revision 为内容 SHA-256。
+- Merge 后 main workflow `49990266200`：
+  - Alert adapter security smoke Job `154091962215`：SUCCESS。
+  - Unit tests Job `154091962672`：IN_PROGRESS。
+  - PostgreSQL integration tests Job `154091962683`：QUEUED。
+- 所以 PR 已合并，但合并后 main workflow 仍未完成；不能把原 PR workflow SUCCESS 或 merge 本身等同于 main 全部验收完成。
+- 已在前端 Issue #544 和 #520 追加主线合并与待验证状态。
+
+## 2. 前端 PR #556 基础验收 Job 全部完成
+
+- PR：https://github.com/jake1012wj/onevue-admin/pull/556
+- HEAD：`07ba068d7c93e48710bb7a29b11dfba6ef241ee0`
+- Workflow：`49989556867` / frontend-ci #3473。
+- Admin page standard unit tests Job `154089633603`：SUCCESS。
+- Changed admin page standard Job `154089633921`：SUCCESS。
+- Typecheck and build Job `154089634122`：SUCCESS。
+- Authenticated AI Studio and video E2E Job `154092490650`：QUEUED。
+- Authenticated AI Development Workbench isolation E2E Job `154092490790`：QUEUED。
+- 基础三 Job 全成功，但两个认证 E2E 未运行，整条 workflow 仍未完成；PR 保持 Draft。已在 PR #556 评论追加状态。
+
+## 3. 前端 PR #557 继续等待
+
+- PR：https://github.com/jake1012wj/onevue-admin/pull/557
+- HEAD：`dba111e84fe6277927b242100e4b706d03fd8e50`
+- Workflow：`49989948481` / frontend-ci #3474。
+- Typecheck and build Job `154090909873`：IN_PROGRESS，Runner `onevue-mac-admin`。
+- Admin page standard unit tests Job `154090910315`：QUEUED。
+- Changed admin page standard Job `154090910415`：QUEUED。
+- PR 仍 Draft，不重复触发同类 workflow。
+
+## 4. 双向审计工具与证据边界复核
+
+- `tools/authz-menu-button-audit.mjs` 的菜单绑定采用 `EXACT_ROUTE_FILE_LINE_CONTROL_EVENT_MATCH_ONLY`，只接受显式 `menuId`；缺失绑定产生 REVIEW，不按路由、名称或权限码猜测。
+- `tools/authz-frontend-source-inventory.mjs` 当前可采集页面路由/组件、事件与部分 API endpoint 证据，但文档已说明封装 API、跨文件动态 URL 仍需索引关联。
+- `tools/menu-button-reconciliation.mjs` 需要 menuSnapshot.nodes、tenantId、revision；缺任何身份字段时 fail-closed 为 `NOT_VERIFIED`。
+- MenuPage 10 个写操作清单仍全是 `menuId: null`。不能仅凭 MenuPage 源码推导真实菜单主键；需先导出真实可信快照，再建立有来源证据的显式绑定。
+- 当前没有取得真实租户快照，因此10项操作的 MENU/BUTTON 挂载及反向孤儿结论继续 `NOT_VERIFIED`。
+
+## 5. 本轮已执行评论更新
+
+- PR #556：记录三个基础 Job SUCCESS、两个认证 E2E QUEUED。
+- Issue #544：记录后端快照 API 合并、main workflow 未完成、真实挂载未验证。
+- Issue #520：记录 #556/#557 及后端快照主线状态。
+
+## 总体进度（第 22 轮）
+
+- 后端可信快照 API：已合并至 main；merge commit `95714da0afdbdcaf0f33c74d2287435d1e693038)。
+- 后端合并后 main CI：1 Job SUCCESS、1 IN_PROGRESS、1 QUEUED。
+- 前端 #556：基础三 Job SUCCESS；2 个认证 E2E QUEUED。
+- 前端 #557：typecheck/build IN_PROGRESS；2 个 Job QUEUED。
+- 真实租户快照及10项 MENU_BUTTON挂载：`NOT_VERIFIED`。
+- 没有把 queued/in_progress 当 PASS；#556/#557 继续 Draft，未自动合并。
