@@ -324,3 +324,12 @@ Studio E2E 当前只到 Install dependencies IN_PROGRESS，不能将测试结果
 - 该修复属于代码静态检查发现，尚未执行本地专项测试；最新提交暂无可见 pull_request workflow run，故 namespace import 回归仍 NOT_VERIFIED。
 - PR #558 保持 OPEN + DRAFT；PR #559 的 workflow `50003326017` 三个 jobs 仍 QUEUED，未重复触发。
 - PR #558 前一 workflow `50002781996`：Typecheck/build SUCCESS、Changed admin page standard SUCCESS，但 Admin page standard unit tests 和 AI Studio / AI Dev E2E 仍 QUEUED。不得把部分成功写成整体验收通过。
+
+
+## 第55轮：双 PR 验收状态复核与历史记录补齐
+
+- PR #558（权限扫描器跨文件 API 追踪）保持 OPEN + DRAFT，最新 HEAD 为 `8d899e33d04a507a0ea45ab1f58e6794f8e9ae1d`。对该 SHA 查询 pull_request workflow runs 返回空数组；因此最新 namespace import 根符号修复没有对应 CI 证据，专项回归仍 NOT_VERIFIED。
+- PR #558 前序 workflow `50002781996` 的 Typecheck/build Job `154133133619` 与 Changed admin page standard Job `154133134063` 均 SUCCESS，但它们针对旧于当前 HEAD 的代码。Admin page standard unit tests Job `154133134291` 的测试步骤已完成 SUCCESS，清理步骤仍 IN_PROGRESS，Job 最终结论尚未完成；TAP 数量未在本轮取得，不能据此记录测试总数或整 Job PASS。AI Studio/video E2E `154134094303` 与 AI Dev isolation E2E `154134094330` 仍 QUEUED。
+- PR #559（管理页门禁嵌套展示上下文）保持 OPEN + DRAFT，HEAD `26f180f67ea8c096177cbd887646bf431b6458f6`。Workflow `50003326017` 的 Typecheck/build Job `154134660864`、Changed admin page standard Job `154134661234`、Admin page standard unit tests Job `154134661290` 全部 QUEUED；未重复派发 CI。
+- 本轮只复核 GitHub 状态并补齐历史，没有声称本地测试已执行，没有合并 PR，也没有修改真实 MENU/BUTTON 数据。
+- 生产租户 snapshot 尚未取得；菜单操作 → BUTTON/MENU 与 BUTTON → 页面操作/API 的双向生产核验仍 NOT_VERIFIED。禁止根据路由、名称或权限码推断 menuId。
