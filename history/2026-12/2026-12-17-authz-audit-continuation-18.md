@@ -464,3 +464,29 @@ Studio E2E 当前只到 Install dependencies IN_PROGRESS，不能将测试结果
   - 分析执行继续通过 `StageAwareAiRuntime.inferenceForResolvedTask` → `AiRuntime.inference`，然后解析输出 JSON 并写入 `ai_dev_task_stage_analysis`。
 - 这条源码链路为下一步诊断缩小范围，但历史 E2E 的 HTTP 500 仍缺真实 taskId、响应体/traceId、后端服务日志和 SQL 错误上下文；不能仅凭源码推断为 snapshot 缺失、SQL 函数问题或模型 Provider 问题。根因保持 NOT_VERIFIED。
 - PR #558/#559 merge commits 的 check-runs 仍为 total_count=0；main push workflow 目前 QUEUED，不能写为通过。没有重复触发 CI，没有修改生产授权数据。
+
+
+## 第67轮：AI Dev Agent Profile Provider 快照缺口修复
+
+- 源码根因链（已确认代码行为，不等同于历史 HTTP 500 根因已确认）：
+  - `TaskAgentProfileBinding.resolve()` 原先用 Agent Profile 的 `modelRoute` 覆盖阶段路由，但构造 `RuntimeConfig` 时未传入 `providerId/providerVersion`。
+  - `StageAwareAiRuntime.toRequest()` 将缺失值写入 `providerConfigId=MISSING`、`providerConfigVersion=MISSING`。
+  - `PlatformAiRuntime.resolveProviderForInference()` 对带 `stageCode` 的任务请求明确拒绝缺失 Provider 身份/版本并返回 CONFLICT。
+  - 该缺口在 Agent Profile 使用独立 modelRoute 时可确定触发；是否对应历史 E2E 500 仍需真实失败 taskId、响应体和后端日志验证。
+- 新建后端 Draft PR #2012：`https://github.com/jake1012wj/onevue-webflux/pull/2012`
+  - Branch `fix/ai-dev-agent-profile-provider-snapshot-20261217`
+  - HEAD `e1f3b2de4f77f3cb21cd1c16676e13ace445a77d`
+  - Base main `95714da0afdbdcaf0f33c74d2287435d1e693038`
+  - 5 个文件、151 additions、2 deletions；PR 保持 Draft、未合并。
+  - TaskService 创建任务快照时增加 Agent Profile 对应 Provider ID/version。
+  - TaskAgentProfileBinding 恢复 Profile Provider 身份；旧快照仅在 Profile route 与 stage route 一致时沿用 stage Provider；独立路由缺少 Provider 元数据时明确冲突。
+  - TaskRuntimeConfigSnapshotService 校验可选 Provider 身份/版本必须成对且有效。
+  - 增加绑定和快照验证单元测试。
+- 后端 PR #2012 workflow `50007702957`，head SHA 精确匹配 `e1f3b2de4f77f3cb21cd1c16676e13ace445a77d`：
+  - Alert adapter security smoke Job `154149195040` SUCCESS。
+  - Unit tests Job `154149195531` IN_PROGRESS（最新步骤仍在 Set up job）。
+  - PostgreSQL integration tests Job `154149195704` QUEUED。
+  - 整体尚未完成，不得标记 PASS。
+- 前端 PR #560 workflow `50005713584`：3 个 Jobs 仍 QUEUED；main push workflow `50005595027`：3 个 Jobs 仍 QUEUED。未重复触发 CI。
+- PR #560 HEAD `c158227dc723d3d6a612cd6b40553bf8d1354f3f` 仍 OPEN + DRAFT；主线 workflow 的 fixture prep 仍在 sampler 后，修复尚未进入 main。
+- 本轮没有执行合并，没有修改生产授权数据；历史 E2E 500 仍 NOT_VERIFIED。
