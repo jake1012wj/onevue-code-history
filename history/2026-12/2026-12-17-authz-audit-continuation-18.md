@@ -259,3 +259,15 @@ Studio E2E 当前只到 Install dependencies IN_PROGRESS，不能将测试结果
 - PR #558 仍 Draft；本轮未声称测试已运行，新增用例 CI 状态待确认。跨文件导入默认/命名空间导入、barrel re-export、多层 wrapper 仍是后续 REVIEW 范围；本次不扩大为未经验证的解析能力。
 - workflow `50000032956` 复核仍为：AI Studio/video E2E IN_PROGRESS（step 16 FAILURE、step 17 IN_PROGRESS、step 18–25 PENDING）；AI Dev isolation E2E QUEUED。未重跑或重复派发。
 - 真实租户快照仍未取得，生产 MENU/BUTTON 双向挂载审计仍 NOT_VERIFIED；不推断 menuId、不写生产权限。
+
+
+## 第49轮补充：旧认证 E2E 运行最终状态与新提交 CI
+
+再次轮询确认 workflow run `50000032956` 的最终状态发生变化：
+- Authenticated AI Development Workbench isolation E2E Job `154124896659`：completed / CANCELLED。
+- Authenticated AI Studio and video E2E Job `154124896695`：completed / CANCELLED。此前已观测 step 16 FAILURE、step 17 IN_PROGRESS、后续步骤 PENDING；最终 Job 结论是 CANCELLED，不是 FAILURE，也不是 SUCCESS。日志仍 BlobNotFound，根因未验证。
+- 本轮扫描器代码与回归测试提交触发新 workflow run `50001900496`：
+  - Admin page standard unit tests Job `154130048262`：IN_PROGRESS。
+  - Typecheck and build Job `154130048679`：QUEUED。
+  - Changed admin page standard Job `154130048844`：QUEUED。
+- 新提交 CI 尚无结论；不得把 QUEUED/IN_PROGRESS 记为通过。
