@@ -490,3 +490,12 @@ Studio E2E 当前只到 Install dependencies IN_PROGRESS，不能将测试结果
 - 前端 PR #560 workflow `50005713584`：3 个 Jobs 仍 QUEUED；main push workflow `50005595027`：3 个 Jobs 仍 QUEUED。未重复触发 CI。
 - PR #560 HEAD `c158227dc723d3d6a612cd6b40553bf8d1354f3f` 仍 OPEN + DRAFT；主线 workflow 的 fixture prep 仍在 sampler 后，修复尚未进入 main。
 - 本轮没有执行合并，没有修改生产授权数据；历史 E2E 500 仍 NOT_VERIFIED。
+
+
+### 第67轮补充：后端 CI 已进入实际单元测试步骤
+
+- Run `50007702957` 的 Unit tests Job `154149195531` 已完成 Runner setup、checkout、权限源码清单回归、AI domain boundary 检查、Maven 模块检查、Runner diagnostics 和 Java setup。
+- 最新步骤 `Run unit tests` 为 IN_PROGRESS；不是 PASS。
+- PostgreSQL integration Job `154149195704` 仍 QUEUED。
+- 这证明至少一个 `onevue-mac` Runner 已接收并执行后端 Job；前端 #560 和 main 的 queued 状态不能简单归因为所有 Runner 离线。前端队列的具体等待原因仍未取得证据。
+- 由于后端验收仍在运行，本轮不追加新 commit，不重复触发 PR CI，以免同一修复产生并发验收资源浪费。
