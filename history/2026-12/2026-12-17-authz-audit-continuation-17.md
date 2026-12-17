@@ -276,3 +276,38 @@ Workflow `49908549927`（backend-ci #11443）：
 - 后端快照 API：CI 全部 SUCCESS，真实租户快照未导出。
 - MenuPage 10 项写操作真实 BUTTON 挂载：`NOT_VERIFIED`。
 - 本地测试未运行；PR #556/#557 均未合并；未把 queued/in_progress 视为 PASS。
+
+
+---
+
+# 2026-12-17 权限治理继续推进（第 21 轮：CI 状态复核）
+
+## 前端 PR #556（exact HEAD）
+
+- PR：https://github.com/jake1012wj/onevue-admin/pull/556
+- Workflow：`49989556867`，HEAD `07ba068d7c93e48710bb7a29b11dfba6ef241ee0`。
+- Admin page standard unit tests Job `154089633603`：SUCCESS。
+- Changed admin page standard Job `154089633921`：SUCCESS。
+- Typecheck and build Job `154089634122`：`in_progress`，但仅停留在 `Set up job`，尚无构建日志或结果。
+- Workflow 整体仍 `in_progress`，结论为空。已在 PR #556 评论中更新，继续 Draft，不把两个 Job 的成功扩大为整体验收通过。
+
+## 前端 PR #557（exact HEAD）
+
+- PR：https://github.com/jake1012wj/onevue-admin/pull/557
+- Workflow：`49989948481`，HEAD `dba111e84fe6277927b242100e4b706d03fd8e50`。
+- Typecheck and build Job `154090909873`、Admin page standard unit tests Job `154090910315`、Changed admin page standard Job `154090910415` 均仍 `queued`。
+- 尚无任何 Job 运行结果；已在 PR #557 评论中记录。未重复触发相同 workflow，避免挤占 self-hosted Runner 队列。
+
+## 附加检查
+
+- 核对中文和英文 i18n：`system.field.dataPolicy`、`system.field.dataPolicyRevision` 均已存在；本次 PR #557 新增列标题使用已有数据策略翻译键，不需要引入新的 locale key。
+- 核对现有 E2E `authz-menu-tree-policy-single-load.spec.ts`：明确断言聚合接口只请求一次、旧菜单树和旧摘要接口不请求、长字符串主键精确关联，并期待显示 `ORG_SCOPE · v3`；PR #557 保持该断言不变。
+- 后端 PR #2011 的快照 API仍只证明代码级结构与 CI，不代表已取得真实租户数据；没有可信会话和快照证据前，10项MenuPage写操作挂载核验继续 `NOT_VERIFIED`。
+
+## 总体进度（第 21 轮）
+
+- #556：2/3 Job SUCCESS，Typecheck/build 启动阶段未完成；Workflow `in_progress`。
+- #557：3/3 Job QUEUED，未运行。
+- 后端 #2011：CI已通过；真实租户快照待导出。
+- MenuPage 10项写操作与BUTTON直接父级挂载：`NOT_VERIFIED`。
+- 没有合并 PR，没有把 queued/in_progress 当 PASS。
