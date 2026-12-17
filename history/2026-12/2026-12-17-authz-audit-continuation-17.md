@@ -497,3 +497,65 @@ Workflow `49908549927`（backend-ci #11443）：
 - 后端 main：安全smoke与单测SUCCESS；PostgreSQL integration IN_PROGRESS（仅Set up job）；整体验收未完成。
 - 真实租户菜单快照与MenuPage 10项MENU/BUTTON挂载：NOT_VERIFIED。
 - 未重复触发队列任务；未把QUEUED/IN_PROGRESS/SKIPPED/NOT_RUN标记为PASS；PR #556/#557保持Draft。
+
+
+---
+
+# 2026-12-17 权限治理继续推进（第 25 轮：主线代码复核与双向审计缺口收敛）
+
+## 1. 当前前端 main 内容核验
+
+- 以 GitHub compare 对比旧基线 `067a197a6e70666758eca1030a2691eddb156f86` 与当前 `main`，main 已前进 9 个提交，未落后该基线。
+- compare 文件清单显示主线包含：
+  - `src/pages/admin/MenuPage.tsx` 菜单聚合读取修改；
+  - `tools/fixtures/menu-page-action-classification.example.json` MenuPage 操作分类样例；
+  - `tools/menu-tree-policy-summary-contract.test.mjs` 聚合契约测试；
+  - `e2e/authz-menu-candidate-truncation.spec.ts` 退役旧历史权限列表 E2E；
+  - `.github/workflows/frontend-ci.yml` 相关门禁调整。
+- 当前 main `MenuPage.tsx` 实际调用 `fetchAuthorizationMenuTreeCatalog()`，从聚合响应读取 menus 与 menuDataPolicySummaries，并用字符串 menuId 回挂摘要；这证明代码内容已进入当前 main 文件，不等于所有相关 E2E 已通过。
+- 当前文件 blob：
+  - MenuPage：`99860000c8c70acd1e1523aeac583b47830e4aa1`
+  - 操作分类 fixture：`87e7b6825e0c5809414c86792da5974259f60c01`
+  - 双向审计入口：`5b96e74ead50cbd0d0db94b54d5ef9bbf9c9fa58`
+  - 对账核心：`52b83e12733c9c2c360170e40f7bde6f68c80736`
+
+## 2. 双向扫描器直接源码复核结果
+
+- `authz-frontend-source-inventory.mjs` 仍定位为静态源码清单；源码明确声明跨文件封装API、动态URL、复杂动态组件/回调仍有待追踪限制。
+- `authz-menu-button-audit.mjs` 通过 route/file/line/control/events 精确连接分类记录；缺失、重复或扫描不到的绑定都进入 REVIEW，不猜归属。
+- MenuPage 分类 fixture 当前含 10 个 MENU_BUTTON 操作和 8 个 NOT_MENU_BUTTON 操作分类；10 个 MENU_BUTTON 的 `menuId` 仍全部为 null。
+- 10项操作涵盖行内排序、行编辑、禁用、启用、删除、创建子菜单、创建BUTTON、保存排序、工具栏创建、表单提交。非业务写操作包含刷新、展开/收起、查询切换、列设置、数据权限导航、取消。
+- 对账核心只在快照具备 tenantId、revision、nodes 后执行；检查 type=2 MENU、type=3 BUTTON、直接 parentId、permission 完全匹配、禁用状态、scope/tenant差异、重复码，并反向生成 BUTTON_NODE_ORPHAN 候选。
+- 当前 fixture 仍是示例分类，不是真实 menuId 绑定或数据库对账结果。未获得真实租户快照和 route→MENU 显式证据映射，生产挂载继续 NOT_VERIFIED。
+
+## 3. 本轮发现并记录的信息架构契约冲突
+
+- Issue #520 原描述要求“菜单树/按钮树与数据策略摘要分开请求”，但当前 main MenuPage 已使用聚合接口一次读取菜单和策略摘要，并仅在菜单页展示摘要，不承载策略编辑。
+- 已在 Issue #520 新增评论 `7797238925`，建议同步为：菜单管理展示菜单/BUTTON树及随菜单返回的数据策略摘要；数据权限页面独立负责策略编辑/保存/审计；读取可聚合，写入与编辑职责保持分离。
+- 不因契约修订声称生产策略数据已验证。
+
+## 4. Issue #544 双向扫描器后续要求已补充
+
+- 已在 Issue #544 新增第25轮复核评论 `7797238390`。
+- 明确后续需将示例 fixture 升级为可审计 manifest，增加稳定 operationId、handler/API证据、人工确认人/原因/证据引用；行号只作定位，不作为唯一身份。
+- 增加 route→MENU 显式映射证据，不使用路径/权限码前缀猜测。
+- 要求 manifest 与 AST inventory 双向覆盖校验；接入后端可信快照导出元数据；逐项执行 action→MENU/BUTTON 和 BUTTON→页面操作/endpoint 反向核验。
+- 补充动态组件、回调工厂、Toolbar转发、表格行操作、跨文件API wrapper fixture，并在 exact-main 运行Node tests，记录命令、exit code、测试数与报告摘要。
+- 本轮没有真实租户快照，没有运行本地 scanner/Node tests，也没有修改生产权限记录；相关状态仍 NOT_VERIFIED/NOT_RUN。
+
+## 5. 并行验收状态复核
+
+- 前端 #557 run `49990856871`：三个Job `154094121511`、`154094121817`、`154094122123` 均 QUEUED；workflow run 状态 PENDING。
+- 前端 #556 run `49989556867`：基础单测、页面规范、typecheck/build 三项 SUCCESS；认证 AI Studio/video Job `154092490650` IN_PROGRESS；AI Dev isolation Job `154092490790` QUEUED；workflow仍未完成。
+- 后端 main run `49990266200`：安全 smoke `154091962215` SUCCESS，unit tests `154091962672` SUCCESS，PostgreSQL integration `154091962683` IN_PROGRESS。
+- 当前尝试下载两个进行中Job日志时 GitHub 返回 BlobNotFound；无可读日志不能推断测试失败或成功。
+- 不重复触发相同workflow；不把 queued/in_progress/pending/skipped 视为 PASS。
+
+## 总体进度（第 25 轮）
+
+- 菜单页聚合数据策略摘要：当前 main 文件已包含实现；相关exact-head CI仍待完整结束。
+- 旧历史权限 E2E：当前 main 文件清单显示旧候选截断用例已移除；新治理工作台测试仍需认证 E2E结果。
+- 双向扫描器：源码静态清单、显式绑定、快照对账核心存在；但真实route→MENU manifest、可信快照导出和完整反向审计尚未完成。
+- MenuPage 10项写操作：menuId全部null，真实BUTTON挂载 NOT_VERIFIED。
+- 真实租户快照：未取得；生产权限记录未改动。
+- Issue #544/#520 已补充本轮具体实现要求与契约冲突，评论ID分别 `7797238390`、`7797238925`。
