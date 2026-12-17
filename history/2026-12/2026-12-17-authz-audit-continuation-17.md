@@ -894,3 +894,52 @@ PostgreSQL 集成日志原文汇总：
 - 本轮只修正扫描器证据分级与增加负向测试，没有写入生产权限数据。
 - 下一步待主线 CI 队列释放后，执行该分支测试并创建 Draft PR；进一步实现 action key → options.actions 配置 → action.onSubmit/fallback onSave 的静态关联。
 - 仍需取得真实租户 snapshot，逐项确认 MENU 父节点和 BUTTON 直接子节点关系；route、permissionCode、按钮名称均不能代替 menuId。
+
+
+---
+
+# 第32轮：runAction 动作配置候选解析与动态 key 防误判
+
+## 1. 本轮代码推进
+
+在 `fix/authz-run-action-evidence-review-20261217` 分支继续增强扫描器，对 `useCrudForm.runAction(key)` 增加配置候选解析：
+
+- 从 `useCrudForm({...})` options 对象读取静态 `actions: []`。
+- 当调用参数为字符串字面量时，按 action `key` 精确匹配配置对象。
+- 若命中 action 且有 inline `onSubmit`，记录 `ACTION_ONSUBMIT` 回调候选及其导入 API endpoint 候选。
+- 若命中 action 且未配置 `onSubmit`，才识别 `options.onSave` fallback 候选。
+- 若 action key 动态、actions 不是静态数组、action 未匹配或 callback 非 inline，保持 `HOOK_RUN_ACTION_CONFIGURED_ACTION_DISPATCH_REVIEW`，不输出已验证 endpoint evidence。
+- 即使静态 callback 中发现 API 导入，也只写入 `actionConfigEvidence.endpointCandidates`，不写入 `endpointEvidence`；仍须核验 Hook 的真实分派逻辑及运行时选中的 action 后才能升级为已验证调用链。
+
+## 2. 自动化测试覆盖
+
+新增/保留以下测试：
+- runAction 未解析配置时保持 REVIEW，endpointEvidence 为空。
+- 静态 action key 命中 `onSubmit` 时识别回调与 endpoint candidate，但不提升为已验证。
+- 静态 action key 命中无 `onSubmit` 的动作时识别 `options.onSave` fallback candidate，但不提升为已验证。
+- 动态 action key 不得假定匹配某个 action，也不得假定 fallback 到 `onSave`。
+- 原有 MenuPage `submit → onSave → saveMenu` 正向证据测试继续保留。
+
+## 3. 分支与变更范围
+
+- Repo：`jake1012wj/onevue-admin`
+- Branch：`fix/authz-run-action-evidence-review-20261217`
+- Base：`0bcb2b77a61fa43e899602d602f05ce4428e9007`
+- 最新 commit：`9a5f8ee01489e3c9b5f59fd55585684a2d67050d`
+- Compare：ahead 9 commits，仅 2 个文件修改：
+  - `tools/authz-frontend-source-inventory.mjs`：+62/-1
+  - `tools/authz-frontend-source-inventory.test.mjs`：+69
+- 分支文件已通过 GitHub 源码读取和 compare 复核；本轮未在本地运行 Node 测试，状态仍为 `NOT_RUN`。未创建 PR，避免在 main CI 三个 Job 仍排队时额外触发 runner 工作。
+
+## 4. 验收状态
+
+- Frontend main run `49991295033`：`154095332020`、`154095332379`、`154095332504` 仍 QUEUED。
+- 后端 main run `49990266200` 的 PostgreSQL integration 759 tests、0 failures、0 errors、1 skipped，此为此前已完成的验收证据。
+- 生产租户快照仍不可用；MenuPage 10 项写操作的可信 menuId 未取得；生产 MENU/BUTTON 双向挂载仍 `NOT_VERIFIED`。
+- 本轮没有对生产权限数据执行任何写入。
+
+## 5. 下一步
+
+- 在可用本地 runner/CI 释放后，执行 `node --test tools/authz-frontend-source-inventory.test.mjs` 及相关 scanner tests。
+- 增加间接 callback（变量引用、工厂函数、跨模块 action 配置）场景，明确记录 REVIEW，不扩大静态扫描器的确定性边界。
+- 取得真实租户 snapshot，按显式 menuId 和直接 parentId 做 MENU→BUTTON / BUTTON→页面操作双向核对。
