@@ -465,3 +465,14 @@ PR #560 的差异范围符合已知 ENOENT 根因，顺序修复本身没有引�
 - 不推断 menuId，不执行生产权限写入；生产对账与代码/数据库集成测试保持不同验收口径。
 
 状态口径：后端 Unit tests SUCCESS；后端 Alert smoke SUCCESS；后端 PostgreSQL 所有测试套件及 XML gate 步骤 SUCCESS、Job 顶层等待收尾；前端页面规范 Job SUCCESS、单测 IN_PROGRESS、构建 QUEUED；生产权限双向审计 NOT_VERIFIED。
+
+
+### 第79轮最终轮询补充：后端合并提交 workflow 全部 Job 完成
+
+- 再次轮询 workflow `50011202005` 后，三个 Job 顶层均为 COMPLETED / SUCCESS：
+  - Unit tests `154161016121`；
+  - PostgreSQL integration tests `154161016650`；
+  - Alert adapter security smoke `154161016720`。
+- PostgreSQL integration 的测试套件、最后 DB suite、XML gate、诊断保留步骤均 SUCCESS；Job 顶层现已 SUCCESS。
+- 前端 PR #560 同一轮刷新：页面规范 Job SUCCESS；单元测试 Job 仍 IN_PROGRESS（checkout step）；Typecheck/build 仍 QUEUED。
+- 该后端结果只确认合并提交 workflow `50011202005` 的三个 Job 成功，不等同于生产租户 MENU/BUTTON 对账已通过。
