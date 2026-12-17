@@ -616,3 +616,34 @@ Workflow `49908549927`（backend-ci #11443）：
 - 后端 main PostgreSQL 集成大量RBAC/Auth/AI Studio测试步骤 SUCCESS，当前仍运行 model resource estimate review 等步骤。
 - 真实租户快照与10项页面操作的真实 MENU/BUTTON挂载仍 NOT_VERIFIED。
 - 没有重跑已有队列；没有修改生产权限数据；PR #557 保持 Draft。
+
+
+---
+
+# 第 26 轮补充：前端 PR 合并状态与主线验收切换（2026-12-17）
+
+## 合并状态校正（以 GitHub 最新 PR 元数据为准）
+
+- PR #556 已合并，`merged_at=2026-12-17T06:18:57Z`。
+- PR #557 已合并，`merged_at=2026-12-17T06:21:46Z`。
+- 当前 main `MenuPage.tsx` blob `99860000c8c70acd1e1523aeac583b47830e4aa1` 与 #557 修复分支文件一致，聚合读取与策略摘要回挂实现已进入主线。
+- 当前 main `.github/workflows/frontend-ci.yml` blob `da6ce06d3d9e9b3a25164872fd341b2c4a01a4a0` 已不包含旧历史权限候选截断 E2E 步骤；旧文件 `e2e/authz-menu-candidate-truncation.spec.ts` 在 main 不存在。
+- main 仍保留 `authz-menu-unified-historical-permissions.spec.ts`，旧 PR run 中该测试步骤 SUCCESS。
+- 第26轮中先前观察到 #557 分支上的 workflow-step/test deletion commits，后续核验发现这些变更已由当前 main 包含；以当前 main 文件内容为准，不再另建重复PR。尝试创建的临时分支 `fix/retire-obsolete-authz-candidate-e2e-20261217` 与 main 比较无差异（ahead 0 / behind 0），未创建PR。
+
+## 合并后 main workflow
+
+- 合并后 main push run `49991295033` 已建立。
+- Admin page standard unit tests Job `154095332020`：QUEUED。
+- Changed admin page standard Job `154095332379`：QUEUED。
+- Typecheck and build Job `154095332504`：QUEUED。
+- 三个Job尚未启动，不能标记为PASS；以合并后main workflow作为下一轮主线验收依据。
+- #556旧PR run `49989556867` 的认证E2E Job `154092490650` 仍 IN_PROGRESS，AI Dev isolation Job `154092490790` QUEUED；旧run中的single-load/旧候选/视频末帧失败不替代合并后main验收结果。
+- Issue #544 已补充本次状态校正与main workflow Job ID，评论 `7797308325`。
+
+## 状态说明
+
+- #556/#557 均已合并，先前将其描述为仍 open/Draft 的状态已过时，以上述 merged_at 为准。
+- 菜单聚合读取、策略摘要展示、旧候选截断测试退役和工作流同步均已进入main代码。
+- 真实租户快照、MenuPage 10项写操作的显式 menuId 绑定、真实 BUTTON 挂载与反向孤儿核验仍 NOT_VERIFIED。
+- 后端 PostgreSQL integration run `49990266200` 仍 IN_PROGRESS；当前最后观察到 AI Studio model resource estimate review IT IN_PROGRESS。
