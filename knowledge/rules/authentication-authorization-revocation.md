@@ -117,6 +117,6 @@
 | PBAC/ABAC 生产执行 | Shadow-only；生产 PEP 未完成 | NOT_IMPLEMENTED |
 | ReBAC | 仅作为未来架构候选 | DEFERRED |
 
-本轮额外源码复核（Backend main `104e80683d7b029e47966d818cdd6a2518d2c378`）定位到 AdminServiceImpl 的六处 SessionRevoker 调用：updateUser 停用（约 1572 行）、deleteUser（约 1633 行）、resetPassword（约 2660 行）、changeOwnPassword（约 2721 行）、saveRoleAuthorization（约 2989 行）、assignRolePermissions（约 4868 行）。其中 updateUser、deleteUser 均在带主 PostgreSQL `@Transactional` 的响应式 Publisher 链中调用远程撤销；deleteUsers 自身也带事务并复用 deleteUser。现有 `AdminServiceBatchDeleteAtomicityPostgresIT`（blob `7d7516dde1f3456f863b60c8b3fc06a9f35a1f93`）在 Outbox 失败回滚时仍断言 SessionRevoker 已调用，说明外部撤销不受数据库回滚恢复。该测试只证明副作用边界，不证明事务时序符合工程规则；必须设计独立的强制撤销预处理/持久化恢复与并发 fencing 协议，不能直接移动调用顺序。
+本轮额外源码复核（Backend main `104e80683d7b029e47966d818cdd6a2518d2c378`）定位到 AdminServiceImpl 的六处 SessionRevoker 调用：updateUser 停用（约 1572 行）、deleteUser（约 1633 行）、resetPassword（约 2660 行）、changeOwnPassword（约 2721 行）、saveRoleAuthorization（约 2989 行）、assignRolePermissions（约 4868 行）。其中 updateUser、deleteUser 均在带主 PostgreSQL `@Transactional` 的响应式 Publisher 链中调用远程撤销；deleteUsers 自身也带事务并复用 deleteUser。现有 `AdminServiceBatchDeleteAtomicityPostgresIT`（blob `7d7516dde1f3456f863b60c8b3fc06a9f35a1f93`）在 Outbox 失败回滚时仍断言 SessionRevoker 已调用，说明外部撤销不受数据库回滚恢复。该测试只证明副作用边界，不证明事务时序符合工程规则；必须设计独立的强制撤销预处理/持久化恢复与并发 fencing 协议，不能直接移动调用顺序。另需纠正该 IT 约第 185 行“同步撤销发生在事务外”的注释：`deleteUsers` 外层 `@Transactional` 覆盖其 Publisher，`this::deleteUser` 是内部调用，不能据此认定远程 revoke 在事务外；必须通过真实 R2DBC transaction context/connection 证据核验。
 
 本规则定义未来开发必须遵守的边界，不代表上述差距已经修复。任何实施状态必须以当前精确 SHA 和真实验收证据更新。
