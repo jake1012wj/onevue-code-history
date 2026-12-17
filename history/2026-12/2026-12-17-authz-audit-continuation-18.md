@@ -246,3 +246,16 @@ Studio E2E 当前只到 Install dependencies IN_PROGRESS，不能将测试结果
 - AI Studio Job logs 仍返回 BlobNotFound；不能取得失败测试输出。没有运行时证据证明 E2E 账号缺少 `system:file:read` 或 `ai:studio:workflow:write`，也不能证明按钮未启用；两项均 NOT_VERIFIED。
 - 本轮进一步确认工作流后续综合 E2E 尚未执行完，不能把 step 16 单项 FAILURE 等同 Job 最终 FAILURE，也不能将步骤 1–15 SUCCESS 等同整套 E2E 通过。
 - 本轮未修改代码、未重复派发 CI；保持权限门禁和 E2E 断言不变。下一步需要恢复可读的 step 16 日志/Playwright evidence，或在下一次受控测试中增加按钮 enabled 与 POST method/path/status 的显式诊断断言。
+
+
+## 第49轮：扫描器跨词法作用域同名回调误关联防护
+
+针对第47轮静态审查发现的高风险问题，已在 PR #558 分支提交保守修复：
+
+- 原实现将当前文件所有 FunctionDeclaration / VariableDeclaration 按名称写入单值 Map；不同函数/闭包中同名声明会互相覆盖，可能将另一个作用域的 endpoint 误挂到按钮回调。
+- 新实现将同名声明保留为数组；只有当前文件中名称唯一时才继续解析。出现多个同名声明时，callbackResolved=false，并将名称及“同名声明存在词法作用域歧义”写入 unresolvedIdentifiers；不再猜测绑定目标。
+- 新增回归测试：顶层保存回调与嵌套函数内同名删除回调并存时，按钮引用 save 不得被错误关联到删除 endpoint。
+- 代码提交：`8ebc4b38a9c6321dd8b7244317594743da683b39`（扫描器）；`7c6ec5782dd00788616732efabded3ffe346fb22`（回归测试）。
+- PR #558 仍 Draft；本轮未声称测试已运行，新增用例 CI 状态待确认。跨文件导入默认/命名空间导入、barrel re-export、多层 wrapper 仍是后续 REVIEW 范围；本次不扩大为未经验证的解析能力。
+- workflow `50000032956` 复核仍为：AI Studio/video E2E IN_PROGRESS（step 16 FAILURE、step 17 IN_PROGRESS、step 18–25 PENDING）；AI Dev isolation E2E QUEUED。未重跑或重复派发。
+- 真实租户快照仍未取得，生产 MENU/BUTTON 双向挂载审计仍 NOT_VERIFIED；不推断 menuId、不写生产权限。
