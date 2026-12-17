@@ -315,3 +315,12 @@ Studio E2E 当前只到 Install dependencies IN_PROGRESS，不能将测试结果
 - PR #559 head `26f180f67ea8c096177cbd887646bf431b6458f6`。Workflow `50003326017` 已触发，Jobs：Typecheck/build `154134660864` QUEUED；Changed admin page standard `154134661234` QUEUED；Admin page standard unit tests `154134661290` QUEUED。新测试尚未执行，NOT_VERIFIED。
 - PR #558 最新 head `d9ff5b6216c1e57635a356401ba382ef04548aa0` 已重新打开并保持 Draft；但尚未发现该 head 对应的 pull_request workflow。前序 run `50002781996` 中 Typecheck/build Job `154133133619` SUCCESS（针对前一代码状态）；Changed standard `154133134063` IN_PROGRESS；unit tests `154133134291` QUEUED；AI Dev / AI Studio E2E `154134094330` / `154134094303` QUEUED。不能将这些结果等同最新 namespace import HEAD 的验收。
 - 历史生产权限限制保持：真实租户 MENU/BUTTON 双向核验 NOT_VERIFIED，不猜测 menuId，不写生产权限。
+
+
+## 第54轮：修复 namespace import 根符号解析缺陷
+
+- 复核 PR #558 最新代码时发现 namespace 成员解析中根标识符取值错误：对 `userApi.saveUser` 应取 `expression.expression.text`，此前误引用不存在的 `expression.importedSymbol`。
+- 已修复 `tools/authz-frontend-source-inventory.mjs`，提交 `8d899e33d04a507a0ea45ab1f58e6794f8e9ae1d`。
+- 该修复属于代码静态检查发现，尚未执行本地专项测试；最新提交暂无可见 pull_request workflow run，故 namespace import 回归仍 NOT_VERIFIED。
+- PR #558 保持 OPEN + DRAFT；PR #559 的 workflow `50003326017` 三个 jobs 仍 QUEUED，未重复触发。
+- PR #558 前一 workflow `50002781996`：Typecheck/build SUCCESS、Changed admin page standard SUCCESS，但 Admin page standard unit tests 和 AI Studio / AI Dev E2E 仍 QUEUED。不得把部分成功写成整体验收通过。
