@@ -1,0 +1,105 @@
+# OneVue 权限治理与验收推进记录（第42轮）
+
+日期：2026-12-17  
+主题：认证 E2E 失败日志恢复、逐项定位、权限证据边界
+
+## 1. 前端主线验收
+
+仓库：`jake1012wj/onevue-admin`  
+Workflow run：`49991295033`  
+基线 commit：`0bcb2b77a61fa43e899602d602f05ce4428e9007`
+
+| Job | Job ID | 结果 |
+|---|---:|---|
+| Admin page standard unit tests | `154095332020` | SUCCESS |
+| Changed admin page standard | `154095332379` | SUCCESS |
+| Typecheck and build | `154095332504` | SUCCESS |
+| Authenticated AI Studio and video E2E | `154111781067` | FAILURE |
+| Authenticated AI Development Workbench isolation E2E | `154111781276` | FAILURE |
+
+主线菜单相关 E2E：
+- `e2e/authz-menu-tree-policy-single-load.spec.ts`：1 passed。
+- `e2e/authz-menu-unified-historical-permissions.spec.ts`：1 passed。
+- AI Chat 会话模型选择器：1 passed。
+- AI Provider 模型目录请求所有权：2 passed。
+
+## 2. AI Studio / 视频 E2E 原始失败证据
+
+Job `154111781067` 已 completed / FAILURE。重新读取原始 Job log 成功，之前的 BlobNotFound 不再是本轮日志获取阻塞。主要测试结果：
+
+- `e2e/ai-studio-video-last-frame-continuation.spec.ts`：3 failed / 2 passed。3 个 video MIME 场景中 `calls.lastFrame` 期望大于 0、实际为 0；尚未证明是服务端接口故障还是浏览器操作/路由拦截未触发。
+- AI Studio 菜单、模型中心兼容、路由守卫、权限隔离、视频 Range 组合：13 failed / 4 passed。日志包含页面 surface locator 超时、模型中心导航节点数量为 0、部分断言 `Received: false`；不能将这些失败直接等同于后端 5xx。
+- AI Configuration menu：4 failed / 1 passed。需要继续对照实际菜单树与测试期望。
+- `e2e/ai-studio-version-restore.spec.ts`：6 failed。恢复流程中 snapshot 请求标记未触发；校验失败提示、无效图提示和 sessionStorage 故障提示均未出现。尚未定位是请求路径、权限/页面状态还是恢复逻辑问题。
+- `e2e/ai-studio-quick-t2i-sampler-scheduler.spec.ts`：3 failed / 4 passed。失败集中在独立批次按钮持续 disabled 或后续请求未完成。
+- `e2e/ai-studio-image-editor-roundtrip.spec.ts`：10 failed / 1 passed。日志确认缺失素材错误契约预期 `AI_STUDIO_INPUT_ASSET_UNAVAILABLE`，实际返回 `AI_STUDIO_MODEL_DEPENDENCY_NOT_READY`；另有编辑器往返、批次与 IP-Adapter 断言失败。
+- `e2e/ai-studio-quick-video-base-precision.spec.ts` + `e2e/ai-studio-quick-video-scheduler.spec.ts`：4 failed / 13 passed / 6 skipped。包括基础精度控件预期 disabled、独立批次提交按钮持续 disabled、I2V 下拉框找不到测试素材 `tenant-reference.webp`。
+- `e2e/ai-studio-video-segment-live-refresh.spec.ts`：1 passed。
+- `e2e/ai-studio-video-segment-retry.spec.ts`：1 passed。
+
+### 2.1 已核实的权限门禁与测试前置条件
+
+源码：
+- `src/pages/admin/AiStudioWorkflowsPage.tsx` 通过 `usePermission()` 分别读取 `ai:studio:workflow:write` 与 `ai:studio:execution:submit`。
+- `src/pages/admin/AiStudioQuickImageGenerate.tsx` 独立批次按钮同时要求 `canWrite && canExecute)，并要求模型、节点、sampler/scheduler 契约就绪。
+- `src/pages/admin/AiStudioQuickVideoGenerate.tsx` 独立批次按钮同时要求当前模式的 workflow write 权限、execution submit 权限、模型库存、节点规格、scheduler 与 precision 契约。
+
+测试前置条件不完整：
+- Wan 独立 T2V 批次测试只预检 `ai:studio:execution:submit`，没有预检当前模式的 `ai:studio:workflow:write`。
+- I2V 批次和幂等重试测试没有同时核验这两项权限。
+- Quick T2I 独立批次正向测试没有先验证两项权限。
+因此按钮 disabled 与权限门禁源码相符，但当前日志没有记录账号的完整权限集合；**不能断言是生产授权缺失，也不能通过删除权限门禁来修测试**。下一步应补齐账号权限证据与测试前置条件，并保留负向权限测试。
+
+### 2.2 菜单测试差异
+
+- `e2e/ai-studio-model-center-menu-dedup.spec.ts` 期待“统一模型中心”导航项，但运行时 count 为 0。
+- `e2e/ai-studio-menu-layout.spec.ts` 期待模型中心页面容器可见，实际未找到。
+- `e2e/ai-menu-route-guard.spec.ts` 的菜单 API response 已出现，但测试内 `intercepted` 仍为 false；需进一步核实拦截时序/请求路径与实际缓存行为，不能直接调整权限守卫放行。
+- MenuPage 新的单次聚合读取与统一工作台历史权限 E2E 已通过；这不代表 AI Studio 菜单映射也已通过。
+
+### 2.3 产物问题
+
+Job 日志明确显示 Playwright 报告与 trace 文件准备上传 86 个文件，但 GitHub Actions 报错：
+`Artifact storage quota has been hit. Unable to upload any new artifacts.`
+本轮 artifacts 查询为空。原始 Job log 可读，Playwright trace/error-context 路径已在 runner 日志中出现，但 GitHub 未成功保存 artifact。不得将“Preserve Playwright evidence”步骤成功误写成产物上传成功。
+
+## 3. AI Dev 隔离 E2E 原始结果
+
+Job `154111781276` 已 completed / FAILURE。
+
+- AI Dev navigation/configuration/MCP grant 组合：2 failed / 22 passed。
+- `e2e/ai-dev-workbench-api-flow.spec.ts`：读取任务配置快照的 response `ok()` 为 false；需要补充实际 HTTP 状态与响应体，当前不能猜测为权限或接口缺陷。
+- `e2e/ai-dev-workbench-menu.spec.ts`：配置目录 children 期望 6 个路径，实际多出 `/ai/configuration/provider-network-policy`。这是测试期望与当前菜单树不一致的直接证据，需确认新增菜单是否为预期功能，再更新契约测试或修正菜单。
+- `e2e/ai-dev-requirement-analysis-flow.spec.ts`：需求分析模型阶段返回 HTTP 500，`msgCode=MESSAGE-SYS-ERROR`，服务端 message 为“系统异常”；必须用 trace/log 追踪 AI Dev 后端模型调用链，不能用 UI 断言规避。
+- `e2e/ai-dev-proposal-request-race.spec.ts`：15 passed，proposal/request race 专项保持通过。
+- Job 最终 FAILURE；不把 22/26 或 15/16 的局部通过包装成整体通过。
+
+## 4. Scanner 分支与管理端框架门禁
+
+Scanner 分支：
+- `fix/authz-run-action-evidence-review-20261217`
+- HEAD：`5337cc846f67c44549f7ca192e974b56a52f4a95`
+- base：`0bcb2b77a61fa43e899602d602f05ce4428e9007`
+- compare：ahead 16 / behind 0，仅 scanner 与对应测试文件变化。
+- 分支专项测试仍 `NOT_RUN`；本轮没有本地执行证据，也没有创建新 PR。
+
+AdminListPage 门禁：此前已确认只要文件任意位置出现表格组件，就可能将整页误分类为列表页；Modal/Drawer/Tab/详情嵌套结构分类仍需补测试，不能机械批量迁移。
+
+## 5. 真实权限数据与生产安全边界
+
+- 真实租户菜单 snapshot、可信 menuId、完整 tenant MENU/BUTTON 节点仍未取得。
+- 页面操作 → MENU/BUTTON 与 MENU/BUTTON → 页面操作/API 的生产双向核验仍为 `NOT_VERIFIED`。
+- 本轮无生产 MENU/BUTTON 写入；不以 route、权限码前缀或名称相似度推断 menuId。
+- 权限快照只读端点已合并，但当前尚无可用于生产核验的租户快照输出。
+
+## 6. 下一步执行顺序
+
+1. 先按真实权限集合核验 E2E 主账号：至少分别检查 workflow write、execution submit、T2V/I2V 模板权限；不得泄露账号凭据。
+2. 修复/补齐 Quick T2I 与 Wan 正向测试的权限前置条件；保留负向测试验证未授权时按钮禁用与服务端拒绝。
+3. 逐项定位 last-frame、history restore、I2V asset fixture 与 AI Studio menu 页面失败；先取得实际请求 URL、HTTP 状态、响应体和 trace，再决定改产品代码还是测试契约。
+4. AI Dev requirement analysis 的 HTTP 500 按 traceId/后端日志追踪模型阶段；API-flow 快照请求补充状态码/响应体；菜单子节点新增项确认产品意图后再更新契约。
+5. 查清 GitHub Actions artifact quota 并恢复可用证据存储；在没有 runner 本机 trace 的情况下，不把日志摘要当作完整 trace。
+6. runner 已完成本轮认证 E2E 后，再安排 scanner 分支测试；不重复触发已完成的同一套 E2E。
+7. 取得可信租户快照后，继续菜单 BUTTON 双向逐项对账与真实挂载整改。
+
+状态口径：通过项仅限明确 SUCCESS 的 Job/测试；失败、跳过、未执行和未验证分别记录，不合并口径。
