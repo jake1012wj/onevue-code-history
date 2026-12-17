@@ -657,3 +657,49 @@ Workflow `49908549927`（backend-ci #11443）：
 - #556 旧认证 E2E Job `154092490650` 仍记录三项失败步骤（single-load、已退役旧候选截断、视频末帧续接），但合并后 main 已含 MenuPage 聚合修复和旧测试退役；该旧run不能代替新main验收。
 - Issue #544 末次轮询评论 `7797318641`。
 - 真实租户快照、MenuPage 10项写操作的显式menuId绑定、真实BUTTON挂载与反向孤儿核验继续 NOT_VERIFIED。
+
+
+---
+
+# 2026-12-17 权限治理继续推进（第 27 轮：Runner 排队与步骤级回归复核）
+
+## 1. 合并后 main 验收排队
+
+- 前端 main push workflow run：`49991295033`。
+- Job `154095332020` Admin page standard unit tests：QUEUED。
+- Job `154095332379` Changed admin page standard：QUEUED。
+- Job `154095332504` Typecheck and build：QUEUED。
+- 本轮再次轮询仍未启动，尚无步骤执行记录，不能标记为 PASS。
+
+检查当前 main workflow 文件 `.github/workflows/frontend-ci.yml`（blob `da6ce06d3d9e9b3a25164872fd341b2c4a01a4a0`）发现 build、认证 E2E、AI Dev isolation E2E、管理页单测与 changed-admin 标准任务均使用同一自托管 Runner 标签 `[self-hosted, macOS, ARM64, onevue-mac]`。#556 旧认证 E2E Job 仍有执行中的步骤，且 AI Dev isolation Job 排队；与共享 Runner 忙碌/排队相符，但没有 runner 在线/忙碌指标，因此原因只标记 LIKELY，不声称已证实。
+
+## 2. 后端 PostgreSQL 集成进展
+
+- Workflow run `49990266200`，PostgreSQL integration Job `154091962683`：IN_PROGRESS。
+- 本轮步骤统计：47 SUCCESS、0 FAILURE、`File object staging and cleanup IT` IN_PROGRESS、9 PENDING。
+- 该Job未结束，不能将整体验收标记为 PASS。
+
+## 3. #556 旧认证 E2E 后续失败步骤
+
+- Job `154092490650`：累计13个步骤SUCCESS、5个步骤FAILURE、12个步骤PENDING。
+- 失败步骤目前包括：
+  - 菜单资源树 single-load E2E；
+  - 已退役历史权限候选截断 E2E；
+  - 视频末帧续接 E2E；
+  - authenticated AI Studio and video E2E；
+  - authenticated AI Configuration menu and page isolation E2E。
+- `Run AI Studio historical workflow restore E2E` 当前 IN_PROGRESS。
+- 旧 Job 日志仍无法下载，具体断言、测试计数与 trace 根因 NOT_VERIFIED。旧 PR run 不代替合并后 main 验收；不可凭步骤名推断失败原因。
+
+## 4. 代码与流程边界
+
+- #556/#557 已合并；main 已包含 MenuPage 聚合读取和策略摘要回挂。
+- main workflow 已不再调用已退役的旧候选截断测试；统一工作台历史权限懒加载测试保留。
+- 不重复启动新 workflow，避免在同一 onevue-mac Runner 上增加排队；继续轮询现有 main run。
+- 不修改生产菜单、BUTTON、角色授权或数据权限记录。
+- 真实租户可信快照、MenuPage 10项写操作的显式 menuId、MENU/BUTTON 双向生产核验仍 NOT_VERIFIED。
+
+## 5. 记录
+
+- Issue #544 新增第27轮排队和失败步骤说明：comment `7797344973`。
+- 历史文件持续追加，不覆盖先前第24至26轮记录。
