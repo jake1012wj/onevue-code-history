@@ -164,3 +164,56 @@ Workflow `49908549927`（backend-ci #11443）：
 - 菜单权限：旧孤儿权限UI与当前统一治理UI存在测试契约冲突，需先统一产品行为与测试预期；不能恢复独立孤儿列表。
 - 证据完整性：GitHub Actions artifact quota 已满，trace/artifact 暂不可下载。
 - 总体：权限治理主链路持续推进；生产 BUTTON 挂载状态仍 NOT_VERIFIED。验收修复与功能开发继续并行，未把 queued/跳过/未执行标记为 PASS。
+
+
+---
+
+# 2026-12-17 权限治理继续推进（第 19 轮）
+
+## 1. 定位并修正历史权限 E2E 过期契约
+
+- 直接核对前端 main：`067a197a6e70666758eca1030a2691eddb156f86`。
+- `src/pages/admin/AdminLayout.tsx` 中 `permissions` 路由明确渲染 `PermissionGovernancePage`，不再渲染旧 `PermissionPage`。
+- `PermissionGovernancePage.tsx` 明确说明旧未关联权限分页表格已从主视图移除；扫描和运行时对账未接入前显示“尚未扫描”，不展示伪造统计或修复入口。
+- 但 `e2e/authz-menu-candidate-truncation.spec.ts` 仍期待旧“展开历史权限”按钮、旧未关联权限分页表格、旧候选推荐和旧挂载交互。这是过期测试与当前产品路由不一致，不应通过恢复旧 UI 来满足。
+- 当前 main 的 `e2e/authz-menu-unified-historical-permissions.spec.ts` 已覆盖新契约：治理工作台可见、权限溯源和页面操作覆盖均未扫描、旧列表不展示、不请求旧列表接口、不发挂载写请求。
+
+## 2. 前端 Draft PR #556
+
+- PR：https://github.com/jake1012wj/onevue-admin/pull/556
+- Branch：`test/authz-retire-stale-history-permission-e2e-20261217`
+- Base：main `067a197a6e70666758eca1030a2691eddb156f86`
+- HEAD：`07ba068d7c93e48710bb7a29b11dfba6ef241ee0`
+- Commit：`07ba068d7c93e48710bb7a29b11dfba6ef241ee0`
+- 变更：删除过期的 `e2e/authz-menu-candidate-truncation.spec.ts`（165 行）；保留新统一工作台契约测试。
+- 候选截断能力本身并未实现；未来接入新扫描/候选推荐后，需按新工作台交互补回候选截断测试，不能误报功能已完成。
+- PR 状态 Draft / open / 未合并。
+- Workflow：`49989556867`（frontend-ci #3473），head SHA 与 PR 一致；查询时 Unit tests `in_progress`，Changed admin page standard 与 Typecheck/build `queued`。尚未有最终结论。
+- 本地 Playwright / lint：`NOT_RUN`；等待 exact-head CI。
+- 已在前端 issue #544（双向扫描器）和 #520（权限管理信息架构）追加 PR 链接与处理依据。
+
+## 3. 当前权限治理扫描器的真实能力边界
+
+- main `tools/menu-button-reconciliation.mjs` 当前要求调用方显式提供 `menuId`，不从 route、permission code 或名称相似度猜测。
+- 快照必须提供 `tenantId` 与 `revision`，否则返回 `NOT_VERIFIED`。
+- 能核验：MENU type=2、BUTTON type=3、BUTTON 直接 parentId、权限码匹配、重复码、禁用按钮、作用域/租户差异、无引用 BUTTON 候选。
+- 但 main `tools/authz-frontend-source-inventory.mjs` 与菜单对账核心之间尚未完成稳定 action→MENU 显式绑定；扫描器也尚未通过真实租户快照完成全量集成核验。
+- MenuPage 的 10 项写操作不能因源码回调存在就视为数据库挂载完成；仍须保留 `SNAPSHOT_NOT_PROVIDED / NOT_VERIFIED`，直到取得可信快照并建立显式 menuId 绑定。
+- 后端 PR #2011 的快照 API HEAD `60442e57c732590ae7faa34e261c8b738bf35774` 已通过 workflow #11448 的三个 Job；PR 仍 Draft，未合并。真实租户接口调用与快照导出尚未完成。
+
+## 4. 前端 main #3472 的 E2E 根因分类修正
+
+- main workflow #3472 / run `49916817415` 的认证 E2E 代理、凭据和登录页预检成功，已经运行真实 Playwright 用例；两组 Job FAILURE。
+- 历史权限候选截断用例属于旧页面契约，应退役（由 PR #556 处理），不是恢复旧页面。
+- 资源树单次加载测试超时仍需单独查明接口请求是否未发出、路由切换/刷新行为或监听时序，不应与旧测试契约冲突混为一谈。
+- AI Dev 配置快照失败和需求分析阶段 HTTP 500 仍需后端服务响应证据。
+- 视频/图像 E2E fixture 缺失仍需单独修复。
+- artifact 上传失败原因是 GitHub Actions storage quota hit；这影响报告/trace留存，不是业务用例本身失败的原因。
+
+## 总体进度（第 19 轮）
+
+- 后端可信快照接口：最新 SHA CI 全部 SUCCESS；真实租户快照尚未取得。
+- 前端权限页面：旧历史权限测试与新工作台契约冲突已定位，修正 Draft PR #556 已建立；exact-head CI 尚未结束。
+- 权限扫描：快照身份 fail-closed 已具备；action→MENU 显式映射和真实快照双向核验仍未完成。
+- MenuPage 10 项写操作：真实 menuId / BUTTON 挂载继续 `NOT_VERIFIED`。
+- 验收纪律：PR #556 本地测试 NOT_RUN，workflow 未完成，不宣称 PASS；不恢复旧孤儿权限列表，不自动修改生产权限数据。
