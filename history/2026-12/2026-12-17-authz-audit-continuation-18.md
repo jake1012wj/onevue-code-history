@@ -423,3 +423,15 @@ Studio E2E 当前只到 Install dependencies IN_PROGRESS，不能将测试结果
 - PR #559 workflow `50003326017`：Typecheck/build Job `154134660864` 为 SUCCESS；其余 `154134661234`、`154134661290`、`154140367704`、`154140367714` 仍 QUEUED。未重复触发。
 - PR #558 HEAD `8d899e33d04a507a0ea45ab1f58e6794f8e9ae1d`：再次查询 pull_request 与 push workflow runs 均为空，combined commit statuses 亦为空数组。确认当前可见 GitHub API 状态仍无 CI/status；根因（事件未投递、应用过滤、权限/检查配置或其他原因）仍 NOT_VERIFIED，不能擅自补空提交或制造 CI。
 - 本轮没有新测试结果，不能将排队或空状态记为通过。生产权限数据未改，PR #558/#559/#560 均不合并。
+
+
+## 第64轮：发现 PR #558 / #559 已在 GitHub 合并（合并来源未确认）
+
+- 本轮重新读取 PR 元数据，发现状态与第63轮记录不同：
+  - PR #558 已 merged，时间 `2026-12-17T07:58:04Z`，merge commit `10c2f02123017aa5b18f161e605ed3982f0264a3`；原 HEAD `8d899e33d04a507a0ea45ab1f58e6794f8e9ae1d`。
+  - PR #559 已 merged，时间 `2026-12-17T07:59:07Z`，merge commit `ce9b65b93c0a4e55c32694d2ddac8d1213371740`；原 HEAD `26f180f67ea8c096177cbd887646bf431b6458f6`。
+- 当前会话未执行上述合并；合并操作者/触发来源尚未取得证据，标记 NOT_VERIFIED。两个 PR 的 Draft 字段仍为 true，但 GitHub 状态为 closed+merged。
+- 两个 merge commit 的 combined commit statuses 查询均为空；不能据此宣称合并前 CI 通过。PR #559 此前可见 Typecheck/build Job `154134660864` SUCCESS，另 4 个 Job 仍 QUEUED；PR #558 对应最新 HEAD 仍无 workflow runs/statuses。合并后应补做 mainline 验收。
+- PR #560 仍 OPEN + DRAFT，HEAD `c158227dc723d3d6a612cd6b40553bf8d1354f3f`，base SHA `7c036e7d33b1c4b30e39c07d3552c7ddab34259e`；workflow `50005713584` 三个 Jobs 仍 QUEUED，未重复触发。
+- 旧 AI Dev E2E 日志 `154134094330`：需求分析失败仅能确认请求在 87ms 返回 HTTP 500、通用错误响应 `MESSAGE-SYS-ERROR` 且 traceId 缺失；日志没有服务端异常栈、响应请求 ID或 provider 诊断，后端根因仍 NOT_VERIFIED。菜单测试确认实际 children 多出 `/ai/configuration/provider-network-policy`，不能在未确认菜单契约前删除页面或简单放宽断言。
+- 未执行合并、未修改生产权限、未把无状态/排队验收写为 PASS。
