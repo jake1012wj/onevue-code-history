@@ -73,3 +73,51 @@ PostgreSQL Job：`154149195704`
 - step 48-52 仍待执行，包括 Provider 双 PostgreSQL migration、AI Redis shared-state、file staging/cleanup、AI Dev Worker Stage Outbox dispatcher。
 - PostgreSQL Job 整体仍 IN_PROGRESS；不得标记 PR 全部验收通过。
 - 前端 PR #560 三个 Jobs 仍 QUEUED；未重复触发。
+
+
+## 第71轮：后端精确 HEAD 全套验收完成
+
+日期：2026-12-17
+
+### 1. 后端 PR #2012 最终结果
+
+- 仓库：`jake1012wj/onevue-webflux`
+- PR：[#2012](https://github.com/jake1012wj/onevue-webflux/pull/2012)
+- 精确 HEAD：`e1f3b2de4f77f3cb21cd1c16676e13ace445a77d`
+- Workflow：`50007702957`（backend-ci，pull_request）
+- Alert adapter security smoke Job `154149195040`：SUCCESS。
+- Unit tests Job `154149195531`：SUCCESS。
+- PostgreSQL integration Job `154149195704`：SUCCESS。
+- 同一 SHA 的 push event workflow 查询为空；本次 PASS 证据来自 pull_request workflow，不将其冒充 push 验收。
+
+### 2. PostgreSQL 集成套件完整结果
+
+Job `154149195704` 的 steps 1-57 均已结束；所有执行步骤 SUCCESS，步骤 5、9 为配置性 SKIPPED（不是测试失败）。覆盖包括：
+- Flyway 空库/升级、Ollama 生命周期、Auth 持久化/MFA、租户角色隔离、PostgreSQL 路由。
+- RBAC 用户/角色/机构授权、AdminService 授权与 Outbox 原子性、历史权限挂载事务、菜单树双连接锁、菜单/数据适配器、Scoped 策略。
+- Outbox 状态机、R2DBC 并发仓储、PostgreSQL + Redis Worker 故障恢复、权限仓储行锁。
+- Redis 多实例会话、Gateway JWT/认证版本过滤器、限流、移动端 Refresh Token rotation。
+- AI Studio workflow、ComfyUI runtime、模型资源估算、convergence/probe fencing。
+- AI Dev snapshot lease/parent admission、acceptance receipt、MCP/Plugin/Vector registry、task/workspace lifecycle、patch approval/grant lifecycle、Provider 双 PostgreSQL migration、Redis shared-state、file staging/cleanup、Worker Stage Outbox dispatcher。
+- AI Dev PostgreSQL XML gate regression 与 suite XML 校验。
+- step 52「AI Dev Worker Stage Outbox dispatcher PostgreSQL IT (last DB suite)」：SUCCESS；step 55-56 XML gate：SUCCESS；step 57 diagnostics preservation：SUCCESS。
+
+### 3. 前端队列状态（重新轮询）
+
+- PR #560 workflow `50005713584`：三个 Job `154142608982`、`154142609377`、`154142609427` 仍 QUEUED。
+- main push workflow `50005595027`：三个 Job `154142205499`、`154142206142`、`154142206144` 仍 QUEUED。
+- 不重复触发；不能把 QUEUED 解释为通过。
+
+### 4. 未关闭事项与验收边界
+
+- PR #2012 的三个 workflow Jobs 全部 SUCCESS，但这不等于 PR 已合并，也不证明历史 AI Dev HTTP 500 的最终线上根因已经确认。
+- PR #560 的 E2E fixture 顺序修复仍未进入 main；相关前端验收未完成。
+- 真实租户 MENU/BUTTON snapshot、页面操作 → MENU/BUTTON 以及 MENU/BUTTON → 页面操作/API 双向审计仍 NOT_VERIFIED。
+- 不推断 menuId，不执行生产权限写入。
+- 本轮没有提供测试数量或原始日志路径，因为当前取证为 Job/step 结论；不编造统计。
+
+### 5. 下一步
+
+- 继续对前端 PR #560 和 main push workflow 独立轮询，不重复触发。
+- 继续核实真实租户菜单目录快照的授权调用与数据完整性，完成双向映射证据后再报告审计结论。
+- 对 PR #2012 做 PR 状态/Review 核验；不因 CI 成功自动合并。
