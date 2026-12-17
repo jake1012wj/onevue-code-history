@@ -1096,3 +1096,44 @@ Frontend main run `49991295033`：
 - 继续观察现有 Job，特别是 `Validate guard syntax` 和 `Run guard unit tests` 的真实执行结果。
 - 如 main Job 通过，再评估是否让独立分支进入 Draft PR 验收；如仍排队，不重复占用 runner。
 - 继续支持更复杂的跨模块 actions 变量引用，但作用域/动态表达式不能静态证明时必须 REVIEW。
+
+
+---
+
+# 第36轮：前端主线权限/管理端单测实际通过，并发现框架门禁遗留项
+
+## 1. 主线 Job 实际验收结果
+
+Frontend workflow run `49991295033`，Job `154095332020`（Admin page standard unit tests）已 completed / SUCCESS。读取原始日志确认：
+
+- Commit：`0bcb2b77a61fa43e899602d602f05ce4428e9007`
+- Node：v22.23.5；npm：10.9.9
+- `node --check tools/check-admin-page-standard.mjs`：通过。
+- `npm run test:unit:admin-page-standard`：退出码 0。
+- TAP：`tests=131`、`pass=131`、`fail=0`、`cancelled=0`、`skipped=0`、`todo=0`。
+- 权限扫描相关测试在该套件中实际执行并通过，包括页面/路由映射、JSX 控件逐个权限证据、API wrapper 追踪、MenuPage 操作与 API 证据、菜单数据策略摘要等。
+
+重要区分：同一 Job 随后运行 `node tools/check-admin-page-standard.mjs --all`，日志列出多个页面未采用 AdminListPage 标准入口，并返回 exit code 1；该迁移盘点步骤被 workflow 作为非阻断报告步骤处理，Job 最终仍为 SUCCESS。不能把这条框架门禁报告写成通过。
+
+盘点输出：候选页面 92、识别列表页 63、标准入口 10、特殊例外 8；日志列出了仍需整改/解释的页面（包括 AI、BPM、基础资料、用户管理等页面）。该项应作为独立框架治理待办，逐页区分应迁移与确属特殊页，不宜机械批量改造。
+
+## 2. 其他主线 Job
+
+- `154095332379` Changed admin page standard：仍 QUEUED。
+- `154095332504` Typecheck and build：仍 QUEUED。
+- 不重复触发 workflow。
+
+## 3. 本轮代码分支
+
+独立分支 `fix/authz-run-action-evidence-review-20261217` 当前最新仍为 `5337cc846f67c44549f7ca192e974b56a52f4a95`，相对基线 ahead 16，仅 scanner/test 两文件。该分支新增 const alias 与作用域歧义测试没有被本次 main Job 执行；分支专属测试仍 `NOT_RUN`。
+
+## 4. 权限真实数据状态
+
+真实租户 snapshot / 可信 menuId 仍未取得；生产 MENU/BUTTON 双向挂载保持 `NOT_VERIFIED`。本轮没有生产权限数据写入。
+
+## 5. 下一步
+
+- 继续追踪两个 queued Job。
+- 单独梳理 AdminListPage 门禁失败的 45 个列表页与 8 个例外的真实差异，区分权限治理相关页面与通用框架迁移，不做盲目全量替换。
+- 在不增加无谓 runner 负载的前提下，为独立分支新增测试安排验收；测试未执行前保持 NOT_RUN。
+- 继续争取真实租户 snapshot，完成页面操作到 MENU/BUTTON 的双向证据核验。
