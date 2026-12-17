@@ -1,0 +1,63 @@
+# OneVue 权限治理与并行验收推进记录（第70轮）
+
+日期：2026-12-17
+主题：PR #2012 PostgreSQL RBAC 全链路阶段性通过，AI Dev 专项继续执行
+
+## 1. 后端 PR #2012 精确 HEAD 验收
+
+仓库：`jake1012wj/onevue-webflux`
+PR：[#2012](https://github.com/jake1012wj/onevue-webflux/pull/2012)
+分支：`fix/ai-dev-agent-profile-provider-snapshot-20261217`
+HEAD：`e1f3b2de4f77f3cb21cd1c16676e13ace445a77d`
+Workflow：`50007702957`
+PostgreSQL Job：`154149195704`
+
+本轮重新轮询结果：
+- Alert adapter security smoke Job `154149195040`：SUCCESS。
+- Unit tests Job `154149195531`：SUCCESS；Run unit tests、OneVue model Agent tests、WAL retention regression 步骤均 SUCCESS。
+- PostgreSQL integration Job `154149195704`：IN_PROGRESS，尚未结束。
+
+## 2. PostgreSQL 集成套件新增完成项
+
+以下步骤本轮均已完成且 SUCCESS：
+- RBAC AdminService 授权写入与 Outbox 原子性 PostgreSQL 集成测试（step 24）。
+- RBAC 历史权限挂载服务事务 PostgreSQL 集成测试（step 25）。
+- RBAC 菜单树双连接事务锁 PostgreSQL 并发集成测试（step 26）。
+- RBAC 机构授权 PostgreSQL 集成测试（step 27）。
+- 用户状态 R2DBC PostgreSQL 映射往返集成测试（step 28）。
+- RBAC 菜单与数据适配器 PostgreSQL 集成测试（step 29）。
+- Scoped 授权策略 Schema 与 R2DBC 绑定仓储 PostgreSQL 集成测试（step 30）。
+- 授权版本 Outbox PostgreSQL 状态机集成测试（step 31）。
+- 授权版本 Outbox R2DBC 仓储 PostgreSQL 并发集成测试（step 32）。
+- 授权版本 Outbox Worker PostgreSQL + Redis 故障恢复集成测试（step 33）。
+- 权限仓储行锁 PostgreSQL 并发集成测试（step 34）。
+- Auth Redis session multi-instance、Gateway 签名 JWT/Redis 认证版本过滤器、Auth Redis limiter、Mobile Refresh Token rotation Redis IT（steps 35-38）。
+- AI Studio workflow persistence、ComfyUI runtime summary、AI Studio model resource estimate review、AI Studio convergence/probe fencing（steps 39-42）。
+
+此前已 SUCCESS 的 Flyway empty/upgrade、Ollama model lifecycle、Auth persistence/MFA、Tenant role isolation、PostgreSQL routing、RBAC 用户授权、RBAC 角色授权与认证版本 Outbox 同事务测试保持 SUCCESS。
+
+## 3. 当前正在执行与待执行
+
+- 当前 step 43：AI Dev snapshot lease and parent admission PostgreSQL IT，IN_PROGRESS。
+- 后续待执行：AI Dev acceptance receipt（44）、MCP/Plugin/Vector registry（45）、task/workspace lifecycle（46）、patch approval/grant lifecycle（47）、AI Configuration Provider dual-PostgreSQL migration（48）、AI Redis shared-state（49）、file staging/cleanup（50）、AI Dev Worker Stage Outbox dispatcher（52）等。
+- 因 step 43 仍在执行，不能把整个 PostgreSQL Job 或 PR #2012 标记为 PASS。
+- 尝试读取 PostgreSQL Job 原始日志时 GitHub 返回 BlobNotFound / HTTP 404；本轮以 Job step 状态为证，不伪造测试数量、报告路径或日志细节。
+
+## 4. 前端队列独立跟踪
+
+仓库：`jake1012wj/onevue-admin`
+- PR #560 workflow `50005713584`：Changed admin page standard `154142608982`、Typecheck/build `154142609377`、Admin page standard unit tests `154142609427` 均 QUEUED。
+- main push workflow `50005595027`：Typecheck/build `154142205499`、Changed admin page standard `154142206142`、Admin page standard unit tests `154142206144` 均 QUEUED。
+- 未重复触发工作流；队列状态不是通过，也没有足够证据认定 Runner 离线。
+- PR #560 的 fixture 顺序修复仍未进入 main；主线原有 sampler 先于 fixture preparation 的问题尚未解除。
+
+## 5. 权限审计边界与下一步
+
+- 本轮 PostgreSQL 的 RBAC 历史权限挂载服务事务测试已 SUCCESS，但它不是生产租户 MENU/BUTTON 挂载清单。
+- 可信真实租户 snapshot 尚未取得；页面操作 → MENU/BUTTON、MENU/BUTTON → 页面操作/API 的生产双向核验继续 NOT_VERIFIED。
+- 严禁根据 route、权限码前缀或名称相似度推断 menuId；本轮没有生产权限写入。
+- 下一步继续轮询 step 43 及后续 AI Dev PostgreSQL suites；若失败，读取失败 Job 日志/报告后按准确 SHA 修复。
+- 前端两个 workflow 保持独立观察，不重复 dispatch。
+- PR #2012、PR #560 不在本轮合并；不把排队、执行中或日志不可读写为 PASS。
+
+状态口径：明确 SUCCESS 的 Job/step 单独记录；整个 PostgreSQL Job 当前 IN_PROGRESS；前端 Jobs 为 QUEUED；真实租户权限审计为 NOT_VERIFIED。
