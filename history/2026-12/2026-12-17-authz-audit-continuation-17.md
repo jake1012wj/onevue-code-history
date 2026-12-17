@@ -1314,3 +1314,46 @@ Frontend main workflow run `49991295033`：
 2. 认证 runner 未释放前不叠加 scanner PR CI；runner 可用后执行 scanner 专项测试和 admin page standard 测试。
 3. 继续完善 AdminListPage 页面类型识别，按独立 CRUD 列表、复合页、Modal/Drawer 内嵌表格、详情/监控子表分类，避免错误门禁。
 4. 继续获取可信租户 snapshot；没有明确 menuId / parentId / permission 证据前，不自动挂载、不写生产数据。
+
+
+---
+
+# 第40轮：认证 E2E 进一步推进，T2I/I2I 也出现失败
+
+## 1. 最新认证 E2E 步骤
+
+Frontend workflow run `49991295033`：
+
+- 基础管理端三个 Job 仍为 SUCCESS：`154095332020`、`154095332379`、`154095332504`。
+- 认证 E2E Job `154111781067` 仍 IN_PROGRESS。
+- AI Dev isolation Job `154111781276` 仍 QUEUED。
+
+最新重新读取步骤后新增结果：
+
+- `Run authenticated quick T2I and I2I sampler E2E`：FAILURE。
+- `Prepare AI Studio image editor upload fixtures`：SKIPPED。
+- `Run authenticated AI Studio image editor round-trip E2E`：IN_PROGRESS。
+- Wan scheduler、video live refresh recovery、RUNNING 状态失败片段 retry：PENDING。
+- 前序视频续帧、AI Studio/video、AI Configuration 隔离、历史工作流恢复步骤仍为 FAILURE。
+- 菜单资源树单次加载与统一工作台历史权限懒加载仍为 SUCCESS。
+
+Job logs endpoint 仍返回 BlobNotFound / HTTP 404，无法读取失败断言和 Playwright trace。T2I/I2I 失败根因保持 NOT_VERIFIED；image editor fixture 被跳过的直接原因也未由日志证实，不作推断。没有重跑 workflow。
+
+## 2. 门禁根因进一步确认
+
+重新读取 `tools/check-admin-page-standard.mjs` 及其测试文件，确认当前门禁在 AST 遍历时只要页面任意位置出现 Table/AdminTable/AdminPagedTable/AdminDataView/AdminListPage，就将整个文件视为列表页；没有检查表格是否处于 Modal、Drawer、Tab、详情区域或独立路由主内容中。
+
+现有测试覆盖了标准入口、底层 Table 绕行、特殊页面注释、rowKey、bigint Number 转换、React.createElement 等，但没有覆盖 Modal/Drawer 内嵌表格与独立主列表共存的结构。因此不能把全量盘点的所有命中直接解释为 CRUD 列表迁移任务。下一步应先补结构分类与 fixture tests，再调整门禁，不通过大批量 special 注释规避门禁。
+
+## 3. Scanner 分支与生产权限数据
+
+- Scanner 分支 `fix/authz-run-action-evidence-review-20261217` HEAD 仍为 `5337cc846f67c44549f7ca192e974b56a52f4a95`，ahead 16 / behind 0。
+- 分支专项测试仍 NOT_RUN；认证 E2E runner 仍 IN_PROGRESS/QUEUED，不触发新 PR。
+- 真实租户 snapshot / 可信 menuId 仍未取得；生产 MENU/BUTTON 双向挂载 NOT_VERIFIED；本轮无生产写入。
+
+## 4. 下一步
+
+1. 等待当前 image editor E2E 和后续步骤结束，保留当前 workflow，不重复排队。
+2. 一旦 Job 完成，尝试读取失败日志及 artifact；若 BlobNotFound 继续存在，明确记录证据缺失并寻求 runner 侧日志，而不是猜测。
+3. 为 AdminListPage 门禁增加 Modal/Drawer/Tab 嵌套结构测试和页面分类输出，再决定是否更改 enforcement。
+4. Runner 释放后安排 scanner 专项测试；取得可信租户快照后再做真实权限挂载整改。
