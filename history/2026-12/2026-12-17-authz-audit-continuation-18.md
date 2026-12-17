@@ -292,3 +292,15 @@ Studio E2E 当前只到 Install dependencies IN_PROGRESS，不能将测试结果
 - Workflow `50002692348`（对应前一修复提交）当时 Typecheck/build Job `154132758821` IN_PROGRESS；Admin page standard unit tests Job `154132759271` CANCELLED；Changed admin page standard Job `154132759660` CANCELLED。该 run 未构成完整验收。
 - 最新提交触发 workflow `50002781996`，读取时尚无 jobs（pending）；最新修复尚未验收。没有手动 rerun/dispatch。
 - 生产租户快照仍未取得；MENU/BUTTON 双向生产核验 NOT_VERIFIED，不推断 menuId，不写生产权限。
+
+
+## 第52轮：namespace import API 追踪扩展与 PR 恢复
+
+- 发现 PR #558 在继续修改期间已处于 CLOSED 且未合并；为保持验收链连续，已重新打开并维持 Draft。当前 PR head：`d9ff5b6216c1e57635a356401ba382ef04548aa0`。
+- 继续扩展 `collectImportedApiEvidence`：识别 `import * as userApi` 与成员调用 `userApi.saveUser`，以成员导出名追踪到 API 模块 endpoint。
+- 上层 `collectImportedApiEvidenceForExpression` 同步建立 namespace import 索引，识别 property-access 表达式；下层 collector 对 namespace 成员映射导出名。没有把整个 namespace 对象当作函数调用。
+- 新增 namespace import 回归测试，断言 `userApi.saveUser` 追踪到 `/system/user/save`，并保留 `CROSS_FILE_API_WRAPPER_ENDPOINT` 类型。
+- 本轮代码提交：`3d3cb1a6694297c4c315d9fc995a9ca803588523`、`5b286f576847908c3f79c2cd8b599981f16043ce`、`2e6187795ccfb39499b945d9ad740e61240b254a`、测试 `4acb6636d0316232bc2a59cb3200125d6c7f3cc7`、上层 namespace 索引补齐 `d9ff5b6216c1e57635a356401ba382ef04548aa0`。
+- Workflow `50002781996` 对应先前 head `3bff61f9a2048a6ab452fb437a9411da52b01a7e`：Typecheck/build Job `154133133619` IN_PROGRESS（typecheck step success，full repository lint audit in progress）；Changed admin page standard `154133134063` QUEUED；Admin page standard unit tests `154133134291` QUEUED。最新 PR head `d9ff5b6...` 尚未发现对应 CI run；故 namespace 测试 NOT_RUN/NOT_VERIFIED。
+- 旧测试失败仍记录为 139/140 pass、1 fail；后续修复尚未取得最新 HEAD 的验收结果。PR 当前 OPEN + DRAFT，未合并。
+- 真实租户 MENU/BUTTON 核验仍 NOT_VERIFIED；未推断 menuId，未修改生产授权数据。
