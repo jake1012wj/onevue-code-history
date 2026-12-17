@@ -304,3 +304,14 @@ Studio E2E 当前只到 Install dependencies IN_PROGRESS，不能将测试结果
 - Workflow `50002781996` 对应先前 head `3bff61f9a2048a6ab452fb437a9411da52b01a7e`：Typecheck/build Job `154133133619` IN_PROGRESS（typecheck step success，full repository lint audit in progress）；Changed admin page standard `154133134063` QUEUED；Admin page standard unit tests `154133134291` QUEUED。最新 PR head `d9ff5b6...` 尚未发现对应 CI run；故 namespace 测试 NOT_RUN/NOT_VERIFIED。
 - 旧测试失败仍记录为 139/140 pass、1 fail；后续修复尚未取得最新 HEAD 的验收结果。PR 当前 OPEN + DRAFT，未合并。
 - 真实租户 MENU/BUTTON 核验仍 NOT_VERIFIED；未推断 menuId，未修改生产授权数据。
+
+
+## 第53轮：管理页门禁嵌套上下文治理（独立 PR #559）
+
+- 新建 Draft PR #559：`https://github.com/jake1012wj/onevue-admin/pull/559`，分支 `fix/admin-page-standard-nested-context-20261217`。
+- 变更 `tools/check-admin-page-standard.mjs`：门禁识别 Modal、Drawer、Descriptions、DescriptionList、Detail、DetailView、DetailPanel、RecordDetail、TabPane、TabsPane 等明确展示容器；其内部嵌套表格不再计为路由主内容 CRUD 列表。未知容器保持严格检查，不通过大范围豁免规避门禁。
+- 主内容区 AdminListPage 与弹窗只读表格共存时，不再误报直接表格绕行；主内容区独立 Table 仍会触发门禁。
+- 新增测试覆盖 Modal、Drawer、Descriptions、DetailPanel、Tabs.TabPane；主列表+弹窗表格；主列表+独立底层表格。
+- PR #559 head `26f180f67ea8c096177cbd887646bf431b6458f6`。Workflow `50003326017` 已触发，Jobs：Typecheck/build `154134660864` QUEUED；Changed admin page standard `154134661234` QUEUED；Admin page standard unit tests `154134661290` QUEUED。新测试尚未执行，NOT_VERIFIED。
+- PR #558 最新 head `d9ff5b6216c1e57635a356401ba382ef04548aa0` 已重新打开并保持 Draft；但尚未发现该 head 对应的 pull_request workflow。前序 run `50002781996` 中 Typecheck/build Job `154133133619` SUCCESS（针对前一代码状态）；Changed standard `154133134063` IN_PROGRESS；unit tests `154133134291` QUEUED；AI Dev / AI Studio E2E `154134094330` / `154134094303` QUEUED。不能将这些结果等同最新 namespace import HEAD 的验收。
+- 历史生产权限限制保持：真实租户 MENU/BUTTON 双向核验 NOT_VERIFIED，不猜测 menuId，不写生产权限。
