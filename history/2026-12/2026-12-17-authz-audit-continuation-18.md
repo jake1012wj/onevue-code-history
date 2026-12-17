@@ -520,3 +520,13 @@ Studio E2E 当前只到 Install dependencies IN_PROGRESS，不能将测试结果
 - 后续待执行 suites 中包含 AI Dev snapshot lease/parent admission、acceptance receipt、MCP/Plugin/Vector registry、task/workspace lifecycle 等；当前均 pending。
 - 因此 PR #2012 的 PostgreSQL 验收仍 IN_PROGRESS，不能据此声称本次 Provider 快照 SQL 已被 PostgreSQL 测试覆盖通过。
 - 前端 PR #560 与主线 push workflow 仍各 3 Jobs QUEUED。
+
+
+### 第69轮：PostgreSQL RBAC 集成测试继续推进
+
+- 后端 Run `50007702957` / PR #2012 精确 HEAD `e1f3b2de4f77f3cb21cd1c16676e13ace445a77d` 仍 IN_PROGRESS。
+- PostgreSQL Job `154149195704` 中，Flyway empty/upgrade IT、Ollama model lifecycle、Auth persistence/MFA concurrency、Tenant role isolation、PostgreSQL routing、RBAC 用户授权、RBAC 角色授权与认证版本 Outbox 同事务测试均 SUCCESS。
+- 当前正在执行 `RBAC AdminService 授权写入与 Outbox 原子性 PostgreSQL 集成测试`；后续 RBAC 历史权限挂载、菜单树双连接锁、机构授权、菜单与数据适配器、Scoped 授权策略等仍 pending。
+- AI Dev snapshot lease/parent admission、acceptance receipt、MCP/Plugin/Vector registry、task/workspace lifecycle、patch approval 等专项仍 pending。故 Provider 快照 SQL 专项尚未完成。
+- 前端 PR #560 Run `50005713584` 与 main push Run `50005595027` 各三个 Jobs 仍 QUEUED；没有重复触发。
+- PR #2012/#560 保持 OPEN + DRAFT；不合并、不更改生产数据。
