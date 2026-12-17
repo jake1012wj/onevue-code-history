@@ -62,6 +62,11 @@
 7. 平台管理员跨租户操作必须走明确 platform-admin 分支并审计；普通租户管理员不能通过猜 ID 访问其他租户资源。
 8. 区分租户级 ownerless visibility、角色数据范围、组织范围、字段权限，不得因名称相似而混为一谈。
 
+9. 认证、授权、MFA、Refresh、authVersion、Outbox、BFF Session 撤销和 Session generation 必须同时遵守 `knowledge/rules/authentication-authorization-revocation.md`；强制撤销 fail-closed 与 Outbox 最终一致撤销必须分级，禁止统一吞错或降级。
+10. DB 已提交但事务外撤销失败时，API 必须明确表达“已提交但后置撤销未完成”，提供操作状态/幂等恢复；不得返回会被理解为事务回滚的普通失败。
+11. `authVersion`、`mfaRevision`、`sessionGeneration` 分别表达授权/凭证撤权、MFA 安全状态和 BFF Session fencing，不得互相替代。Refresh 必须重新评估 MFA 新鲜度，并具备原子轮换、幂等和 replay 防护。
+12. Shadow PBAC/ABAC 不得执行生产授权；ReBAC 在用户明确批准实施前保持设计候选。
+
 ## 7. 前端规则
 1. API 请求集中在类型化 API 层；页面不得重复定义相同 URL 或绕过统一客户端。
 2. 同一页面同一资源不得无理由重复请求；授权页面遵循统一资源树 API 契约。

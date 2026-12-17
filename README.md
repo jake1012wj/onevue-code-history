@@ -32,6 +32,7 @@
 - `knowledge/authorization-execution-chain-audit-20261208.md`：**授权执行链第二轮核查**；记录 Gateway/Auth/System 安全职责、Controller 权限点、用户目录真实数据过滤链和多角色/空值兼容语义。
 - `knowledge/authorization-tenant-role-revocation-audit-20261208.md`：**租户、角色分配与撤权第三轮核查**；记录用户租户关系、GLOBAL/TENANT 角色边界、事务化授权分配、authVersion 撤权线索和待核实风险。
 - `knowledge/engineering-rules.md`：**统一工程代码规则**；定义分层、命名、注释、测试数据和验收证据要求。所有新代码必须遵守。
+- `knowledge/rules/authentication-authorization-revocation.md`：**认证、授权与会话撤权安全边界规则**；强制撤销 fail-closed、Outbox 最终一致撤销、提交后 API 语义、authVersion/MFA revision/Session generation 分离、Refresh 原子轮换和验收门禁。所有相关开发必须遵守。
 - `features/<module>/<feature-key>.md`：逐项功能契约；新增/修改功能前必须先查阅并同步更新。当前已建立 80 项功能契约，覆盖 74 个 canonical 页面能力；AI 助手、AI Studio/AI Dev 的 17 个页面菜单已逐项映射。
 
 - `history/YYYY-MM/YYYY-MM-DD.md`：按日期追加的修改流水
