@@ -298,3 +298,48 @@ Job `154149195704` 的 steps 1-57 均已结束；所有执行步骤 SUCCESS，�
 ### 4. 本轮结论
 
 PR #560 的差异范围符合已知 ENOENT 根因，顺序修复本身没有引入测试参数变更；但所有相关 CI 仍排队，故修复验收仍 QUEUED。下一步需等 workflow 真正启动后检查该 SHA 的所有 Job/step 和 E2E 日志，尤其确认 fixture prepare step 成功且早于两个依赖用例。
+
+
+## 第76轮：后端 PR #2012 合并后主线验收追踪
+
+日期：2026-12-17
+
+### 1. 后端 PR 合并事实
+
+- PR：`https://github.com/jake1012wj/onevue-webflux/pull/2012`
+- 最新状态：CLOSED、MERGED；合并时间 `2026-12-17T08:33:08Z`。
+- 合并提交：`1fac80114c94034d29b085ba4c91eb175dbf7a80`。
+- 合并提交信息：`修复 AI Dev Agent Profile 路由丢失 Provider 快照 (#2012)`。
+- 本轮直接检查合并提交 diff，确认改动落在 `onevue-ai-dev` 模块：
+  - `TaskAgentProfileBinding` 恢复 Provider ID/version，旧快照仅在路由一致且阶段快照身份完整时兼容；不一致或元数据不完整返回 409。
+  - `TaskRuntimeConfigSnapshotService` 校验 Provider ID/version 成对及数值范围。
+  - 创建任务的快照 SQL 调用迁移函数 `ai_provider_runtime_id` / `ai_provider_runtime_version` 固化身份和版本。
+  - 增加 profile route 覆盖、旧快照回退和不完整 Provider 元数据测试。
+- 注意：PR diff 证明代码已合并；它并不证明历史需求分析 HTTP 500 已由此修复，仍需真实失败 taskId、响应和服务端 trace/log 关联验证。
+
+### 2. 后端验收分层
+
+- PR HEAD workflow `50007702957`：3 Jobs SUCCESS：
+  - Alert adapter security smoke `154149195040`
+  - Unit tests `154149195531`
+  - PostgreSQL integration tests `154149195704`
+- 合并提交 push workflow `50011202005` 已出现：
+  - Unit tests `154161016121`：IN_PROGRESS；当前 `Run unit tests` step IN_PROGRESS。
+  - PostgreSQL integration tests `154161016650`：QUEUED。
+  - Alert adapter security smoke `154161016720`：QUEUED。
+- 因此 PR HEAD 测试通过可单独记录，但合并后主线验收仍 IN_PROGRESS/QUEUED；不把 PR workflow 成功替代 merge commit 的验收。
+- 本轮未 dispatch 新 workflow。
+
+### 3. 前端验收状态
+
+- PR #560 仍 OPEN / DRAFT / 未合并，HEAD `c158227dc723d3d6d612cd6b40553bf8d1354f3f`。
+- PR workflow `50005713584` 三 Jobs 仍 QUEUED：`154142608982`、`154142609377`、`154142609427`。
+- main push workflow `50005595027` 三 Jobs 仍 QUEUED：`154142205499`、`154142206142`、`154142206144`。
+- 未重复 dispatch；fixture 顺序修复尚无执行日志和实际 E2E 验收证据。
+
+### 4. 下一步
+
+- 继续轮询 merge commit workflow `50011202005`，逐 Job / step 检查最终结果。
+- 若后端主线验收失败，按失败 Job 的精确日志修复，不回滚或重触发无关作业。
+- 继续等待 PR #560 与 main 前端队列，取得执行结果后验证 fixture prepare step 与依赖 E2E 的先后关系。
+- AI Dev 真实 HTTP 500 仍单独追踪，避免把 Provider 快照修复的静态链路推断成线上根因已闭环。
