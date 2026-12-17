@@ -777,3 +777,35 @@ PostgreSQL 集成日志原文汇总：
 - #556旧PR run `49989556867`：基础三项检查SUCCESS；认证AI Studio/video Job `154092490650`仍IN_PROGRESS；AI Dev isolation Job `154092490790`仍QUEUED，尚无执行步骤；旧run artifacts为空。
 - 旧PR run不替代合并后main验收；不重复触发workflow。
 - Issue #544 末次评论：`7797391983`。
+
+
+---
+
+# 第29轮：MenuPage 操作→权限→API 调用链追踪
+
+## 1. 源码调用链证据
+
+- 表单保存：`MenuPage.tsx` 将 `onSave` 传给 `useCrudForm`；`useCrudForm.ts` 的 `submit()` 执行 `options.onSave(values, editing)`；MenuPage 的 `onSave` 调用 `saveMenu(...)`；`src/api/admin.ts:1089-1090` 最终执行 `POST /system/menu/save`。
+- 行启停：`toggleStatus(row)` 检查 `system:menu:edit` 后调用 `saveMenu`。
+- 排序保存：`saveSort()` 检查 `system:menu:edit` 后对变更行循环调用 `saveMenu`。
+- 行删除：`handleDelete(row)` 检查 `system:menu:delete` 后调用 `deleteMenu`；`src/api/admin.ts:1099` 对应 `DELETE /system/menu/{id}`。
+- 工具栏新增：MenuPage 传入 `canCreate={has('system:menu:edit')}` 与 `onCreate={() => openCreate()}`；`AdminTableToolbar.tsx` 仅在 `canCreate && onCreate` 时渲染新增按钮，并将回调转给 `I18nButton`。此按钮是新增工作流入口，真正写入发生于表单提交。
+
+## 2. 扫描器待补能力
+
+- 当前 AST 扫描器对 `menuCrud.submit` 这种 hook 返回对象属性的回调追踪不足；需增加 `MenuPage -> useCrudForm options.onSave -> saveMenu -> /system/menu/save` 的自动化测试和通用/明确的跨 hook callback 关联能力。
+- `menu.toolbar-create` 的权限保护位于组件 prop `canCreate`，需要组件实现中条件渲染与回调转发证据；不能只依赖页面 JSX 祖先 `Can`。
+- 已有扫描器函数具备 component-prop guard contract 追踪能力，但需要确认真实 inventory 输出完整记录了本页候选与 API endpoint。
+- route `menus`、权限码 `system:menu:edit/delete` 均不能代替可信 DB menuId。
+
+## 3. 权限治理结论
+
+- 已从源码确认表单保存、行启停、排序保存、行删除四条真实写入路径；创建/编辑/新增按钮节点属于工作流入口，仍需纳入菜单按钮资源核对。
+- 10项 MENU_BUTTON fixture 的 `menuId` 仍全部 null；维持 REVIEW / NOT_VERIFIED，不伪造挂载。
+- main frontend run `49991295033` 三个 Job仍 QUEUED；旧 #556 E2E继续运行并有多个失败，不能替代 main 验收。
+- 本轮没有生产权限写入，没有重复触发 CI。
+
+## 4. 记录
+
+- Issue #544 第29轮评论：`7797454227`。
+- 源码依据：`MenuPage.tsx`、`src/pages/admin/components/useCrudForm.ts`、`src/pages/admin/components/AdminTableToolbar.tsx`、`src/api/admin.ts`。
