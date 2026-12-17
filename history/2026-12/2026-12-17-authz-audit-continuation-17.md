@@ -559,3 +559,60 @@ Workflow `49908549927`（backend-ci #11443）：
 - MenuPage 10项写操作：menuId全部null，真实BUTTON挂载 NOT_VERIFIED。
 - 真实租户快照：未取得；生产权限记录未改动。
 - Issue #544/#520 已补充本轮具体实现要求与契约冲突，评论ID分别 `7797238390`、`7797238925`。
+
+
+---
+
+# 2026-12-17 权限治理继续推进（第 26 轮：认证 E2E 步骤级取证与工作流修复）
+
+## 1. 前端 #556 认证 E2E 步骤级结果
+
+- Repo：`jake1012wj/onevue-admin`
+- Workflow #3473 / run `49989556867`。
+- AI Studio/video Job `154092490650` 当前仍 IN_PROGRESS。
+- 已完成步骤：Runner setup、checkout、Node setup、本地 E2E 配置加载、代理配置检查、认证凭据预检、依赖安装、Playwright Chromium安装、PR前端启动、FFmpeg H.264 检查、登录页预检，均 SUCCESS。
+- 已完成 E2E：
+  - `authz-menu-tree-policy-single-load.spec.ts)：FAILURE；
+  - `authz-menu-candidate-truncation.spec.ts)：FAILURE；
+  - `authz-menu-unified-historical-permissions.spec.ts)：SUCCESS；
+  - `video last-frame continuation E2E`：FAILURE。
+- 后续步骤仍有运行/等待项，Job 尚未完成。
+- 当前 GitHub 日志下载返回 `BlobNotFound`，无法取得断言细节和 Playwright trace；不能将视频续接失败归因于具体业务代码。
+
+## 2. 已确认的 workflow/test inventory 不一致并修复
+
+- 直接读取 #556 exact HEAD `07ba068d7c93e48710bb7a29b11dfba6ef241ee0` 的 `.github/workflows/frontend-ci.yml`，发现仍有步骤 `Run historical permission candidate truncation E2E` 调用 `e2e/authz-menu-candidate-truncation.spec.ts`。
+- #556 已删除该测试文件，但未同步删除工作流步骤，形成明确的工作流与测试文件不一致。
+- 同时 #556 分支尚未包含 #557 MenuPage 聚合读取修复；因此其 single-load E2E 失败不能作为 #557 修复的验收结果。
+- 已在 #557 分支 `fix/menu-page-embed-policy-summary-20261217` 同步修复：
+  - 修改 `.github/workflows/frontend-ci.yml`，移除已退役的历史候选截断 E2E 步骤，提交 `d6b6f5ba914f6c90af3501a1f170b3486cd20ff2`。
+  - 删除旧测试文件 `e2e/authz-menu-candidate-truncation.spec.ts`，提交 `78e74487916c12f6a329ac447b28cfb261018260`。
+- 保留 `authz-menu-unified-historical-permissions.spec.ts`，其步骤在 #556 当前 run 中 SUCCESS；保留严格的菜单 single-load 测试，不恢复旧历史孤儿权限列表。
+- 已在 PR #557 评论记录变更，comment `7797279492`；在 Issue #544 记录步骤证据与边界，comment `7797282996`。
+- 本轮查询尚未观察到新提交对应的 workflow run；不得宣称上述修复已通过 CI。
+
+## 3. #557、#556 与后端 PostgreSQL 验收状态
+
+- #557 原 run `49990856871` 的三个 Job `154094121511`、`154094121817`、`154094122123` 仍 QUEUED；这是旧 HEAD `7c78fe4ff44e211e13b52d6d8db1978be117953b` 的 run，不代表新提交验收。
+- 新提交 `78e74487916c12f6a329ac447b28cfb261018260` 尚未在本轮查询中返回可确认的 PR workflow run。
+- #556 基础三个 Job仍SUCCESS；认证 E2E 仍 IN_PROGRESS，AI Dev isolation E2E仍 QUEUED。
+- 后端 main run `49990266200`：安全 smoke、unit tests SUCCESS；PostgreSQL integration Job `154091962683` IN_PROGRESS。
+- PostgreSQL 集成步骤中，Mobile Refresh Token rotation Redis IT、AI Studio workflow persistence IT、ComfyUI runtime summary PostgreSQL IT 均 SUCCESS；AI Studio model resource estimate review IT 当前 IN_PROGRESS。此前 Flyway、租户角色隔离、RBAC菜单/数据适配器、Scoped授权策略、授权版本Outbox、Auth Redis多实例、Gateway JWT过滤器等集成步骤均 SUCCESS。
+- 后端 Job 整体尚未完成，仍不能标记为 PASS。
+
+## 4. 当前阻塞和下一步
+
+1. 轮询 #557 最新提交对应的 workflow；旧 run 不可替代新 HEAD 验收。
+2. 确认新的 #557 E2E 只执行当前统一工作台历史权限测试，不再调用已删除旧测试。
+3. 以 #557 exact-head 运行菜单 single-load，确认聚合接口一次请求、旧接口零请求、大字符串 menuId、策略摘要展示。
+4. 获取视频末帧续接失败的可读日志/trace后再归因；若 artifact storage quota 导致无法取证，优先恢复最小必要测试报告上传。
+5. 轮询 #556 AI Dev isolation E2E 和后端 PostgreSQL integration，保留已成功步骤，不重复触发整个workflow。
+6. 真实租户快照仍未取得，MenuPage 10项写操作menuId均未完成可信绑定；真实BUTTON挂载/孤儿反查继续 NOT_VERIFIED。
+
+## 总体进度（第 26 轮）
+
+- #556 基础检查3/3 SUCCESS；认证 E2E 中统一工作台懒加载 SUCCESS，菜单 single-load、旧候选截断、视频末帧续接步骤 FAILURE；Job仍运行，后两类失败缺少日志细节。
+- #557 菜单聚合修复与旧E2E工作流同步删除已提交到分支，最新提交 `78e74487916c12f6a329ac447b28cfb261018260`；尚无可确认的新 exact-head workflow。
+- 后端 main PostgreSQL 集成大量RBAC/Auth/AI Studio测试步骤 SUCCESS，当前仍运行 model resource estimate review 等步骤。
+- 真实租户快照与10项页面操作的真实 MENU/BUTTON挂载仍 NOT_VERIFIED。
+- 没有重跑已有队列；没有修改生产权限数据；PR #557 保持 Draft。
