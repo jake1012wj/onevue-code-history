@@ -1049,3 +1049,50 @@ Frontend main run `49991295033` 状态发生变化：
 - 在可执行 runner 环境运行 scanner tests；不得以源码存在或 GitHub 文件读取成功代替测试通过。
 - 继续扩展间接回调与跨模块 action 配置；所有动态无法解析的路径保留 REVIEW。
 - 继续争取真实租户快照，按显式 menuId、parentId、精确 permission 和页面操作证据双向核对。
+
+
+---
+
+# 第35轮：const 别名作用域歧义保护与主线测试步骤追踪
+
+## 1. 本轮扫描器继续增强
+
+在第34轮基础上增加 const 别名冲突保护：
+
+- 同一源码文件中发现同名 const 声明时，将该标识符加入歧义集合，不再任意选取其中一个 initializer。
+- 只有唯一、可解析且递归深度受限的 const 别名才参与 action key / actions 数组 / action 对象 / callback 解析。
+- 同名标识符可能来自不同词法作用域时宁可 REVIEW，也不猜测闭包实际引用。
+- 新增测试：顶层和函数内部同名 const action key 冲突时，actionKey 保持 null、actionMatched false、callbackKind NOT_RESOLVED。
+
+## 2. 最新分支证据
+
+- Repo：`jake1012wj/onevue-admin`
+- Branch：`fix/authz-run-action-evidence-review-20261217`
+- Base：`0bcb2b77a61fa43e899602d602f05ce4428e9007`
+- 最新 commit：`5337cc846f67c44549f7ca192e974b56a52f4a95`
+- Compare ahead：16 commits
+- 仅 2 个文件变更：
+  - scanner：+161/-1
+  - tests：+130
+- scanner blob：`12cedd3b0eb745205c941e28ea729f8548811999`
+- test blob：`d5898d26ea7fa652de7fb178ba3be7df57235186`
+- GitHub 源码及 compare 已复核；本地 Node 测试仍 NOT_RUN。
+
+## 3. 主线验收步骤有实际推进
+
+Frontend main run `49991295033`：
+- Admin page standard unit tests Job `154095332020`：IN_PROGRESS。
+- 最近步骤：Set up job SUCCESS；Checkout IN_PROGRESS；setup-node、TypeScript parser 安装、guard syntax、guard unit tests 等仍 PENDING。
+- Changed admin page standard Job `154095332379`：QUEUED。
+- Typecheck and build Job `154095332504`：QUEUED。
+- 尚无测试步骤执行结果，不标记 PASS；不重复触发 workflow。
+
+## 4. 权限数据核验
+
+真实租户 snapshot / 可信 menuId 仍未取得，生产 MENU/BUTTON 双向挂载 NOT_VERIFIED。本轮无生产权限写入。
+
+## 5. 下一步
+
+- 继续观察现有 Job，特别是 `Validate guard syntax` 和 `Run guard unit tests` 的真实执行结果。
+- 如 main Job 通过，再评估是否让独立分支进入 Draft PR 验收；如仍排队，不重复占用 runner。
+- 继续支持更复杂的跨模块 actions 变量引用，但作用域/动态表达式不能静态证明时必须 REVIEW。
