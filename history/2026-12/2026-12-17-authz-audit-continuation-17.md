@@ -647,3 +647,13 @@ Workflow `49908549927`（backend-ci #11443）：
 - 菜单聚合读取、策略摘要展示、旧候选截断测试退役和工作流同步均已进入main代码。
 - 真实租户快照、MenuPage 10项写操作的显式 menuId 绑定、真实 BUTTON 挂载与反向孤儿核验仍 NOT_VERIFIED。
 - 后端 PostgreSQL integration run `49990266200` 仍 IN_PROGRESS；当前最后观察到 AI Studio model resource estimate review IT IN_PROGRESS。
+
+
+## 第 26 轮末次轮询补充
+
+- 前端 PR #556 merged_at `2026-12-17T06:18:57Z`；PR #557 merged_at `2026-12-17T06:21:46Z`。
+- 合并后 main push workflow run `49991295033` 的三个Job `154095332020`、`154095332379`、`154095332504` 仍 QUEUED，未启动。
+- 后端 main run `49990266200`：PostgreSQL integration Job `154091962683` 仍 IN_PROGRESS；步骤级最新统计为44个SUCCESS、`AI Dev patch approval and grant lifecycle PostgreSQL IT` IN_PROGRESS、12个PENDING。
+- #556 旧认证 E2E Job `154092490650` 仍记录三项失败步骤（single-load、已退役旧候选截断、视频末帧续接），但合并后 main 已含 MenuPage 聚合修复和旧测试退役；该旧run不能代替新main验收。
+- Issue #544 末次轮询评论 `7797318641`。
+- 真实租户快照、MenuPage 10项写操作的显式menuId绑定、真实BUTTON挂载与反向孤儿核验继续 NOT_VERIFIED。
