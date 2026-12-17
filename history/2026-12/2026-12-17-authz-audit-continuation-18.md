@@ -403,3 +403,15 @@ Studio E2E 当前只到 Install dependencies IN_PROGRESS，不能将测试结果
 - 其它 AI Studio 失败（locator 不可见、按钮状态断言不符、请求超时、输入资产错误码不符）不能由 fixture 顺序一并解释，仍需逐项 trace / 请求响应证据。
 - PR #558 最新 HEAD `8d899e33d04a507a0ea45ab1f58e6794f8e9ae1d` 的 pull_request 与 push 两类 commit workflow runs 查询仍为空；workflow YAML 有 pull_request 触发器，但未确认实际事件为何未建立 run。保持不触发空提交。
 - 本轮只完成配置与日志取证；未改业务代码、未合并 PR、未修改生产授权。生产租户 MENU/BUTTON 双向核验仍 NOT_VERIFIED。
+
+
+## 第62轮：AI Studio E2E fixture 顺序修复 PR
+
+- 根据第61轮已证实的 workflow 顺序问题，创建 Draft PR #560：`https://github.com/jake1012wj/onevue-admin/pull/560`。
+- 分支：`fix/ai-studio-e2e-fixture-order-20261217`；HEAD：`c158227dc723d3d6a612cd6b40553bf8d1354f3f`。
+- 仅调整 `.github/workflows/frontend-ci.yml` 中步骤顺序：将 `Prepare AI Studio image editor upload fixtures` 前移到 quick T2I/I2I sampler 与 image editor round-trip 之前；不修改测试断言、模型配置、认证配置或业务代码。
+- 变更依据：原 workflow 中 run-9 quick T2I/I2I sampler 先于 fixture 创建；失败日志显示 `/tmp/e2e_ref.png` 与 `/tmp/e2e_inpaint.png` ENOENT。调整后 fixture 步骤在两个依赖测试前。
+- PR #560 workflow `50005713584` 已创建，当前 QUEUED。Jobs：Changed admin page standard `154142608982` QUEUED；Typecheck/build `154142609377` QUEUED；Admin page standard unit tests `154142609427` QUEUED。尚无 PASS 结果。
+- PR #559 旧 workflow `50003326017` 此前核验为 build SUCCESS，其余 4 Jobs QUEUED；本轮未重复触发。
+- PR #558 最新 HEAD 仍无 pull_request / push workflow runs；原因未证实。
+- 未合并 PR #560；生产 MENU/BUTTON 审计仍 NOT_VERIFIED；未修改任何生产权限。
