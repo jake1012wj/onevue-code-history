@@ -360,3 +360,15 @@ Studio E2E 当前只到 Install dependencies IN_PROGRESS，不能将测试结果
 - 拉取 Job `154134094330` 日志返回 GitHub BlobNotFound HTTP 404，失败断言/堆栈不可读；当前失败根因 NOT_VERIFIED。不得猜测为权限、登录或代码问题，不放宽 E2E 断言。
 - AI Studio/video Job `154134094303` 仍 QUEUED。PR #559 Workflow `50003326017` 三个 Job 仍 QUEUED，未重复触发。
 - 本轮无源代码修改、无 CI 重复派发、无 PR 合并。生产租户 MENU/BUTTON 双向核验仍 NOT_VERIFIED；未推断 menuId、未写生产授权。
+
+
+## 第58轮：AI Dev E2E 完整日志取证与执行版本校准
+
+- 已下载并读取 Job `154134094330` 完整日志（54,345 字符）。该 Job 最终 FAILURE；step 11、12 各有失败，step 13 proposal/request race SUCCESS（16 项用例均完成）；清理步骤 SUCCESS。
+- 关键版本校准：Workflow `50002781996` 实际 head_sha 为 `3bff61f9a2048a6ab452fb437a9411da52b01a7e`，而 PR #558 当前 HEAD 已推进至 `8d899e33d04a507a0ea45ab1f58e6794f8e9ae1d`。因此这些 E2E 结果是旧执行 SHA 的证据，不能作为最新 PR HEAD 的验收结论，也不能误记到最新 namespace import 修改上。
+- API flow 失败：`e2e/ai-dev-workbench-api-flow.spec.ts:88`，GET runtime-config-snapshot 响应 `ok() === false`；日志没有保留 HTTP status/body，trace/error-context 未能从日志获取。具体是路由/权限/服务端异常仍 NOT_VERIFIED。
+- 菜单失败：`e2e/ai-dev-workbench-menu.spec.ts:72`，AI configuration children 实际比期望多一项 `/ai/configuration/provider-network-policy`。这是明确的契约差异；需要对照真实菜单配置来源和页面功能决定是补齐验收期望还是纠正错误挂载，不能直接删菜单节点或放宽断言。
+- 需求分析失败：`e2e/ai-dev-requirement-analysis-flow.spec.ts:157`，`initial requirement analysis` 返回 HTTP 500，响应 code=5000、msgCode=MESSAGE-SYS-ERROR、message=系统异常，traceId 未提供。需追踪后端异常与容器到模型 provider 调用链；不能把此项归因于凭据/模型地址而无证据。
+- Artifact 上传步骤因 GitHub Actions artifact storage quota hit 而失败，尽管证据收集/清理步骤完成；本次 run 没有可下载的 artifacts。保留在日志里的 Playwright trace 路径只是 Runner 本地路径，不代表已上传。
+- PR #558 当前 HEAD `8d899e33d04a507a0ea45ab1f58e6794f8e9ae1d`；该旧 workflow head SHA `3bff61f9a2048a6ab452fb437a9411da52b01a7e`，不可替代最新 HEAD 的 CI。PR #559 三个 Job `154134660864`、`154134661234`、`154134661290` 仍 QUEUED；AI Studio/video Job `154134094303` 仍 QUEUED，未重复触发。
+- 本轮未修改源代码、未合并 PR、未触碰生产权限。菜单额外节点的归属、snapshot HTTP 失败根因、需求分析 500 根因仍待进一步证据。
