@@ -809,3 +809,12 @@ PostgreSQL 集成日志原文汇总：
 
 - Issue #544 第29轮评论：`7797454227`。
 - 源码依据：`MenuPage.tsx`、`src/pages/admin/components/useCrudForm.ts`、`src/pages/admin/components/AdminTableToolbar.tsx`、`src/api/admin.ts`。
+
+
+### 第29轮补充：CI 队列与制品配额
+
+- Frontend main run `49991295033` 三个 Job `154095332020`、`154095332379`、`154095332504` 仍 QUEUED，无新步骤执行。
+- #556旧PR认证 E2E `154092490650`仍IN_PROGRESS，AI Dev isolation `154092490790`仍QUEUED；旧run不能替代main验收。
+- Backend workflow `.github/workflows/backend-ci.yml` 已设置成功Job artifact保留2天、失败Job保留7天；本轮不重复缩短 retention。Artifact quota已满需要进一步清理历史占用或核对组织级配额。
+- 当前可用GitHub工具未提供删除artifact或runner状态查询能力；不声称已清理，也不把Runner忙碌写成已证实原因。
+- Issue #544 补充评论：`7797460252`。
