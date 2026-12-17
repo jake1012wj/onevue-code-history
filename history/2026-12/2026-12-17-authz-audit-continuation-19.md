@@ -390,3 +390,38 @@ PR #560 的差异范围符合已知 ENOENT 根因，顺序修复本身没有引�
 - 后端 Unit tests 与 Alert adapter security smoke 仍为 SUCCESS。
 - 前端 PR #560 三个 Job 仍 QUEUED。
 - 本次只刷新状态，未重复 dispatch；PostgreSQL Job 最终结果仍待定。
+
+
+## 第78轮：后端 PostgreSQL 套件进入收尾区间，前端 PR #560 开始执行
+
+日期：2026-12-17
+
+### 1. 后端合并提交 workflow `50011202005`
+
+- 合并提交：`1fac80114c94034d29b085ba4c91eb175dbf7a80`。
+- Unit tests Job `154161016121`：COMPLETED / SUCCESS。
+- Alert adapter security smoke Job `154161016720`：COMPLETED / SUCCESS。
+- PostgreSQL integration Job `154161016650`：仍 IN_PROGRESS。
+- 已完成 SUCCESS 的步骤包括 Flyway empty/upgrade、Ollama lifecycle、Auth/MFA、tenant isolation、RBAC 用户/角色/机构授权、菜单树并发锁、菜单与数据适配器、Scoped 策略、授权版本 Outbox、Redis/Auth、AI Studio、AI Dev snapshot/receipt/registry/task/workspace/patch approval、Provider dual-PostgreSQL migration、AI Redis shared-state。
+- 当前 step 50「File object staging and cleanup IT」IN_PROGRESS；step 51 disposable database gate、step 52 AI Dev Worker Stage Outbox dispatcher、step 53-57 收尾与 XML gate 尚待执行。
+- 因 Job 仍运行，不把 PostgreSQL integration 或整个合并提交验收标记为 PASS。
+
+### 2. 前端 PR #560 开始实际运行
+
+- 仓库：`jake1012wj/onevue-admin`
+- PR：[#560](https://github.com/jake1012wj/onevue-admin/pull/560)
+- HEAD：`c158227dc723d3d6d612cd6b40553bf8d1354f3f`
+- Workflow：`50005713584`
+- Changed admin page standard Job `154142608982`：IN_PROGRESS；步骤 1 Set up job SUCCESS，步骤 2 checkout IN_PROGRESS。
+- Typecheck/build Job `154142609377`：QUEUED。
+- Admin page standard unit tests Job `154142609427`：QUEUED。
+- 尚未进入 fixture-order 所影响的 AI Studio E2E；本 workflow 的当前三个 Job 是页面规范、类型构建、单元测试，不能将其结果误称为 AI Studio sampler E2E 结果。
+- 未重复 dispatch。
+
+### 3. 权限审计状态
+
+- 本轮仍未取得真实租户 snapshot HTTP 响应。
+- 生产 MENU/BUTTON 与页面操作/API 双向映射仍 NOT_VERIFIED；不推断 menuId，不执行生产权限写入。
+- RBAC PostgreSQL 集成测试 SUCCESS 是代码/数据库集成证据，不等同于生产租户菜单目录审计。
+
+状态口径：后端 Unit tests SUCCESS；后端 Alert smoke SUCCESS；后端 PostgreSQL integration IN_PROGRESS（当前 step 50）；前端 PR #560 页面规范 Job IN_PROGRESS、另两个 Job QUEUED；生产权限双向审计 NOT_VERIFIED。
