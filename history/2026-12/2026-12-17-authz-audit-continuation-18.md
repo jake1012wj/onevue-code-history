@@ -281,3 +281,14 @@ Studio E2E 当前只到 Install dependencies IN_PROGRESS，不能将测试结果
 - 提交：扫描器 `e0d948e035185bea0365dcbfeb864eac02779712`；测试 `242f522c721353a64c30b50e6e13129c3c5de120`。最新 HEAD 尚无可见 CI run；测试 NOT_RUN/NOT_VERIFIED。
 - 旧 run `50001900496`：Admin page standard unit tests `154130048262` IN_PROGRESS；Typecheck/build `154130048679` CANCELLED；Changed admin page standard `154130048844` CANCELLED；AI Dev isolation `154130778286` CANCELLED；AI Studio/video `154130778439` CANCELLED。该 run 不构成最新提交验收。
 - 本轮未启动重复 workflow；生产 MENU/BUTTON 双向审计仍 NOT_VERIFIED，未推断 menuId、未写生产权限。
+
+
+## 第51轮：默认导入追踪 CI 失败定位与二次修复
+
+- Workflow `50002158679` 的 Admin page standard unit tests Job `154130941147` 实际失败；日志 TAP：`tests=140, pass=139, fail=1, cancelled=0, skipped=0`。
+- 唯一失败为默认导入回归测试（测试文件第719行）：读取 `importedApiEvidence[0].path` 时 undefined。
+- 追踪确认两层缺陷：上层 `collectImportedApiEvidenceForExpression()` 仅识别 named imports，未把 default import 符号传给下层；补充后又发现具名 default export function 的 AST 函数名会再次命中自身声明，递归提前返回并跳过函数体 endpoint。
+- 修复提交：`9dc68c5a433f276434d82a71eb8347ddd63b51eb`（上层 default import 绑定收集）；`3bff61f9a2048a6ab452fb437a9411da52b01a7e`（避免 default function 自递归跳过函数体）。
+- Workflow `50002692348`（对应前一修复提交）当时 Typecheck/build Job `154132758821` IN_PROGRESS；Admin page standard unit tests Job `154132759271` CANCELLED；Changed admin page standard Job `154132759660` CANCELLED。该 run 未构成完整验收。
+- 最新提交触发 workflow `50002781996`，读取时尚无 jobs（pending）；最新修复尚未验收。没有手动 rerun/dispatch。
+- 生产租户快照仍未取得；MENU/BUTTON 双向生产核验 NOT_VERIFIED，不推断 menuId，不写生产权限。
