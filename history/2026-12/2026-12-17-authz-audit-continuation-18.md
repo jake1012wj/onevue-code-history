@@ -351,3 +351,12 @@ Studio E2E 当前只到 Install dependencies IN_PROGRESS，不能将测试结果
 - PR #559 仍 OPEN + DRAFT，HEAD `26f180f67ea8c096177cbd887646bf431b6458f6`；Workflow `50003326017` 三个 Job `154134660864`、`154134661234`、`154134661290` 仍 QUEUED。
 - 静态审查 PR #558 当前 patch：namespace import 仅识别直接成员属性访问，跨 barrel re-export、多层重导出、namespace 链式属性等尚未证明；这些保持 REVIEW/未覆盖，不提升为已追踪 endpoint。PR #559 明确排除的展示容器仅限白名单，未知容器保持严格检查。
 - 本轮未新增代码提交、未触发重复 CI、未合并 PR。生产租户快照仍不可用，生产 MENU/BUTTON 双向核验 NOT_VERIFIED；不推断 menuId，不修改生产授权记录。
+
+
+## 第57轮：AI Dev 认证 E2E 暴露两项失败，等待日志证据
+
+- PR #558 仍 OPEN + DRAFT，HEAD `8d899e33d04a507a0ea45ab1f58e6794f8e9ae1d`，该 HEAD 仍无 pull_request 或 push workflow run。最新 namespace import 变更 NOT_VERIFIED。
+- 旧 workflow `50002781996` 的 AI Dev isolation E2E Job `154134094330` 已进入测试执行：步骤 1–10（初始化、配置存在性检查、依赖/浏览器安装、启动前端、登录页预检）SUCCESS；step 11 `Run AI Dev navigation, configuration and MCP grant E2E` FAILURE；step 12 `Run AI Dev requirement analysis review E2E` FAILURE；step 13 `Run AI Dev proposal/request race E2E` 当时 IN_PROGRESS。Job 尚未完成，不能写最终 Job 结论。
+- 拉取 Job `154134094330` 日志返回 GitHub BlobNotFound HTTP 404，失败断言/堆栈不可读；当前失败根因 NOT_VERIFIED。不得猜测为权限、登录或代码问题，不放宽 E2E 断言。
+- AI Studio/video Job `154134094303` 仍 QUEUED。PR #559 Workflow `50003326017` 三个 Job 仍 QUEUED，未重复触发。
+- 本轮无源代码修改、无 CI 重复派发、无 PR 合并。生产租户 MENU/BUTTON 双向核验仍 NOT_VERIFIED；未推断 menuId、未写生产授权。
