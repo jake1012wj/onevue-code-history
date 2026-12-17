@@ -445,3 +445,22 @@ Studio E2E 当前只到 Install dependencies IN_PROGRESS，不能将测试结果
 - 这意味着本轮不能将 fixture 修复算作主线已修复；在 CI 结果出来前保持 PR Draft。
 - PR #558/#559 已 merged 的事实不变；合并提交 statuses / 相关 workflow 查询未提供通过证据，仍需 mainline 验收。
 - AI Dev HTTP 500 仍只有客户端观测的通用错误，没有服务端堆栈/traceId，后端根因 NOT_VERIFIED。
+
+
+## 第66轮：AI Dev 需求分析链路源码溯源与 Runner 队列核验
+
+- PR #560 workflow `50005713584` 的 API Run 详情确认：
+  - head SHA `c158227dc723d3d6a612cd6b40553bf8d1354f3f`，event=pull_request，status=QUEUED。
+  - 触发时间 `2026-12-17T07:59:57Z`，未进入执行。
+  - 主线 merge #559 push workflow `50005595027`，head SHA `7c036e7d33b1c4b30e39c07d3552c7ddab34259e`，同样 QUEUED。
+  - 两个 run 的 Jobs 都包含 Typecheck/build、Changed admin page standard、Admin page standard unit tests，均 QUEUED。当前证据不足以判定 Runner 离线；workflow 使用 self-hosted 标签 `onevue-mac`，两项任务处于等待执行状态。
+  - workflow concurrency group 为 `frontend-ci-${{ github.ref }}`，不同 ref 不共享同一 concurrency group；不能简单归因为两个分支相互取消。
+- 主线 `.github/workflows/frontend-ci.yml` 的 fixture 顺序仍是 sampler 在前、fixture preparation 在后；PR #560 patch 则是先准备 fixture，再运行 sampler。PR 修复尚未进入 main。
+- 对后端 main 源码进行需求分析调用链溯源：
+  - `TaskController.analyzeRequirements` → `TaskStageAnalysisService.analyzeRequirements`。
+  - 先读取 tenant/user/task/project，再并行读取任务创建时的 runtime config snapshot 与 `REQUIREMENT_ANALYSIS` route。
+  - `TaskRuntimeConfigSnapshotController` 的 GET `/ai-dev/v1/tasks/{taskId}/runtime-config-snapshot` → `TaskRuntimeConfigSnapshotService.find`；无 snapshot 返回 404，snapshot JSON/版本不合法返回 500。
+  - `TaskService.create` 在同一 SQL CTE 创建 task 时插入 `ai_dev_task_runtime_config_snapshot`，snapshot version=4，包含 stageRoutes / agentProfiles / MCP / plugins / vectorStores 等数据。
+  - 分析执行继续通过 `StageAwareAiRuntime.inferenceForResolvedTask` → `AiRuntime.inference`，然后解析输出 JSON 并写入 `ai_dev_task_stage_analysis`。
+- 这条源码链路为下一步诊断缩小范围，但历史 E2E 的 HTTP 500 仍缺真实 taskId、响应体/traceId、后端服务日志和 SQL 错误上下文；不能仅凭源码推断为 snapshot 缺失、SQL 函数问题或模型 Provider 问题。根因保持 NOT_VERIFIED。
+- PR #558/#559 merge commits 的 check-runs 仍为 total_count=0；main push workflow 目前 QUEUED，不能写为通过。没有重复触发 CI，没有修改生产授权数据。
