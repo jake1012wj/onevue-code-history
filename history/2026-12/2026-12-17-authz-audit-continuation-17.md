@@ -943,3 +943,54 @@ PostgreSQL 集成日志原文汇总：
 - 在可用本地 runner/CI 释放后，执行 `node --test tools/authz-frontend-source-inventory.test.mjs` 及相关 scanner tests。
 - 增加间接 callback（变量引用、工厂函数、跨模块 action 配置）场景，明确记录 REVIEW，不扩大静态扫描器的确定性边界。
 - 取得真实租户 snapshot，按显式 menuId 和直接 parentId 做 MENU→BUTTON / BUTTON→页面操作双向核对。
+
+
+---
+
+# 第33轮：核验 useCrudForm 的真实 runAction 分派实现
+
+## 1. 本轮继续推进
+
+在第32轮动作配置解析基础上，补齐 Hook 实现本身的静态核验。新增 `verifyCrudHookRunActionDelegation()`：
+
+- 从页面对 `useCrudForm` 的相对导入定位 Hook 源文件。
+- 定位 Hook 中 `runAction` 的 `useCallback` 实现。
+- 分别检查 `options.actions.find(...)` 动作查找、`action.onSubmit(...)` 自定义动作分支和 `options.onSave(...)` fallback 分支。
+- 三项均有静态证据时记录 `CRUD_HOOK_RUN_ACTION_DISPATCH_STATIC_VERIFIED`；否则明确记录 REVIEW。
+- 将 Hook 分派证据与页面 action 配置证据分别保留，不将 endpoint candidate 升级为已验证 endpoint。
+
+## 2. 新增测试
+
+- 静态 action key 命中 onSubmit：核验 Hook 三段分派逻辑。
+- 静态 action key 命中 onSave fallback：核验 Hook 分派逻辑。
+- 动态 action key：不得推断具体配置动作。
+- 未匹配的静态 action key：不得套用 onSave fallback。
+- 保留未知配置、原 MenuPage submit 正向调用链和 endpoint candidate 不升级等断言。
+
+## 3. 分支状态
+
+- Repo：`jake1012wj/onevue-admin`
+- Branch：`fix/authz-run-action-evidence-review-20261217`
+- Base：`0bcb2b77a61fa43e899602d602f05ce4428e9007`
+- 最新 commit：`df2d1cc438c1c6ac2d04ce3940b51e1ae39a0bc2`
+- Compare ahead：11 commits
+- 仅 2 个文件修改：
+  - `tools/authz-frontend-source-inventory.mjs`：+132/-1
+  - `tools/authz-frontend-source-inventory.test.mjs`：+91
+- 当前 blob：
+  - scanner `0ea73a491d12234fbc7d61bba5841176f229a848`
+  - tests `980623073b281feefd2511b38fffe85f1d9ba6fc`
+- GitHub 源文件和 compare 已复核；没有本地 Node 执行证据，测试状态仍为 `NOT_RUN`。
+
+## 4. 验收和风险
+
+- Frontend main run `49991295033` 三个 Job `154095332020`、`154095332379`、`154095332504` 仍 QUEUED；未重复触发 CI。
+- 未创建 PR，避免在主线队列未释放时增加额外 runner 负载。
+- 生产租户快照和可信 menuId 仍未取得；MENU/BUTTON 生产双向挂载保持 `NOT_VERIFIED`。
+- 未对生产权限数据执行写入。
+
+## 5. 下一步
+
+- runner 可用后运行 `node --test tools/authz-frontend-source-inventory.test.mjs`，并执行相关 inventory/reconciliation tests。
+- 将 scanner 的 Hook 静态分派核验扩展到变量引用、间接 callback 和跨模块 actions 配置；不支持的形态保持 REVIEW。
+- 继续争取真实租户 snapshot，依据精确 menuId、parentId 和权限码证据完成双向核对。
