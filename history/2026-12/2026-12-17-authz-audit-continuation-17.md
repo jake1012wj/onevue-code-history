@@ -1194,3 +1194,74 @@ Run `49991295033` 最新 Job 状态：
 2. 等待剩余认证 E2E 完成，避免重复触发 runner。
 3. 在 runner 资源允许时，对 scanner 分支执行 `npm run test:unit:authz-source` 和完整 admin page standard 套件，再决定 Draft PR。
 4. 继续获取可信租户快照，做真实 MENU/BUTTON 双向核验。
+
+
+---
+
+# 第38轮：主线基础验收通过、认证 E2E 暴露失败，并确认管理端门禁误分类
+
+## 1. 前端主线验收
+
+Frontend workflow run `49991295033` 最新状态：
+- `154095332020` Admin page standard unit tests：SUCCESS。
+- `154095332379` Changed admin page standard：SUCCESS。
+- `154095332504` Typecheck and build：SUCCESS。
+- `154111781067` Authenticated AI Studio and video E2E：IN_PROGRESS。
+- `154111781276` Authenticated AI Development Workbench isolation E2E：QUEUED。
+
+认证 E2E 已通过：
+- 本地 runner 配置、代理配置、认证凭据校验；
+- 安装依赖和 Playwright Chromium；
+- 启动 PR 前端并完成登录页预检；
+- 菜单资源树单次加载；
+- 菜单统一工作台历史权限懒加载；
+- AI Chat 会话模型选择器；
+- AI Provider 模型目录配置。
+
+认证 E2E 已失败：
+- `Run video last-frame continuation E2E`；
+- `Run authenticated AI Studio and video E2E`；
+- `Run authenticated AI Configuration menu and page isolation E2E`；
+- `Run AI Studio historical workflow restore E2E`。
+
+`Run authenticated quick T2I and I2I sampler E2E` 当前 IN_PROGRESS；后续图像编辑器、Wan、视频刷新恢复、失败重试等步骤尚未执行。尝试读取 Job `154111781067` 日志仍返回 BlobNotFound / HTTP 404，具体失败断言和根因 NOT_VERIFIED。没有重跑 workflow，也没有把失败项标记为通过。
+
+## 2. 管理端 AdminListPage 全量门禁误分类根因
+
+读取 main 的 `tools/check-admin-page-standard.mjs`，blob SHA：
+`980929d102c8baf28ba6aaa66d2be64b16012ede`。
+
+源码确认：当前 `inspectPage()` 只要页面任意位置出现 `Table`、`AdminTable`、`AdminPagedTable`、`AdminDataView` 或 `AdminListPage` 就设置 `hasListComponent`；随后把页面按标准 CRUD 列表页强制检查。这没有区分独立路由列表、Modal/Drawer 内嵌表格、复合监控页、详情子表。
+
+已读取 main 源码核验的实例：
+- `BpmTraceModal.tsx`：Ant Design Table 位于 BPM 流程追踪 Modal 内。
+- `AiStudioExecutionBatchesPanel.tsx`：表格位于批次管理 Modal/详情 Drawer 内，且存在展开子表。
+- `McpToolGrantPanel.tsx`：表格位于 MCP 工具授权 Modal 内。
+- `AiStudioExecutionsPage.tsx`：主执行列表与多个详情/资产/执行记录子表并存，不能把每个表格都当独立列表。
+- `DataMonitorPage.tsx`：多 Tab 复合监控页包含多个数据表。
+- `UserPage.tsx`、`AreaPage.tsx`：有独立 CRUD 列表及编辑表单，是明确的标准迁移候选示例。
+
+因此，上一轮盘点中的“45 个列表页未采用标准入口”不能直接视为 45 个真实 CRUD 迁移任务。需要先增加页面类型分类和证据输出，再按真实 CRUD 列表逐项迁移；不得用批量例外注释掩盖问题。
+
+## 3. Scanner 独立分支
+
+`fix/authz-run-action-evidence-review-20261217`：
+- HEAD `5337cc846f67c44549f7ca192e974b56a52f4a95`；
+- 相对基线 ahead 16 / behind 0；
+- 仅变更 scanner 和测试两文件；
+- scanner blob `12cedd3b0eb745205c941e28ea729f8548811999`；
+- tests blob `d5898d26ea7fa652de7fb178ba3be7df57235186`。
+
+本轮重新复核了 runAction 静态分派实现及测试覆盖；分支测试仍未实际执行，状态 NOT_RUN。认证 E2E 仍占用/排队，不创建新 PR 以免叠加 runner 负载。
+
+## 4. 真实权限数据
+
+真实租户 snapshot 和可信 menuId 仍未取得；生产 MENU/BUTTON 双向挂载 NOT_VERIFIED。本轮无生产权限数据写入。
+
+## 5. 下一步
+
+1. 等待现有认证 E2E 收尾，获取可读失败证据后再定位视频续帧、AI Studio、AI 配置隔离和历史恢复问题。
+2. 修正 AdminListPage 门禁的页面类型分类：区分独立 CRUD 列表、复合业务页、Modal/Drawer 内嵌表格、详情/监控子表；先输出带文件/行号/结构证据的清单。
+3. 对明确 CRUD 页面逐项核对标准入口、分页、rowKey、bigint 主键和按钮权限；不对弹窗/子表机械迁移。
+4. 在 runner 释放后执行 scanner 分支测试，再决定 Draft PR。
+5. 继续获取真实租户菜单快照，完成页面操作→MENU/BUTTON 与 MENU/BUTTON→页面操作/API 双向核验。
