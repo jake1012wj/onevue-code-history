@@ -820,3 +820,11 @@ Backend PR #2560 exact-head Run #15215 / `51424680277`，Linux Job `158901849692
 - 新增 PostgreSQL IT `expiredVerifyingLeaseIsRecoveredWithNewFencingToken`：模拟 run 处于 VERIFYING 时 worker 中断；租约过期后新 worker 接管同一 run 并生成新 token；旧 token 最终核对被拒绝；新 worker 恢复批次并完成 anti-join。
 - Backfill run ledger 当前 8 项 PostgreSQL IT 源码、3 项批次不变量单测源码。新增 exact-head Run `51457045357` pending，Jobs API 返回空数组，NOT_VERIFIED；Java25编译、3项单测、8项PG IT均 LOCAL_NOT_RUN。
 - 不得将静态源码提交、CI pending 或空 Jobs API 记为验收通过；Backend PR #2573 保持 Draft，不合并不部署，PEP OFF。
+
+
+### 12.63 用户-租户成员关系写入边界初步审计（2026-12-24）
+
+- Backend PR #2573 head `d6db669e907a50c7516d9b68b8df3e2d520a2855`，base `522dcb8b1ccc542dd1af5e7ec769cc8a8a0640fb`，Draft/Open，ahead 8/behind 0，6 个变更文件。
+- 新增 `docs/authorization/user-tenant-membership-write-boundary.md`：确认 `AdminServiceImpl` 中成员新增/恢复、member_role 更新、成员删除、createUser→addMembership 等写路径；指出 `OnevueUserTenantRepository` 继承 `ReactiveCrudRepository` 暴露通用写方法；记录 USER→Membership 锁顺序和待闭环审计项。
+- 这是初步正向证据，不是全仓唯一写入口证明。GitHub code search 未返回可用命中，不能从无结果推断无其他调用点。暂不移除 Repository CRUD。
+- PR #2573 新 head 尚无 workflow run。Java25编译、3项批次单测、8项 PostgreSQL IT均 LOCAL_NOT_RUN；不得宣称通过。PEP OFF，不合并不部署。
