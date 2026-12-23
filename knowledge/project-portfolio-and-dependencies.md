@@ -723,3 +723,12 @@ Backend PR #2560 exact-head Run #15215 / `51424680277`，Linux Job `158901849692
 - Backend PR #2571 current head `db6861a0a7025f50bc5165afc530b153da99575b` has exact-head Run #51449785847, status pending. Jobs API returns an empty array; no Runner, steps, exit code, test count or logs are available, therefore NOT_VERIFIED.
 - The prior Run #51449131187 also remains pending on an older head with empty Jobs API. Do not reuse its status as evidence for the current head.
 - Backend local tests remain LOCAL_NOT_RUN. PR #2571 remains Draft/Open, mergeable=true, not merged. PEP OFF.
+
+
+### 12.52 Backend New RBAC subject revision backfill run ledger（2026-12-24）
+
+- Backend main `b5b309605db20b248159f9642cb57b1284c2ff83`；新 Draft PR #2572：`https://github.com/jake1012wj/onevue-webflux/pull/2572`，head `e5048bb5cfc67a5ac190292d31e043e8d93a2770`，base main，mergeable=true。
+- V322 新增 `onevue_authz_subject_revision_backfill_run`，持久化租户活动 run、cursor、资格谓词版本、lease owner/token/until、计数、心跳、完成/失败状态。`NewRbacSubjectRevisionBackfill` 新增 start/resume、fenced batch、VERIFYING + anti-join、缺失时从 cursor=0 重扫、REQUIRES_NEW 失败记录。
+- 新增 `NewRbacSubjectRevisionBackfillRunLedgerPostgresIT`，覆盖有效租约拒绝第二 worker、过期租约接管与旧 token 拒绝、空成员租户最终 anti-join 完成、失败历史与新 run 重试。尚未执行测试。
+- PR #2572 exact-head Run #51451171803 pending，Jobs API 空数组，无 Runner/steps/logs/退出码/测试数量，NOT_VERIFIED；本地 Java25 编译/单测/PG IT LOCAL_NOT_RUN。
+- 未接入正式运维执行器；真实成员批次事务故障原子性、并发在线生命周期写入、非空 anti-join 二轮修复、全仓成员写入口盘点仍未完成。没有任何环境执行回填；PEP OFF。
