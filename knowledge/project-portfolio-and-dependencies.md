@@ -367,14 +367,14 @@ Backend PR #2560 exact-head Run #15215 / `51424680277`，Linux Job `158901849692
 
 - 静态复核生产路径：`OnevueMenuServiceImpl.saveInternal/delete` 与 `RoleServiceImpl` 角色授权/成员变更入口都调用真实 `OnevueMenuRepository.acquireMenuTreeWriteLock()`，SQL 为 `pg_advisory_xact_lock(7319472051842)`。
 - 发现 `RolePermissionMembershipRacePostgresIT` 中三个 RoleService 并发场景此前使用 `menuRepositoryMock()`，把该锁直接短路为 `Mono.just(true)`；这些测试虽真实覆盖角色行锁、revision 和 Outbox，但没有覆盖角色入口实际取得共享 advisory lock。
-- 新 Draft PR #2562：`https://github.com/jake1012wj/onevue-webflux/pull/2562`，head `b665eac8891d9e961216fc94300395b3f2be7509`，base Backend main `bdbd414619814a8f35126ed2302c2f1588e3a3d3`。三个并发场景改用真实 R2DBC `OnevueMenuRepository`；新增等待器精确观察 `pg_stat_activity.wait_event_type='Lock' AND wait_event='advisory'`，避免把普通行锁等待误判为菜单树 advisory lock。其他需要模拟菜单可见性查询的测试继续使用 mock。
+- 新 Draft PR #2562：`https://github.com/jake1012wj/onevue-webflux/pull/2562`，head `4f71a843f38232ea03c42e8965fc9925583ae581`，base Backend main `bdbd414619814a8f35126ed2302c2f1588e3a3d3`。三个并发场景改用真实 R2DBC `OnevueMenuRepository`；新增等待器精确观察 `pg_stat_activity.wait_event_type='Lock' AND wait_event='advisory'`，避免把普通行锁等待误判为菜单树 advisory lock。其他需要模拟菜单可见性查询的测试继续使用 mock。
 - PR 创建后暂未发现 exact-head workflow run；本地 LOCAL_NOT_RUN，PostgreSQL IT 未执行，不得标记通过。Draft，不合并、不部署，PEP OFF。
 
 
 ### 12.15 2026-12-24 最新复核：PR #2561 / #2562 exact-head 验收状态与测试断言校正
 
-- 五仓最新提交复核：Backend `bdbd414619814a8f35126ed2302c2f1588e3a3d3`；Admin `eeb394a7570711a706bfefb32c42166d7877da96`；Mobile `ee35b924b5fe4a81a657618eb195369614233787`；Ops `c79f9790a2edf76ad056f008d64380ea800ade4e`；Code History `0763585b147f0ca123cdfcf59803e38206271652`。Backend main 的最新提交仍为 `bdbd414...`。
-- PR #2561 head `360dd913859f9001bc8be759fbcec4ba9e4783e4` 的 Run #15220 / `51428339101` 仍为 pending；再次读取 Jobs 返回空数组，尚无 Runner 分配或 Java25/Maven test-compile 执行证据，NOT_VERIFIED。
+- 五仓最新提交复核：Backend `dbe8ac4edd65917d8fb3b566a676e50f409e76a5`；Admin `eeb394a7570711a706bfefb32c42166d7877da96`；Mobile `ee35b924b5fe4a81a657618eb195369614233787`；Ops `c79f9790a2edf76ad056f008d64380ea800ade4e`；Code History `0763585b147f0ca123cdfcf59803e38206271652`。Backend main 的最新提交仍为 `bdbd414...`。
+- PR #2561 head `64d2357b2ce1d92b7aabff4c372f6c3d594a7dc0` 的 Run #15220 / `51428339101` 仍为 pending；再次读取 Jobs 返回空数组，尚无 Runner 分配或 Java25/Maven test-compile 执行证据，NOT_VERIFIED。
 - PR #2562 初始 Run #15218 / `51427918518`：PostgreSQL、Unit、Alert、Linux Java25 Jobs 均 queued，runner_id=0、steps=null；Architecture/source guard 显示 completed/failure，但无 steps/logs，NOT_VERIFIED。不能将其解释为源码失败。
 - 对 PR #2562 的源码做了额外精确复核并提交断言语义修正：真实菜单仓储会在角色行锁前获取 advisory lock，因此使用真实仓储的角色竞争用例必须断言 `wait_event='advisory'`，不能将其写成“角色行锁等待”。已修正真实锁等待用例的描述，并将最后一个真实菜单仓储角色授权竞争场景从宽泛的 `awaitDatabaseLock` 改为精确的 `awaitAdvisoryLock`；仍使用菜单仓储 mock 的测试保留普通角色行锁等待断言。
 - PR #2562 最新 head 为 `b665eac8891d9e961216fc94300395b3f2be7509`，新增提交 `test(authz): describe advisory lock waits precisely`。GitHub 未返回该新提交对应的 pull_request workflow run；本地 LOCAL_NOT_RUN，故所有测试仍 NOT_VERIFIED。PR 保持 Draft，不合并、不部署；PEP OFF。
@@ -385,3 +385,11 @@ Backend PR #2560 exact-head Run #15215 / `51424680277`，Linux Job `158901849692
 - PR #2561 先将 base retarget 到 Backend main `bdbd414619814a8f35126ed2302c2f1588e3a3d3`，随后发现 head 分支仍落后 main 5 个提交。为避免保留旧基线，已基于当前 main tree 重建该分支为单提交；compare main...branch 为 ahead 1 / behind 0，仅修改 `scripts/acceptance/run-linux-java25-container.sh`。
 - 新提交 `360dd913859f9001bc8be759fbcec4ba9e4783e4`：宿主读取 `git rev-parse HEAD` 后校验必须为 40 位小写十六进制 SHA，再通过 `ONEVUE_CHECKOUT_SHA` 传入 Temurin 容器；容器只校验非空并打印，不调用 Git。
 - 新 exact-head Run #15220 / `51428339101` 当前 pending，Jobs 尚未生成；旧 head `1654d6a4021942c9b22cbdd3c9722fa06159b6bb` 的 Run `51428218369` 已 cancelled，不作为验收。仍 LOCAL_NOT_RUN，Draft，不合并、不部署。
+
+
+### 12.16 Backend main 前进后的分支重建与 CI PR 重新创建
+
+- 最新 Backend main 已前进至 `dbe8ac4edd65917d8fb3b566a676e50f409e76a5`；该提交包含 BUTTON 改码事务回滚与软删除 MANUAL source 不复活测试。之前以 `bdbd414...` 为基线的 #2561/#2562 分支分别落后 main 2 个提交。
+- #2562 分支已基于最新 main 重建为单提交，最新 head `4f71a843f38232ea03c42e8965fc9925583ae581`；compare main...branch 为 ahead 1 / behind 0。PR #2562 保持 Open/Draft/mergeable=true。新 exact-head Run #15223 / `51429229424` 当前 pending，Jobs 尚未生成；LOCAL_NOT_RUN，NOT_VERIFIED。
+- 原 #2561 在分支 force-recreate 后 GitHub 拒绝 reopen（API 422：branch was force-pushed or recreated），因此原 PR #2561 维持 Closed/merged=false；没有把它标成 merged。修复分支已基于最新 main 重建为单提交 `64d2357b2ce1d92b7aabff4c372f6c3d594a7dc0`，compare ahead 1 / behind 0，并以新 Draft PR #2563 重新提交：`https://github.com/jake1012wj/onevue-webflux/pull/2563`。PR #2563 Open/Draft/mergeable=true，exact-head pull_request workflow run 尚未返回，NOT_VERIFIED。
+- #2561/#2562 的旧 base 和旧 head 的 Run 不可作为重建后 head 的验收证据。两条 PR 均未合并、未部署；PEP OFF。
