@@ -412,3 +412,12 @@ Backend PR #2560 exact-head Run #15215 / `51424680277`，Linux Job `158901849692
 - Mobile PR #1 仍 Open/Draft，head `9513c870eb7d30c1af27289801c5b88d53e6a61a`；Run #1 / `51405356075` 的 TypeScript 与 H5 build Jobs completed/failure，但 steps/logs 不可读，NOT_VERIFIED。Ops PR #138 已合并，merge commit 为 Ops main `c79f9790...`；其 Run #1562 / `51407844476` 的四个 Jobs completed/failure，steps/logs 不可读，NOT_VERIFIED。
 - Backend PR #2562 最新 head `68a8da66670b5f917cc0baa8d98ec48267b8ef3e` 已新增真实菜单删除入口与角色成员授权入口的 PostgreSQL advisory-lock 跨入口并发测试；exact-head Run #15226 / `51429791304` pending，Jobs 尚未生成。PR #2563 exact-head Run #15224 / `51429328641` 的 Unit Job 已真实进入执行，其他 PostgreSQL/Alert/Linux Java25 Jobs 仍 queued；Architecture guard 无 steps/logs，NOT_VERIFIED。
 - Code History PR #81 当前 head `70ec01aedb9ed557126d60f1d90605a3f61cdec0`，Open/Draft/mergeable=true。本地测试均 LOCAL_NOT_RUN；未合并任何 Draft PR、未部署；PEP OFF、Vben PAUSED。
+
+
+### 12.19 Backend PR #2563 Unit Job 真实执行结果（2026-12-24）
+
+- Run #15224 / `51429328641`，head `64d2357b2ce1d92b7aabff4c372f6c3d594a7dc0`，Unit Job ID `158917803306`，真实 Runner `onevue-mac-webflux-2`（机器 `Daveys-Mac-mini`），Temurin Java `25.0.5`。
+- workflow 命令：`set -o pipefail; ./mvnw -B -ntp test 2>&1 | tee unit-tests.log`。Job conclusion success，Maven 日志有 `BUILD SUCCESS`；单测汇总 `TOTAL: tests=4101 failures=0 errors=0 skipped=5`。OneVue model Agent tests 与 WAL retention regression 也各自完成成功。该证据仅覆盖 Unit Job，不代表 PR 全部 CI 通过。
+- `unit-test-diagnostics` artifact 上传因 GitHub Actions artifact storage quota exhausted 失败；上传步骤的失败不覆盖已成功的 Unit Job，但没有 artifact 可供下载，当前直接 Job log 已保留完整汇总。
+- 同一 Run 的 PostgreSQL integration、Alert smoke、Linux Java25 Jobs仍 queued/steps=null；Architecture/source guard 显示 completed/failure，但 steps/logs 均 null，NOT_VERIFIED。PR #2563 仍 Open/Draft，不合并、不部署。
+- PR #2562 新增跨入口测试的 exact-head Run #15226 / `51429791304` 当前 pending，Jobs 尚未生成；本地 LOCAL_NOT_RUN，新增跨入口 PostgreSQL IT 尚未验收。PEP OFF。
