@@ -349,3 +349,15 @@ Backend PR #2560 exact-head Run #15215 / `51424680277`，Linux Job `158901849692
 - #2560 Run #15215：Linux Job 确实分配 Runner ID 22（`onevue-mac-webflux-2`）并执行 8 steps，故其容器内缺Git、exit 127 是真实脚本执行故障；Unit/PostgreSQL/Alert仍 `runner_id=0`、`steps=[]`；Architecture/source guard同样未分配Runner。
 - #2557 Run #15206：Linux Job真实Runner ID 22执行8 steps；Unit/PostgreSQL/Alert仍 `runner_id=0`、`steps=[]`；Architecture/source guard未分配Runner。
 - 因此不能概括为“所有Runner离线”；当前可证事实是部分 Job 被真实Runner执行，其他 Job 没有分配Runner。Architecture/source guard的completed/failure是无Runner/无steps状态，不得记为源码guard失败。
+
+
+### 12.12 Backend main 前进、权限回归测试落主线与 CI 修复 PR 基线更新
+
+- Backend main 最新 SHA：`bdbd414619814a8f35126ed2302c2f1588e3a3d3`。main 相对 `0adc035f5c30c969aef7d478393c9cc3c3ce9a29` 增加 5 个祖先提交，当前树实际包含两项回归测试：
+  - `MenuControllerSavePostgresIT.controllerButtonPermissionChangeRollsBackWhenNewSourceRegistrationFails()`：真实 Controller + PostgreSQL trigger 注入来源登记失败，验证 BUTTON 改码、旧来源、新目录/新来源处于同一事务并回滚。
+  - `PermissionServiceImplTransactionalProxyTest.permissionEditDoesNotReactivateManualSourceForSoftDeletedDirectory()`：软删除目录编辑不能重新激活 MANUAL 来源，验证事务 rollback、不 commit。
+- PR #2559 GitHub 元数据是 closed、merged=false；不能将其 PR 状态记为 merged。但其测试提交 `698fa7938c3f7e13271269ac897033a26a659b05` 与 DTO 修正 `7311f7a26aaa379b71ee9cb9b26fab6bc226643e` 位于 main 祖先链，且目标测试确实存在于 main 文件中。PR #2560 于 `2026-12-23T20:08:34Z` merged，merge commit 为 Backend main `bdbd414...`。
+- PR #2561 已 retarget base 到 Backend main `bdbd414...`，head `a9353d8d1e577af5cfb6b8c791250869becab64c`，Draft；raw PR API mergeable=true/mergeable_state=unstable。Exact-head Run #15216 `51425142873` 的 PostgreSQL、Unit、Linux Java25、Alert Jobs 仍 runner_id=0/steps=[]/QUEUED；Architecture guard runner_id=0/steps=[]/logs不可读，NOT_VERIFIED。Maven clean test-compile 尚无真实执行证据，LOCAL_NOT_RUN。
+- Admin PR #654 仍 Draft，head `375a8548b8144c22037ebcfdda2528f10de07bd5`。Run #51426791910 的 Admin unit、changed-page、typecheck/build Jobs completed/failure，但全部 runner_id=0/steps=[]；不能标记源码失败或通过。菜单审计 CLI 的本地验收 LOCAL_NOT_RUN。
+- Admin Issue #544 已记录：MenuPage 的 10 个 BUTTON→MENU 映射 menuId 仍为 null；需要有 `system:audit:menu` 权限的当前开发环境会话导出真实快照，再人工核对 route→MENU.component。没有自动猜测或写入权限数据。
+- Code History PR #80 已由 GitHub 标记 merged，merge commit `0763585b147f0ca123cdfcf59803e38206271652`；本节通过新 PR 继续记录，不重开已合并 PR。
