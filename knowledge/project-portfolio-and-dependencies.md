@@ -556,3 +556,7 @@ Backend PR #2560 exact-head Run #15215 / `51424680277`，Linux Job `158901849692
 - Backend PR #2566 已合并并进入 main；Backend PR #2565 closed/merged=false，不称已合并。PEP OFF、不部署、不合并 Draft。
 
 - 后续测试补充了 New RBAC ACTIVE USER role assignment 的真实 fixture，断言成员恢复后 assignment 被撤销为 REVOKED；fixture 清理顺序也覆盖 assignment/grant/definition。最新 Backend PR #2568 head `f2b3112d85ab19d72111f15336a0fe29206d732e`。前一 head `7ef02c...` 的 Run #15246 仍 pending、Jobs API 空；当前 head Check Runs=0、commit status pending，无 exact-head workflow run。不得把旧 head CI 状态视为当前验收。
+
+- Backend PR #2568 进一步新增 `GET /system/user/membership-candidates`，只按完整 username/email 精确匹配，最多20条；排除全局停用/软删除/平台管理员/当前租户 ACTIVE membership，重复 membership 与未知状态 fail-closed。候选 ID 与 mutation response 的 Long ID 以十进制字符串 JSON 序列化。
+- Admin Draft PR #655：`https://github.com/jake1012wj/onevue-admin/pull/655`，head `ec8288d725a6b2243e028246822c63b8363c0948`，4 files；新增用户管理页“加入已有用户”弹窗、精确账号/邮箱搜索、候选状态、恢复历史角色撤销确认提示和中英文文案。Run #4058 / `51440571823`：Changed admin page standard、Typecheck/build queued；Unit Job runner_id=0、steps=0、logs_url=null failure，NOT_VERIFIED；本地 LOCAL_NOT_RUN。
+- Backend PR #2568 当前 head `f1af58b114d0bb859ad63762abb55bb1d601a63c`；前一 head Run #15256 pending且Jobs API空，当前head Check Runs=0，无exact-head workflow run；PG IT NOT_VERIFIED，本地 LOCAL_NOT_RUN。Backend/Admin PR均Draft，接口联调尚未验收。
