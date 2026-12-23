@@ -851,3 +851,30 @@ Backend PR #2560 exact-head Run #15215 / `51424680277`，Linux Job `158901849692
 - PR #2575 最新 head `edc6c5df107dc74f1c9bf3abd00797fa2c85d355`，base `978e9d5a0c79611a77b8649ac6493c692a18ede2`，ahead 7/behind 0，6 个变更文件，Draft/Open。
 - PostgreSQL IT 类 Javadoc 已澄清新增成员删除锁竞争用例是 SQL 级事务模拟，不是 AdminServiceImpl 端到端验收。
 - 最新 exact head 尚无 workflow run；Hosted CI NOT_VERIFIED。Java25编译、3项批次单测、9项 PostgreSQL IT均 LOCAL_NOT_RUN。
+
+
+### 12.67 Backend Backfill 持久化运行账本与批次计数保护（2026-12-24）
+
+- Backend Draft PR #2575 曾基于 main `978e9d5a0c79611a77b8649ac6493c692a18ede2`，head `42e081bdb52fbdd7739237f7ad5aa04d1e407ff8`；包含 V322 run ledger、lease fencing、REQUIRES_NEW 批次 checkpoint、最终 anti-join、9 项 PG IT 和 3 项单测源码。
+- 该分支后续加入非法租户/计数/游标拒绝，批次不变量单测源码增加至 5 项；Java25/单测/PG IT 均无本地执行证据。
+- 后续核对发现 main 实际已前进，不能继续以 search_commits 推断 main HEAD；必须读取 refs/heads/main。
+
+### 12.68 Backend mainline 基线校正与 PR 重建（2026-12-24）
+
+- Backend main 当前 ref SHA `28e054f0e43ae3e201249a2fed6ca889ac3cd297`，其提交包含父提交 `68641ae61b7459d6e13ab8acd96661d16abc1ae3` 与 `978e9d5a0c79611a77b8649ac6493c692a18ede2`。
+- 旧 Backend PR #2575 相对当前 main compare 为 ahead 17 / behind 25 / diverged，故关闭为 superseded，merged=false；不得称其已合并。
+- 新建分支 `feat/authz-subject-revision-backfill-mainline-20261224d`，从当前 main 逐文件移植回填 service、PG IT、批次单测和两份授权文档。V322 migration 已存在于 main，因此新分支不重复添加。
+- 新 Draft PR #2576：head `6e2f186b6658b6a114572a834834326118a1efb7`，base `28e054f0e43ae3e201249a2fed6ca889ac3cd297`，ahead 7 / behind 0，5 files，mergeable=true。
+
+### 12.69 Backfill checkpoint 单调性与批次上限约束（2026-12-24）
+
+- `NewRbacSubjectRevisionBackfill.validateBatchResult(batch, previousCursor, batchSize)` 新增：candidateCount 不得超过 batchSize；非空批次 next cursor 必须严格大于 previous cursor；空批次 next cursor 必须等于 previous cursor；并继续校验正租户、非负计数/游标、initialized 不超过 candidate、Outbox 与 initialized 数量一致。
+- 新增 2 项单测，批次不变量单测源码现为 7 项；Backfill PostgreSQL IT 源码为 9 项。所有测试仍 LOCAL_NOT_RUN。
+- 两份授权文档已同步当前 mainline 基线和旧 PR superseded 状态。
+
+### 12.70 Backend PR #2576 exact-head 验收状态（2026-12-24）
+
+- PR #2576 当前 head `6e2f186b6658b6a114572a834834326118a1efb7`，base `28e054f0e43ae3e201249a2fed6ca889ac3cd297`，Draft/Open，ahead 7 / behind 0，5 个变更文件。
+- Exact-head Run #51462616817 状态 pending，但 Jobs API 返回空数组；Hosted CI NOT_VERIFIED。Java25 编译、7 项单测、9 项 PG IT 均 LOCAL_NOT_RUN。
+- 真实 AdminServiceImpl 生命周期并发 E2E、成员新增/恢复/角色变更并发矩阵、OnevueUserTenantRepository 通用 CRUD 写入口全仓审计/收敛、受控运维执行器仍未完成。
+- PEP OFF，不执行实际回填，不合并 Draft，不部署；Admin PR #655、Ops PR #138 已 merged；Mobile PR #1 仍 Draft/Open；Code History PR #85 已 merged。
