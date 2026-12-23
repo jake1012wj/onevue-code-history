@@ -322,3 +322,10 @@ Backend PR #2560 exact-head Run #15215 / `51424680277`，Linux Job `158901849692
 - 保留 common-tool 源文件存在性检查、Java 文件清单和 `./mvnw -B -ntp clean -DskipTests test-compile`。
 - Exact-head Run #15216 / `51425142873` 已创建，当前 QUEUED；Jobs：PostgreSQL、Unit、Linux Java 25、Alert security smoke 均 QUEUED；Architecture/source guard completed/failure 但尚无可读执行证据（NOT_VERIFIED）。
 - 本地 LOCAL_NOT_RUN；PR #2561 Draft，不合并、不部署，PEP OFF。
+
+
+### 12.6 PR #2559 base 对齐
+
+- PR #2559 的 base 已从历史 SHA `78db70406a54efcb571b142bb27eb1b10940adc3` 更新到最新 main `0adc035f5c30c969aef7d478393c9cc3c3ce9a29`。
+- 比较确认仅保留 `MenuControllerSavePostgresIT.java` 中新增的 75 行 BUTTON 改码失败事务回滚测试，没有携带旧分支其他改动。
+- GitHub 重新计算后 mergeable=true；Run #15212 `51423955204` 仍 QUEUED，未获得真实测试结果。
