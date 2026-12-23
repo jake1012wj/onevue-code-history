@@ -258,6 +258,6 @@ PermissionServiceImpl.softDelete() 原先只软删除 onevue_permission，没有
 
 ### 11.4 验收状态
 
-- PR #2558 为 Draft；Run #15207 / ID `51422600424` 对应初始 head `1609cd2...`，四个测试 Jobs QUEUED，Architecture/source guard 无 steps/logs，NOT_VERIFIED。补充测试注释后的最新 head `54cf7c4d70b79713faa7e6db6dbcfbd3fe71ae3e` 已触发 exact-head Run #15208 / ID `51422826753`，当前 `pending` 且尚未生成 Jobs，不能视为验收。PR #2557 Run #15206 四个测试 Jobs仍 QUEUED，Architecture Guard 无 Runner/steps/logs，NOT_VERIFIED。本地测试 `LOCAL_NOT_RUN`。
+- PR #2558 为 Draft；Run #15207（`51422600424`，head `1609cd2...`）四个测试 Jobs QUEUED；Run #15208（`51422826753`，head `fb7232d...`）后续被取消。当前最新 head `1a6803cbb94c7618359c1f166eba2dcd4417966b` 已触发 exact-head Run #15210 / ID `51423054787`，状态 `pending`、尚未生成 Jobs。该 head 还补齐 PermissionServiceImplTransactionalProxyTest 的默认 Mock、成功调用验证和来源停用失败事务回滚用例。PR #2557 Run #15206 四个测试 Jobs仍 QUEUED，Architecture Guard 无 Runner/steps/logs，NOT_VERIFIED。本地测试 `LOCAL_NOT_RUN`。
 - PR #2557 的 Run #15206 四个主测试 Jobs仍 QUEUED，Architecture Guard 无 Runner/steps/logs，NOT_VERIFIED。
 - PEP OFF；不合并 Draft PR、不部署；Vben PAUSED。
