@@ -768,3 +768,11 @@ Backend PR #2560 exact-head Run #15215 / `51424680277`，Linux Job `158901849692
 - 文档修订：早期 `FOR KEY SHARE` 锁说明标为历史废弃，当前实现 USER→membership 两阶段 `FOR UPDATE`。AdminServiceImpl 初步审计定位 createUser、addUserToTenant、updateUser、deleteUser、saveTenant 写入口及同事务 revision 路径。
 - 未闭环：`OnevueUserTenantRepository` 继承 `ReactiveCrudRepository`，通用写能力仍可绕过生命周期应用服务；GitHub Code Search incomplete，不能宣称全仓无旁路。尚需 repository usage、migration/trigger/job/script/import 全量盘点与收敛。
 - Exact-head `26445722...` 无 workflow run，NOT_VERIFIED；Java25编译/单测/PostgreSQL IT LOCAL_NOT_RUN。故障注入原子回滚、在线生命周期并发、受控运维执行器未完成。PEP OFF。
+
+
+### 12.57 当前 exact-head 验收证据刷新（2026-12-24）
+
+- Backend PR #2572 head `26445722a89920d669252596fbf201735ea0b8d8` 的 Run #51453902733 为 pending，Jobs API 返回空数组，无可验证 Runner/steps/logs/退出码/测试数：NOT_VERIFIED。
+- Backend PR #2571 head `db6861a0a7025f50bc5165afc530b153da99575b` 的 Run #51449785847 仍 pending，Jobs API 空数组：NOT_VERIFIED。
+- Mobile PR #1 head `9513c870eb7d30c1af27289801c5b88d53e6a61a` 的 Run #51405356075 completed/failure，但两个 Job 的 logs_url=null、steps=null；只能标记 NOT_VERIFIED，不能把它归因为源码失败或验收通过。
+- Code History PR #85 新 head 以 PR 实时状态为准；当前无 exact-head workflow run。所有相关本地工作区不可用，Java25/Node/Python/PG 集成测试均按实际范围标 LOCAL_NOT_RUN。
