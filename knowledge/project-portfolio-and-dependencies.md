@@ -496,3 +496,14 @@ Backend PR #2560 exact-head Run #15215 / `51424680277`，Linux Job `158901849692
 - Backend Issue #2067 与 Ops Issue #132 已同步 PR #2564 恢复情况。Code History PR #81 已合并，当前 Code History main `a5120451524a624af6b5c88555d53c412c63f476`。
 - 五仓 main：Backend `e19b4fdece06275734523ecc25bae267b587ad15`；Admin `375a8548b8144c22037ebcfdda2528f10de07bd5`；Mobile `ee35b924b5fe4a81a657618eb195369614233787`；Ops `c79f9790a2edf76ad056f008d64380ea800ade4e`；Code History `a5120451524a624af6b5c88555d53c412c63f476`。
 - 不合并 Draft PR，不部署；PEP OFF；Vben PAUSED。
+
+
+### 12.28 Backend 恢复 PR 再次跟随 main 前进（2026-12-24）
+
+- Backend main 从 `e19b4fdece06275734523ecc25bae267b587ad15` 前进到 `e08bc781a7f168e2b4106aa9e2379a3f6fb0d534`。main commit `e08bc781` 含 `RolePermissionMembershipRacePostgresIT` 的真实 `OnevueMenuRepository`、`awaitAdvisoryLock` 测试基础设施及相关用例修正。
+- 旧恢复 PR #2564 因基线落后 2 个提交而被关闭（merged=false），明确由 PR #2565 替代，不合并旧 PR。
+- 新建 Draft PR #2565：`https://github.com/jake1012wj/onevue-webflux/pull/2565`；base `e08bc781a7f168e2b4106aa9e2379a3f6fb0d534`，head `b6ce4eb02eb9f09b8946e321c3cb60850759f666`，ahead 7 / behind 0，4 个文件。保留 main 的真实菜单仓储/advisory wait helper，在此基础上补充菜单删除与角色成员授权跨入口并发测试，并恢复 `AdminServiceImpl.assignRoles()` 必需共享锁、用户侧真实 PostgreSQL 测试及测试隔离配置。
+- PR #2565 exact-head Run #15238 / `51434669893` 已创建；Linux Java25、Architecture/Authz guards、Alert smoke、Unit、PostgreSQL integration 五个Jobs均 queued，均无 Runner/steps/logs。新增测试 NOT_VERIFIED；本地 LOCAL_NOT_RUN。
+- PR #2564 已 closed / merged=false；PR #2565 是唯一当前恢复审查入口。PR #2562 仍 closed / merged=false。
+- 五仓 main 最新：Backend `e08bc781a7f168e2b4106aa9e2379a3f6fb0d534`；Admin `375a8548b8144c22037ebcfdda2528f10de07bd5`；Mobile `ee35b924b5fe4a81a657618eb195369614233787`；Ops `c79f9790a2edf76ad056f008d64380ea800ade4e`；Code History `a5120451524a624af6b5c88555d53c412c63f476`。
+- 不合并 Draft PR，不部署；PEP OFF；Vben PAUSED。
