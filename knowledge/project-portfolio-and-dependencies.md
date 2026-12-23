@@ -51,14 +51,14 @@
 
 | 工作流 | 仓库 | 当前记录 | 依赖/阻塞边界 |
 |---|---|---|---|
-| 新 RBAC PostgreSQL suite coverage | onevue-webflux | Draft PR #2554；head `e34b9fafd4b818f55f79154b91309751cdc16e3d`；Run #15199。PostgreSQL Job SUCCESS：1307 tests/0 failures/0 errors/1 skipped；AI Dev：123/0/0/1；三个新增 RBAC IT 类均执行通过。Java 25 compile、Alert smoke SUCCESS；Unit tests 仍 in_progress；Architecture Guard FAILURE，steps/logs 缺失（BlobNotFound），根因 NOT_VERIFIED。 | 仅阻塞 Backend 对应 CI 验收，不阻塞其他仓库开发 |
+| 新 RBAC PostgreSQL suite coverage | onevue-webflux | Draft PR #2554；head `e34b9fafd4b818f55f79154b91309751cdc16e3d`；Run #15199 attempt 2（ID `51402257903`）。PostgreSQL Job SUCCESS：1307 tests/0 failures/0 errors/1 skipped；AI Dev：123/0/0/1；三个新增 RBAC IT 类均执行通过。Unit tests SUCCESS：4098/0/0/5；Java 25 compile、Alert smoke SUCCESS。Architecture Guard FAILURE（Job `158844593606`），重试后仍 `steps=[]`、`logs_url=null`、日志 BlobNotFound；根因 NOT_VERIFIED。Artifacts 上传另因 GitHub storage quota 失败，不影响测试本身。 | 仅阻塞 Backend 对应 CI 验收，不阻塞其他仓库开发 |
 | 全项目继续推进规则 v1.5 | onevue-webflux | Draft PR #2555；head `89380cff0a28b334ed355ae9f7a7c243e5bfdb9a`；Run #15201 pending，Jobs 尚未返回；本地检查 LOCAL_NOT_RUN。 | 文档规则独立，不依赖业务代码 |
 | Admin 菜单/按钮审计 | onevue-admin | Issue #544：scanner 已有 AST action 候选提取，但真实菜单快照与源码双向对账仍未完成；需要补真实快照、稳定 MENU 绑定和 Finding 分类。 | 前端静态分析独立；真实快照/后端授权核验依赖 Backend 只读契约 |
 | Admin AI Dev/Studio E2E | onevue-admin | main head `6bca82afdbc34c728cb522230686deef69617a20` 的 Run #4046：typecheck/build、页面规范和 guard unit tests SUCCESS；AI Dev E2E 有 runtime config snapshot 与初始 requirement analysis HTTP 500；AI Studio/video E2E 有 10 项失败，涉及独立批次按钮 disabled、版本保存请求超时、错误码差异、URL query 匹配、工作流步骤 UI 和超时。部分视频 scheduler 17 passed/6 skipped，视频分段刷新/重试独立通过。Issue #435 已追加 exact-head 证据。 | AI Dev 500 需 Backend 运行时日志；Admin UI/fixture/请求触发链可独立定位 |
 | Ops core-impact 与 signer | onevue-ops | core_impact 已接入 agentctl；APPLIED signer 的 commit/tree equality 校验和测试已存在；尚需 exact-head 运行验收。 | Python 单测独立；live Runner 验收依赖 Ops Runner 可用 |
-| Ops 双轨验收策略 | onevue-ops | Draft PR #138；head `7edd7e9659ce8182aa441d690686ff13652f99cd`。除规则文档外，已同步修正 `.github/workflows/ci.yml` 中“本地是唯一权威验收”的过期注释。新 Run #1560 的四个 Job 均 FAILURE，但 steps/logs 缺失；根因 NOT_VERIFIED。 | 规则与工作流注释已对齐；CI 初始化/诊断仍需独立恢复 |
+| Ops 双轨验收策略 | onevue-ops | Draft PR #138；最新 head `c79f9790a2edf76ad056f008d64380ea800ade4e`。README 已两次修订：本地 Runner/在线 CI 双轨互不替代，并更正在线 CI 的实际检查范围；`.github/workflows/ci.yml` 注释也已对齐。最新 SHA 对应 Run #1562（ID `51407844476`）重试后，Python 单测、JSON Schema、Bash 回归 3 个 Job FAILURE 且均 `steps=[]`；Python 编译 Job 仍 QUEUED 且日志不可用。未获得任何源码检查步骤，根因 NOT_VERIFIED；本地 docs-sync/tests LOCAL_NOT_RUN。 | 规则与工作流注释已对齐；CI 初始化/诊断仍需独立恢复 |
 | 公共验收规则与项目地图 | onevue-code-history | Draft PR #77；新增本项目组合索引与依赖 DAG；PR commit 暂无 workflow run 返回。 | 文档独立，与产品代码并行 |
-| Mobile typecheck + H5 CI | uniapp-master | Draft PR #1；head `9513c870eb7d30c1af27289801c5b88d53e6a61a`；Run #1 的 TypeScript 与 H5 build Job 均 FAILURE，steps/logs 缺失；本地 pnpm 验收 LOCAL_NOT_RUN。 | 不依赖 Backend，可独立恢复 CI 诊断并推进移动端开发 |
+| Mobile typecheck + H5 CI | uniapp-master | Draft PR #1；head `9513c870eb7d30c1af27289801c5b88d53e6a61a`；Run #1（ID `51405356075`）失败 Job 重试后，TypeScript Job `158844630445` 与 H5 build Job `158844631694` 仍 FAILURE，`steps=[]`、`logs_url=null`、日志不可取；不能归因于 TS/H5 源码。根因 NOT_VERIFIED；本地 pnpm 验收 LOCAL_NOT_RUN。 | 不依赖 Backend，可独立恢复 CI 诊断并推进移动端开发 |
 
 ## 4. 强制调度规则
 
