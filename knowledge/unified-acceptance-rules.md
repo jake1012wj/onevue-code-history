@@ -40,7 +40,7 @@
 | `common.static-contract` | 格式/静态检查、禁止项扫描、配置/路由/菜单/权限引用一致性 | 共享配置、路由、菜单、依赖、公共组件变化 |
 | `backend.compile-unit` | Java 编译 + 受影响模块单测；公共工具/基础模块变更扩展到依赖模块 | Java 代码、DTO、序列化、公共组件变化 |
 | `backend.api-security` | API 契约、认证授权、租户隔离、输入校验、错误映射 | Controller、Security、tenant context、权限策略或 API schema 变化 |
-| `backend.postgres-migration` | Flyway 空库升级、代表性旧库升级、约束/索引/回滚兼容检查 | migration、实体映射、SQL、事务或持久化行为变化 |
+| `backend.postgres-migration` | Flyway 空库初始化、迁移前置 Schema fixture 到目标 Schema 的数据转换、约束/索引/迁移正确性检查（fixture 只验证迁移逻辑，不构成旧环境兼容要求） | migration、实体映射、SQL、事务或持久化行为变化 |
 | `backend.postgres-transaction` | PostgreSQL 真实事务、唯一约束、FK、锁、幂等、并发与隔离 | 事务/并发/幂等/唯一约束/租户绑定变化 |
 | `backend.reactive-runtime` | WebFlux/R2DBC reactive 链、线程/订阅/取消/超时、错误传播 | reactive service、filter、provider、调度器变化 |
 | `frontend.type-build-lint` | TypeScript、Vite build、ESLint | 前端源码/类型/依赖/构建配置变化 |
