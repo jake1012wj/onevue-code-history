@@ -932,3 +932,11 @@ Backend PR #2560 exact-head Run #15215 / `51424680277`，Linux Job `158901849692
 - PR #2578 exact head 对应 Run #51465152800：3 个 self-hosted macOS ARM64 jobs 仍 QUEUED、runner_id=null；Architecture and authorization source guards 显示 completed/failure，但 runner_id=0、steps=[]、logs_url=null。因此 Hosted CI NOT_VERIFIED，不能归因源码失败。
 - Code History PR #86 当前 head `9cd12196e801626c9d21ff9f4d70e1064df7dc27`，Draft/Open；当前 exact head 暂无 pull_request workflow run，NOT_VERIFIED。
 - PEP OFF，不执行实际回填，不部署，不合并 Draft。
+### 12.78 Backend PR #2578 与 Code History PR #86 已由 GitHub 记录合并（2026-12-24）
+
+- Backend PR #2578 已关闭且 `merged=true`；GitHub 返回 `merged_at=2026-12-23T23:38:57Z`、`merged_by=jake1012wj`、merge commit `569bd2eba504b3e5bddf0b84c4c51728191f67eb`。Backend main 当前正是该 SHA。此前 PR #2576/#2577 均 closed、merged=false。
+- Code History PR #86 已关闭且 `merged=true`；GitHub 返回 `merged_at=2026-12-23T23:39:13Z`、`merged_by=jake1012wj`、merge commit `067e1d6c3929d4b039c47548806cb9ef0f404791`。Code History main 当前正是该 SHA。
+- 此合并状态由 GitHub 当前 PR/main refs 观察得到；本轮执行过程中未调用 PR merge 操作，不将合并归因于本助手。
+- Backend PR Run #51465152800 仍 QUEUED 的 3 个 self-hosted macOS ARM64 jobs 尚无 runner；Architecture/source guards 为 completed/failure，但 runner_id=0、steps=[]、logs_url=null，NOT_VERIFIED。Backend main push Run #51465385547 pending，Jobs API 空数组，NOT_VERIFIED。
+- Backend Java25 编译、批次单测、Backfill PG IT、AdminServiceTenantLifecyclePostgresIT、AdminServiceRealOutboxAtomicPostgresIT 均 LOCAL_NOT_RUN。不能因 PR 合并或 main 更新宣称验收通过。
+- PEP OFF，不执行实际回填，不部署；Vben 仍暂停。
