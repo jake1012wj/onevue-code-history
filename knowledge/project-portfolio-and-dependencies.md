@@ -190,3 +190,36 @@
 ### 9.4 本轮执行边界
 
 本轮完成了五仓主线/PR/CI 刷新、PR #2337 合并状态确认和 #2067 后续范围校准；未修改产品授权代码，未运行本地测试。下一步等待 Backend Run #15203 完成并读取 PostgreSQL 总结，继续追踪来源表 schema、MANUAL/API_ONLY 语义及来源最后有效状态的写入路径。PEP OFF；不合并 Draft PR、不部署；Vben PAUSED。
+
+
+## 10. 2026-12-24 继续推进：Backend main Run #15203 终态与 Linux Java 25 clean 编译诊断
+
+### 10.1 Backend main Run #15203 最终状态
+
+基线 SHA：`e9b83fe3f5672392e6541662b8671bb8c0617e69`；Run #15203 / ID `51409774199`。
+
+- Unit Job `158863648406`：SUCCESS，真实 Runner 执行完整 15 steps；日志 `TOTAL: tests=4098 failures=0 errors=0 skipped=5`，Maven `BUILD SUCCESS`。
+- PostgreSQL Job `158863647944`：SUCCESS，真实 Runner 执行 67 steps；最终 `1307 tests / 0 failures / 0 errors / 1 skipped`。
+- Alert adapter security smoke `158863647455`：SUCCESS，9 steps。
+- Linux Java 25 Job `158863647980`：真实 ARM64 Docker 容器内执行，Docker/容器启动成功；Maven `test-compile` 失败，exit code 1。日志显示 `onevue-common-tool` 报 `Nothing to compile - all classes are up to date`，随后 `onevue-system` 的 `com.onevue.common.tool` import 找不到。不能把该项归咎 Docker Hub 网络问题。
+- Architecture/source guard `158863648069`：completed/failure，但 runner_id=0、steps/logs 不可用，日志 BlobNotFound；没有源码执行证据，结论 `NOT_VERIFIED`。
+- Unit/PostgreSQL/Alert 成功不能覆盖 Linux compile 失败；Architecture Guard 也不能当作 PASS。
+
+### 10.2 Linux Java 25 同源编译差异与防御性修复
+
+- PR #2556（现已合并，main head `78db70406a54efcb571b142bb27eb1b10940adc3`）Run #15204 的 Linux Job `158860250279`，同一 ARM64 容器中 common-tool 真实编译 4 个生产源文件和 4 个测试源文件，system 编译成功，最终 Maven `BUILD SUCCESS`。
+- 对照 Run #15203：源码基线为 #2556 的 base SHA `e9b83fe3...`，但 common-tool 编译被跳过且后续 system package 缺失。当前日志不能证明根因是 Maven incremental status、持久化 target 或 Docker bind mount 可见性；不得将其说成源码文件未提交。
+- 已创建 Backend Draft PR #2557，head `7b2019b83073c216b68958d56cc98ddc407f7544`，仅改 CI 脚本和代码历史文档：
+  - 容器内打印 checkout SHA；
+  - 显式检查 `CollectionSnapshotUtils.java` 存在且非空；
+  - 打印 common-tool Java 源文件清单；
+  - Linux 编译改为先执行 Maven `clean`，再执行 `test-compile`，避免持久 Runner 的 stale target/compiler 状态影响结果。
+- 该修改是诊断+防御性清理，不代表已证明根因或已修复；必须等待 PR #2557 exact-head Linux Java25 Job 实际执行。
+
+### 10.3 其他仓库与工程边界
+
+- Admin main `eeb394a7570711a706bfefb32c42166d7877da96`、Ops main `c79f9790a2edf76ad056f008d64380ea800ade4e` 的 Run #4054/#1563 Hosted Jobs 仍无 steps/logs Runner 证据，NOT_VERIFIED。
+- Mobile main `ee35b924b5fe4a81a657618eb195369614233787` 的 Run #1 两个 Hosted Jobs 仍无执行证据，NOT_VERIFIED；PR #1 Draft。
+- Code History main `7629e79d703c246e23adbad30da1de49693edf71`，PR #79 Draft。
+- Backend #2556 已合并；新 PR #2557 Draft。PR #2557 尚无 exact-head 验收。
+- 本地仓库工作区不可用，LOCAL_NOT_RUN；PEP OFF；不合并 Draft PR、不部署；Vben PAUSED。
