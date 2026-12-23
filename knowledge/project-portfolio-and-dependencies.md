@@ -510,3 +510,15 @@ Backend PR #2560 exact-head Run #15215 / `51424680277`，Linux Job `158901849692
 
 
 - PR #2565 Run #15238 的 Architecture/Authz guard Job（ID `158936262115`）显示 completed/failure，但 steps API 返回空数组，下载 Job logs 返回 `BlobNotFound`；因此只能标记 NOT_VERIFIED，不能归因源码失败。Linux Java25、PostgreSQL、Unit、Alert smoke 仍 queued。
+
+### 12.29 New RBAC USER subject 生命周期审计纠正（2026-12-24）
+
+- Backend main `e08bc781a7f168e2b4106aa9e2379a3f6fb0d534` 的当前实现已不再符合旧审计中“createUser 未初始化主体 revision”的结论。
+- `AdminServiceImpl.createUser()` 在主 PostgreSQL 事务中完成用户创建、成员 INSERT 行数校验、USER_CREATED subject revision + V313 Outbox、员工档案、资料和密码历史；`R2dbcNewRbacSubjectRevisionWriter` 要求加入既有事务，revision UPSERT 与 outbox insert 同事务。
+- `AdminServiceRealOutboxAtomicPostgresIT` 已包含创建成功、Outbox 写入失败整体回滚、成员 INSERT 被抑制整体回滚三个真实 PostgreSQL 测试。
+- `updateUser` 用户全局状态变化覆盖其全部租户 USER 主体；成员角色变化覆盖当前租户主体。`deleteUser` 删除当前租户成员后递增主体 revision、撤销当前租户 New RBAC assignment 并写旧 auth_version Outbox。`saveTenant` 租户状态变化覆盖全部成员（含停用成员）。`AdminServiceTenantLifecyclePostgresIT` 有对应失败回滚和停用租户测试。
+- `addMembership` 仅用于 createUser，仍为 `ON CONFLICT DO NOTHING`，不是通用的跨租户加入/停用成员恢复写端口。该通用生命周期能力仍未证明存在。
+- `NewRbacSubjectRevisionBackfill` 提供按租户、用户游标分批补齐缺失 revision 的显式服务；文档要求完整扫描结束后再从0核对一次。工具存在及回填 IT 存在不等于全部主体已回填，完成证明仍 NOT_VERIFIED。
+- V313 publisher/consumer 尚未接通，PEP OFF。
+- Backend Draft 文档校正 PR #2566：`https://github.com/jake1012wj/onevue-webflux/pull/2566`，head `ef17c0b3d6e9a43690f7df82482cae966eb45981`。仅文档，LOCAL_NOT_RUN，不合并。
+- PR #2565 Run #15238 / `51434669893` 仍 queued；Linux Java25、PostgreSQL、Unit、Alert smoke queued；Architecture/Authz Job显示 failure但无 steps/logs，NOT_VERIFIED，不归因源码。
