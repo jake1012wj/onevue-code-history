@@ -741,3 +741,12 @@ Backend PR #2560 exact-head Run #15215 / `51424680277`，Linux Job `158901849692
 - 新增 PostgreSQL IT：资格谓词版本变更后，过期租约不得被新版本 worker 接管。现有 run ledger IT 共 4 项测试，全部尚未执行。
 - Exact-head Run #51451769343 pending，Jobs API 空数组，无 Runner/steps/logs/退出码/测试数，NOT_VERIFIED；Java25 编译/单测/PG IT LOCAL_NOT_RUN。
 - 新 run API 仍未接入受控运维执行器；真实成员批次原子性、在线生命周期并发、非空 anti-join 二轮修复和全仓写入口盘点未完成；无环境实际回填，PEP OFF。
+
+
+### 12.54 Backfill 成员扫描锁升级与真实成员集成测试（2026-12-24）
+
+- Backend main 最新 `31bd2752f8cd8fd6e3366275ada656d06359fc4e`；Draft PR #2572 head `62cd68bdc1d8a1b5aaf450f7fca635c31b298527`，base main，mergeable=true/clean。
+- Backfill 批次原先用 `FOR KEY SHARE` 锁用户和 membership；该锁级别不阻止 `onevue_user.is_deleted`、`onevue_user_tenant.status` 等非键列更新。已改为先 `FOR UPDATE OF subject_user`，再 `FOR UPDATE OF membership`，与 AdminServiceImpl 既有 USER→membership 锁顺序一致。
+- Backfill PostgreSQL IT 增加真实 tenant/user/membership fixture：ACTIVE 与 INACTIVE membership 都属于 `USER_MEMBERSHIP_NOT_DELETED_V1`，软删除用户排除；核对初始化 revision=1、Outbox 数量与最终 anti-join。测试套件现 5 项，均未执行。
+- V322 SQL 已修复，资格谓词版本在接管、批次和核对路径上 fail-closed。PR exact-head 尚无 workflow run/Jobs evidence，NOT_VERIFIED；本地 Java25 编译/单测/PG IT LOCAL_NOT_RUN。
+- 新 run API 未接入受控运维执行器；真实成员批次故障原子回滚、在线生命周期并发、非空 anti-join 二轮修复、全仓成员写入口盘点仍待完成。PEP OFF。
