@@ -909,3 +909,8 @@ Backend PR #2560 exact-head Run #15215 / `51424680277`，Linux Job `158901849692
 - 对 `AdminServiceImpl` 的有限源码审计只发现仓储读取/计数方法：findByUserIdAndTenantId、findAllTenantIdsByUserId、findAllUserIdsByTenantId、countByTenantId；成员新增、恢复、角色变更、删除由显式 SQL 路径执行。
 - 该审计不代表全仓唯一写入口。其他业务模块、后台任务、监听器、迁移/触发器、测试、Ops脚本、导入和外部写入口仍待核尽；全仓审计完成前不移除 ReactiveCrudRepository 继承。
 - AdminServiceTenantLifecyclePostgresIT 当前 22 个 @Test 方法；持久化 run × 真实 deleteUser/addUserToCurrentTenant/updateUser(memberRole) 并发测试共 3 项，每项内部 20 轮。均 LOCAL_NOT_RUN。PEP OFF，不回填、不部署、不合并 Draft。
+### 12.75 Backend 最新 exact-head Run #51464165617（2026-12-24）
+
+- Backend PR #2576 exact head `ef760989536943b4f2bcffbd371c6d27d87c4ddc` 对应 Run #51464165617 pending；Jobs API 返回空数组，Hosted CI NOT_VERIFIED。该状态不证明 job 已执行或测试通过。
+- 本地 Java 25 编译及批次单测、Backfill PG IT、AdminServiceTenantLifecyclePostgresIT 均 LOCAL_NOT_RUN。
+- Code History PR #86 exact head `14d371162118e65f8fbba351ecf22a4aa6adc2ec` 暂无 pull_request workflow run，Hosted CI NOT_VERIFIED。
