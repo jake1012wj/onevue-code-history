@@ -535,3 +535,11 @@ Backend PR #2560 exact-head Run #15215 / `51424680277`，Linux Job `158901849692
 - `OnevueUserTenantRepository` 继承 `ReactiveCrudRepository`，接口边界允许通用 CRUD；具体其他调用方尚未完成全仓盘点，不能误报已发现旁路。
 - Backfill `NewRbacSubjectRevisionBackfill` 已有 `AdminServiceTenantLifecyclePostgresIT` 覆盖分页、停用成员/全局停用用户、已有 revision 保留、重复扫描 no-op、REQUIRES_NEW、Outbox 失败回滚、与真实 update/delete 20轮并发；但测试执行证据仍须按 exact SHA 核验。回填没有自动调度/HTTP入口，且无持久化全租户扫描进度/最终完成证明；不能据代码和测试存在推断全部主体已回填。
 - Backend 文档 PR #2566 head 更新为 `f51c8bbbd1d98d4406da58e2697cc16d54d0771a`，Draft，仅文档，LOCAL_NOT_RUN。
+
+
+### 12.31 Exact-head CI refresh（2026-12-24）
+
+- Backend PR #2565 exact-head `b6ce4eb02eb9f09b8946e321c3cb60850759f666` Run #15238 / `51434669893` 仍 queued：Linux Java25、PostgreSQL、Unit、Alert smoke queued；Architecture/Authz guard completed/failure 但 steps/logs 为空，NOT_VERIFIED。未重复触发同一提交重跑。
+- Backend PR #2566 文档最新 head `f51c8bbbd1d98d4406da58e2697cc16d54d0771a` Run #15241 / `51436601002` pending，Jobs API 返回空数组；前一 head `6ace144a…` 的 Run #15240 cancelled。文档 PR 本地 LOCAL_NOT_RUN。
+- Backend PR #2566 已补 UserController/AdminService 成员写入口矩阵：当前无已存在用户跨租户加入/停用成员恢复 API；CSV import 调用 createUser；updateUser 更新 member_role、不更新 membership.status；deleteUser 物理删除当前租户成员。
+- Issue #2567 增补 backfill 证据：已有真实 PG IT 覆盖分页、幂等、REQUIRES_NEW、Outbox失败回滚、update/delete各20轮并发；但无全租户持久化游标/最终完成证明，未执行。
