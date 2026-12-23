@@ -119,3 +119,36 @@
 ### 7.4 本轮执行边界
 
 没有可用的本地工作区或真实 Admin 开发服务登录态，因此不声称本地测试、真实菜单快照或浏览器 E2E 已通过。下一步优先查明 Architecture Guard 的调度/无 Runner 证据问题，并保持 Admin、Mobile、Ops 的独立工作流继续推进；不因 Backend 单个 Guard 的 NOT_VERIFIED 阻塞其他仓库。
+
+## 8. 2026-12-24 继续推进：撤权链路与 BUTTON 来源生命周期复核
+
+### 8.1 Backend 当前 main 的 auth_version + Outbox 撤权事实
+
+复核基线：Backend main `e9b83fe3f5672392e6541662b8671bb8c0617e69`。本节纠正 #1559 中早期源码观察，不再把 12 月 8 日的旧缺口当作当前状态。
+
+- `AuthVersionOutboxProducer.recordUserChanges()`：对用户 ID 去重并升序处理，在主 PostgreSQL 事务内递增 `onevue_user.auth_version` 并插入 `onevue_auth_version_outbox`；任一事件写入失败回滚事务。
+- `AdminServiceImpl.assignRoles()` -> `replaceRolesAndRecord()`：真实角色集合变化后替换关联、递增受影响角色 `authorization_revision`，并写 `USER_ROLE_ASSIGNMENT`。
+- `AdminServiceImpl.saveUserDataPermissionsV2()`：校验四维 revision/CAS 与 delegation ceiling 后写入用户数据范围，再写 `USER_DATA_SCOPE`；代码路径由同一响应式事务管理器包裹。
+- `AdminServiceImpl.assignRolePermissions()` 委托 `RoleService.assignPermissionsAndReportChange()`；角色菜单/权限/机构授权、菜单 DATA_POLICY 绑定、角色 dataScope/fieldPermissions/status 等路径已看到对应的角色成员 Outbox 处理。
+- `AuthVersionFilter`：受管 JWT 必须包含有效 userId/authVersion；读取 Auth 服务的 PostgreSQL 权威版本。版本不匹配拒绝；验证服务不可用返回 503，不回退 Redis。
+- `AuthVersionFilterTest` 当前含无 userId、无 authVersion、过期版本、空版本响应、服务异常 503 与有效版本继续执行等单测。
+
+### 8.2 撤权验收仍未闭环
+
+- 上述是 main 静态源码与测试源码证据，不代表所有入口、跨租户并发、Outbox Worker 重试/死信、BFF session 版本围栏和 Gateway 多实例时序已完成联合 PostgreSQL 验收。
+- `auth_version` 目前是 user-global：单租户授权变化会使同一用户其他租户已签发 JWT 也失效。是否接受此全局撤权语义仍需明确决策；不能把它描述成 tenant-scoped。
+- 需要继续枚举全部授权事实写入口与事件类型，证明每个写入路径在同一主事务内更新 auth_version + Outbox，并验证失败回滚、并发更新、Redis 丢失/重建、Worker 重复投递和 BFF 会话旧版本围栏。
+
+### 8.3 BUTTON 来源生命周期的具体 SQL 风险（Backend #2067）
+
+- `MenuPermissionSyncService.sync()` 在菜单保存后先停用该菜单旧来源，再按 BUTTON 类型确保权限目录并登记当前来源；非 BUTTON/空权限码/停用菜单只保留非活动来源，不删除权限目录及历史来源。
+- `PermissionRepositoty.getPermissionsByUserId()` 当前 SQL 通过有效用户、租户成员、角色、角色权限关联与 `onevue_permission.status/is_deleted` 装载权限；SQL 未关联 `onevue_permission_source`，也没有过滤 `source_status`。
+- 因此不能从“菜单 BUTTON 来源已停用”推导“角色权限码已撤销”。当权限目录仍 status=1 且角色关联仍在时，来源停用不自动阻止权限码进入登录权限集合。是否需要立即撤权取决于 BUTTON 来源生命周期的业务定义，但当前 API/SQL 行为必须先有明确决定。
+- `PermissionServiceImpl` 对独立权限目录改码/删除使用菜单树写锁，检查角色引用数及 BUTTON 引用；菜单 BUTTON 更新的同步链与此有不同写入入口。需要核查并统一并发锁、引用完整性与 Outbox 失效语义。
+- 本轮未修改授权源码、未运行本地测试（`LOCAL_NOT_RUN`），未启用 PEP；后续按 #2067 先定义拒绝变更/事务迁移/orphan revocation 策略，再实现及增加 PostgreSQL 并发验收。
+
+### 8.4 当前工程边界
+
+- Backend PR #2556 保持 Draft；Unit 4098/0/0/5、PostgreSQL 1307/0/0/1、Alert 18/18、Linux Java25 编译 SUCCESS；Architecture Guard 仍因 runner_id=0、steps/logs 缺失为 NOT_VERIFIED。
+- Admin、Mobile、Ops Hosted Jobs 的无 Runner/无 steps 结果仍 NOT_VERIFIED；真实 Admin 租户菜单快照与 MENU/BUTTON 挂载仍未验证。
+- 不合并 Draft PR、不部署；PEP OFF；Vben PAUSED。
