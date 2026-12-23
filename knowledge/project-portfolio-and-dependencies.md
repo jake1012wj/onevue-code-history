@@ -575,3 +575,13 @@ Backend PR #2560 exact-head Run #15215 / `51424680277`，Linux Job `158901849692
 - Admin 新增 `tools/user-membership-search-race.test.mjs`，并接入 `test:unit:admin-page-standard`；该回归测试源码尚未执行，LOCAL_NOT_RUN。新 head 当前未发现 exact-head workflow run；旧 head Run #4058 Jobs runner_id=0、steps/logs 为空，NOT_VERIFIED。
 - Backend/Admin 前后端接口联调仍未验收；Backend/ Admin PR 均保持 Draft，不合并、不部署；PEP OFF，Vben PAUSED。
 - 下一步：真实生产 JWT/OAuth HTTP 集成验收；成员恢复与 legacy/New RBAC role assignment 的两种锁竞争顺序 PostgreSQL IT；Backfill 持久化运行记录与全租户完成证明；Admin竞态单测和typecheck/build执行证据。
+
+
+
+### 12.34 恢复后显式授权边界补充（2026-12-24）
+
+- Backend PR #2568 新增 PostgreSQL IT `reactivatedMemberCanReceiveANewExplicitRbacAssignmentAfterRestoreCommits`：恢复成员事务提交后，使用 New RBAC assignment application service 显式创建新指派，并断言 assignment revision=1、USER subject revision=2、subject outbox=2。源码已提交，LOCAL_NOT_RUN。
+- 审计文档 8.4 澄清状态前提：inactive membership 下 New RBAC `lockActiveSubject` 必须 fail-closed；membership 原本 active 时加入接口是 UNCHANGED，不应误称恢复。有效语义应区分恢复事务撤销旧授权与恢复提交后重新授予的新授权。
+- 本测试为恢复后新授权顺序验收，不是并发竞争证据；真实并发窗口和 legacy `assignRoles` 锁序仍需专项 PostgreSQL IT。
+- Backend 最新 head `2a58d144ad2e861b077b076f835271fc88094b79`，ahead 34 / behind 0，Draft/Open/mergeable；当前 exact-head workflow runs 未发现，本地 LOCAL_NOT_RUN。
+- Admin 最新 head `b19b3827f2daf9e242b0923f1cff5b64c5d625bf`，成员搜索过期响应防护和 source-contract test 已提交；当前 exact-head workflow runs 未发现，本地 LOCAL_NOT_RUN。
