@@ -440,3 +440,12 @@ Backend PR #2560 exact-head Run #15215 / `51424680277`，Linux Job `158901849692
 - PR #2562 最新 head `1dcd8b19b377b6bc232de57effb6a80bc4893a62`，compare main...branch ahead 5 / behind 0。exact-head Run #15228 / `51430587037` queued，Jobs 尚未生成。前一 head Run #15227 pending、Run #15226 cancelled，均不能作为当前 head 验收。
 - PR #2563 Run #15224 Unit Job 的独立证据仍有效（其自身 head 未变）：`./mvnw -B -ntp test`，Java 25.0.5，4101 tests / 0 failures / 0 errors / 5 skipped，BUILD SUCCESS；其他 PostgreSQL/Alert/Linux Java25 Jobs仍 queued，整个 Run 尚未通过。
 - LOCAL_NOT_RUN；PR #2562/#2563 继续 Draft，不合并、不部署；PEP OFF。
+
+
+### 12.22 用户侧角色分配入口也必须获取菜单树共享锁（2026-12-24）
+
+- 在 PR #2562 修复 `RoleServiceImpl.assignUsers()` 后，进一步沿 Admin API 调用链审查 `AdminServiceImpl.assignRoles()`（`PUT /system/user/{id}/roles`），发现其直接查询/锁定角色并修改 `onevue_user_role`，原实现同样没有先获取菜单树 advisory lock。这是另一条真实角色成员关系写入路径，若不修复会绕过角色侧锁治理。
+- 已在 Backend PR #2562 修复：`AdminServiceImpl` 注入必需的 `OnevueMenuRepository`，`assignRoles()` 在读取租户/成员和角色集合之前先获取同一事务级 `pg_advisory_xact_lock(7319472051842)`；仓储未装配时应用启动失败，不能静默跳过锁。普通 AdminService 隔离测试提供显式 mock；真实 Outbox 集成测试配置提供真实 R2DBC repository。
+- 新增 `AdminServiceRealOutboxAtomicPostgresIT.userRoleAssignmentWaitsForSharedMenuAuthorizationAdvisoryLock()`：一个真实 PostgreSQL 事务持有 advisory lock，另一个真实 AdminService.assignRoles 事务必须在 `pg_stat_activity` 中显示 `wait_event_type='Lock' AND wait_event='advisory'`；释放锁后再验证用户角色关联、auth_version 与 USER_ROLE_ASSIGNMENT Outbox。
+- PR #2562 同时保留角色侧真实菜单删除与角色成员分配竞争测试；现在两种方向的成员写入口都必须使用同一锁。PR head `e63381531564725fd8650b5ca7bc3aa672316b7f`，compare main...branch ahead 9 / behind 0；Run #15232 / `51431475420` pending，Jobs 尚未生成。新增 PostgreSQL IT 均 LOCAL_NOT_RUN / NOT_VERIFIED。
+- PR #2562 保持 Open/Draft，不合并、不部署；PEP OFF。Code History PR #81 仍 Draft。
