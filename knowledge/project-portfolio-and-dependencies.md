@@ -367,9 +367,18 @@ Backend PR #2560 exact-head Run #15215 / `51424680277`，Linux Job `158901849692
 
 - 静态复核生产路径：`OnevueMenuServiceImpl.saveInternal/delete` 与 `RoleServiceImpl` 角色授权/成员变更入口都调用真实 `OnevueMenuRepository.acquireMenuTreeWriteLock()`，SQL 为 `pg_advisory_xact_lock(7319472051842)`。
 - 发现 `RolePermissionMembershipRacePostgresIT` 中三个 RoleService 并发场景此前使用 `menuRepositoryMock()`，把该锁直接短路为 `Mono.just(true)`；这些测试虽真实覆盖角色行锁、revision 和 Outbox，但没有覆盖角色入口实际取得共享 advisory lock。
-- 新 Draft PR #2562：`https://github.com/jake1012wj/onevue-webflux/pull/2562`，head `c15929f3a73f2538635a28f38344f2991cf9f391`，base Backend main `bdbd414619814a8f35126ed2302c2f1588e3a3d3`。三个并发场景改用真实 R2DBC `OnevueMenuRepository`；新增等待器精确观察 `pg_stat_activity.wait_event_type='Lock' AND wait_event='advisory'`，避免把普通行锁等待误判为菜单树 advisory lock。其他需要模拟菜单可见性查询的测试继续使用 mock。
+- 新 Draft PR #2562：`https://github.com/jake1012wj/onevue-webflux/pull/2562`，head `b665eac8891d9e961216fc94300395b3f2be7509`，base Backend main `bdbd414619814a8f35126ed2302c2f1588e3a3d3`。三个并发场景改用真实 R2DBC `OnevueMenuRepository`；新增等待器精确观察 `pg_stat_activity.wait_event_type='Lock' AND wait_event='advisory'`，避免把普通行锁等待误判为菜单树 advisory lock。其他需要模拟菜单可见性查询的测试继续使用 mock。
 - PR 创建后暂未发现 exact-head workflow run；本地 LOCAL_NOT_RUN，PostgreSQL IT 未执行，不得标记通过。Draft，不合并、不部署，PEP OFF。
 
+
+### 12.15 2026-12-24 最新复核：PR #2561 / #2562 exact-head 验收状态与测试断言校正
+
+- 五仓最新提交复核：Backend `bdbd414619814a8f35126ed2302c2f1588e3a3d3`；Admin `eeb394a7570711a706bfefb32c42166d7877da96`；Mobile `ee35b924b5fe4a81a657618eb195369614233787`；Ops `c79f9790a2edf76ad056f008d64380ea800ade4e`；Code History `0763585b147f0ca123cdfcf59803e38206271652`。Backend main 的最新提交仍为 `bdbd414...`。
+- PR #2561 head `360dd913859f9001bc8be759fbcec4ba9e4783e4` 的 Run #15220 / `51428339101` 仍为 pending；再次读取 Jobs 返回空数组，尚无 Runner 分配或 Java25/Maven test-compile 执行证据，NOT_VERIFIED。
+- PR #2562 初始 Run #15218 / `51427918518`：PostgreSQL、Unit、Alert、Linux Java25 Jobs 均 queued，runner_id=0、steps=null；Architecture/source guard 显示 completed/failure，但无 steps/logs，NOT_VERIFIED。不能将其解释为源码失败。
+- 对 PR #2562 的源码做了额外精确复核并提交断言语义修正：真实菜单仓储会在角色行锁前获取 advisory lock，因此使用真实仓储的角色竞争用例必须断言 `wait_event='advisory'`，不能将其写成“角色行锁等待”。已修正真实锁等待用例的描述，并将最后一个真实菜单仓储角色授权竞争场景从宽泛的 `awaitDatabaseLock` 改为精确的 `awaitAdvisoryLock`；仍使用菜单仓储 mock 的测试保留普通角色行锁等待断言。
+- PR #2562 最新 head 为 `b665eac8891d9e961216fc94300395b3f2be7509`，新增提交 `test(authz): describe advisory lock waits precisely`。GitHub 未返回该新提交对应的 pull_request workflow run；本地 LOCAL_NOT_RUN，故所有测试仍 NOT_VERIFIED。PR 保持 Draft，不合并、不部署；PEP OFF。
+- 本轮没有改变五仓 main，也没有合并任何 Draft PR。
 
 ### 12.14 Backend PR #2561 基线重建与宿主 SHA 校验
 
