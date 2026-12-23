@@ -368,3 +368,11 @@ Backend PR #2560 exact-head Run #15215 / `51424680277`，Linux Job `158901849692
 - Backend PR #2561 Run #15216 的四个 self-hosted macOS Jobs仍 runner_id=0/steps=[]/QUEUED；其 architecture guard也未分配 runner。Backend #2560/#2557 Linux Job此前由 Runner ID 22 `onevue-mac-webflux-2`真实执行。
 - 因此现有证据表明多个 Runner label/job 类别都出现未分配执行器；不能简化成“只有 onevue-mac 离线”或“源码失败”。Admin Issue #378 与 Ops Issue #132 已追加证据。
 - PR #654 本地 LOCAL_NOT_RUN；无 exact-head 测试通过证据，继续 Draft。
+
+
+### 12.11 Admin PR #654 后续测试增强与 exact-head Run #51426791910
+
+- PR #654 head 更新为 `375a8548b8144c22037ebcfdda2528f10de07bd5`，新增 snapshot 文件权限测试：验证输出文件 mode 0600、JSON 可解析、目标已存在时拒绝覆盖。
+- 测试仍纳入 `test:unit:admin-page-standard`；compare main...branch 显示仅四个预期文件变更：package.json、CLI、CLI test、中文运行文档；base main SHA `eeb394a7570711a706bfefb32c42166d7877da96`，behind 0。
+- 新 Runs #51426791910（Admin standard）和 #51426791825（probe self-test）均有 Jobs，但 Ubuntu Jobs 原始 API 显示 `runner_id=0`、`runner_name=""`、`steps=[]`；E2E Jobs skipped。没有实际命令/测试执行证据，NOT_VERIFIED。
+- 本地 LOCAL_NOT_RUN；真实菜单快照未获取；PR 保持 Draft。
