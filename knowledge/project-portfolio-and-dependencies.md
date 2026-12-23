@@ -431,3 +431,12 @@ Backend PR #2560 exact-head Run #15215 / `51424680277`，Linux Job `158901849692
 - PR #2562 最新 head `ceabf40eff60cdf54d790ffa20e9ea39343a7838`，compare main...branch ahead 4 / behind 0；exact-head Run #15227 / `51430398576` pending，Jobs 尚未生成。新增生产修复和 PostgreSQL IT 尚无执行证据，LOCAL_NOT_RUN / NOT_VERIFIED。
 - PR #2563 Run #15224 Unit Job 已由真实 Runner `onevue-mac-webflux-2` 执行成功：命令 `./mvnw -B -ntp test`，Java 25.0.5，Maven BUILD SUCCESS，Surefire 4101 tests / 0 failures / 0 errors / 5 skipped；Agent tests 和 WAL retention regression 成功。该结果不覆盖 PostgreSQL、Alert、Linux Java25 Jobs；artifact 上传因 storage quota exhausted 失败。
 - 两个 Backend PR 继续保持 Draft，不合并、不部署；PEP OFF。
+
+
+### 12.21 跨入口测试 Outbox 断言按实际受影响成员修正（2026-12-24）
+
+- 对 PR #2562 的跨入口场景进行事务后置状态复核：成员替换从原成员 101 改为成员 102，`changed` 集合包含被移除与新增的两个用户，因此真实 Outbox 应写入 2 条记录，而不是 1 条。
+- 已修正测试：分别断言 user 101 与 user 102 的 `auth_version` 均从 1 递增至 2，并断言 `ROLE_MEMBERSHIP / role:51` Outbox 行数为 2；没有改变生产行为或弱化断言。
+- PR #2562 最新 head `1dcd8b19b377b6bc232de57effb6a80bc4893a62`，compare main...branch ahead 5 / behind 0。exact-head Run #15228 / `51430587037` queued，Jobs 尚未生成。前一 head Run #15227 pending、Run #15226 cancelled，均不能作为当前 head 验收。
+- PR #2563 Run #15224 Unit Job 的独立证据仍有效（其自身 head 未变）：`./mvnw -B -ntp test`，Java 25.0.5，4101 tests / 0 failures / 0 errors / 5 skipped，BUILD SUCCESS；其他 PostgreSQL/Alert/Linux Java25 Jobs仍 queued，整个 Run 尚未通过。
+- LOCAL_NOT_RUN；PR #2562/#2563 继续 Draft，不合并、不部署；PEP OFF。
