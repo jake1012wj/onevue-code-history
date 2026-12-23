@@ -732,3 +732,12 @@ Backend PR #2560 exact-head Run #15215 / `51424680277`，Linux Job `158901849692
 - 新增 `NewRbacSubjectRevisionBackfillRunLedgerPostgresIT`，覆盖有效租约拒绝第二 worker、过期租约接管与旧 token 拒绝、空成员租户最终 anti-join 完成、失败历史与新 run 重试。尚未执行测试。
 - PR #2572 exact-head Run #51451171803 pending，Jobs API 空数组，无 Runner/steps/logs/退出码/测试数量，NOT_VERIFIED；本地 Java25 编译/单测/PG IT LOCAL_NOT_RUN。
 - 未接入正式运维执行器；真实成员批次事务故障原子性、并发在线生命周期写入、非空 anti-join 二轮修复、全仓成员写入口盘点仍未完成。没有任何环境执行回填；PEP OFF。
+
+
+### 12.53 Backfill 运行账本迁移修复与资格谓词版本 fencing（2026-12-24）
+
+- Backend Draft PR #2572 head 更新为 `7fa623980c6c6749e40e240055402810dbfc09ce`，base main `b5b309605db20b248159f9642cb57b1284c2ff83`。
+- 源码审查发现初版 V322 迁移文件存在损坏的资格谓词 CHECK 表达式和重复 SQL 片段，已整文件重写为单一完整建表语句；增加资格谓词版本守卫，start/resume、batch 和 final verification 都拒绝与当前代码版本不匹配的 run。
+- 新增 PostgreSQL IT：资格谓词版本变更后，过期租约不得被新版本 worker 接管。现有 run ledger IT 共 4 项测试，全部尚未执行。
+- Exact-head Run #51451769343 pending，Jobs API 空数组，无 Runner/steps/logs/退出码/测试数，NOT_VERIFIED；Java25 编译/单测/PG IT LOCAL_NOT_RUN。
+- 新 run API 仍未接入受控运维执行器；真实成员批次原子性、在线生命周期并发、非空 anti-join 二轮修复和全仓写入口盘点未完成；无环境实际回填，PEP OFF。
