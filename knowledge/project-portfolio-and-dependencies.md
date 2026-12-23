@@ -940,3 +940,14 @@ Backend PR #2560 exact-head Run #15215 / `51424680277`，Linux Job `158901849692
 - Backend PR Run #51465152800 仍 QUEUED 的 3 个 self-hosted macOS ARM64 jobs 尚无 runner；Architecture/source guards 为 completed/failure，但 runner_id=0、steps=[]、logs_url=null，NOT_VERIFIED。Backend main push Run #51465385547 pending，Jobs API 空数组，NOT_VERIFIED。
 - Backend Java25 编译、批次单测、Backfill PG IT、AdminServiceTenantLifecyclePostgresIT、AdminServiceRealOutboxAtomicPostgresIT 均 LOCAL_NOT_RUN。不能因 PR 合并或 main 更新宣称验收通过。
 - PEP OFF，不执行实际回填，不部署；Vben 仍暂停。
+
+### 12.79 OneVue 领域 Record 与数据库持久化解耦规则（2026-12-24）
+
+- 用户新增强制架构方向：现有业务实体从可变 class 统一演进为不可变 Java record，并彻底解耦数据库定义；不得只把带 ORM 注解的旧 class 机械改写成 record。
+- Backend PR #2579：Draft/Open，branch `architecture/domain-record-persistence-separation-20261224`，head `3c3eca1701c9f8b0aa4f5748795f51b2250b6e32`，base `569bd2eba504b3e5bddf0b84c4c51728191f67eb`，ahead 4 / behind 0，4 个文档文件。
+- 已更新 `docs/development/CONTINUATION-ENGINEERING-RULES.md` 至 1.6、权威架构边界文档至 1.9.38；新增 ADR `docs/architecture/ADR-DOMAIN-RECORD-PERSISTENCE-SEPARATION.md` 与初始盘点 `docs/architecture/ENTITY-RECORD-MIGRATION-INVENTORY.md`。
+- 规则区分 Domain Record、Persistence Record、API DTO/Command、Event/Integration Contract；领域层纯 Java，Repository Port 使用领域类型，Persistence Adapter 内部映射；数据库映射、SQL、ORM 生命周期不得泄漏到业务模型。
+- 初步 Git Tree 盘点 `onevue-common-database/entity` 下 19 个业务实体源文件及 BaseEntity/TenantEntity 两个基础类。已核验 `OnevueUserTenant`、`OnevueTenant` 为带 Spring Data 注解的可变 class；BaseEntity 混合数据库ID、审计/软删除字段和 JSON/时间格式注解。
+- 首批垂直切片建议为 Membership：Domain Membership Record + Persistence Record + Mapper + Repository Port/Adapter。需先完成调用方/写入口盘点，保护 USER/Membership 锁顺序、租户隔离、revision/Outbox 原子性。
+- 明确本 PR #2579 目前只完成规则、ADR 和初始清单；尚未迁移 Java 实体、未完成全仓类型/调用方清点、未验证 R2DBC record 生成键/映射行为、未添加 Guard。
+- PR #2579 exact head 暂无 pull_request workflow run，Hosted CI `NOT_VERIFIED`；Java25 编译、单测和 PostgreSQL IT `LOCAL_NOT_RUN`。PEP OFF，不回填、不部署，不合并 Draft。
