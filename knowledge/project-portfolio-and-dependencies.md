@@ -635,3 +635,11 @@ Backend PR #2560 exact-head Run #15215 / `51424680277`，Linux Job `158901849692
 - 当前 SQL 扫描资格谓词排除 `is_deleted != 0`，但包含全局停用用户、停用成员和停用租户。文档要求先确认软删除用户范围，并统一扫描与最终证明谓词。
 - 设计要求批次 revision/Outbox/checkpoint 同一 REQUIRES_NEW 事务，run lease token fencing，首轮后第二轮从 0 核对，最终 anti-join missing=0 才能 COMPLETED。当前只是待实现规范，不宣称代码已完成。
 - Backend PR #2568 latest head `cc1c9899bda75127ab6fa9287b3c4b178ad63290`；新增 backfill 设计和生命周期审计文档更新。exact-head Run #51445751050 pending、Jobs API 空；本地 LOCAL_NOT_RUN，NOT_VERIFIED。PEP OFF。
+
+
+### 12.41 Backend PR branch 与 PR head 引用不一致（2026-12-24）
+
+- Backend branch `feat/authz-user-membership-lifecycle-api-v2-20261224` 的 Git ref 已推进到 `cd035a625a81e756e3e8c7e50cb1f4d4a46ec1ce`，该提交包含 Backfill 持久化运行账本设计和生命周期审计更新；但 GitHub PR #2568 REST head 仍返回 `2beaafe66c7d1c858209d8606af5ac8e4ea8aba7`，PR commits 列表也止于 `2beaafe...`。
+- Compare base `9ef1a299...` → branch ref `cd035a...` 显示 ahead=38 并包含 Backfill 两份文档；compare/PR head 不能混用。旧 exact-head Run #51445751050 只对应 `2beaafe...`，不能验收新 branch ref。
+- 已用 expected-SHA 检查同一 branch ref 并再次读取，仍观察到 PR head 未跟进；不通过强制改 PR、关闭重建或合并绕过此不一致。保持 Draft，等待 GitHub PR head 同步或单独解决引用问题。
+- 当前 Backend main 仍为 `9ef1a29979b2165616b60f515a3c7db61f0858cc`，没有把这些 PR 文档改动带入 main。
