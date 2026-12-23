@@ -812,3 +812,11 @@ Backend PR #2560 exact-head Run #15215 / `51424680277`，Linux Job `158901849692
 - 将 PR #2572 的五个实际变更文件从旧分支复制到以最新 main `522dcb8...` 创建的新分支 `feat/authz-subject-revision-backfill-mainline-20261224`，没有 cherry-pick 历史中的无关 merge commits。新分支 compare main：ahead 5/behind 0，变更仍严格为 5 个文件（回填设计文档、Backfill service、V322、3项单测、7项PG IT）。新 [Backend PR #2573](https://github.com/jake1012wj/onevue-webflux/pull/2573) Draft/Open，head `0f5c0075d0af7a69df1a3c5cfa697908aa53507c`。
 - PR #2573 exact-head Run #51456436057：Architecture and authorization source guards job failure，但 `runner_id=0`、`steps=[]`、无可用日志，NOT_VERIFIED；其余 4 jobs queued（尚无执行证据）。Java25编译、3项单测、7项PG IT均 LOCAL_NOT_RUN。
 - PR #2573 不合并不部署；PEP OFF。`OnevueUserTenantRepository` 仍继承 `ReactiveCrudRepository`，通用写入风险未闭环；受控运维执行器与真实成员生命周期并发测试仍待完成。
+
+
+### 12.62 Backfill VERIFYING 状态崩溃恢复测试（2026-12-24）
+
+- Backend PR #2573 head `92632075ea7cb2ce598aef67429408b4f49e4d39`，base `522dcb8b1ccc542dd1af5e7ec769cc8a8a0640fb`，Draft/Open，ahead 7/behind 0。
+- 新增 PostgreSQL IT `expiredVerifyingLeaseIsRecoveredWithNewFencingToken`：模拟 run 处于 VERIFYING 时 worker 中断；租约过期后新 worker 接管同一 run 并生成新 token；旧 token 最终核对被拒绝；新 worker 恢复批次并完成 anti-join。
+- Backfill run ledger 当前 8 项 PostgreSQL IT 源码、3 项批次不变量单测源码。新增 exact-head Run `51457045357` pending，Jobs API 返回空数组，NOT_VERIFIED；Java25编译、3项单测、8项PG IT均 LOCAL_NOT_RUN。
+- 不得将静态源码提交、CI pending 或空 Jobs API 记为验收通过；Backend PR #2573 保持 Draft，不合并不部署，PEP OFF。
