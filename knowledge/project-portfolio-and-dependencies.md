@@ -543,3 +543,14 @@ Backend PR #2560 exact-head Run #15215 / `51424680277`，Linux Job `158901849692
 - Backend PR #2566 文档最新 head `f51c8bbbd1d98d4406da58e2697cc16d54d0771a` Run #15241 / `51436601002` pending，Jobs API 返回空数组；前一 head `6ace144a…` 的 Run #15240 cancelled。文档 PR 本地 LOCAL_NOT_RUN。
 - Backend PR #2566 已补 UserController/AdminService 成员写入口矩阵：当前无已存在用户跨租户加入/停用成员恢复 API；CSV import 调用 createUser；updateUser 更新 member_role、不更新 membership.status；deleteUser 物理删除当前租户成员。
 - Issue #2567 增补 backfill 证据：已有真实 PG IT 覆盖分页、幂等、REQUIRES_NEW、Outbox失败回滚、update/delete各20轮并发；但无全租户持久化游标/最终完成证明，未执行。
+
+
+### 12.32 Backend 用户租户成员生命周期 API 实现（2026-12-24）
+
+- Backend Draft PR #2568：`https://github.com/jake1012wj/onevue-webflux/pull/2568`，head `7ef02c03349e6aa62095646efa55d8f177018ab4`，base `9ef1a29979b2165616b60f515a3c7db61f0858cc`，ahead 8 / behind 0，7 files。
+- 新增 `POST /system/user/{id}/membership`，tenantId 只来自 TenantContext；不接受请求体 tenantId/memberRole/roleIds；返回 ADDED/REACTIVATED/UNCHANGED。
+- 新成员默认为 MEMBER。恢复停用成员时也重置为 MEMBER，清理 legacy `onevue_user_role`，撤销 New RBAC USER 主体下全部 ACTIVE assignment，避免历史授权自动复活。
+- 成员关系、旧 auth_version + TENANT_MEMBERSHIP Outbox、New RBAC USER subject revision 和 V313 Outbox 同一主 PostgreSQL 事务。
+- 新增真实 PG IT：跨租户加入/重复 no-op、legacy role 清理、New RBAC ACTIVE assignment 撤销、旧 auth Outbox 失败回滚。
+- Exact-head Run #15246 / `51439042901` pending，Jobs API 空数组，尚无 Runner/steps/退出码；新增 PG IT NOT_VERIFIED；本地 LOCAL_NOT_RUN。
+- Backend PR #2566 已合并并进入 main；Backend PR #2565 closed/merged=false，不称已合并。PEP OFF、不部署、不合并 Draft。
