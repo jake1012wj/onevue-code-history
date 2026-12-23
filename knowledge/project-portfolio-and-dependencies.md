@@ -152,3 +152,41 @@
 - Backend PR #2556 保持 Draft；Unit 4098/0/0/5、PostgreSQL 1307/0/0/1、Alert 18/18、Linux Java25 编译 SUCCESS；Architecture Guard 仍因 runner_id=0、steps/logs 缺失为 NOT_VERIFIED。
 - Admin、Mobile、Ops Hosted Jobs 的无 Runner/无 steps 结果仍 NOT_VERIFIED；真实 Admin 租户菜单快照与 MENU/BUTTON 挂载仍未验证。
 - 不合并 Draft PR、不部署；PEP OFF；Vben PAUSED。
+
+## 9. 2026-12-24 继续推进：BUTTON 目标权限复用修复已合并，来源生命周期仍待定
+
+### 9.1 五仓主线与开放 PR 刷新
+
+本轮再次通过 GitHub 查询最近提交与开放 PR，五仓 main SHA 与上一节记录一致：
+
+| 仓库 | main SHA | 开放 PR |
+|---|---|---|
+| onevue-webflux | `e9b83fe3f5672392e6541662b8671bb8c0617e69` | #2556 Draft |
+| onevue-admin | `eeb394a7570711a706bfefb32c42166d7877da96` | 无 |
+| uniapp-master | `ee35b924b5fe4a81a657618eb195369614233787` | #1 Draft |
+| onevue-ops | `c79f9790a2edf76ad056f008d64380ea800ade4e` | 无 |
+| onevue-code-history | `7629e79d703c246e23adbad30da1de49693edf71` | #79 Draft |
+
+### 9.2 Issue #2067 的实现边界更新
+
+- PR #2337（`fix(authz): prevent implicit reuse of granted MENU BUTTON permissions`）当前已 CLOSED 且 merged，合并时间为 2026-12-20。该修复已经把普通菜单编辑器与历史权限显式挂载流程区分开：
+  - 普通菜单保存新建 BUTTON、非 BUTTON 转 BUTTON、BUTTON 改码时，拒绝同 scope 已映射到其他 BUTTON 的 permission code。
+  - 普通菜单编辑器拒绝隐式复用已有 role grants 的目标 permission code。
+  - 旧 permission code 仍有角色引用时拒绝改码，并规范化旧 code 后再查引用。
+  - 检查位于菜单树事务/advisory lock 内，与角色授权写入共用锁边界。
+  - 历史权限显式挂载走专用 `savePermissionMountedButton()`，先由挂载服务校验 permissionId、状态、scope 与目标 MENU；不能把该受控流程误伤为普通编辑器隐式复用。
+- 因此后续不应重复实现 PR #2337 的目标 code 保护。#2067 仍需继续解决的是更广义的来源生命周期：一个 permission code 多个 MENU_BUTTON/MANUAL/API_ONLY 来源的聚合规则、最后一个有效来源停用后的角色授权语义、权限目录 status 与来源状态的关系，以及这些变更是否需要 auth_version + Outbox。
+- 现有用户权限装载 SQL 未关联 `onevue_permission_source`，也未过滤 `source_status`。这说明 source inactive 目前不是运行时 authority 的撤销条件；不能只添加 source_status SQL 过滤，因为那会在多来源共享或 MANUAL/API_ONLY 来源仍有效时错误撤销权限。
+- 当前可执行的安全结论：保留既有 role grants 与 permission 目录；在来源生命周期业务语义、跨来源聚合和授权失效机制定稿前，不自动删除、停用或迁移权限记录。对未来来源变更需先明确“有效来源集合”及其 scope 规则，并在统一事务/锁边界中处理引用、revision、auth_version 和 Outbox。
+
+### 9.3 Backend main Run #15203 进行中状态
+
+- Run #15203，ID `51409774199`，绑定 Backend main SHA `e9b83fe3f5672392e6541662b8671bb8c0617e69`，本轮刷新时仍在运行。
+- PostgreSQL Job `158863647944` 为 IN_PROGRESS；菜单/授权相关步骤已真实执行并完成，包括 RBAC 用户授权、角色授权与 auth-version Outbox 同事务、AdminService 授权写入原子性、历史权限挂载事务、菜单 Controller 保存入口事务、BUTTON 审计快照租户隔离与 JWT/租户 HTTP 集成、菜单树双连接事务锁、菜单与数据适配器、Outbox Worker PostgreSQL+Redis 故障恢复、权限仓储行锁并发等。AI Studio convergence/probe fencing 步骤仍在执行，其后多个 AI Dev/文件/配置 suite 尚 pending；因此此时没有 PostgreSQL 总测试数或最终 PASS 结论。
+- Architecture/source guard Job `158863648069` 已被 GitHub 标记 completed/failure，但无 steps/logs，日志下载返回 BlobNotFound；无源码执行证据，仍为 `NOT_VERIFIED`，不能归因源码失败或视为通过。
+- Alert smoke、Linux Java 25 compile 与 Unit Jobs 在本轮刷新时仍 queued；必须等待真实执行和最终日志，不得把 queued 视为通过。
+- Admin main Run #4054、Ops main Run #1563 的 Hosted Jobs 仍无 Runner/steps/logs 执行证据，均为 `NOT_VERIFIED`；Mobile Run #1 同样无源码执行证据。各仓库本地验收仍 `LOCAL_NOT_RUN`。
+
+### 9.4 本轮执行边界
+
+本轮完成了五仓主线/PR/CI 刷新、PR #2337 合并状态确认和 #2067 后续范围校准；未修改产品授权代码，未运行本地测试。下一步等待 Backend Run #15203 完成并读取 PostgreSQL 总结，继续追踪来源表 schema、MANUAL/API_ONLY 语义及来源最后有效状态的写入路径。PEP OFF；不合并 Draft PR、不部署；Vben PAUSED。
