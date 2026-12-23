@@ -611,3 +611,11 @@ Backend PR #2560 exact-head Run #15215 / `51424680277`，Linux Job `158901849692
 - Backend PR #2568 head `61758ff426f5570175c40a65efa2833d1e32f9ec`；PR API 返回 `mergeable=false`、`mergeable_state=dirty`。
 - 同一时点 GitHub compare base `9ef1a29979b2165616b60f515a3c7db61f0858cc` 与 head 返回 `ahead=35`、`behind=0`，并确认最新提交父节点是此前 head `2a58d144...`。这两组元数据表现不一致；当前不推断为真实文件冲突，也不推断可安全合并。
 - 维持 Draft，不合并、不部署；后续需刷新 PR mergeability、base/head SHA 和 compare 结果后再判断。
+
+
+### 12.38 Backend main 误提交回滚与 PR 分支校正（2026-12-24）
+
+- 复核发现提交 `5caefcb438b43f267754325d56cbfe4fd7f1d007` 曾意外直接落到 Backend main（其 parent 是原 main `9ef1a29979b2165616b60f515a3c7db61f0858cc`），而不是 PR 分支。
+- 已通过带 expected SHA 的 force-with-lease ref 更新，将 Backend main 精确恢复到 `9ef1a29979b2165616b60f515a3c7db61f0858cc`；刷新确认 main 已恢复，未保留该误提交。
+- 随后将同一请求体隔离测试明确提交到 PR 分支，提交 `2beaafe66c7d1c858209d8606af5ac8e4ea8aba7`，其 parent 为此前 PR head `61758ff426f5570175c40a65efa2833d1e32f9ec`；PR #2568 当前 head 为 `2beaafe...`，compare base/main `9ef1a299...` 显示 ahead=36、behind=0，PR API mergeable=true，仍 Draft。
+- 当前 head 尚无 exact-head workflow run；本地 LOCAL_NOT_RUN。此次误提交已回滚并纠正，不应作为 main 已合并内容或验收证据。
