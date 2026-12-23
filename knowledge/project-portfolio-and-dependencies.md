@@ -776,3 +776,12 @@ Backend PR #2560 exact-head Run #15215 / `51424680277`，Linux Job `158901849692
 - Backend PR #2571 head `db6861a0a7025f50bc5165afc530b153da99575b` 的 Run #51449785847 仍 pending，Jobs API 空数组：NOT_VERIFIED。
 - Mobile PR #1 head `9513c870eb7d30c1af27289801c5b88d53e6a61a` 的 Run #51405356075 completed/failure，但两个 Job 的 logs_url=null、steps=null；只能标记 NOT_VERIFIED，不能把它归因为源码失败或验收通过。
 - Code History PR #85 新 head 以 PR 实时状态为准；当前无 exact-head workflow run。所有相关本地工作区不可用，Java25/Node/Python/PG 集成测试均按实际范围标 LOCAL_NOT_RUN。
+
+
+### 12.58 Backfill 批次 Outbox/Revision 不变量与 checkpoint 防护（2026-12-24）
+
+- Backend PR #2572 head `1967f48869d6a9b1c803b1132575da6a63a5bffa`，base main `31bd2752f8cd8fd6e3366275ada656d06359fc4e`，Draft。
+- `reconcileTenantRunBatch` 在持久化 checkpoint 前验证 `outbox_count == initialized_count`、`initialized_count <= candidate_count`。计数不变量不满足则抛错，REQUIRES_NEW 整批事务回滚，不推进 cursor。
+- 新增 `NewRbacSubjectRevisionBackfillBatchInvariantTest` 3 项单测：候选中含已存在 revision 的正常情况、revision/Outbox 不一致拒绝、初始化数超过候选数拒绝。源码结构静态检查正常；单测未执行。
+- 原 `NewRbacSubjectRevisionBackfillRunLedgerPostgresIT` 仍为 6 项；PG IT、Java25编译及单测均 LOCAL_NOT_RUN。Exact-head workflow 尚待刷新，NOT_VERIFIED。真实 PostgreSQL 故障注入原子回滚与在线生命周期并发仍未证明。
+- `OnevueUserTenantRepository` 通用 CRUD 写能力尚未收敛；全仓成员写入口审计未完成。PEP OFF。
