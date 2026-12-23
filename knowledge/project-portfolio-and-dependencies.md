@@ -878,3 +878,12 @@ Backend PR #2560 exact-head Run #15215 / `51424680277`，Linux Job `158901849692
 - Exact-head Run #51462616817 状态 pending，但 Jobs API 返回空数组；Hosted CI NOT_VERIFIED。Java25 编译、7 项单测、9 项 PG IT 均 LOCAL_NOT_RUN。
 - 真实 AdminServiceImpl 生命周期并发 E2E、成员新增/恢复/角色变更并发矩阵、OnevueUserTenantRepository 通用 CRUD 写入口全仓审计/收敛、受控运维执行器仍未完成。
 - PEP OFF，不执行实际回填，不合并 Draft，不部署；Admin PR #655、Ops PR #138 已 merged；Mobile PR #1 仍 Draft/Open；Code History PR #85 已 merged。
+
+### 12.71 Backend PR #2576 持久化回填与真实成员删除服务并发覆盖（2026-12-24）
+
+- Backend PR #2576 当前分支 `feat/authz-subject-revision-backfill-mainline-20261224d`，基于 main `28e054f0e43ae3e201249a2fed6ca889ac3cd297`；本轮新增服务级 PostgreSQL 集成测试后，分支 compare 为 ahead 10 / behind 0，仍为 Draft/Open。
+- 复核更正：main 原有 `AdminServiceTenantLifecyclePostgresIT` 已通过真实 `AdminServiceImpl.deleteUser` 与无状态 `reconcileTenantBatch` 并发，也已有真实 `updateUser` 并发测试；不能再笼统称真实服务入口并发测试缺失。
+- 本轮新增 `durableBackfillRunAndRealMembershipDeletionSerializeWithoutDeadlock`，把真实 `AdminServiceImpl.deleteUser` 与持久化 `startOrResumeTenantRun` / `reconcileTenantRunBatch` 放入独立 PostgreSQL 事务并发，检查最终 anti-join、run COMPLETED、revision/Outbox 数量一致。单个 JUnit 测试方法执行 20 轮迭代。
+- 当前源码数量：批次不变量单测 7 项；Backfill run ledger PostgreSQL IT 9 项；AdminServiceTenantLifecyclePostgresIT 共 20 个 `@Test` 方法（本轮新增 1 项）。数量仅指源码，不是实际执行或通过数量。
+- Backend PR #2576 当前 exact head `5a5677492548b6513ace58ff8ab33815b161c38d`；pull_request workflow runs 查询为空，Hosted CI NOT_VERIFIED；Java 25 编译及上述测试 LOCAL_NOT_RUN。
+- `OnevueUserTenantRepository` 通用 CRUD 写面与全仓写入口审计仍未闭环；受控运维执行器仍未接入。PEP OFF，不执行回填，不合并 Draft，不部署。
