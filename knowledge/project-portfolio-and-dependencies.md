@@ -716,3 +716,10 @@ Backend PR #2560 exact-head Run #15215 / `51424680277`，Linux Job `158901849692
 - 本轮发现并修复 `createUser` 校验链闭合结构问题；当前对 `createUser`、`updateUser`、`validateMemberRoleRequest` 做了括号/花括号配对静态扫描，三个方法均无不平衡。这不是 Java 编译/测试证据。
 - 当前 head 无 exact-head workflow run；上一 head `7f8766f76e27cfeb7d8a3110b0656b7be28ad333` 的 Run #51449131187 pending，Jobs API 空数组，NOT_VERIFIED；本地 LOCAL_NOT_RUN。
 - PR #2571 修复内容仍是：通用 create/update 写入前拒绝 OWNER/ADMIN，保留 MEMBER/未指定与降权；独立 OWNER/ADMIN 授予工作流尚未实现。PEP OFF。
+
+
+### 12.51 Backend exact-head CI Run #51449785847（2026-12-24）
+
+- Backend PR #2571 current head `db6861a0a7025f50bc5165afc530b153da99575b` has exact-head Run #51449785847, status pending. Jobs API returns an empty array; no Runner, steps, exit code, test count or logs are available, therefore NOT_VERIFIED.
+- The prior Run #51449131187 also remains pending on an older head with empty Jobs API. Do not reuse its status as evidence for the current head.
+- Backend local tests remain LOCAL_NOT_RUN. PR #2571 remains Draft/Open, mergeable=true, not merged. PEP OFF.
