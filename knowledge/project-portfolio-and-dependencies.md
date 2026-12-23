@@ -295,3 +295,11 @@ Backend Draft PR #2559：
 - PR #2557 Run #15206 的真实 Linux Job 已执行：Docker pull retry 检查成功；ARM64 容器内 Linux Java 25 compile/check 步骤失败。Job steps 可读取，但完整 logs 返回 BlobNotFound，故确认该步骤失败、根因 `NOT_VERIFIED`；不能归因为源码或 Docker pull。其他 Unit/PostgreSQL/Alert jobs 仍 QUEUED。
 - PR #2559 Run #15212 的 Unit/PostgreSQL/Alert/Linux Java 25 jobs 仍 QUEUED，Architecture/source guard 无可读 steps/logs，`NOT_VERIFIED`。
 - 新建 PR #2560（head `09b2399460128fa8df895a32c2dc50518cc272cc`），补充已软删除权限目录不得重新激活 MANUAL 来源的事务回滚测试；exact-head CI 尚未返回 Run。
+
+
+### 12.4 PR #2560 exact-head CI
+
+- Backend Draft PR #2560 head `09b2399460128fa8df895a32c2dc50518cc272cc`，Run #15215 / ID `51424680277`。
+- Linux Java 25 Job `158901849692` 已分配 Runner：checkout、Docker Desktop preparation、bounded image-pull retry 均 SUCCESS；ARM64 容器内 compile/check 正在执行。
+- Unit、PostgreSQL、Alert Jobs QUEUED；Architecture/source guard Job `158901850634` completed/failure，但无可读 steps/logs，标记 NOT_VERIFIED。
+- 该 Run 仍在进行，当前不能宣称 PR #2560 测试通过。
