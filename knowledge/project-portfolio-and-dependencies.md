@@ -887,3 +887,9 @@ Backend PR #2560 exact-head Run #15215 / `51424680277`，Linux Job `158901849692
 - 当前源码数量：批次不变量单测 7 项；Backfill run ledger PostgreSQL IT 9 项；AdminServiceTenantLifecyclePostgresIT 共 20 个 `@Test` 方法（本轮新增 1 项）。数量仅指源码，不是实际执行或通过数量。
 - Backend PR #2576 当前 exact head `5a5677492548b6513ace58ff8ab33815b161c38d`；pull_request workflow runs 查询为空，Hosted CI NOT_VERIFIED；Java 25 编译及上述测试 LOCAL_NOT_RUN。
 - `OnevueUserTenantRepository` 通用 CRUD 写面与全仓写入口审计仍未闭环；受控运维执行器仍未接入。PEP OFF，不执行回填，不合并 Draft，不部署。
+### 12.72 Backend PR #2576 最新 exact-head Runner 状态（2026-12-24）
+
+- Backend PR #2576 exact head `5a5677492548b6513ace58ff8ab33815b161c38d` 对应 Run #51463343062，状态 pending；Jobs API 返回空数组，Hosted CI NOT_VERIFIED。该状态不证明测试已启动或通过，也不能归因源码失败。
+- Mobile PR #1 exact head `283cf4c5ada67286237ad352f8b93250b17ad70f` 的 Run #51455947439 为 completed/failure，但 TypeScript typecheck 与 H5 build 两个 Job 均无 steps/logs（runner_id=0），NOT_VERIFIED。
+- Code History PR #86 当前 exact head `9c8c77e2f6d527276c266b51b027b8b901ecf991` 没有关联 pull_request workflow run，Hosted CI NOT_VERIFIED。
+- Backend Java25 编译及批次单测、Backfill PG IT、AdminServiceTenantLifecyclePostgresIT 均 LOCAL_NOT_RUN。PEP OFF，不执行回填、不部署、不合并 Draft。
