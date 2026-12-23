@@ -759,3 +759,12 @@ Backend PR #2560 exact-head Run #15215 / `51424680277`，Linux Job `158901849692
 - PR #2572 真实成员测试 fixture 已补 tenant/user/membership 建立和清理，测试链修复为在 lease 获取后再构造批次调用；新增测试总数 5。静态括号扫描通过，未执行 Java 编译或 PostgreSQL IT。
 - Exact-head Run #51453071793 pending，Jobs API 空数组，无可验证 Job/steps/logs/退出码/测试数，NOT_VERIFIED；本地 Java25 编译、单测、PG IT LOCAL_NOT_RUN。
 - Backfill 批次锁升级为 USER→membership 的 FOR UPDATE；仍待故障注入事务原子性、在线生命周期并发、非空 anti-join 二轮修复、受控运维执行器和全仓写入口审计。PEP OFF。
+
+
+### 12.56 非空最终核对二轮扫描与成员写入口审计（2026-12-24）
+
+- Backend Draft PR #2572 head `26445722a89920d669252596fbf201735ea0b8d8`，base main `31bd2752f8cd8fd6e3366275ada656d06359fc4e`，ahead 28/behind 0，mergeable=true/clean。
+- Backfill PostgreSQL IT 增至 6 项。新增非空 anti-join 场景：预置有效 membership 但无 revision，第一次 verify 断言 missing=1/cursor=0/RUNNING，随后执行真实批次并再次 verify 完成。真实成员 fixture 还覆盖 ACTIVE/INACTIVE membership、软删除排除和 revision/Outbox 对账。
+- 文档修订：早期 `FOR KEY SHARE` 锁说明标为历史废弃，当前实现 USER→membership 两阶段 `FOR UPDATE`。AdminServiceImpl 初步审计定位 createUser、addUserToTenant、updateUser、deleteUser、saveTenant 写入口及同事务 revision 路径。
+- 未闭环：`OnevueUserTenantRepository` 继承 `ReactiveCrudRepository`，通用写能力仍可绕过生命周期应用服务；GitHub Code Search incomplete，不能宣称全仓无旁路。尚需 repository usage、migration/trigger/job/script/import 全量盘点与收敛。
+- Exact-head `26445722...` 无 workflow run，NOT_VERIFIED；Java25编译/单测/PostgreSQL IT LOCAL_NOT_RUN。故障注入原子回滚、在线生命周期并发、受控运维执行器未完成。PEP OFF。
