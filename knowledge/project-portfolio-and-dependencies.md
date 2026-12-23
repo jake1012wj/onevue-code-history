@@ -674,3 +674,11 @@ Backend PR #2560 exact-head Run #15215 / `51424680277`，Linux Job `158901849692
 - 合并不等于测试通过：PR exact-head Run #51444468761 的 Typecheck/build、Admin page standard unit tests、Changed admin page standard 均 completed/failure，但每个 Job `runner_id=0`、`steps=[]`、`logs_url=null`；合并后 push Run #51446878566 同样 runner_id=0、steps=[]。标记 NOT_VERIFIED，不归因源码失败；本地 LOCAL_NOT_RUN。
 - Code History PR #83 已确认 Closed/merged=false；main 为 `477d772d72146b4bd67f247241cd2a7c6e3d9eca`。已从该 main 新建 Draft PR #84 承接剩余连续性记录，不重开旧 PR。
 - Code History PR #84 head `e3cd664e472f5716506e8930bf51909c1bc10275`，base `477d772...`，compare ahead=1/behind=0，mergeable=true；exact-head workflow 暂无 run，本地 LOCAL_NOT_RUN。
+
+
+### 12.46 Backend 成员写入口与 memberRole 权限边界复核（2026-12-24）
+
+- Backend PR #2570 最新 head 已推进至 `46f0c1c7fb306353251f27f3daa2a8474ef4e916`，在生命周期审计文档新增 8.7 节，源码级梳理 `createUser/importUsers`、`addUserToCurrentTenant`、`updateUser`、`deleteUser/deleteUsers`、`saveTenant/deleteTenant` 对 membership 与 USER subject revision/V313 Outbox 的处理。
+- 新发现待核风险：`UserSaveRequest.memberRole` 允许 OWNER/ADMIN/MEMBER，`createUser` 和 `updateUser` 仅使用通用 `system:user:edit` Controller 权限；而新增已有用户加入/恢复接口固定 MEMBER。尚未证明 TENANT_ADMIN 能否借此获得 OWNER 实际管理能力，因此仅登记为待核边界，不称为已确认漏洞。
+- Backend Issue #2567 已更新，纠正旧描述（称已有用户加入/恢复 API 不存在），列出已具备路径和未完成项：Repository 通用 CRUD 全调用方、SQL/migration/trigger/script、memberRole 消费点和 actor ceiling、真实 PG 并发、Backfill run ledger、生产 JWT/OAuth HTTP。
+- 本轮只做源码审查和文档/Issue 更新，没有修改业务实现，没有执行测试；LOCAL_NOT_RUN。Backend #2570 head `46f0c1c7...` 尚无 exact-head workflow run，旧 Run #51446889860 queued，source guard runner_id=0/steps=[] 为 NOT_VERIFIED。PEP OFF。
