@@ -796,3 +796,10 @@ Backend PR #2560 exact-head Run #15215 / `51424680277`，Linux Job `158901849692
 - 测试只接受 SQLSTATE `23505` 为预期故障，其他异常直接失败。静态结构检查：该 PG IT 7 项、批次不变量单测 3 项，Java源码括号配对正常；不等于编译或测试通过。
 - 最新 exact-head Run `51455667977` pending，Jobs API 空数组，无可验证 Runner/steps/logs/退出码/测试数，NOT_VERIFIED。Java25编译、3项单测、7项PG IT均 LOCAL_NOT_RUN。真实生命周期并发、受控运维执行器、Repository泛型写入口闭环仍待完成。
 - `OnevueUserTenantRepository` 代码搜索未得到可用结果，GitHub code search `incomplete_results=true`；不据此推断无调用点。main树中已确认该接口继承 `ReactiveCrudRepository`，其通用写能力风险继续保留为未闭环项。
+
+
+### 12.60 Mobile CI 路径过滤补齐（2026-12-24）
+
+- Mobile PR #1 head `283cf4c5ada67286237ad352f8b93250b17ad70f`，base main `ee35b924b5fe4a81a657618eb195369614233787`，Draft。
+- `.github/workflows/mobile-ci.yml` 的 push/pull_request paths 新增根目录 `index.html` 与 `shims-uni.d.ts`。前者改变 H5 入口构建结果，后者改变 Vue/TypeScript 类型声明；此前这两类修改可能绕过 Mobile CI。
+- exact-head Run #51455947439 已结束为 failure，但两个 Jobs 的 `runner_id=0`、`steps=[]`、`logs_url=null`，故 NOT_VERIFIED，不能归因为源码失败或通过。Node 20.13.1 / pnpm 9.15.9 类型检查和 H5 构建尚无可验证日志；本地执行 LOCAL_NOT_RUN。
