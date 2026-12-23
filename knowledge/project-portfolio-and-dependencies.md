@@ -260,3 +260,35 @@ PermissionServiceImpl.softDelete() 原先只软删除 onevue_permission，没有
 
 - PR #2558 为 Draft；历史 Run #15207（head `1609cd2...`）与 Run #15208（head `fb7232d...`）均非当前 head 验收。曾在 head `1a6803c...` 触发 Run #15210（pending）。复核 PostgreSQL IT 后发现临时表缺少 Repository UPDATE 所需的 `update_time`，已按 V304 补列；当前最新 head `363ffa7a827743c2185323079650f32bcb99451e` 对应 exact-head Run #15211 / ID `51423324299`，状态 `pending`、尚未生成 Jobs。PR #2557 Run #15206 四个测试 Jobs仍 QUEUED，Architecture Guard 无 Runner/steps/logs，NOT_VERIFIED。本地测试 `LOCAL_NOT_RUN`。
 - PEP OFF；不合并 Draft PR、不部署；Vben PAUSED。
+
+
+## 12. 2026-12-24 BUTTON 改码事务原子性 PostgreSQL 验收
+
+### 12.1 #2067 并发保护源码核验
+
+以 Backend main `78db70406a54efcb571b142bb27eb1b10940adc3` 为基线，复核 `OnevueMenuServiceImpl`、`PermissionServiceImpl`、`RoleServiceImpl`、`RoleRepositoty`、`OnevueMenuRepository` 与 System Controller：
+
+- 菜单树写入、权限目录改码/删除、角色权限替换均先调用同一个 `pg_advisory_xact_lock(7319472051842)` 事务级锁。
+- 锁顺序统一为菜单树锁 -> 角色行 -> 权限行；RoleServiceImpl 的角色权限替换也在锁定角色前取得菜单树锁。
+- `countPermissionCodeReferences` 不按角色 status 或 is_deleted 过滤，防止停用/软删除角色恢复后重新获得旧权限码。
+- GLOBAL 菜单来源检查覆盖 GLOBAL 角色与所有 TENANT 角色；TENANT 菜单来源检查只覆盖所属租户 TENANT 角色。
+- 普通 BUTTON 新增/改码拒绝复用其他 BUTTON 已映射权限码或已有角色授权权限码；改码/改父级/改类型时检查旧编码角色引用。
+- `MenuController.save` 有响应式事务，菜单更新、旧 MENU_BUTTON 来源停用、新权限目录创建、新来源登记在同一事务内。
+- 管理端 `MenuPage.tsx` 仍提供 permission 输入字段，故最终拒绝规则必须由 Backend 可靠执行；当前服务端已做引用保护。
+
+### 12.2 新增回归测试
+
+Backend Draft PR #2559：
+- Branch `test/authz-button-code-change-atomicity-20261224`
+- Head `7311f7a26aaa379b71ee9cb9b26fab6bc226643e`
+- 在真实 PostgreSQL `MenuControllerSavePostgresIT` 中先创建 BUTTON 和旧 ACTIVE 来源，再注入仅对新权限码来源登记失败的 PostgreSQL trigger。
+- 通过真实 Controller 更新 BUTTON 权限编码，验证失败后事务回滚：旧菜单编码不变、旧来源仍 ACTIVE、新权限目录不存在、新来源不存在。
+- 使用真实 R2DBC Repository、菜单业务服务、权限同步适配器和 Controller 事务代理；仅将角色引用计数隔离为 0，聚焦事务原子性。
+
+### 12.3 CI / 验收
+
+- PR #2559 exact-head Run #15212 / ID `51423955204`，head `7311f7a26aaa379b71ee9cb9b26fab6bc226643e`。
+- Unit、Alert smoke、PostgreSQL、Linux Java 25 四个 Jobs 当前 QUEUED。
+- Architecture/source guard Job `158899375558` completed/failure，但 steps 无法读取、logs 返回 BlobNotFound，标记 `NOT_VERIFIED`，不是源码失败证据。
+- 本地 `LOCAL_NOT_RUN`；PR #2559 Draft，不合并、不部署，PEP OFF。
+- PR #2558 exact-head Run #15211（`51423324299`）仍 pending 且未生成 Jobs；PR #2557 Run #15206 仍 queued。Hosted CI 当前尚未提供这些分支的可用执行证据。
