@@ -339,3 +339,13 @@ Backend PR #2560 exact-head Run #15215 / `51424680277`，Linux Job `158901849692
 - PR #2559 Run #15212 / `51423955204` 的 Unit、PostgreSQL、Alert、Linux Java 25 Jobs 仍 QUEUED；Architecture/source guard 无可读 Steps/logs，NOT_VERIFIED。
 - PR #2560 Run #15215 的 Linux Job 真实根因仍为容器缺 Git 导致诊断命令 exit 127；PR #2561 已修复此脚本依赖，等待 exact-head CI。
 - 本地验收仍 LOCAL_NOT_RUN。PR #2559/#2560/#2561 保持 Draft；不合并、不部署；PEP OFF。
+
+
+### 12.8 GitHub Actions Runner 分配状态精确核验
+
+通过 GitHub Actions REST jobs 原始响应再次检查 Run #15216（#2561）、#15212（#2559）、#15215（#2560）和 #15206（#2557）：
+- #2561 Run #15216：Linux Java 25、Unit、PostgreSQL、Alert 四个 Job 均 `runner_id=0`、`runner_name=""`、`steps=[]`、QUEUED；Architecture/source guard 虽显示 completed/failure，但同样 `runner_id=0`、`steps=[]`，logs BlobNotFound。该 failure 不构成 guard 脚本执行失败证据。
+- #2559 Run #15212：四个测试 Job 均 `runner_id=0`、`steps=[]`、QUEUED；Architecture/source guard completed/failure但 `runner_id=0`、`steps=[]`。
+- #2560 Run #15215：Linux Job 确实分配 Runner ID 22（`onevue-mac-webflux-2`）并执行 8 steps，故其容器内缺Git、exit 127 是真实脚本执行故障；Unit/PostgreSQL/Alert仍 `runner_id=0`、`steps=[]`；Architecture/source guard同样未分配Runner。
+- #2557 Run #15206：Linux Job真实Runner ID 22执行8 steps；Unit/PostgreSQL/Alert仍 `runner_id=0`、`steps=[]`；Architecture/source guard未分配Runner。
+- 因此不能概括为“所有Runner离线”；当前可证事实是部分 Job 被真实Runner执行，其他 Job 没有分配Runner。Architecture/source guard的completed/failure是无Runner/无steps状态，不得记为源码guard失败。
