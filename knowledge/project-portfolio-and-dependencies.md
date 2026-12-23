@@ -785,3 +785,5 @@ Backend PR #2560 exact-head Run #15215 / `51424680277`，Linux Job `158901849692
 - 新增 `NewRbacSubjectRevisionBackfillBatchInvariantTest` 3 项单测：候选中含已存在 revision 的正常情况、revision/Outbox 不一致拒绝、初始化数超过候选数拒绝。源码结构静态检查正常；单测未执行。
 - 原 `NewRbacSubjectRevisionBackfillRunLedgerPostgresIT` 仍为 6 项；PG IT、Java25编译及单测均 LOCAL_NOT_RUN。Exact-head workflow 尚待刷新，NOT_VERIFIED。真实 PostgreSQL 故障注入原子回滚与在线生命周期并发仍未证明。
 - `OnevueUserTenantRepository` 通用 CRUD 写能力尚未收敛；全仓成员写入口审计未完成。PEP OFF。
+
+- 最终刷新：Backend PR #2572 exact-head `1967f48869d6a9b1c803b1132575da6a63a5bffa` Run #51454895215 pending，Jobs API 空数组，无 Runner/steps/logs/退出码/测试数，NOT_VERIFIED。新增 3 项批次不变量单测和 6 项 PostgreSQL IT 均 LOCAL_NOT_RUN；Java25 编译 LOCAL_NOT_RUN。
