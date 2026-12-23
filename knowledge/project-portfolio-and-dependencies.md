@@ -596,3 +596,11 @@ Backend PR #2560 exact-head Run #15215 / `51424680277`，Linux Job `158901849692
 - Mobile #1 head `9513c870eb7d30c1af27289801c5b88d53e6a61a`，Run #51405356075 的 TypeScript typecheck/H5 build completed/failure，但 runner_id=0、steps=[]、logs_url=null，NOT_VERIFIED。
 - Code History #83 head `9ead5fb5ad88f87b525a8d1fbb4c55cbc251151f`，未发现 exact-head workflow run。
 - 所有本地测试均 LOCAL_NOT_RUN；不得把空 Runner 或空 Jobs 归因源码失败，也不得宣称通过。Backend/Admin/Code History PR 均保持 Draft，不合并不部署；PEP OFF，Vben PAUSED。
+
+
+### 12.36 成员加入请求体字段隔离测试（2026-12-24）
+
+- Backend PR #2568 新增 `UserControllerMembershipHttpSecurityTest.membershipMutationDoesNotAcceptClientTenantOrRoleOverrides`：已授权 POST 携带伪造 tenantId、memberRole、roles、roleIds，断言只将路径 userId 传入 `AdminService.addUserToCurrentTenant`。
+- 该测试固定 Controller 不接受客户端指定租户/角色，不能替代服务层 TenantContext 与成员状态业务校验。
+- Backend 最新 head `61758ff426f5570175c40a65efa2833d1e32f9ec`，PR #2568 Draft/Open；提交后尚未发现 exact-head workflow run，本地 LOCAL_NOT_RUN。测试不得标记通过。
+- Admin #655 仍 head `b19b3827f2daf9e242b0923f1cff5b64c5d625bf`；成员候选搜索竞态修复及 source-contract test 已提交，但未执行。PEP OFF、不合并 Draft、不部署。
