@@ -922,3 +922,13 @@ Backend PR #2560 exact-head Run #15215 / `51424680277`，Linux Job `158901849692
 - AdminServiceTenantLifecyclePostgresIT 当前 23 个 JUnit @Test 方法；持久化 run × 真实 deleteUser、addUserToCurrentTenant 新增、addUserToCurrentTenant 恢复、updateUser(memberRole) 并发测试共 4 项，每项内部 20 轮。均 LOCAL_NOT_RUN。
 - Backend exact-head Run #51464675553 pending，Jobs API 空数组，Hosted CI NOT_VERIFIED。
 - PEP OFF，不执行实际回填，不部署，不合并 Draft。
+### 12.77 Backend mainline 前进与 PR #2578 重建（2026-12-24）
+
+- Backend main 从 `28e054f0e43ae3e201249a2fed6ca889ac3cd297` 前进至 `237d3b719389303b4272a862bcd2983912cec2f3`。新 main commit 修复 Backfill 服务 `Mono<Void>` 泛型/accessor、RunLedger 测试延迟订阅/lease 顺序等问题；这些修正已进入 main，不能再由旧分支覆盖。
+- 旧 PR #2576（head `70d42a21516841aa53608e572405e94fad304213`）和 PR #2577（head `624875acda79646df968e30e563f82ca79eaf62e`）已关闭，均 merged=false。分支基线落后/分叉后，已从新 main 建立 Backend Draft PR #2578。
+- Backend PR #2578：branch `feat/authz-subject-revision-backfill-mainline-20261224f`，head `569bd2eba504b3e5bddf0b84c4c51728191f67eb`，base `237d3b719389303b4272a862bcd2983912cec2f3`，ahead3/behind0，3 个文件（两份授权文档 + AdminServiceTenantLifecyclePostgresIT）。
+- PR #2578 新增 4 个真实生命周期入口 × 持久化 run 并发 PostgreSQL IT：真实 deleteUser、addUserToCurrentTenant 新增成员、addUserToCurrentTenant 恢复停用成员、updateUser(memberRole)。每项测试方法内部 20 轮，合计 4 个 JUnit @Test 方法。
+- `AdminServiceTenantLifecyclePostgresIT` 当前分支 23 个 @Test（main原有19 + 新增4）；`NewRbacSubjectRevisionBackfillBatchInvariantTest` 7 项；`NewRbacSubjectRevisionBackfillRunLedgerPostgresIT` 9 项；`AdminServiceRealOutboxAtomicPostgresIT` 24 项，其中已有 `createUserMembershipInsertSuppressedRollsBackEntireCreation` 和 `createUserNewRbacOutboxFailureRollsBackEntireCreation` 两项整笔回滚测试源码。所有测试均未取得本地执行证据。
+- PR #2578 exact head 对应 Run #51465152800：3 个 self-hosted macOS ARM64 jobs 仍 QUEUED、runner_id=null；Architecture and authorization source guards 显示 completed/failure，但 runner_id=0、steps=[]、logs_url=null。因此 Hosted CI NOT_VERIFIED，不能归因源码失败。
+- Code History PR #86 当前 head `9cd12196e801626c9d21ff9f4d70e1064df7dc27`，Draft/Open；当前 exact head 暂无 pull_request workflow run，NOT_VERIFIED。
+- PEP OFF，不执行实际回填，不部署，不合并 Draft。
