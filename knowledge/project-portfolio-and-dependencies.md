@@ -699,3 +699,12 @@ Backend PR #2560 exact-head Run #15215 / `51424680277`，Linux Job `158901849692
 - PR #2571 在 `createUser` / `updateUser` 的数据库访问前统一拒绝 OWNER/ADMIN，大小写/首尾空白不敏感；允许 MEMBER/未指定，允许降权为 MEMBER。DTO/OpenAPI 文档同步，并新增 `AdminServiceMemberRoleRequestGuardTest` 覆盖特权角色、输入绕过、普通角色和空请求。
 - PR #2571 head `7f8766f76e27cfeb7d8a3110b0656b7be28ad333`，base main `b5b309605db20b248159f9642cb57b1284c2ff83`，Draft/Open、mergeable=true；无 exact-head workflow run，本地 LOCAL_NOT_RUN。修复未合入 main。
 - OWNER/ADMIN 独立授予命令尚未实现；仍需可信 actor ceiling、所有权转让、唯一/最后 OWNER 不变量、并发锁与审计。Backfill run ledger、全仓写入口盘点、真实 PG 并发、生产 JWT/OAuth HTTP 验收均未完成。PEP OFF。
+
+
+### 12.49 Backend 成员角色修复的最新提交与验收状态（2026-12-24）
+
+- Backend main：`b5b309605db20b248159f9642cb57b1284c2ff83`。新 Draft PR #2571：`https://github.com/jake1012wj/onevue-webflux/pull/2571`，base 为该 main，head `d9d6cfb039788086391ea4c985d3b45882259125`，ahead 6 / behind 0，mergeable=true。
+- PR #2571 已确认并修复通用用户资料接口的成员角色越权授予：TENANT_ADMIN + `system:user:edit` 原可通过 create/update 写入 OWNER/ADMIN；现在在 `createUser`/`updateUser` 访问数据库前统一拒绝特权成员角色，更新 DTO/OpenAPI 并新增 guard 单测。
+- 上一 head `7f8766f76e27cfeb7d8a3110b0656b7be28ad333` 的 Run #51449131187 pending，Jobs API 空数组，无 Runner/steps/退出码/测试数/logs，NOT_VERIFIED；当前 head `d9d6cfb039788086391ea4c985d3b45882259125` 暂无 exact-head workflow run；本地 LOCAL_NOT_RUN。
+- Code History PR #84 已 merged，main `6404fdcfba1c916d7b3a07eedccc1806d1de742b` 已包含 12.48。此记录通过后续 PR 增量维护。
+- OWNER/ADMIN 独立授予流程、可信 actor ceiling、所有权转让与唯一/最后 OWNER 不变量仍未实现；Backfill run ledger、全仓写入口盘点、真实 PG 并发、生产 JWT/OAuth HTTP 验收仍待完成。PEP OFF。
