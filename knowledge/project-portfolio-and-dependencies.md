@@ -507,3 +507,6 @@ Backend PR #2560 exact-head Run #15215 / `51424680277`，Linux Job `158901849692
 - PR #2564 已 closed / merged=false；PR #2565 是唯一当前恢复审查入口。PR #2562 仍 closed / merged=false。
 - 五仓 main 最新：Backend `e08bc781a7f168e2b4106aa9e2379a3f6fb0d534`；Admin `375a8548b8144c22037ebcfdda2528f10de07bd5`；Mobile `ee35b924b5fe4a81a657618eb195369614233787`；Ops `c79f9790a2edf76ad056f008d64380ea800ade4e`；Code History `a5120451524a624af6b5c88555d53c412c63f476`。
 - 不合并 Draft PR，不部署；PEP OFF；Vben PAUSED。
+
+
+- PR #2565 Run #15238 的 Architecture/Authz guard Job（ID `158936262115`）显示 completed/failure，但 steps API 返回空数组，下载 Job logs 返回 `BlobNotFound`；因此只能标记 NOT_VERIFIED，不能归因源码失败。Linux Java25、PostgreSQL、Unit、Alert smoke 仍 queued。
