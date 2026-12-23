@@ -474,3 +474,14 @@ Backend PR #2560 exact-head Run #15215 / `51424680277`，Linux Job `158901849692
 - 本轮最终涉及两个生产写入口：`RoleServiceImpl.assignUsers()` 与 `AdminServiceImpl.assignRoles()` 均先获取相同事务级菜单树 advisory lock，再读取/锁定角色并写成员关系及撤权 Outbox；新增角色侧真实菜单删除竞争 IT 与用户侧真实 AdminService advisory-wait IT。两者均 LOCAL_NOT_RUN / NOT_VERIFIED。
 - 五仓 main 刷新仍为 Backend `dbe8ac4edd65917d8fb3b566a676e50f409e76a5`、Admin `375a8548b8144c22037ebcfdda2528f10de07bd5`、Mobile `ee35b924b5fe4a81a657618eb195369614233787`、Ops `c79f9790a2edf76ad056f008d64380ea800ade4e`、Code History `0763585b147f0ca123cdfcf59803e38206271652`。
 - 不合并 Draft，不部署；PEP OFF、Vben PAUSED。
+
+
+### 12.26 角色成员关系写入口全量静态盘点（2026-12-24）
+
+- 对 Backend main 的相关生产实现进行静态调用链盘点，范围包括 `AdminServiceImpl`、`RoleServiceImpl`、`RoleRepositoty`、`UserServiceImpl`、`PermissionServiceImpl`、`OnevueMenuServiceImpl`、`AuthServiceImpl` 和 `AuthVersionOutboxProducer`。
+- 发现的 legacy `onevue_user_role` 生产写入口收敛为两处：
+  1. `AdminServiceImpl.replaceRoles()` 的 DELETE/INSERT helper，仅由 `AdminServiceImpl.assignRoles()` 调用；该入口已在 Backend PR #2562 中改为先校验租户成员/目标用户，再取得菜单树 advisory lock，之后才读取旧关联、锁角色和替换关联。
+  2. `RoleRepositoty.deleteRoleUsers()/insertRoleUser()` 仅由 `RoleServiceImpl.assignUsers()` 调用；该入口已在 Backend PR #2562 中先取得同一 advisory lock，再锁角色并替换成员。
+- `AdminServiceImpl.assignRoleUsers()` 不直接写表，而是委托 `RoleService.assignUsers()`；已由角色侧真实 PostgreSQL 并发测试覆盖。相关 UserServiceImpl、PermissionServiceImpl、OnevueMenuServiceImpl、AuthServiceImpl 未发现额外直接写入 `onevue_user_role` 的路径。
+- 该结果是对当前仓库可见 Java 服务调用链的静态盘点，不等于数据库触发器、脚本、未来新写入口或所有运行时路径的动态证明。新增两组 PostgreSQL advisory-wait IT 仍 LOCAL_NOT_RUN / NOT_VERIFIED，必须等待 CI 的真实 PostgreSQL Job。
+- Backend PR #2562 head `fd7c2f0adeef3936edec51227aadaf0760105fab`；Run #15234 / `51432071175` pending，Jobs API 空数组。PR Draft，不合并、不部署；PEP OFF。
