@@ -359,3 +359,12 @@ Backend PR #2560 exact-head Run #15215 / `51424680277`，Linux Job `158901849692
 - 新增 `tools/fetch-menu-catalog-audit-snapshot.test.mjs`，纳入 `test:unit:admin-page-standard`；新增中文操作说明 `tools/AUTHZ_MENU_AUDIT_SNAPSHOT.md`。
 - 该 PR 的 exact-head CI 尚未出现可读 Run；本地 LOCAL_NOT_RUN。不能宣称测试通过。
 - 真实菜单挂载仍未验证：MenuPage fixture 的 10 个 MENU_BUTTON menuId 均为 null；需要当前开发环境具备 `system:audit:menu` 的认证会话，导出真实快照后，人工核验 route→MENU.component 并填充明确 menuId。没有自动猜测、没有资源/角色写入。
+
+
+### 12.10 Admin PR #654 exact-head CI 与跨 Runner 类别队列证据
+
+- Admin PR #654 head `9bb59743038f092db9c818437d0200848a707c8d`，Draft/open/mergeable=true。Runs #51426533644（Admin standard suite）与 #51426533657（probe self-test）显示 completed/failure；原始 Jobs API 中相关 Ubuntu Jobs 全部 `runner_id=0`、`runner_name=""`、`steps=[]`，logs BlobNotFound。Typecheck/build、Admin unit 和 changed-page checks 均无真实执行步骤证据；不能判为源码失败，也不能判为通过。
+- 较早 head `e96cb427d5f57fcfd7f05ab0bdfd9604762eb360` 的 Run #51426427495 probe-self-test 同样 runner_id=0/steps=[]。
+- Backend PR #2561 Run #15216 的四个 self-hosted macOS Jobs仍 runner_id=0/steps=[]/QUEUED；其 architecture guard也未分配 runner。Backend #2560/#2557 Linux Job此前由 Runner ID 22 `onevue-mac-webflux-2`真实执行。
+- 因此现有证据表明多个 Runner label/job 类别都出现未分配执行器；不能简化成“只有 onevue-mac 离线”或“源码失败”。Admin Issue #378 与 Ops Issue #132 已追加证据。
+- PR #654 本地 LOCAL_NOT_RUN；无 exact-head 测试通过证据，继续 Draft。
