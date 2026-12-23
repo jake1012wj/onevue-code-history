@@ -524,3 +524,14 @@ Backend PR #2560 exact-head Run #15215 / `51424680277`，Linux Job `158901849692
 - PR #2565 Run #15238 / `51434669893` 仍 queued；Linux Java25、PostgreSQL、Unit、Alert smoke queued；Architecture/Authz Job显示 failure但无 steps/logs，NOT_VERIFIED，不归因源码。
 
 - 新建 Backend Issue #2567 跟踪通用用户租户成员关系写端口、停用成员恢复、`OnevueUserTenantRepository` 通用 CRUD 写边界盘点、全量 backfill 完成证明及真实 PostgreSQL 验收；当前没有把尚未证实的旁路调用写成已确认缺陷。
+
+
+### 12.30 User tenant membership API surface review（2026-12-24）
+
+- Backend main `e08bc781a7f168e2b4106aa9e2379a3f6fb0d534` 的 `UserController` 当前写端点包含 create/import/update/delete/batch-delete/roles/employee-relations 等；未发现已存在用户加入当前租户或恢复停用 membership 的独立 API。
+- `AdminServiceImpl.importUsers()` 每行调用 `createUser()`，属于新建用户导入；重复账号只记录行错误，不补加 membership。
+- `updateUser()` 只在请求带 memberRole 时更新 `onevue_user_tenant.member_role`，不更改 membership.status；`deleteUser()` 物理删除当前租户 membership。已知在线写矩阵是 create INSERT status=1、update member_role、delete membership。
+- 因此跨租户加入和停用成员恢复缺的是业务 API/写路径，不只是测试；Issue #2567 应先定义基于可信 TenantContext 的 API 和权限边界，不接受请求体 tenantId 作为授权范围。
+- `OnevueUserTenantRepository` 继承 `ReactiveCrudRepository`，接口边界允许通用 CRUD；具体其他调用方尚未完成全仓盘点，不能误报已发现旁路。
+- Backfill `NewRbacSubjectRevisionBackfill` 已有 `AdminServiceTenantLifecyclePostgresIT` 覆盖分页、停用成员/全局停用用户、已有 revision 保留、重复扫描 no-op、REQUIRES_NEW、Outbox 失败回滚、与真实 update/delete 20轮并发；但测试执行证据仍须按 exact SHA 核验。回填没有自动调度/HTTP入口，且无持久化全租户扫描进度/最终完成证明；不能据代码和测试存在推断全部主体已回填。
+- Backend 文档 PR #2566 head 更新为 `f51c8bbbd1d98d4406da58e2697cc16d54d0771a`，Draft，仅文档，LOCAL_NOT_RUN。
