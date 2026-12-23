@@ -835,3 +835,12 @@ Backend PR #2560 exact-head Run #15215 / `51424680277`，Linux Job `158901849692
 - Backend PR #2573 head `2f951c26dc1b0ce42cdd1fafe7eb97ca31af363b`，base `522dcb8b1ccc542dd1af5e7ec769cc8a8a0640fb`，Draft/Open，ahead 8/behind 0，6 files。
 - 成员写入边界审计文档补充现有 `AdminServiceUserUpdateLockTest`（Mockito验证 USER→Membership 锁顺序）和 `AdminServiceBatchDeleteLockOrderTest`（升序目标规范化）证据；明确这些测试不是 PostgreSQL 并发竞争验收。
 - `createUser→addMembership` 仍需真实数据库事务/失败回滚/并发测试。新 exact-head workflow 待刷新；Java25、3项批次单测、8项Backfill PG IT均 LOCAL_NOT_RUN。
+
+
+### 12.65 Backfill 与成员删除 PostgreSQL 锁竞争测试（2026-12-24）
+
+- Backend 新 PR #2575 Draft/Open，branch `feat/authz-subject-revision-backfill-mainline-20261224c`，head `4aecefb589462ac60b63a2ff28fe44b10f36257a`，base `978e9d5a0c79611a77b8649ac6493c692a18ede2`，ahead 6/behind 0。
+- 新增 `membershipDeletionAndBackfillSerializeOnUserThenMembershipLocks`：使用真实 PostgreSQL 两个并发事务，生命周期 SQL 事务先锁 USER 再锁 Membership；Backfill 被阻塞后，生命周期事务删除成员并写入 revision+Outbox；Backfill 接管后必须不重复初始化，最终 anti-join 完成。生命周期侧是 SQL 模拟，不是调用 `AdminServiceImpl.deleteUser` 的端到端测试；该测试未运行。
+- 成员写入审计扫描 main 基线 `522dcb8b...` 下 158 个 Service/Repository/Controller 候选 Java 文件；该有限集合内只有 `AdminServiceImpl` 有直接成员关系写 SQL。该结果不是全仓无旁路证明；migration/trigger/脚本/其他 Java 类型仍待盘点。
+- 测试源码现为 3 项批次计数单测、9 项 Backfill PostgreSQL IT。Run #51459841032 pending，Jobs API 空数组，NOT_VERIFIED；Java25编译和所有测试 LOCAL_NOT_RUN。
+- 分支卫生说明：曾误将成员写入审计文档提交到 Backend main（`b7160ac3...`），随后立即以 `978e9d5a...` 恢复文件内容。main 当前净文档内容已恢复；旧 PR #2573 closed/merged=false，新 PR #2575 从当前 main 重建。没有部署，没有启用 PEP。
