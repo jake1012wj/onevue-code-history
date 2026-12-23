@@ -626,3 +626,12 @@ Backend PR #2560 exact-head Run #15215 / `51424680277`，Linux Job `158901849692
 - Backend main 已再次确认恢复为 `9ef1a29979b2165616b60f515a3c7db61f0858cc`；PR branch `feat/authz-user-membership-lifecycle-api-v2-20261224` 与 PR #2568 head 均为 `2beaafe66c7d1c858209d8606af5ac8e4ea8aba7`。
 - 已从 PR branch 读取确认 `UserControllerMembershipHttpSecurityTest.membershipMutationDoesNotAcceptClientTenantOrRoleOverrides` 存在；PR base SHA 与 main 相同，Draft/Open/mergeable=true。
 - 新 exact-head Run #51445751050 pending，Jobs API 返回空数组；没有 Runner、steps、退出码、测试数量或日志证据，NOT_VERIFIED。新增 HTTP 请求体字段隔离测试尚未执行，LOCAL_NOT_RUN。
+
+
+### 12.40 主体 revision Backfill 持久化完成证明设计（2026-12-24）
+
+- Backend PR #2568 新增 `docs/authorization/new-rbac-subject-revision-backfill.md` 第 6 节，明确目前 Backfill 仅有调用方传 cursor 的无状态批次接口，尚无持久化 run ledger、lease fencing、失败恢复 checkpoint 或最终全租户 anti-join 完成证明。
+- 已核对 Backend Flyway 最高版本 V321；V312 subject revision、V313 authz outbox、V314 outbox lease/dead-letter、V315 inbox，尚无 Backfill run ledger migration。
+- 当前 SQL 扫描资格谓词排除 `is_deleted != 0`，但包含全局停用用户、停用成员和停用租户。文档要求先确认软删除用户范围，并统一扫描与最终证明谓词。
+- 设计要求批次 revision/Outbox/checkpoint 同一 REQUIRES_NEW 事务，run lease token fencing，首轮后第二轮从 0 核对，最终 anti-join missing=0 才能 COMPLETED。当前只是待实现规范，不宣称代码已完成。
+- Backend PR #2568 latest head `cc1c9899bda75127ab6fa9287b3c4b178ad63290`；新增 backfill 设计和生命周期审计文档更新。exact-head Run #51445751050 pending、Jobs API 空；本地 LOCAL_NOT_RUN，NOT_VERIFIED。PEP OFF。
