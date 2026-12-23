@@ -258,6 +258,6 @@ PermissionServiceImpl.softDelete() 原先只软删除 onevue_permission，没有
 
 ### 11.4 验收状态
 
-- PR #2558 为 Draft，尚无 exact-head workflow run 结果；本地测试 `LOCAL_NOT_RUN`。
+- PR #2558 为 Draft；exact-head Run #15207 / ID `51422600424` 已创建。Alert、Linux Java 25、PostgreSQL、Unit 四个 Jobs 当前 QUEUED；Architecture/source guard `158894744724` completed/failure，但 steps 为空、日志 BlobNotFound，结论 `NOT_VERIFIED`。本地测试 `LOCAL_NOT_RUN`。
 - PR #2557 的 Run #15206 四个主测试 Jobs仍 QUEUED，Architecture Guard 无 Runner/steps/logs，NOT_VERIFIED。
 - PEP OFF；不合并 Draft PR、不部署；Vben PAUSED。
