@@ -465,3 +465,12 @@ Backend PR #2560 exact-head Run #15215 / `51424680277`，Linux Job `158901849692
 - `AdminServiceImpl.assignRoles()` 的锁顺序已最终调整为：先校验当前租户成员和目标用户，再获取必需的菜单树 advisory lock，然后才读取 `onevue_user_role` 快照并锁定角色。方法 Javadoc 补齐作者和 since 日期。未验证的请求不会先争抢全局授权锁。
 - 新增用户侧真实 PostgreSQL IT 使用 holder transaction 先持有 `pg_advisory_xact_lock(7319472051842)`，waiter transaction 执行真实 `AdminService.assignRoles`，精确观察 `pg_stat_activity.wait_event_type='Lock' AND wait_event='advisory'`，释放后验证关联、auth_version 和 Outbox。
 - 前一 head `c90f74e85f2390e6fa95100d729f2b98f0add403` 的 Run #15233 / `51431881172` 仍 pending 且 jobs 为空；当前 head `fd7c2f0...` 尚未出现 exact-head workflow run。所有新增 PostgreSQL IT LOCAL_NOT_RUN / NOT_VERIFIED。PR 保持 Draft，不合并、不部署；PEP OFF。
+
+
+### 12.25 Backend PR #2562 exact-head CI 排队更新（2026-12-24）
+
+- Backend PR #2562 当前 head `fd7c2f0adeef3936edec51227aadaf0760105fab`，exact-head Run #15234 / `51432071175` 已创建，状态 pending，但 GitHub Jobs API 返回空数组；没有 Runner 分配、步骤、测试数量或退出码证据。
+- Run #15233 / `51431881172` 属于前一 head `c90f74e85f2390e6fa95100d729f2b98f0add403`，已 cancelled，不可用作当前 head 验收。PR 当前仍 Open/Draft/mergeable=true。
+- 本轮最终涉及两个生产写入口：`RoleServiceImpl.assignUsers()` 与 `AdminServiceImpl.assignRoles()` 均先获取相同事务级菜单树 advisory lock，再读取/锁定角色并写成员关系及撤权 Outbox；新增角色侧真实菜单删除竞争 IT 与用户侧真实 AdminService advisory-wait IT。两者均 LOCAL_NOT_RUN / NOT_VERIFIED。
+- 五仓 main 刷新仍为 Backend `dbe8ac4edd65917d8fb3b566a676e50f409e76a5`、Admin `375a8548b8144c22037ebcfdda2528f10de07bd5`、Mobile `ee35b924b5fe4a81a657618eb195369614233787`、Ops `c79f9790a2edf76ad056f008d64380ea800ade4e`、Code History `0763585b147f0ca123cdfcf59803e38206271652`。
+- 不合并 Draft，不部署；PEP OFF、Vben PAUSED。
