@@ -803,3 +803,12 @@ Backend PR #2560 exact-head Run #15215 / `51424680277`，Linux Job `158901849692
 - Mobile PR #1 head `283cf4c5ada67286237ad352f8b93250b17ad70f`，base main `ee35b924b5fe4a81a657618eb195369614233787`，Draft。
 - `.github/workflows/mobile-ci.yml` 的 push/pull_request paths 新增根目录 `index.html` 与 `shims-uni.d.ts`。前者改变 H5 入口构建结果，后者改变 Vue/TypeScript 类型声明；此前这两类修改可能绕过 Mobile CI。
 - exact-head Run #51455947439 已结束为 failure，但两个 Jobs 的 `runner_id=0`、`steps=[]`、`logs_url=null`，故 NOT_VERIFIED，不能归因为源码失败或通过。Node 20.13.1 / pnpm 9.15.9 类型检查和 H5 构建尚无可验证日志；本地执行 LOCAL_NOT_RUN。
+
+
+### 12.61 Backend PR #2571 合并、Backfill 分支基线重建（2026-12-24）
+
+- Backend PR #2571 已合并，merge commit `db6861a0a7025f50bc5165afc530b153da99575b`。当前 Backend main 最新 SHA `522dcb8b1ccc542dd1af5e7ec769cc8a8a0640fb`，由后续 main merge commit `522dcb8...` 指向；以实际 branch ref 为准。
+- 原 Backfill PR #2572 base 仍指向旧 main `31bd2752...`；与新 main compare 为 diverged（ahead 36/behind 14）。为避免继续在过期基线开发，旧 PR #2572 已关闭、merged=false（仅 superseded）。
+- 将 PR #2572 的五个实际变更文件从旧分支复制到以最新 main `522dcb8...` 创建的新分支 `feat/authz-subject-revision-backfill-mainline-20261224`，没有 cherry-pick 历史中的无关 merge commits。新分支 compare main：ahead 5/behind 0，变更仍严格为 5 个文件（回填设计文档、Backfill service、V322、3项单测、7项PG IT）。新 [Backend PR #2573](https://github.com/jake1012wj/onevue-webflux/pull/2573) Draft/Open，head `0f5c0075d0af7a69df1a3c5cfa697908aa53507c`。
+- PR #2573 exact-head Run #51456436057：Architecture and authorization source guards job failure，但 `runner_id=0`、`steps=[]`、无可用日志，NOT_VERIFIED；其余 4 jobs queued（尚无执行证据）。Java25编译、3项单测、7项PG IT均 LOCAL_NOT_RUN。
+- PR #2573 不合并不部署；PEP OFF。`OnevueUserTenantRepository` 仍继承 `ReactiveCrudRepository`，通用写入风险未闭环；受控运维执行器与真实成员生命周期并发测试仍待完成。
