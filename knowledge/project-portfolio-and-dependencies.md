@@ -893,3 +893,12 @@ Backend PR #2560 exact-head Run #15215 / `51424680277`，Linux Job `158901849692
 - Mobile PR #1 exact head `283cf4c5ada67286237ad352f8b93250b17ad70f` 的 Run #51455947439 为 completed/failure，但 TypeScript typecheck 与 H5 build 两个 Job 均无 steps/logs（runner_id=0），NOT_VERIFIED。
 - Code History PR #86 当前 exact head `9c8c77e2f6d527276c266b51b027b8b901ecf991` 没有关联 pull_request workflow run，Hosted CI NOT_VERIFIED。
 - Backend Java25 编译及批次单测、Backfill PG IT、AdminServiceTenantLifecyclePostgresIT 均 LOCAL_NOT_RUN。PEP OFF，不执行回填、不部署、不合并 Draft。
+### 12.73 Backend PR #2576 持久化回填与成员加入/角色变更并发矩阵扩展（2026-12-24）
+
+- Backend PR #2576 当前 head `713e9a6441eed5b8fb46067bdf8ee21f838728e3`，基于 main `28e054f0e43ae3e201249a2fed6ca889ac3cd297`，ahead 16 / behind 0，Draft/Open。
+- 新增两个真实 PostgreSQL IT：`durableBackfillRunAndRealMembershipJoinSerializeWithoutDeadlock` 调用真实 `AdminServiceImpl.addUserToCurrentTenant`，覆盖空成员扫描与成员后加入后 anti-join/cursor=0 重扫；`durableBackfillRunAndRealMembershipRoleUpdateSerializeWithoutDeadlock` 调用真实 `AdminServiceImpl.updateUser`，将成员 ADMIN 降为 MEMBER 并与持久化 run 竞争。
+- 持久化 run API × 真实生命周期入口并发测试现有 3 项：deleteUser、addUserToCurrentTenant、updateUser(memberRole)。每个测试方法内部 20 轮竞争迭代，合计仍是 3 个 JUnit 测试方法。
+- `AdminServiceTenantLifecyclePostgresIT` 当前 22 个 `@Test` 方法；批次不变量单测 7 项、Backfill run ledger PostgreSQL IT 9 项。所有均是源码数量，未执行，LOCAL_NOT_RUN。
+- exact-head Run #51463968160 pending，Jobs API 空数组，Hosted CI NOT_VERIFIED；不得声称测试通过。
+- `OnevueUserTenantRepository` 接口仍继承 `ReactiveCrudRepository`，因此暴露 save/delete/deleteAll；本轮有限核对 AdminServiceImpl 显示该类使用 repository 的只读方法 `findByUserIdAndTenantId`、`findAllTenantIdsByUserId`、`findAllUserIdsByTenantId`、`countByTenantId`，成员写操作仍由受事务管理的 SQL 路径完成。其他模块全仓调用点尚未核尽，不能据此移除 CRUD 接口。
+- PEP OFF，不执行实际回填，不部署，不合并 Draft。
