@@ -690,3 +690,12 @@ Backend PR #2560 exact-head Run #15215 / `51424680277`，Linux Job `158901849692
 - 之前 Run #51446889860 对旧 PR 同一 head 的 attempt 仍 queued；不能因新 Run 已创建就将其视为执行。Backend PR #2570 保持 Draft，mergeable=true。
 - Mobile PR #1 Run #51405356075 的 TypeScript typecheck 与 H5 build 显示 completed/failure，但 Jobs `steps=null`、`logs_url=null`，无执行日志，NOT_VERIFIED，不归因源码。
 - Code History PR #84 head `27f65cfe46b6b3962bcbf6ae7359a83a93b3f6fc` 尚无 exact-head workflow run；本地仍 LOCAL_NOT_RUN。
+
+
+### 12.48 Backend 成员角色越权授予缺陷确认与最小修复（2026-12-24）
+
+- Backend main 已推进到 `b5b309605db20b248159f9642cb57b1284c2ff83`。旧 PR #2570 已 Closed、merged=false；其先前四个成员生命周期跟进提交由 main 后续提交吸收，但不能称旧 PR 已合并。新安全修复在 Draft PR #2571。
+- 已确认通用资料接口越权路径：`UserController.createUser/update` 允许 TENANT_ADMIN + `system:user:edit`，而 main 上 `AdminServiceImpl.createUser/updateUser` 原先直接接受 `memberRole=OWNER/ADMIN` 并写入 `onevue_user_tenant.member_role`。该字段还进入可信主体快照和数据库授权属性适配器，不能视作展示字段；PEP OFF 不改变写入口安全要求。
+- PR #2571 在 `createUser` / `updateUser` 的数据库访问前统一拒绝 OWNER/ADMIN，大小写/首尾空白不敏感；允许 MEMBER/未指定，允许降权为 MEMBER。DTO/OpenAPI 文档同步，并新增 `AdminServiceMemberRoleRequestGuardTest` 覆盖特权角色、输入绕过、普通角色和空请求。
+- PR #2571 head `7f8766f76e27cfeb7d8a3110b0656b7be28ad333`，base main `b5b309605db20b248159f9642cb57b1284c2ff83`，Draft/Open、mergeable=true；无 exact-head workflow run，本地 LOCAL_NOT_RUN。修复未合入 main。
+- OWNER/ADMIN 独立授予命令尚未实现；仍需可信 actor ceiling、所有权转让、唯一/最后 OWNER 不变量、并发锁与审计。Backfill run ledger、全仓写入口盘点、真实 PG 并发、生产 JWT/OAuth HTTP 验收均未完成。PEP OFF。
