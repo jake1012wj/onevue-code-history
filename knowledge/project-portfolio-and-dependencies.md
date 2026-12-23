@@ -666,3 +666,11 @@ Backend PR #2560 exact-head Run #15215 / `51424680277`，Linux Job `158901849692
 - Unit tests、Linux Java 25 compile/architecture、PostgreSQL integration tests、Alert adapter security smoke 均处于 queued；Architecture and authorization source guards 显示 completed/failure，但其 `runner_id=0`、`steps=[]`，无真实 Runner/步骤/日志证据。
 - 因此 source guard Job 记为 NOT_VERIFIED，不能归因源码失败；其余 queued 也没有测试数量、退出码或日志。当前无任何测试通过声明，本地 LOCAL_NOT_RUN。
 - PR #2570 继续 Draft，mergeable=true；不合并、不部署，PEP OFF。
+
+
+### 12.45 Admin PR #655 合并与后续验收状态（2026-12-24）
+
+- Admin PR #655 已确认 `merged=true`，merge commit 与 Admin main 均为 `b19b3827f2daf9e242b0923f1cff5b64c5d625bf`。成员候选搜索竞态保护和 `user-membership-search-race.test.mjs` 已进入 main。
+- 合并不等于测试通过：PR exact-head Run #51444468761 的 Typecheck/build、Admin page standard unit tests、Changed admin page standard 均 completed/failure，但每个 Job `runner_id=0`、`steps=[]`、`logs_url=null`；合并后 push Run #51446878566 同样 runner_id=0、steps=[]。标记 NOT_VERIFIED，不归因源码失败；本地 LOCAL_NOT_RUN。
+- Code History PR #83 已确认 Closed/merged=false；main 为 `477d772d72146b4bd67f247241cd2a7c6e3d9eca`。已从该 main 新建 Draft PR #84 承接剩余连续性记录，不重开旧 PR。
+- Code History PR #84 head `e3cd664e472f5716506e8930bf51909c1bc10275`，base `477d772...`，compare ahead=1/behind=0，mergeable=true；exact-head workflow 暂无 run，本地 LOCAL_NOT_RUN。
