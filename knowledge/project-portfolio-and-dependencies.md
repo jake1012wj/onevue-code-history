@@ -708,3 +708,11 @@ Backend PR #2560 exact-head Run #15215 / `51424680277`，Linux Job `158901849692
 - 上一 head `7f8766f76e27cfeb7d8a3110b0656b7be28ad333` 的 Run #51449131187 pending，Jobs API 空数组，无 Runner/steps/退出码/测试数/logs，NOT_VERIFIED；当前 head `d9d6cfb039788086391ea4c985d3b45882259125` 暂无 exact-head workflow run；本地 LOCAL_NOT_RUN。
 - Code History PR #84 已 merged，main `6404fdcfba1c916d7b3a07eedccc1806d1de742b` 已包含 12.48。此记录通过后续 PR 增量维护。
 - OWNER/ADMIN 独立授予流程、可信 actor ceiling、所有权转让与唯一/最后 OWNER 不变量仍未实现；Backfill run ledger、全仓写入口盘点、真实 PG 并发、生产 JWT/OAuth HTTP 验收仍待完成。PEP OFF。
+
+
+### 12.50 Backend 通用成员角色 guard 结构复核与最新 head（2026-12-24）
+
+- Backend PR #2571 最新 head 已更新为 `db6861a0a7025f50bc5165afc530b153da99575b`，base main `b5b309605db20b248159f9642cb57b1284c2ff83`，Draft/Open、mergeable=true。
+- 本轮发现并修复 `createUser` 校验链闭合结构问题；当前对 `createUser`、`updateUser`、`validateMemberRoleRequest` 做了括号/花括号配对静态扫描，三个方法均无不平衡。这不是 Java 编译/测试证据。
+- 当前 head 无 exact-head workflow run；上一 head `7f8766f76e27cfeb7d8a3110b0656b7be28ad333` 的 Run #51449131187 pending，Jobs API 空数组，NOT_VERIFIED；本地 LOCAL_NOT_RUN。
+- PR #2571 修复内容仍是：通用 create/update 写入前拒绝 OWNER/ADMIN，保留 MEMBER/未指定与降权；独立 OWNER/ADMIN 授予工作流尚未实现。PEP OFF。
