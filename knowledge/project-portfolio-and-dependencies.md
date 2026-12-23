@@ -291,4 +291,7 @@ Backend Draft PR #2559：
 - Unit、Alert smoke、PostgreSQL、Linux Java 25 四个 Jobs 当前 QUEUED。
 - Architecture/source guard Job `158899375558` completed/failure，但 steps 无法读取、logs 返回 BlobNotFound，标记 `NOT_VERIFIED`，不是源码失败证据。
 - 本地 `LOCAL_NOT_RUN`；PR #2559 Draft，不合并、不部署，PEP OFF。
-- PR #2558 exact-head Run #15211（`51423324299`）仍 pending 且未生成 Jobs；PR #2557 Run #15206 仍 queued。Hosted CI 当前尚未提供这些分支的可用执行证据。
+- PR #2558 后续已合并，merge commit `0adc035f5c30c969aef7d478393c9cc3c3ce9a29`；因此本节此前将其标记为 Draft/pending 的描述仅代表当时快照，不再是当前状态。其分支在合并后另有一个未进入 main 的测试提交 `62077b94c4f1d4427fa54d99b0b9dc90e4c47cff`，该测试已从当前 main 单独迁移到 Draft PR #2560。
+- PR #2557 Run #15206 的真实 Linux Job 已执行：Docker pull retry 检查成功；ARM64 容器内 Linux Java 25 compile/check 步骤失败。Job steps 可读取，但完整 logs 返回 BlobNotFound，故确认该步骤失败、根因 `NOT_VERIFIED`；不能归因为源码或 Docker pull。其他 Unit/PostgreSQL/Alert jobs 仍 QUEUED。
+- PR #2559 Run #15212 的 Unit/PostgreSQL/Alert/Linux Java 25 jobs 仍 QUEUED，Architecture/source guard 无可读 steps/logs，`NOT_VERIFIED`。
+- 新建 PR #2560（head `09b2399460128fa8df895a32c2dc50518cc272cc`），补充已软删除权限目录不得重新激活 MANUAL 来源的事务回滚测试；exact-head CI 尚未返回 Run。
