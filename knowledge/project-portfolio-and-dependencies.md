@@ -303,3 +303,22 @@ Backend Draft PR #2559：
 - Linux Java 25 Job `158901849692` 已分配 Runner：checkout、Docker Desktop preparation、bounded image-pull retry 均 SUCCESS；ARM64 容器内 compile/check 正在执行。
 - Unit、PostgreSQL、Alert Jobs QUEUED；Architecture/source guard Job `158901850634` completed/failure，但无可读 steps/logs，标记 NOT_VERIFIED。
 - 该 Run 仍在进行，当前不能宣称 PR #2560 测试通过。
+
+
+### 12.5 PR #2560 Linux Job 根因确认与 PR #2561 修复
+
+Backend PR #2560 exact-head Run #15215 / `51424680277`，Linux Job `158901849692`：
+- 真实 Runner：`onevue-mac-webflux-2`，macOS ARM64 host；Docker Linux container architecture `aarch64`。
+- Java：Eclipse Temurin `25.0.5.1`。
+- Docker pull retry regression：瞬态匿名 token EOF 两次后第三次成功；确定性权限错误一次失败；测试 PASS。
+- Authorization source inventory：40 tests，40 pass，0 fail。
+- Auth-version Outbox guard：5 tests，5 pass，0 fail；architecture guard扫描 1453 个生产 Java 文件 / 13 个 module roots，源码检查 PASS。
+- 随后诊断脚本执行 `git rev-parse HEAD`，容器镜像未安装 Git，shell 输出 `git: command not found`，退出码 127。Maven clean test-compile 尚未执行。因此该 Run 不构成 Maven 编译失败证据，真实失败根因是验收脚本容器依赖错误。
+- 诊断附件上传又遇到 GitHub Actions artifact storage quota exhausted；工作流已有 `continue-on-error: true`，附件失败不会覆盖 compile step 结果，但当前没有 artifact 可下载。
+
+修复 Draft PR #2561：
+- Head `a9353d8d1e577af5cfb6b8c791250869becab64c`，base main `0adc035f5c30c969aef7d478393c9cc3c3ce9a29`。
+- 在 macOS host 执行 `git rev-parse HEAD`，通过 Docker `ONEVUE_CHECKOUT_SHA` 环境变量传入容器；容器只校验并打印 SHA，不再依赖 Git。
+- 保留 common-tool 源文件存在性检查、Java 文件清单和 `./mvnw -B -ntp clean -DskipTests test-compile`。
+- Exact-head Run #15216 / `51425142873` 已创建，当前 QUEUED；Jobs：PostgreSQL、Unit、Linux Java 25、Alert security smoke 均 QUEUED；Architecture/source guard completed/failure 但尚无可读执行证据（NOT_VERIFIED）。
+- 本地 LOCAL_NOT_RUN；PR #2561 Draft，不合并、不部署，PEP OFF。
