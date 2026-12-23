@@ -951,3 +951,14 @@ Backend PR #2560 exact-head Run #15215 / `51424680277`，Linux Job `158901849692
 - 首批垂直切片建议为 Membership：Domain Membership Record + Persistence Record + Mapper + Repository Port/Adapter。需先完成调用方/写入口盘点，保护 USER/Membership 锁顺序、租户隔离、revision/Outbox 原子性。
 - 明确本 PR #2579 目前只完成规则、ADR 和初始清单；尚未迁移 Java 实体、未完成全仓类型/调用方清点、未验证 R2DBC record 生成键/映射行为、未添加 Guard。
 - PR #2579 exact head 暂无 pull_request workflow run，Hosted CI `NOT_VERIFIED`；Java25 编译、单测和 PostgreSQL IT `LOCAL_NOT_RUN`。PEP OFF，不回填、不部署，不合并 Draft。
+
+
+#### 12.79 追加核验：19 个数据库实体均为 class，存在需保留的持久化特殊语义
+
+- 进一步逐文件读取 `onevue-common-database/entity` 下 19 个生产实体声明，确认均为 Java `class`；`BaseEntity`、`TenantEntity` 另为 class 继承基类。
+- `OnevueEmployee` 实现 `Persistable<String>` 并使用 `@Transient` 参与新旧记录判定，record 迁移必须显式验证该语义。
+- `OnevueUser` 同时含 Jackson `@JsonProperty`、Spring Data `@Transient/@Column` 和集合字段，必须拆分 API/持久化/领域职责。
+- `PromptExecutionLog` 与 `PromptVersion` 使用 `JsonNode`，JSON/JSONB 映射应留在 Persistence Adapter。
+- `OnevueMenu`、`OnevuePermission`、`OnevueRole`、`OnevueAuthJwtKey` 继承 `TenantEntity`；`OnevueImOfflineMsg` 继承 `BaseEntity`。不得继续将该数据库继承层级当作领域模型基类。
+- Backend PR #2579 最新 head 更新为 `0c8990c00f30cf972dfb51d88cd0406599fc2908`，ahead 5 / behind 0，仍 Draft/Open，4 个文档文件；无 pull_request workflow run，NOT_VERIFIED。
+- 仍然没有开始 Java entity class→record 代码迁移；R2DBC record 生成键、Persistable、回调/乐观锁映射均未验证；Java25编译、单测、PG IT 为 LOCAL_NOT_RUN。
