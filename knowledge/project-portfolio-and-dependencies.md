@@ -828,3 +828,10 @@ Backend PR #2560 exact-head Run #15215 / `51424680277`，Linux Job `158901849692
 - 新增 `docs/authorization/user-tenant-membership-write-boundary.md`：确认 `AdminServiceImpl` 中成员新增/恢复、member_role 更新、成员删除、createUser→addMembership 等写路径；指出 `OnevueUserTenantRepository` 继承 `ReactiveCrudRepository` 暴露通用写方法；记录 USER→Membership 锁顺序和待闭环审计项。
 - 这是初步正向证据，不是全仓唯一写入口证明。GitHub code search 未返回可用命中，不能从无结果推断无其他调用点。暂不移除 Repository CRUD。
 - PR #2573 新 head 尚无 workflow run。Java25编译、3项批次单测、8项 PostgreSQL IT均 LOCAL_NOT_RUN；不得宣称通过。PEP OFF，不合并不部署。
+
+
+### 12.64 成员写入边界测试证据分级（2026-12-24）
+
+- Backend PR #2573 head `2f951c26dc1b0ce42cdd1fafe7eb97ca31af363b`，base `522dcb8b1ccc542dd1af5e7ec769cc8a8a0640fb`，Draft/Open，ahead 8/behind 0，6 files。
+- 成员写入边界审计文档补充现有 `AdminServiceUserUpdateLockTest`（Mockito验证 USER→Membership 锁顺序）和 `AdminServiceBatchDeleteLockOrderTest`（升序目标规范化）证据；明确这些测试不是 PostgreSQL 并发竞争验收。
+- `createUser→addMembership` 仍需真实数据库事务/失败回滚/并发测试。新 exact-head workflow 待刷新；Java25、3项批次单测、8项Backfill PG IT均 LOCAL_NOT_RUN。
