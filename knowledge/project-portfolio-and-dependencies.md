@@ -643,3 +643,26 @@ Backend PR #2560 exact-head Run #15215 / `51424680277`，Linux Job `158901849692
 - Compare base `9ef1a299...` → branch ref `cd035a...` 显示 ahead=38 并包含 Backfill 两份文档；compare/PR head 不能混用。旧 exact-head Run #51445751050 只对应 `2beaafe...`，不能验收新 branch ref。
 - 已用 expected-SHA 检查同一 branch ref 并再次读取，仍观察到 PR head 未跟进；不通过强制改 PR、关闭重建或合并绕过此不一致。保持 Draft，等待 GitHub PR head 同步或单独解决引用问题。
 - 当前 Backend main 仍为 `9ef1a29979b2165616b60f515a3c7db61f0858cc`，没有把这些 PR 文档改动带入 main。
+
+
+### 12.42 Admin 成员候选搜索竞态测试源码复核（2026-12-24）
+
+- 重新按实际测试中的变量名复核 Admin PR #655：`membershipSearchRequestId` 单调递增；过期成功响应在写入 candidates 前 return；错误提示与 loading 清理均仅允许当前 requestId 执行；修改 username/email 与关闭弹窗都会调用 `invalidateMembershipSearch()`；测试文件第四项中文用例确实将 `user-membership-search-race.test.mjs` 纳入 `test:unit:admin-page-standard`。
+- 此前一次静态检查使用了不存在的变量名/英文子串，导致检查脚本自身 false；本次纠正后源码结构与四条测试断言相符。该检查只是源码文本核对，不等于 Node 测试实际运行，仍 LOCAL_NOT_RUN。
+
+
+### 12.43 Backend membership follow-up PR #2570（2026-12-24）
+
+- Backend PR #2568 已确认 Closed 且 `merged=false`；Backend main 已包含至 `b1f658...` 的成员 API/HTTP 方法安全基础提交，并新增候选搜索 active-tenant guard 修复，最新 main `dbf3f3f5ee6caf5306373a38252e58120d5986a4`。
+- 原功能分支相对新 main ahead=6/behind=1。为避免重开已由用户关闭的旧 PR、避免把已在 main 的代码重复提交，已从最新 main 新建 `feat/authz-membership-lifecycle-followups-20261224`，只承接四个残余文件的增量。
+- 新 Backend PR #2570：`https://github.com/jake1012wj/onevue-webflux/pull/2570`，Draft/Open，head `6565d411ca1459aaa682c60cbad055c549b3147f`，base `dbf3f3f5ee6caf5306373a38252e58120d5986a4`，compare ahead=4/behind=0，GitHub mergeable=true。PR 只含两份审计/设计文档与两份回归测试文件的补充。
+- #2570 增加恢复后显式 New RBAC assignment PostgreSQL IT、拒绝客户端租户/角色请求体字段 HTTP 回归；Backfill run ledger 部分仅为设计约束，未实现 migration/service。
+- #2570 创建后尚无 exact-head workflow run；本地 LOCAL_NOT_RUN。保持 Draft，不合并不部署，PEP OFF。
+
+
+### 12.44 Backend PR #2570 exact-head CI 初次刷新（2026-12-24）
+
+- PR #2570 exact head `6565d411ca1459aaa682c60cbad055c549b3147f` 对应 Run #51446889860。
+- Unit tests、Linux Java 25 compile/architecture、PostgreSQL integration tests、Alert adapter security smoke 均处于 queued；Architecture and authorization source guards 显示 completed/failure，但其 `runner_id=0`、`steps=[]`，无真实 Runner/步骤/日志证据。
+- 因此 source guard Job 记为 NOT_VERIFIED，不能归因源码失败；其余 queued 也没有测试数量、退出码或日志。当前无任何测试通过声明，本地 LOCAL_NOT_RUN。
+- PR #2570 继续 Draft，mergeable=true；不合并、不部署，PEP OFF。
