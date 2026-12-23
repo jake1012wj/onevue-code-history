@@ -585,3 +585,14 @@ Backend PR #2560 exact-head Run #15215 / `51424680277`，Linux Job `158901849692
 - 本测试为恢复后新授权顺序验收，不是并发竞争证据；真实并发窗口和 legacy `assignRoles` 锁序仍需专项 PostgreSQL IT。
 - Backend 最新 head `2a58d144ad2e861b077b076f835271fc88094b79`，ahead 34 / behind 0，Draft/Open/mergeable；当前 exact-head workflow runs 未发现，本地 LOCAL_NOT_RUN。
 - Admin 最新 head `b19b3827f2daf9e242b0923f1cff5b64c5d625bf`，成员搜索过期响应防护和 source-contract test 已提交；当前 exact-head workflow runs 未发现，本地 LOCAL_NOT_RUN。
+
+
+
+### 12.35 2026-12-24 最新 exact-head 验收刷新
+
+- 五仓 main SHA 本轮刷新未变化：Backend `9ef1a29979b2165616b60f515a3c7db61f0858cc`；Admin `375a8548b8144c22037ebcfdda2528f10de07bd5`；Mobile `ee35b924b5fe4a81a657618eb195369614233787`；Ops `c79f9790a2edf76ad056f008d64380ea800ade4e`；Code History `cc7af62c18a33351a2a3e4d3938884f1dce978bd`。
+- Backend #2568 head `2a58d144ad2e861b077b076f835271fc88094b79`，Run #51444778619 pending，Jobs API 空数组；没有 Runner/steps/退出码/测试数/日志证据，NOT_VERIFIED。
+- Admin #655 head `b19b3827f2daf9e242b0923f1cff5b64c5d625bf`，exact-head Run #51444468761 三个主 Jobs completed/failure，但 runner_id=0、steps=[]、logs_url=null；另有 probe-self-test Run #51444468740 runner_id=0、steps=[]。均为 NOT_VERIFIED，不归因源码；两个 E2E skipped。
+- Mobile #1 head `9513c870eb7d30c1af27289801c5b88d53e6a61a`，Run #51405356075 的 TypeScript typecheck/H5 build completed/failure，但 runner_id=0、steps=[]、logs_url=null，NOT_VERIFIED。
+- Code History #83 head `9ead5fb5ad88f87b525a8d1fbb4c55cbc251151f`，未发现 exact-head workflow run。
+- 所有本地测试均 LOCAL_NOT_RUN；不得把空 Runner 或空 Jobs 归因源码失败，也不得宣称通过。Backend/Admin/Code History PR 均保持 Draft，不合并不部署；PEP OFF，Vben PAUSED。
