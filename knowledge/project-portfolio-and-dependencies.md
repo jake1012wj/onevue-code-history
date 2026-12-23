@@ -361,3 +361,11 @@ Backend PR #2560 exact-head Run #15215 / `51424680277`，Linux Job `158901849692
 - Admin PR #654 仍 Draft，head `375a8548b8144c22037ebcfdda2528f10de07bd5`。Run #51426791910 的 Admin unit、changed-page、typecheck/build Jobs completed/failure，但全部 runner_id=0/steps=[]；不能标记源码失败或通过。菜单审计 CLI 的本地验收 LOCAL_NOT_RUN。
 - Admin Issue #544 已记录：MenuPage 的 10 个 BUTTON→MENU 映射 menuId 仍为 null；需要有 `system:audit:menu` 权限的当前开发环境会话导出真实快照，再人工核对 route→MENU.component。没有自动猜测或写入权限数据。
 - Code History PR #80 已由 GitHub 标记 merged，merge commit `0763585b147f0ca123cdfcf59803e38206271652`；本节通过新 PR 继续记录，不重开已合并 PR。
+
+
+### 12.13 Backend PR #2562：角色并发测试改用真实共享 advisory lock
+
+- 静态复核生产路径：`OnevueMenuServiceImpl.saveInternal/delete` 与 `RoleServiceImpl` 角色授权/成员变更入口都调用真实 `OnevueMenuRepository.acquireMenuTreeWriteLock()`，SQL 为 `pg_advisory_xact_lock(7319472051842)`。
+- 发现 `RolePermissionMembershipRacePostgresIT` 中三个 RoleService 并发场景此前使用 `menuRepositoryMock()`，把该锁直接短路为 `Mono.just(true)`；这些测试虽真实覆盖角色行锁、revision 和 Outbox，但没有覆盖角色入口实际取得共享 advisory lock。
+- 新 Draft PR #2562：`https://github.com/jake1012wj/onevue-webflux/pull/2562`，head `c15929f3a73f2538635a28f38344f2991cf9f391`，base Backend main `bdbd414619814a8f35126ed2302c2f1588e3a3d3`。三个并发场景改用真实 R2DBC `OnevueMenuRepository`；新增等待器精确观察 `pg_stat_activity.wait_event_type='Lock' AND wait_event='advisory'`，避免把普通行锁等待误判为菜单树 advisory lock。其他需要模拟菜单可见性查询的测试继续使用 mock。
+- PR 创建后暂未发现 exact-head workflow run；本地 LOCAL_NOT_RUN，PostgreSQL IT 未执行，不得标记通过。Draft，不合并、不部署，PEP OFF。
