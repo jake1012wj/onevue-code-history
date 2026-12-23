@@ -485,3 +485,14 @@ Backend PR #2560 exact-head Run #15215 / `51424680277`，Linux Job `158901849692
 - `AdminServiceImpl.assignRoleUsers()` 不直接写表，而是委托 `RoleService.assignUsers()`；已由角色侧真实 PostgreSQL 并发测试覆盖。相关 UserServiceImpl、PermissionServiceImpl、OnevueMenuServiceImpl、AuthServiceImpl 未发现额外直接写入 `onevue_user_role` 的路径。
 - 该结果是对当前仓库可见 Java 服务调用链的静态盘点，不等于数据库触发器、脚本、未来新写入口或所有运行时路径的动态证明。新增两组 PostgreSQL advisory-wait IT 仍 LOCAL_NOT_RUN / NOT_VERIFIED，必须等待 CI 的真实 PostgreSQL Job。
 - Backend PR #2562 head `fd7c2f0adeef3936edec51227aadaf0760105fab`；Run #15234 / `51432071175` pending，Jobs API 空数组。PR Draft，不合并、不部署；PEP OFF。
+
+
+### 12.27 Backend PR #2562 关闭后的恢复与主线状态校正（2026-12-24）
+
+- Backend main 前进到 `e19b4fdece06275734523ecc25bae267b587ad15`。原 PR #2562 已 closed 且 `merged=false`，原分支相对当前 main ahead 10 / behind 2；原 Run #15234 仍 pending 且 Jobs API 为空，不作为验收证据。
+- Backend main commit `44a80a47b739ff0e0c669f95bd6d7597cb64882b` 已独立吸收 `RoleServiceImpl.assignUsers()` 的菜单树 advisory lock 修复；不重复提交该生产修改。
+- 已从最新 Backend main 新建 Draft PR #2564：`https://github.com/jake1012wj/onevue-webflux/pull/2564`，head `344b2a896e0f60d22aae731d4065bd348c57098b`，base `e19b4fdece06275734523ecc25bae267b587ad15`，ahead 4 / behind 0。内容恢复尚未进入 main 的 `AdminServiceImpl.assignRoles()` 共享锁修复、用户侧真实 PostgreSQL advisory-wait IT、角色菜单删除竞争 IT及隔离测试配置。
+- PR #2564 exact-head Run #15236 / `51433610055` 已创建，Linux Java25、PostgreSQL integration、Unit、Architecture/authz guards、Alert smoke 五个Jobs均 queued；没有 Runner、steps、测试数量或退出码证据。本地 LOCAL_NOT_RUN，新增 PostgreSQL IT NOT_VERIFIED。
+- Backend Issue #2067 与 Ops Issue #132 已同步 PR #2564 恢复情况。Code History PR #81 已合并，当前 Code History main `a5120451524a624af6b5c88555d53c412c63f476`。
+- 五仓 main：Backend `e19b4fdece06275734523ecc25bae267b587ad15`；Admin `375a8548b8144c22037ebcfdda2528f10de07bd5`；Mobile `ee35b924b5fe4a81a657618eb195369614233787`；Ops `c79f9790a2edf76ad056f008d64380ea800ade4e`；Code History `a5120451524a624af6b5c88555d53c412c63f476`。
+- 不合并 Draft PR，不部署；PEP OFF；Vben PAUSED。
