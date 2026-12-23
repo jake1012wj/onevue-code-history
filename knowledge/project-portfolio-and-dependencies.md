@@ -658,3 +658,11 @@ Backend PR #2560 exact-head Run #15215 / `51424680277`，Linux Job `158901849692
 - 新 Backend PR #2570：`https://github.com/jake1012wj/onevue-webflux/pull/2570`，Draft/Open，head `6565d411ca1459aaa682c60cbad055c549b3147f`，base `dbf3f3f5ee6caf5306373a38252e58120d5986a4`，compare ahead=4/behind=0，GitHub mergeable=true。PR 只含两份审计/设计文档与两份回归测试文件的补充。
 - #2570 增加恢复后显式 New RBAC assignment PostgreSQL IT、拒绝客户端租户/角色请求体字段 HTTP 回归；Backfill run ledger 部分仅为设计约束，未实现 migration/service。
 - #2570 创建后尚无 exact-head workflow run；本地 LOCAL_NOT_RUN。保持 Draft，不合并不部署，PEP OFF。
+
+
+### 12.44 Backend PR #2570 exact-head CI 初次刷新（2026-12-24）
+
+- PR #2570 exact head `6565d411ca1459aaa682c60cbad055c549b3147f` 对应 Run #51446889860。
+- Unit tests、Linux Java 25 compile/architecture、PostgreSQL integration tests、Alert adapter security smoke 均处于 queued；Architecture and authorization source guards 显示 completed/failure，但其 `runner_id=0`、`steps=[]`，无真实 Runner/步骤/日志证据。
+- 因此 source guard Job 记为 NOT_VERIFIED，不能归因源码失败；其余 queued 也没有测试数量、退出码或日志。当前无任何测试通过声明，本地 LOCAL_NOT_RUN。
+- PR #2570 继续 Draft，mergeable=true；不合并、不部署，PEP OFF。
