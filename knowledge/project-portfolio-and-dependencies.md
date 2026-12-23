@@ -643,3 +643,9 @@ Backend PR #2560 exact-head Run #15215 / `51424680277`，Linux Job `158901849692
 - Compare base `9ef1a299...` → branch ref `cd035a...` 显示 ahead=38 并包含 Backfill 两份文档；compare/PR head 不能混用。旧 exact-head Run #51445751050 只对应 `2beaafe...`，不能验收新 branch ref。
 - 已用 expected-SHA 检查同一 branch ref 并再次读取，仍观察到 PR head 未跟进；不通过强制改 PR、关闭重建或合并绕过此不一致。保持 Draft，等待 GitHub PR head 同步或单独解决引用问题。
 - 当前 Backend main 仍为 `9ef1a29979b2165616b60f515a3c7db61f0858cc`，没有把这些 PR 文档改动带入 main。
+
+
+### 12.42 Admin 成员候选搜索竞态测试源码复核（2026-12-24）
+
+- 重新按实际测试中的变量名复核 Admin PR #655：`membershipSearchRequestId` 单调递增；过期成功响应在写入 candidates 前 return；错误提示与 loading 清理均仅允许当前 requestId 执行；修改 username/email 与关闭弹窗都会调用 `invalidateMembershipSearch()`；测试文件第四项中文用例确实将 `user-membership-search-race.test.mjs` 纳入 `test:unit:admin-page-standard`。
+- 此前一次静态检查使用了不存在的变量名/英文子串，导致检查脚本自身 false；本次纠正后源码结构与四条测试断言相符。该检查只是源码文本核对，不等于 Node 测试实际运行，仍 LOCAL_NOT_RUN。
