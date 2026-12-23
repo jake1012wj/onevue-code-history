@@ -914,3 +914,11 @@ Backend PR #2560 exact-head Run #15215 / `51424680277`，Linux Job `158901849692
 - Backend PR #2576 exact head `ef760989536943b4f2bcffbd371c6d27d87c4ddc` 对应 Run #51464165617 pending；Jobs API 返回空数组，Hosted CI NOT_VERIFIED。该状态不证明 job 已执行或测试通过。
 - 本地 Java 25 编译及批次单测、Backfill PG IT、AdminServiceTenantLifecyclePostgresIT 均 LOCAL_NOT_RUN。
 - Code History PR #86 exact head `14d371162118e65f8fbba351ecf22a4aa6adc2ec` 暂无 pull_request workflow run，Hosted CI NOT_VERIFIED。
+### 12.76 Backend 持久化回填 × 成员恢复并发场景补齐（2026-12-24）
+
+- Backend PR #2576 最新 head `70d42a21516841aa53608e572405e94fad304213`，基于 main `28e054f0e43ae3e201249a2fed6ca889ac3cd297`，ahead21/behind0，Draft/Open。
+- 新增 `durableBackfillRunAndRealMembershipReactivationSerializeWithoutDeadlock`，真实调用 `AdminServiceImpl.addUserToCurrentTenant` 恢复 INACTIVE membership，将历史 ADMIN 重置为 MEMBER，并与持久化 run API 在独立 PostgreSQL 事务中竞争。
+- 回填资格谓词 `USER_MEMBERSHIP_NOT_DELETED_V1` 包含 ACTIVE/INACTIVE membership；因此两种合法串行结果分别是回填先初始化、恢复后递增 revision 1→2，或恢复先初始化 revision=1、回填跳过。测试断言最终 revision 1..2 且 Outbox 数一致。
+- AdminServiceTenantLifecyclePostgresIT 当前 23 个 JUnit @Test 方法；持久化 run × 真实 deleteUser、addUserToCurrentTenant 新增、addUserToCurrentTenant 恢复、updateUser(memberRole) 并发测试共 4 项，每项内部 20 轮。均 LOCAL_NOT_RUN。
+- Backend exact-head Run #51464675553 pending，Jobs API 空数组，Hosted CI NOT_VERIFIED。
+- PEP OFF，不执行实际回填，不部署，不合并 Draft。
