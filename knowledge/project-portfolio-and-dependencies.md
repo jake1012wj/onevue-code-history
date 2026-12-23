@@ -787,3 +787,12 @@ Backend PR #2560 exact-head Run #15215 / `51424680277`，Linux Job `158901849692
 - `OnevueUserTenantRepository` 通用 CRUD 写能力尚未收敛；全仓成员写入口审计未完成。PEP OFF。
 
 - 最终刷新：Backend PR #2572 exact-head `1967f48869d6a9b1c803b1132575da6a63a5bffa` Run #51454895215 pending，Jobs API 空数组，无 Runner/steps/logs/退出码/测试数，NOT_VERIFIED。新增 3 项批次不变量单测和 6 项 PostgreSQL IT 均 LOCAL_NOT_RUN；Java25 编译 LOCAL_NOT_RUN。
+
+
+### 12.59 PostgreSQL Backfill Outbox 冲突原子回滚测试（2026-12-24）
+
+- Backend PR #2572 head `4d888a9703d349393ee2a10117c45e2d9373c445`，base `31bd2752f8cd8fd6e3366275ada656d06359fc4e`，Draft。
+- `NewRbacSubjectRevisionBackfillRunLedgerPostgresIT` 增加第 7 项：预置合法但与回填 revision 冲突的 `SUBJECT_AUTHORIZATION` Outbox（同 aggregate/revision），触发 PostgreSQL SQLSTATE `23505`。检查 subject revision 未残留、原 Outbox 记录保留、run cursor/scanned/initialized/outbox 计数不变且状态仍 RUNNING；移除冲突后同一 lease 重试，验证 revision/Outbox/checkpoint 提交并通过最终 anti-join。
+- 测试只接受 SQLSTATE `23505` 为预期故障，其他异常直接失败。静态结构检查：该 PG IT 7 项、批次不变量单测 3 项，Java源码括号配对正常；不等于编译或测试通过。
+- 最新 exact-head Run `51455667977` pending，Jobs API 空数组，无可验证 Runner/steps/logs/退出码/测试数，NOT_VERIFIED。Java25编译、3项单测、7项PG IT均 LOCAL_NOT_RUN。真实生命周期并发、受控运维执行器、Repository泛型写入口闭环仍待完成。
+- `OnevueUserTenantRepository` 代码搜索未得到可用结果，GitHub code search `incomplete_results=true`；不据此推断无调用点。main树中已确认该接口继承 `ReactiveCrudRepository`，其通用写能力风险继续保留为未闭环项。
