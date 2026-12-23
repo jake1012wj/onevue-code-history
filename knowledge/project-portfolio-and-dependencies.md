@@ -619,3 +619,10 @@ Backend PR #2560 exact-head Run #15215 / `51424680277`，Linux Job `158901849692
 - 已通过带 expected SHA 的 force-with-lease ref 更新，将 Backend main 精确恢复到 `9ef1a29979b2165616b60f515a3c7db61f0858cc`；刷新确认 main 已恢复，未保留该误提交。
 - 随后将同一请求体隔离测试明确提交到 PR 分支，提交 `2beaafe66c7d1c858209d8606af5ac8e4ea8aba7`，其 parent 为此前 PR head `61758ff426f5570175c40a65efa2833d1e32f9ec`；PR #2568 当前 head 为 `2beaafe...`，compare base/main `9ef1a299...` 显示 ahead=36、behind=0，PR API mergeable=true，仍 Draft。
 - 当前 head 尚无 exact-head workflow run；本地 LOCAL_NOT_RUN。此次误提交已回滚并纠正，不应作为 main 已合并内容或验收证据。
+
+
+### 12.39 Backend corrected PR head CI refresh（2026-12-24）
+
+- Backend main 已再次确认恢复为 `9ef1a29979b2165616b60f515a3c7db61f0858cc`；PR branch `feat/authz-user-membership-lifecycle-api-v2-20261224` 与 PR #2568 head 均为 `2beaafe66c7d1c858209d8606af5ac8e4ea8aba7`。
+- 已从 PR branch 读取确认 `UserControllerMembershipHttpSecurityTest.membershipMutationDoesNotAcceptClientTenantOrRoleOverrides` 存在；PR base SHA 与 main 相同，Draft/Open/mergeable=true。
+- 新 exact-head Run #51445751050 pending，Jobs API 返回空数组；没有 Runner、steps、退出码、测试数量或日志证据，NOT_VERIFIED。新增 HTTP 请求体字段隔离测试尚未执行，LOCAL_NOT_RUN。
