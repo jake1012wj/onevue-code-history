@@ -562,3 +562,16 @@ Backend PR #2560 exact-head Run #15215 / `51424680277`，Linux Job `158901849692
 - Backend PR #2568 当前 head `f1af58b114d0bb859ad63762abb55bb1d601a63c`；前一 head Run #15256 pending且Jobs API空，当前head Check Runs=0，无exact-head workflow run；PG IT NOT_VERIFIED，本地 LOCAL_NOT_RUN。Backend/Admin PR均Draft，接口联调尚未验收。
 
 - CI 状态再次刷新：Backend #2568 当前 head `f1af58b114d0bb859ad63762abb55bb1d601a63c`，前一 head Run #15256 已 cancelled、Jobs API空；当前head Check Runs=0，无exact-head run。Admin #655 Run #4058 已completed/failure，但三个主Jobs均runner_id=0、steps=0、logs_url=null，NOT_VERIFIED，不归因源码；两个E2E skipped。前后端均LOCAL_NOT_RUN，联调未验收。
+
+
+
+### 12.33 成员生命周期 HTTP 安全与 Admin 搜索竞态补齐（2026-12-24）
+
+- Backend PR #2568 最新 head：`b1f65837723757ec823136649005ab75e5e6c942`，base Backend main `9ef1a29979b2165616b60f515a3c7db61f0858cc`，Draft/Open。
+- 新增 `UserControllerMembershipHttpSecurityTest`：使用真实 WebFlux HTTP 路由、WebTestClient 与响应式方法安全，覆盖成员候选 GET 和成员加入/恢复 POST 的匿名 401、角色/权限缺失 403、正确角色+权限可达业务服务；拒绝用例断言 AdminService 零交互。
+- HTTP 测试使用仅在测试上下文注册的 `X-Test-Authorities` Authentication 注入过滤器，不验证生产 JWT 签名、issuer/audience 或 OAuth 认证链；真实认证链仍待独立验收。
+- Backend 生命周期审计文档新增 8.3 节。exact-head Run #51443715332 pending，Jobs API 空数组；本地 LOCAL_NOT_RUN，不能声称测试通过。
+- Admin PR #655 最新 head：`b19b3827f2daf9e242b0923f1cff5b64c5d625bf`，Draft/Open。修复成员候选搜索乱序响应覆盖：递增 request id，只允许当前请求更新候选/错误/loading；修改查询条件或关闭弹窗会使旧请求失效。
+- Admin 新增 `tools/user-membership-search-race.test.mjs`，并接入 `test:unit:admin-page-standard`；该回归测试源码尚未执行，LOCAL_NOT_RUN。新 head 当前未发现 exact-head workflow run；旧 head Run #4058 Jobs runner_id=0、steps/logs 为空，NOT_VERIFIED。
+- Backend/Admin 前后端接口联调仍未验收；Backend/ Admin PR 均保持 Draft，不合并、不部署；PEP OFF，Vben PAUSED。
+- 下一步：真实生产 JWT/OAuth HTTP 集成验收；成员恢复与 legacy/New RBAC role assignment 的两种锁竞争顺序 PostgreSQL IT；Backfill 持久化运行记录与全租户完成证明；Admin竞态单测和typecheck/build执行证据。
