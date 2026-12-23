@@ -522,3 +522,5 @@ Backend PR #2560 exact-head Run #15215 / `51424680277`，Linux Job `158901849692
 - V313 publisher/consumer 尚未接通，PEP OFF。
 - Backend Draft 文档校正 PR #2566：`https://github.com/jake1012wj/onevue-webflux/pull/2566`，head `ef17c0b3d6e9a43690f7df82482cae966eb45981`。仅文档，LOCAL_NOT_RUN，不合并。
 - PR #2565 Run #15238 / `51434669893` 仍 queued；Linux Java25、PostgreSQL、Unit、Alert smoke queued；Architecture/Authz Job显示 failure但无 steps/logs，NOT_VERIFIED，不归因源码。
+
+- 新建 Backend Issue #2567 跟踪通用用户租户成员关系写端口、停用成员恢复、`OnevueUserTenantRepository` 通用 CRUD 写边界盘点、全量 backfill 完成证明及真实 PostgreSQL 验收；当前没有把尚未证实的旁路调用写成已确认缺陷。
