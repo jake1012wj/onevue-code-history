@@ -369,3 +369,10 @@ Backend PR #2560 exact-head Run #15215 / `51424680277`，Linux Job `158901849692
 - 发现 `RolePermissionMembershipRacePostgresIT` 中三个 RoleService 并发场景此前使用 `menuRepositoryMock()`，把该锁直接短路为 `Mono.just(true)`；这些测试虽真实覆盖角色行锁、revision 和 Outbox，但没有覆盖角色入口实际取得共享 advisory lock。
 - 新 Draft PR #2562：`https://github.com/jake1012wj/onevue-webflux/pull/2562`，head `c15929f3a73f2538635a28f38344f2991cf9f391`，base Backend main `bdbd414619814a8f35126ed2302c2f1588e3a3d3`。三个并发场景改用真实 R2DBC `OnevueMenuRepository`；新增等待器精确观察 `pg_stat_activity.wait_event_type='Lock' AND wait_event='advisory'`，避免把普通行锁等待误判为菜单树 advisory lock。其他需要模拟菜单可见性查询的测试继续使用 mock。
 - PR 创建后暂未发现 exact-head workflow run；本地 LOCAL_NOT_RUN，PostgreSQL IT 未执行，不得标记通过。Draft，不合并、不部署，PEP OFF。
+
+
+### 12.14 Backend PR #2561 基线重建与宿主 SHA 校验
+
+- PR #2561 先将 base retarget 到 Backend main `bdbd414619814a8f35126ed2302c2f1588e3a3d3`，随后发现 head 分支仍落后 main 5 个提交。为避免保留旧基线，已基于当前 main tree 重建该分支为单提交；compare main...branch 为 ahead 1 / behind 0，仅修改 `scripts/acceptance/run-linux-java25-container.sh`。
+- 新提交 `360dd913859f9001bc8be759fbcec4ba9e4783e4`：宿主读取 `git rev-parse HEAD` 后校验必须为 40 位小写十六进制 SHA，再通过 `ONEVUE_CHECKOUT_SHA` 传入 Temurin 容器；容器只校验非空并打印，不调用 Git。
+- 新 exact-head Run #15220 / `51428339101` 当前 pending，Jobs 尚未生成；旧 head `1654d6a4021942c9b22cbdd3c9722fa06159b6bb` 的 Run `51428218369` 已 cancelled，不作为验收。仍 LOCAL_NOT_RUN，Draft，不合并、不部署。
