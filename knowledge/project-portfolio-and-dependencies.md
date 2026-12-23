@@ -457,3 +457,11 @@ Backend PR #2560 exact-head Run #15215 / `51424680277`，Linux Job `158901849692
 - AdminServiceImpl 的 `OnevueMenuRepository` 为必需依赖；未装配时 Spring 启动失败。隔离测试配置提供显式 mock，真实 Outbox PostgreSQL IT 使用基于 appConnectionFactory 的真实 R2DBC repository。
 - 新增真实等待验收 `AdminServiceRealOutboxAtomicPostgresIT.userRoleAssignmentWaitsForSharedMenuAuthorizationAdvisoryLock()`：持锁事务设置唯一 application_name 并持有 `pg_advisory_xact_lock(7319472051842)`；另一个事务执行真实 `AdminService.assignRoles`，测试轮询 `pg_stat_activity` 精确检查 `wait_event_type='Lock' AND wait_event='advisory'`，释放后核验用户角色关系、auth_version 与 Outbox。
 - Backend PR #2562 最新 head `c90f74e85f2390e6fa95100d729f2b98f0add403`，compare main...branch ahead 10 / behind 0。Run #15233 / `51431881172` pending，Jobs 尚未生成；新测试和生产修改 LOCAL_NOT_RUN / NOT_VERIFIED。PR 仍 Open/Draft，不合并、不部署；PEP OFF。
+
+
+### 12.24 Backend PR #2562 当前 head 与验收触发状态（2026-12-24）
+
+- Backend PR #2562 当前 head 更新为 `fd7c2f0adeef3936edec51227aadaf0760105fab`，compare main...branch ahead 11 / behind 0；改动仍集中于 RoleServiceImpl、AdminServiceImpl 和两组真实 PostgreSQL 并发验收测试。
+- `AdminServiceImpl.assignRoles()` 的锁顺序已最终调整为：先校验当前租户成员和目标用户，再获取必需的菜单树 advisory lock，然后才读取 `onevue_user_role` 快照并锁定角色。方法 Javadoc 补齐作者和 since 日期。未验证的请求不会先争抢全局授权锁。
+- 新增用户侧真实 PostgreSQL IT 使用 holder transaction 先持有 `pg_advisory_xact_lock(7319472051842)`，waiter transaction 执行真实 `AdminService.assignRoles`，精确观察 `pg_stat_activity.wait_event_type='Lock' AND wait_event='advisory'`，释放后验证关联、auth_version 和 Outbox。
+- 前一 head `c90f74e85f2390e6fa95100d729f2b98f0add403` 的 Run #15233 / `51431881172` 仍 pending 且 jobs 为空；当前 head `fd7c2f0...` 尚未出现 exact-head workflow run。所有新增 PostgreSQL IT LOCAL_NOT_RUN / NOT_VERIFIED。PR 保持 Draft，不合并、不部署；PEP OFF。
