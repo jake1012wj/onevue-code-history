@@ -682,3 +682,11 @@ Backend PR #2560 exact-head Run #15215 / `51424680277`，Linux Job `158901849692
 - 新发现待核风险：`UserSaveRequest.memberRole` 允许 OWNER/ADMIN/MEMBER，`createUser` 和 `updateUser` 仅使用通用 `system:user:edit` Controller 权限；而新增已有用户加入/恢复接口固定 MEMBER。尚未证明 TENANT_ADMIN 能否借此获得 OWNER 实际管理能力，因此仅登记为待核边界，不称为已确认漏洞。
 - Backend Issue #2567 已更新，纠正旧描述（称已有用户加入/恢复 API 不存在），列出已具备路径和未完成项：Repository 通用 CRUD 全调用方、SQL/migration/trigger/script、memberRole 消费点和 actor ceiling、真实 PG 并发、Backfill run ledger、生产 JWT/OAuth HTTP。
 - 本轮只做源码审查和文档/Issue 更新，没有修改业务实现，没有执行测试；LOCAL_NOT_RUN。Backend #2570 head `46f0c1c7...` 尚无 exact-head workflow run，旧 Run #51446889860 queued，source guard runner_id=0/steps=[] 为 NOT_VERIFIED。PEP OFF。
+
+
+### 12.47 Backend #2570 最新 exact-head CI 状态（2026-12-24）
+
+- Backend PR #2570 head `46f0c1c7fb306353251f27f3daa2a8474ef4e916` 已触发 exact-head Run #51447893039，Run 当前 pending；Jobs API 返回空数组。没有 Runner、steps、退出码、测试数量或日志证据，标记 NOT_VERIFIED。
+- 之前 Run #51446889860 对旧 PR 同一 head 的 attempt 仍 queued；不能因新 Run 已创建就将其视为执行。Backend PR #2570 保持 Draft，mergeable=true。
+- Mobile PR #1 Run #51405356075 的 TypeScript typecheck 与 H5 build 显示 completed/failure，但 Jobs `steps=null`、`logs_url=null`，无执行日志，NOT_VERIFIED，不归因源码。
+- Code History PR #84 head `27f65cfe46b6b3962bcbf6ae7359a83a93b3f6fc` 尚无 exact-head workflow run；本地仍 LOCAL_NOT_RUN。
