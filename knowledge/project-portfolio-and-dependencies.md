@@ -554,3 +554,5 @@ Backend PR #2560 exact-head Run #15215 / `51424680277`，Linux Job `158901849692
 - 新增真实 PG IT：跨租户加入/重复 no-op、legacy role 清理、New RBAC ACTIVE assignment 撤销、旧 auth Outbox 失败回滚。
 - Exact-head Run #15246 / `51439042901` pending，Jobs API 空数组，尚无 Runner/steps/退出码；新增 PG IT NOT_VERIFIED；本地 LOCAL_NOT_RUN。
 - Backend PR #2566 已合并并进入 main；Backend PR #2565 closed/merged=false，不称已合并。PEP OFF、不部署、不合并 Draft。
+
+- 后续测试补充了 New RBAC ACTIVE USER role assignment 的真实 fixture，断言成员恢复后 assignment 被撤销为 REVOKED；fixture 清理顺序也覆盖 assignment/grant/definition。最新 Backend PR #2568 head `f2b3112d85ab19d72111f15336a0fe29206d732e`。前一 head `7ef02c...` 的 Run #15246 仍 pending、Jobs API 空；当前 head Check Runs=0、commit status pending，无 exact-head workflow run。不得把旧 head CI 状态视为当前验收。
