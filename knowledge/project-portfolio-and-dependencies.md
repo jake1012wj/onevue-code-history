@@ -242,7 +242,7 @@ Backend main 基线：`78db70406a54efcb571b142bb27eb1b10940adc3`。
 
 PermissionServiceImpl.softDelete() 原先只软删除 onevue_permission，没有停用对应 MANUAL 来源，导致来源所有权登记在目录记录退役后仍显示 ACTIVE。
 
-已创建 Backend Draft PR #2558（`fix/authz: retire manual permission source on soft delete`），head `1609cd282c4cd0a70c7441ae795505423d344b33`：
+已创建 Backend Draft PR #2558（`fix/authz: retire manual permission source on soft delete`），latest head `363ffa7a827743c2185323079650f32bcb99451e`：
 - PermissionRepositoty 增加按 permissionId + tenantId + source_type=MANUAL 精确停用来源的更新方法。
 - PermissionServiceImpl.softDelete() 保存 is_deleted=1 后执行来源停用；单条与批量删除共用此方法，原有响应式事务保证原子性。
 - 单元测试覆盖单条删除顺序与批量删除调用。
@@ -258,6 +258,5 @@ PermissionServiceImpl.softDelete() 原先只软删除 onevue_permission，没有
 
 ### 11.4 验收状态
 
-- PR #2558 为 Draft；Run #15207（`51422600424`，head `1609cd2...`）四个测试 Jobs QUEUED；Run #15208（`51422826753`，head `fb7232d...`）后续被取消。当前最新 head `1a6803cbb94c7618359c1f166eba2dcd4417966b` 已触发 exact-head Run #15210 / ID `51423054787`，状态 `pending`、尚未生成 Jobs。该 head 还补齐 PermissionServiceImplTransactionalProxyTest 的默认 Mock、成功调用验证和来源停用失败事务回滚用例。PR #2557 Run #15206 四个测试 Jobs仍 QUEUED，Architecture Guard 无 Runner/steps/logs，NOT_VERIFIED。本地测试 `LOCAL_NOT_RUN`。
-- PR #2557 的 Run #15206 四个主测试 Jobs仍 QUEUED，Architecture Guard 无 Runner/steps/logs，NOT_VERIFIED。
+- PR #2558 为 Draft；历史 Run #15207（head `1609cd2...`）与 Run #15208（head `fb7232d...`）均非当前 head 验收。曾在 head `1a6803c...` 触发 Run #15210（pending）。复核 PostgreSQL IT 后发现临时表缺少 Repository UPDATE 所需的 `update_time`，已按 V304 补列；当前最新 head `363ffa7a827743c2185323079650f32bcb99451e` 对应 exact-head Run #15211 / ID `51423324299`，状态 `pending`、尚未生成 Jobs。PR #2557 Run #15206 四个测试 Jobs仍 QUEUED，Architecture Guard 无 Runner/steps/logs，NOT_VERIFIED。本地测试 `LOCAL_NOT_RUN`。
 - PEP OFF；不合并 Draft PR、不部署；Vben PAUSED。
