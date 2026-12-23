@@ -84,3 +84,38 @@
 ## 6. 本文件的验收状态
 
 本文件是调度与依赖索引，不是代码测试报告。更新本文件不表示各仓库代码已通过验收。每个工作流的 PASS/FAIL/NOT_RUN/NOT_VERIFIED 必须引用其仓库、完整 SHA、命令、退出码、测试数和原始日志/证据。
+
+
+## 7. 2026-12-24 03:26 刷新记录
+
+### 7.1 五仓 main 与开放 PR
+
+| 仓库 | main SHA | 开放 PR |
+|---|---|---|
+| onevue-webflux | `e9b83fe3f5672392e6541662b8671bb8c0617e69` | #2556 Draft，head `78db70406a54efcb571b142bb27eb1b10940adc3` |
+| onevue-admin | `eeb394a7570711a706bfefb32c42166d7877da96` | 无 |
+| uniapp-master | `ee35b924b5fe4a81a657618eb195369614233787` | #1 Draft，head `9513c870eb7d30c1af27289801c5b88d53e6a61a` |
+| onevue-ops | `c79f9790a2edf76ad056f008d64380ea800ade4e` | 无 |
+| onevue-code-history | `7629e79d703c246e23adbad30da1de49693edf71` | #79 Draft，head `a16c6da024800a97bc71dcaec59db88b41928c06` |
+
+### 7.2 Backend PR #2556 exact-head CI 终态
+
+- PR head：`78db70406a54efcb571b142bb27eb1b10940adc3`；Run #15204，ID `51412561854`；PR 保持 Draft。
+- Unit Job `158860250427`：SUCCESS；真实 Runner 已执行全部步骤；日志汇总 `TOTAL: tests=4098 failures=0 errors=0 skipped=5`；Maven `BUILD SUCCESS`。行政区划导入回归、Maven suite 模块校验、OneVue model Agent tests、WAL retention regression 均 SUCCESS。
+- PostgreSQL Job `158860249631`：SUCCESS；`1307 tests / 0 failures / 0 errors / 1 skipped`；AI Dev 子集 `123 / 0 / 0 / 1`（包含于 PostgreSQL 总数，不重复累计）；suite coverage `COMPLETE`（820 Java test classes、116 PostgreSQL test classes、152 CI explicit classes）。
+- Alert smoke Job `158860249985`：SUCCESS，`18/18`。
+- Linux Java 25 Job `158860250279`：SUCCESS；ARM64 Docker 容器编译/架构检查 `BUILD SUCCESS`；Docker pull retry regression SUCCESS（两次 transient EOF 后第 3 次成功；确定性拒绝第一次即失败）。
+- Architecture Guard Job `158860250477`：GitHub 标记 completed/failure，但 `runner_id=0`、`steps=null`、`logs_url=null`，日志下载 BlobNotFound；没有源码执行证据，结论 `NOT_VERIFIED`，不得归因源码，也不得视为 PASS。
+- Unit、PostgreSQL、Linux Java25 与 Alert 的 Artifact upload 受 GitHub Actions storage quota 限制失败；这些是后置归档步骤，不改变上述 Job SUCCESS。
+- 本地仓库工作区不可用：`LOCAL_NOT_RUN`。PR 不合并、不部署；PEP 保持 OFF。
+
+### 7.3 其他仓库 CI 刷新
+
+- Admin main Run #4054（ID `51410642060`）：基础 Hosted Jobs completed/failure，但 runner/steps/logs 无执行证据；AI Dev 与 AI Studio E2E 仍按已有记录分别标记失败或 `NOT_VERIFIED`，不得推断失败根因。真实租户菜单快照与 MENU/BUTTON 挂载仍 `NOT_VERIFIED`。
+- Ops main Run #1563（ID `51410482220`）：Bash、JSON、Python compile/unit jobs 均无源码执行步骤/日志，`NOT_VERIFIED`；本地编译与完整单测 `LOCAL_NOT_RUN`。
+- Mobile Run #1（ID `51405356075`）：TypeScript 与 H5 build jobs 均 completed/failure，`steps=null`、`logs_url=null`，无源码执行证据，`NOT_VERIFIED`；本地 pnpm 验收 `LOCAL_NOT_RUN`。
+- Code History PR #79 仍 Draft；本轮将本刷新记录写入其工作分支。Code History main 无新 push workflow run。
+
+### 7.4 本轮执行边界
+
+没有可用的本地工作区或真实 Admin 开发服务登录态，因此不声称本地测试、真实菜单快照或浏览器 E2E 已通过。下一步优先查明 Architecture Guard 的调度/无 Runner 证据问题，并保持 Admin、Mobile、Ops 的独立工作流继续推进；不因 Backend 单个 Guard 的 NOT_VERIFIED 阻塞其他仓库。
