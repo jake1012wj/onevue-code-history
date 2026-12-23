@@ -962,3 +962,12 @@ Backend PR #2560 exact-head Run #15215 / `51424680277`，Linux Job `158901849692
 - `OnevueMenu`、`OnevuePermission`、`OnevueRole`、`OnevueAuthJwtKey` 继承 `TenantEntity`；`OnevueImOfflineMsg` 继承 `BaseEntity`。不得继续将该数据库继承层级当作领域模型基类。
 - Backend PR #2579 最新 head 更新为 `0c8990c00f30cf972dfb51d88cd0406599fc2908`，ahead 5 / behind 0，仍 Draft/Open，4 个文档文件；无 pull_request workflow run，NOT_VERIFIED。
 - 仍然没有开始 Java entity class→record 代码迁移；R2DBC record 生成键、Persistable、回调/乐观锁映射均未验证；Java25编译、单测、PG IT 为 LOCAL_NOT_RUN。
+
+
+#### 12.79 框架基线补充
+
+- Backend 根 POM 为 Java 25 / Spring Boot 4.0.9；数据库模块同时引入 R2DBC 与 JDBC starter。
+- Persistence Record 不能只按“框架支持 record”推断完成。后续必须在实际解析依赖上验证 canonical constructor、列别名、@Id、生成键回填、insert/update判定、null/default、时间/枚举/JSONB、转换器/回调/乐观锁。
+- `OnevueEmployee` 的 `Persistable<String>.isNew()` + `@Transient newEntity` 是明确的特殊生命周期语义；需在 Adapter 中以显式写命令或受控策略替代，不能污染 Domain Record。
+- Backend PR #2579 最新 head：`76c778c2985c78c070d189d71221d2550fd52e9a`，Draft/Open，ahead 6 / behind 0，4 个文档文件；exact-head 暂无 pull_request workflow run，NOT_VERIFIED。
+- 本轮仍仅为架构规则与静态源码审查，没有 Java 业务代码迁移；Java25构建、单测、PG IT LOCAL_NOT_RUN。
