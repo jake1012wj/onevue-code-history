@@ -65,3 +65,12 @@
 - 增加架构 Guard：业务模块不得直接调用通用 membership CRUD 写方法；Guard 必须包含正例/反例，且不能以删除测试或放宽匹配绕过。
 - 保持 PEP OFF；不执行实际 Backfill；不部署。
 - 本轮只做源码静态核验，未执行 Java 编译、单测或 PostgreSQL IT：`LOCAL_NOT_RUN`。GitHub Actions 无可用 steps/logs 的结果仍记为 `NOT_VERIFIED`。
+
+
+## 5. 额外发现：平台管理员跨租户上下文的角色占位语义待统一
+
+- 文件 `onevue-system/src/main/java/com/onevue/system/tenant/TenantContextWebFilter.java`（Blob SHA `958f7005ae61712936a5a1fc3eb71337481b589b`）在平台管理员切换到目标租户时，若目标租户没有 ACTIVE membership 或角色为空，会通过 `defaultIfEmpty("MEMBER")` 向 TenantContext 写入 `MEMBER`。
+- 对应测试 `onevue-system/src/test/java/com/onevue/system/tenant/TenantContextWebFilterTest.java`（Blob SHA `d8f423611fee65cc1734901ffed97a0fd68abbf7`）明确断言：目标成员不存在、INACTIVE 或角色空白时，TenantContext.getMemberRole() 返回 `MEMBER`。
+- 另一条授权证据路径 `UserMembershipAuthorizationEvidenceAdapter` 的注释与实现则明确：平台管理员没有目标租户 membership 时返回无成员证据，不合成 OWNER/ADMIN/MEMBER。
+- 这构成“TenantContext 兼容性角色占位”与“数据库授权证据不得合成成员角色”之间的语义差异。当前尚未证明它能导致权限提升，也不能仅凭该差异判定漏洞；必须追踪 `TenantContext.getMemberRole()` 的全部消费者，区分纯 UI/兼容上下文与真实授权判定。
+- 后续应优先确认所有消费者是否同时检查可信 `platformAdmin`、membership 状态和目标租户边界；若有授权路径仅依赖 memberRole 字符串，则需改为显式的“无成员关系”状态并补充拒绝测试。PEP 保持 OFF，不以此为由提前启用 enforcement。
