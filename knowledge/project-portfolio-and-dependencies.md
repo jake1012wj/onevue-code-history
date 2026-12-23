@@ -223,3 +223,41 @@
 - Code History main `7629e79d703c246e23adbad30da1de49693edf71`，PR #79 Draft。
 - Backend #2556 已合并；新 PR #2557 Draft。PR #2557 尚无 exact-head 验收。
 - 本地仓库工作区不可用，LOCAL_NOT_RUN；PEP OFF；不合并 Draft PR、不部署；Vben PAUSED。
+
+
+## 11. 2026-12-24 权限来源注册表语义与 MANUAL 来源退役修复
+
+Backend main 基线：`78db70406a54efcb571b142bb27eb1b10940adc3`。
+
+### 11.1 V304/V305 来源注册表语义（以 Schema 为准）
+
+- V304 `onevue_permission_source` 的来源类型 CHECK 只允许 `MENU_BUTTON`、`MANUAL`、`LEGACY_UNRESOLVED`；当前 Schema 不存在 `API_ONLY` 类型，不能将其当作现有来源。
+- V304 表注释明确：来源用于判断权限所有权，不直接授予或撤销角色权限。
+- V304 为所有历史权限创建 `LEGACY_UNRESOLVED/UNRESOLVED` 保守保护记录；V305 仅补齐历史 NULL 删除标记遗漏的 MENU_BUTTON 来源，不自动推断来源。
+- MENU_BUTTON 以 menu ID 为 source_key；同一 permission 可有多个独立菜单来源。现有 PostgreSQL IT `deactivatingMenuSourcePreservesOtherOwners` 已验证停用一个菜单来源不会影响其他 MENU_BUTTON、MANUAL、LEGACY_UNRESOLVED。
+- MANUAL 以 `permission-directory:<permissionId>` 为稳定 source_key；新增/编辑权限时由 PermissionServiceImpl.save() 登记或恢复。
+- 运行时 `getPermissionsByUserId` 仍由 role_permission + permission status/deleted + user/tenant/role 状态决定；source_status 不参与角色权限授予。
+
+### 11.2 本轮发现与修复
+
+PermissionServiceImpl.softDelete() 原先只软删除 onevue_permission，没有停用对应 MANUAL 来源，导致来源所有权登记在目录记录退役后仍显示 ACTIVE。
+
+已创建 Backend Draft PR #2558（`fix/authz: retire manual permission source on soft delete`），head `1609cd282c4cd0a70c7441ae795505423d344b33`：
+- PermissionRepositoty 增加按 permissionId + tenantId + source_type=MANUAL 精确停用来源的更新方法。
+- PermissionServiceImpl.softDelete() 保存 is_deleted=1 后执行来源停用；单条与批量删除共用此方法，原有响应式事务保证原子性。
+- 单元测试覆盖单条删除顺序与批量删除调用。
+- PostgreSQL Repository IT 覆盖来源类型隔离与租户隔离，验证 MANUAL 被停用而其他租户 MANUAL、MENU_BUTTON、LEGACY_UNRESOLVED 保持不变。
+- 不删除来源行，不改 getPermissionsByUserId，不自动撤销 role_permission，不新增 API_ONLY，不触碰 PEP。
+
+### 11.3 #2067 当前收敛边界
+
+- 普通菜单编辑器隐式复用已有角色授权 BUTTON code 的保护已由合并 PR #2337 完成。
+- 最后一个 MENU_BUTTON 来源停用不等于角色授权撤销；来源注册表是所有权/来源元数据，不是授权授予源。
+- LEGACY_UNRESOLVED 必须保守保留，直到有明确证据和治理流程完成来源解析；不得自动归类或自动删除。
+- #2067 已追加以上 Schema 语义与 MANUAL 退役缺口；PR #2558 等待 exact-head CI。
+
+### 11.4 验收状态
+
+- PR #2558 为 Draft，尚无 exact-head workflow run 结果；本地测试 `LOCAL_NOT_RUN`。
+- PR #2557 的 Run #15206 四个主测试 Jobs仍 QUEUED，Architecture Guard 无 Runner/steps/logs，NOT_VERIFIED。
+- PEP OFF；不合并 Draft PR、不部署；Vben PAUSED。
