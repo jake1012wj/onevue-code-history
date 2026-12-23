@@ -393,3 +393,12 @@ Backend PR #2560 exact-head Run #15215 / `51424680277`，Linux Job `158901849692
 - #2562 分支已基于最新 main 重建为单提交，最新 head `4f71a843f38232ea03c42e8965fc9925583ae581`；compare main...branch 为 ahead 1 / behind 0。PR #2562 保持 Open/Draft/mergeable=true。新 exact-head Run #15223 / `51429229424` 当前 pending，Jobs 尚未生成；LOCAL_NOT_RUN，NOT_VERIFIED。
 - 原 #2561 在分支 force-recreate 后 GitHub 拒绝 reopen（API 422：branch was force-pushed or recreated），因此原 PR #2561 维持 Closed/merged=false；没有把它标成 merged。修复分支已基于最新 main 重建为单提交 `64d2357b2ce1d92b7aabff4c372f6c3d594a7dc0`，compare ahead 1 / behind 0，并以新 Draft PR #2563 重新提交：`https://github.com/jake1012wj/onevue-webflux/pull/2563`。PR #2563 Open/Draft/mergeable=true，exact-head pull_request workflow run 尚未返回，NOT_VERIFIED。
 - #2561/#2562 的旧 base 和旧 head 的 Run 不可作为重建后 head 的验收证据。两条 PR 均未合并、未部署；PEP OFF。
+
+### 12.17 Backend PR #2562 跨菜单/角色写入口 PostgreSQL 并发测试补充（2026-12-24）
+
+- Backend PR #2562 最新 head：`68a8da66670b5f917cc0baa8d98ec48267b8ef3e`；compare main...branch 当前 ahead 3 / behind 0，单一变更文件为 `RolePermissionMembershipRacePostgresIT.java`。PR 保持 Open/Draft/mergeable=true。
+- 新增 `menuDeletionAndRoleMembershipAssignmentWaitOnTheSameAdvisoryLock()`：真实 `OnevueMenuServiceImpl.delete` 在 PostgreSQL DELETE trigger 内暂停并持有事务级菜单树 advisory lock；另一个事务通过真实 `RoleServiceImpl.assignUsers` 进入角色成员授权；测试精确观察后者在 `pg_stat_activity` 中等待 `wait_event_type='Lock' AND wait_event='advisory'`。释放菜单删除事务后，验证菜单删除、成员关系新增、用户 auth_version 递增及真实 Outbox 事件均完成。
+- 测试使用同一真实 R2DBC ConnectionPool、真实 `OnevueMenuRepository`、真实 `RoleRepositoty`、真实服务实现及 TransactionInterceptor；仅权限可见性仓储保留 mock。Fixture 增加对应菜单表并显式使用测试 schema。
+- 最新 exact-head Run #15226 / `51429791304` 已创建，状态 pending，Jobs 尚未生成。旧 Run #15223 / `51429229424` 属于前一 head，Jobs 为空，不作为新 head 验收。LOCAL_NOT_RUN，新增 PostgreSQL IT 尚未执行，NOT_VERIFIED。
+- 同时刷新 PR #2563 Run #15224 / `51429328641`：Unit Job 已真实分配 Runner 并进入 `Run unit tests` step；Administrative division import regression tests、Maven module verification、Runner diagnostics、Java setup steps 已完成成功。PostgreSQL、Alert、Linux Java25 Jobs 仍 queued 且 steps=null。Architecture/source guards 显示 completed/failure，但没有 steps/logs，不能归因源码失败。Unit Job 尚未结束，不能提前统计测试通过数或宣称通过。
+- PR #2563 当前仍 Open/Draft/mergeable=true，head `64d2357b2ce1d92b7aabff4c372f6c3d594a7dc0`；本地 LOCAL_NOT_RUN。PR #2562/#2563 均不合并、不部署，PEP OFF。
