@@ -604,3 +604,10 @@ Backend PR #2560 exact-head Run #15215 / `51424680277`，Linux Job `158901849692
 - 该测试固定 Controller 不接受客户端指定租户/角色，不能替代服务层 TenantContext 与成员状态业务校验。
 - Backend 最新 head `61758ff426f5570175c40a65efa2833d1e32f9ec`，PR #2568 Draft/Open；提交后尚未发现 exact-head workflow run，本地 LOCAL_NOT_RUN。测试不得标记通过。
 - Admin #655 仍 head `b19b3827f2daf9e242b0923f1cff5b64c5d625bf`；成员候选搜索竞态修复及 source-contract test 已提交，但未执行。PEP OFF、不合并 Draft、不部署。
+
+
+### 12.37 Backend PR mergeability metadata discrepancy（2026-12-24）
+
+- Backend PR #2568 head `61758ff426f5570175c40a65efa2833d1e32f9ec`；PR API 返回 `mergeable=false`、`mergeable_state=dirty`。
+- 同一时点 GitHub compare base `9ef1a29979b2165616b60f515a3c7db61f0858cc` 与 head 返回 `ahead=35`、`behind=0`，并确认最新提交父节点是此前 head `2a58d144...`。这两组元数据表现不一致；当前不推断为真实文件冲突，也不推断可安全合并。
+- 维持 Draft，不合并、不部署；后续需刷新 PR mergeability、base/head SHA 和 compare 结果后再判断。
