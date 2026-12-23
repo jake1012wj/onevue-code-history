@@ -844,3 +844,10 @@ Backend PR #2560 exact-head Run #15215 / `51424680277`，Linux Job `158901849692
 - 成员写入审计扫描 main 基线 `522dcb8b...` 下 158 个 Service/Repository/Controller 候选 Java 文件；该有限集合内只有 `AdminServiceImpl` 有直接成员关系写 SQL。该结果不是全仓无旁路证明；migration/trigger/脚本/其他 Java 类型仍待盘点。
 - 测试源码现为 3 项批次计数单测、9 项 Backfill PostgreSQL IT。Run #51459841032 pending，Jobs API 空数组，NOT_VERIFIED；Java25编译和所有测试 LOCAL_NOT_RUN。
 - 分支卫生说明：曾误将成员写入审计文档提交到 Backend main（`b7160ac3...`），随后立即以 `978e9d5a...` 恢复文件内容。main 当前净文档内容已恢复；旧 PR #2573 closed/merged=false，新 PR #2575 从当前 main 重建。没有部署，没有启用 PEP。
+
+
+### 12.66 Backend PR #2575 exact-head 更新（2026-12-24）
+
+- PR #2575 最新 head `edc6c5df107dc74f1c9bf3abd00797fa2c85d355`，base `978e9d5a0c79611a77b8649ac6493c692a18ede2`，ahead 7/behind 0，6 个变更文件，Draft/Open。
+- PostgreSQL IT 类 Javadoc 已澄清新增成员删除锁竞争用例是 SQL 级事务模拟，不是 AdminServiceImpl 端到端验收。
+- 最新 exact head 尚无 workflow run；Hosted CI NOT_VERIFIED。Java25编译、3项批次单测、9项 PostgreSQL IT均 LOCAL_NOT_RUN。
