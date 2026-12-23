@@ -402,3 +402,13 @@ Backend PR #2560 exact-head Run #15215 / `51424680277`，Linux Job `158901849692
 - 最新 exact-head Run #15226 / `51429791304` 已创建，状态 pending，Jobs 尚未生成。旧 Run #15223 / `51429229424` 属于前一 head，Jobs 为空，不作为新 head 验收。LOCAL_NOT_RUN，新增 PostgreSQL IT 尚未执行，NOT_VERIFIED。
 - 同时刷新 PR #2563 Run #15224 / `51429328641`：Unit Job 已真实分配 Runner 并进入 `Run unit tests` step；Administrative division import regression tests、Maven module verification、Runner diagnostics、Java setup steps 已完成成功。PostgreSQL、Alert、Linux Java25 Jobs 仍 queued 且 steps=null。Architecture/source guards 显示 completed/failure，但没有 steps/logs，不能归因源码失败。Unit Job 尚未结束，不能提前统计测试通过数或宣称通过。
 - PR #2563 当前仍 Open/Draft/mergeable=true，head `64d2357b2ce1d92b7aabff4c372f6c3d594a7dc0`；本地 LOCAL_NOT_RUN。PR #2562/#2563 均不合并、不部署，PEP OFF。
+
+
+### 12.18 五仓 main 与 Admin 审计快照工具合并状态复核（2026-12-24）
+
+- 五仓 main 通过 GitHub branches API 刷新：Backend `dbe8ac4edd65917d8fb3b566a676e50f409e76a5`；Admin `375a8548b8144c22037ebcfdda2528f10de07bd5`；Mobile `ee35b924b5fe4a81a657618eb195369614233787`；Ops `c79f9790a2edf76ad056f008d64380ea800ade4e`；Code History `0763585b147f0ca123cdfcf59803e38206271652`。
+- Admin PR #654 已于 `2026-12-23T20:19:32Z` 合并，merge commit 即 Admin main `375a8548...`。合并内容包括安全导出菜单审计快照 CLI、Node 单测、0600 文件权限与拒绝覆盖测试。此前“PR #654 Draft/待合并”均为历史状态，不代表当前状态。
+- Admin PR #654 exact-head Run #4056 / `51426791910` 与 Ollama probe Run #280 / `51426791825` 均显示 Jobs completed/failure，但所有 Jobs steps=null、logs_url=null；NOT_VERIFIED，不能据此判定源码失败或通过。当前菜单快照仍需要开发环境中具备 `system:audit:menu` 权限的会话导出，MenuPage 的 10 个 BUTTON→MENU 真实归属尚未核验，不猜测 menuId。
+- Mobile PR #1 仍 Open/Draft，head `9513c870eb7d30c1af27289801c5b88d53e6a61a`；Run #1 / `51405356075` 的 TypeScript 与 H5 build Jobs completed/failure，但 steps/logs 不可读，NOT_VERIFIED。Ops PR #138 已合并，merge commit 为 Ops main `c79f9790...`；其 Run #1562 / `51407844476` 的四个 Jobs completed/failure，steps/logs 不可读，NOT_VERIFIED。
+- Backend PR #2562 最新 head `68a8da66670b5f917cc0baa8d98ec48267b8ef3e` 已新增真实菜单删除入口与角色成员授权入口的 PostgreSQL advisory-lock 跨入口并发测试；exact-head Run #15226 / `51429791304` pending，Jobs 尚未生成。PR #2563 exact-head Run #15224 / `51429328641` 的 Unit Job 已真实进入执行，其他 PostgreSQL/Alert/Linux Java25 Jobs 仍 queued；Architecture guard 无 steps/logs，NOT_VERIFIED。
+- Code History PR #81 当前 head `70ec01aedb9ed557126d60f1d90605a3f61cdec0`，Open/Draft/mergeable=true。本地测试均 LOCAL_NOT_RUN；未合并任何 Draft PR、未部署；PEP OFF、Vben PAUSED。
