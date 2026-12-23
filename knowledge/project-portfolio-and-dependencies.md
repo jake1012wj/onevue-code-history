@@ -329,3 +329,13 @@ Backend PR #2560 exact-head Run #15215 / `51424680277`，Linux Job `158901849692
 - PR #2559 的 base 已从历史 SHA `78db70406a54efcb571b142bb27eb1b10940adc3` 更新到最新 main `0adc035f5c30c969aef7d478393c9cc3c3ce9a29`。
 - 比较确认仅保留 `MenuControllerSavePostgresIT.java` 中新增的 75 行 BUTTON 改码失败事务回滚测试，没有携带旧分支其他改动。
 - GitHub 重新计算后 mergeable=true；Run #15212 `51423955204` 仍 QUEUED，未获得真实测试结果。
+
+
+### 12.7 PR #2557 合并状态纠正及本轮 CI 刷新（2026-12-24）
+
+- 重新读取 GitHub Pull Request API 后确认：Backend PR #2557 已于 2026-12-23 合并，`merged_at=2026-12-23T19:54:10Z`，merge commit `7b2019b83073c216b68958d56cc98ddc407f7544`。因此本节及历史章节中“PR #2557 Draft / 尚待合并”的描述均为历史状态，不代表当前状态；后续应以 GitHub merged 状态为准。
+- Backend main 当前 SHA `0adc035f5c30c969aef7d478393c9cc3c3ce9a29`；Admin `eeb394a7570711a706bfefb32c42166d7877da96`；Mobile `ee35b924b5fe4a81a657618eb195369614233787`；Ops `c79f9790a2edf76ad056f008d64380ea800ade4e`；Code History `89d82713c51d85f36213307988fe4e0d77d2cfeb`。
+- PR #2561 exact-head Run #15216 / `51425142873` 当前 QUEUED。Linux Java 25、Unit、PostgreSQL、Alert Jobs 均 QUEUED；Architecture/source guard 已显示 completed/failure，但 Steps=[]、logs BlobNotFound，故 NOT_VERIFIED。没有可确认的 Maven test-compile 结果。
+- PR #2559 Run #15212 / `51423955204` 的 Unit、PostgreSQL、Alert、Linux Java 25 Jobs 仍 QUEUED；Architecture/source guard 无可读 Steps/logs，NOT_VERIFIED。
+- PR #2560 Run #15215 的 Linux Job 真实根因仍为容器缺 Git 导致诊断命令 exit 127；PR #2561 已修复此脚本依赖，等待 exact-head CI。
+- 本地验收仍 LOCAL_NOT_RUN。PR #2559/#2560/#2561 保持 Draft；不合并、不部署；PEP OFF。
