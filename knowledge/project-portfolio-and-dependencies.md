@@ -421,3 +421,13 @@ Backend PR #2560 exact-head Run #15215 / `51424680277`，Linux Job `158901849692
 - `unit-test-diagnostics` artifact 上传因 GitHub Actions artifact storage quota exhausted 失败；上传步骤的失败不覆盖已成功的 Unit Job，但没有 artifact 可供下载，当前直接 Job log 已保留完整汇总。
 - 同一 Run 的 PostgreSQL integration、Alert smoke、Linux Java25 Jobs仍 queued/steps=null；Architecture/source guard 显示 completed/failure，但 steps/logs 均 null，NOT_VERIFIED。PR #2563 仍 Open/Draft，不合并、不部署。
 - PR #2562 新增跨入口测试的 exact-head Run #15226 / `51429791304` 当前 pending，Jobs 尚未生成；本地 LOCAL_NOT_RUN，新增跨入口 PostgreSQL IT 尚未验收。PEP OFF。
+
+
+### 12.20 RoleServiceImpl.assignUsers 缺少共享 advisory lock 的生产缺陷修复
+
+- 在为 #2562 添加跨入口真实 PostgreSQL 测试时，重新逐行核对生产代码发现：`RoleServiceImpl.assignUsers()` 虽在 `assignPermissionsAndReportChange()` 的注释中被说明为共享同一菜单树锁，但实际实现直接进入 `requireManagedRoleForUpdate()`，没有先调用 `menuRepository.acquireMenuTreeWriteLock()`。这会使角色成员授权入口绕过菜单树写锁，并与既定锁顺序不一致。
+- 已在 Backend PR #2562 中修复：`assignUsers()` 现在先获取真实事务级菜单树 advisory lock，再锁角色行并继续成员替换、revision 递增和 Outbox 写入。没有放宽或移除测试断言。
+- 同 PR 新增真实跨入口 PostgreSQL 测试：真实 `OnevueMenuServiceImpl.delete` 通过 DELETE trigger 暂停，真实 `RoleServiceImpl.assignUsers` 从另一事务进入；观察角色授权会话实际等待 `wait_event='advisory'`，并在菜单删除提交后验证成员关系、auth_version 和 Outbox。
+- PR #2562 最新 head `ceabf40eff60cdf54d790ffa20e9ea39343a7838`，compare main...branch ahead 4 / behind 0；exact-head Run #15227 / `51430398576` pending，Jobs 尚未生成。新增生产修复和 PostgreSQL IT 尚无执行证据，LOCAL_NOT_RUN / NOT_VERIFIED。
+- PR #2563 Run #15224 Unit Job 已由真实 Runner `onevue-mac-webflux-2` 执行成功：命令 `./mvnw -B -ntp test`，Java 25.0.5，Maven BUILD SUCCESS，Surefire 4101 tests / 0 failures / 0 errors / 5 skipped；Agent tests 和 WAL retention regression 成功。该结果不覆盖 PostgreSQL、Alert、Linux Java25 Jobs；artifact 上传因 storage quota exhausted 失败。
+- 两个 Backend PR 继续保持 Draft，不合并、不部署；PEP OFF。
