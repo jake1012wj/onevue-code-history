@@ -15,7 +15,7 @@
 | `jake1012wj/onevue-code-history` | 功能契约、架构/依赖知识、验收规则和项目索引 | ACTIVE | 契约整理、项目组合地图、重复问题归档、文档同步 |
 | `jake1012wj/onevue-admin-vben` | 历史 Vben 管理端候选 | PAUSED | 未收到明确恢复指令前不安排开发、验收或 CI 修复 |
 
-本清单仅包含当前已确认的 OneVue 项目组合。其他 GitHub 仓库如无法确认与 OneVue 的业务/代码关系，不自动纳入本项目调度范围；确认归属后再登记。
+本清单仅包含当前已确认的 OneVue 项目组合。其他 GitHub 仓库如无法确认与 OneVue 的业务/代码关系，不自动纳入本项目调度范围；确认归属后再登记。当前可访问的 `GPT_API_free` 暂列为组合外独立仓库，不因同一 GitHub owner 自动纳入 OneVue 调度。
 
 ## 2. 依赖图与最小阻塞边界
 
@@ -31,6 +31,7 @@
 - Ops 的 Runner、agentctl、suite planner、workflow 和证据目录独立演进；产品代码无需等待 Ops 全部工具完成。
 - Ops 需要读取 Backend/Admin/Mobile 的精确 SHA 与受影响 suite，形成验收计划；产品 PR 仍可独立开发和提交。
 - 本地 Runner 不可用或远程 CI 排队时，只标记对应验收轨道 NOT_RUN/NOT_VERIFIED/QUEUED；不阻塞无依赖代码开发，也不允许把未执行标记为 PASS。
+- CI steps/logs 缺失本身是诊断缺口，必须与代码测试失败分开记录；不能把无日志失败直接归因于代码，也不能直接归因于 Runner。
 
 ### 2.3 Code History 与功能契约
 
@@ -46,18 +47,18 @@
 
 ## 3. 当前已识别的并行工作流快照
 
-以下是 2026-12-24 的调度快照，不是永久状态；每轮必须刷新。
+以下是 2026-12-24 的调度快照，不是永久状态；每轮必须刷新。SHA、Run ID 和测试统计仅适用于所列 exact head。
 
 | 工作流 | 仓库 | 当前记录 | 依赖/阻塞边界 |
 |---|---|---|---|
-| 新 RBAC PostgreSQL suite coverage | onevue-webflux | Draft PR #2554；新增 3 个测试类到显式 CI selector；PostgreSQL coverage gate 已通过，DB IT 正在执行；Guard failure 尚无可读日志 | 仅阻塞 Backend 对应 CI 验收，不阻塞其他仓库开发 |
-| 全项目继续推进规则 v1.5 | onevue-webflux | Draft PR #2555 | 文档规则独立，不依赖业务代码 |
-| Admin 菜单/按钮审计 | onevue-admin | scanner、显式绑定、只读菜单快照 reconciliation 已在 main 有实现；需补真实快照和运行验收 | 前端静态分析独立；真实快照/后端授权核验依赖 Backend 只读契约 |
-| Admin AI Dev/Studio E2E | onevue-admin | main exact-head CI 有 HTTP 500、页面/菜单 surface、non-admin 401、媒体依赖等失败；build/typecheck/部分 guard tests 成功 | AI Dev 500 需 Backend 日志；Admin UI/fixture 可独立定位 |
-| Ops core-impact 与 signer | onevue-ops | core_impact 已接入 agentctl；APPLIED signer 的 commit/tree equality 校验和测试已存在；尚需 exact-head 运行验收 | Python 单测独立；live Runner 验收依赖 Ops Runner 可用 |
-| Ops 双轨验收策略 | onevue-ops | Draft PR #138；本地/在线证据规则已对齐；当前 Actions jobs 无 steps/logs | 规则文档独立；Runner/Actions 诊断单独排查 |
-| 公共验收规则与项目地图 | onevue-code-history | Draft PR #77 | 文档独立，与产品代码并行 |
-| Mobile typecheck + H5 CI | uniapp-master | Draft PR #1；新增两个独立 job；首次 Actions run 未取得 steps/logs，状态 NOT_VERIFIED | 不依赖 Backend，可独立恢复 CI 诊断并推进移动端开发 |
+| 新 RBAC PostgreSQL suite coverage | onevue-webflux | Draft PR #2554；head `e34b9fafd4b818f55f79154b91309751cdc16e3d`；Run #15199。PostgreSQL Job SUCCESS：1307 tests/0 failures/0 errors/1 skipped；AI Dev：123/0/0/1；三个新增 RBAC IT 类均执行通过。Java 25 compile、Alert smoke SUCCESS；Unit tests 仍 in_progress；Architecture Guard FAILURE，steps/logs 缺失（BlobNotFound），根因 NOT_VERIFIED。 | 仅阻塞 Backend 对应 CI 验收，不阻塞其他仓库开发 |
+| 全项目继续推进规则 v1.5 | onevue-webflux | Draft PR #2555；head `89380cff0a28b334ed355ae9f7a7c243e5bfdb9a`；Run #15201 pending，Jobs 尚未返回；本地检查 LOCAL_NOT_RUN。 | 文档规则独立，不依赖业务代码 |
+| Admin 菜单/按钮审计 | onevue-admin | Issue #544：scanner 已有 AST action 候选提取，但真实菜单快照与源码双向对账仍未完成；需要补真实快照、稳定 MENU 绑定和 Finding 分类。 | 前端静态分析独立；真实快照/后端授权核验依赖 Backend 只读契约 |
+| Admin AI Dev/Studio E2E | onevue-admin | main head `6bca82afdbc34c728cb522230686deef69617a20` 的 Run #4046：typecheck/build、页面规范和 guard unit tests SUCCESS；AI Dev E2E 有 runtime config snapshot 与初始 requirement analysis HTTP 500；AI Studio/video E2E 有 10 项失败，涉及独立批次按钮 disabled、版本保存请求超时、错误码差异、URL query 匹配、工作流步骤 UI 和超时。部分视频 scheduler 17 passed/6 skipped，视频分段刷新/重试独立通过。Issue #435 已追加 exact-head 证据。 | AI Dev 500 需 Backend 运行时日志；Admin UI/fixture/请求触发链可独立定位 |
+| Ops core-impact 与 signer | onevue-ops | core_impact 已接入 agentctl；APPLIED signer 的 commit/tree equality 校验和测试已存在；尚需 exact-head 运行验收。 | Python 单测独立；live Runner 验收依赖 Ops Runner 可用 |
+| Ops 双轨验收策略 | onevue-ops | Draft PR #138；head `7edd7e9659ce8182aa441d690686ff13652f99cd`。除规则文档外，已同步修正 `.github/workflows/ci.yml` 中“本地是唯一权威验收”的过期注释。新 Run #1560 的四个 Job 均 FAILURE，但 steps/logs 缺失；根因 NOT_VERIFIED。 | 规则与工作流注释已对齐；CI 初始化/诊断仍需独立恢复 |
+| 公共验收规则与项目地图 | onevue-code-history | Draft PR #77；新增本项目组合索引与依赖 DAG；PR commit 暂无 workflow run 返回。 | 文档独立，与产品代码并行 |
+| Mobile typecheck + H5 CI | uniapp-master | Draft PR #1；head `9513c870eb7d30c1af27289801c5b88d53e6a61a`；Run #1 的 TypeScript 与 H5 build Job 均 FAILURE，steps/logs 缺失；本地 pnpm 验收 LOCAL_NOT_RUN。 | 不依赖 Backend，可独立恢复 CI 诊断并推进移动端开发 |
 
 ## 4. 强制调度规则
 
@@ -69,6 +70,7 @@
 6. 独立仓库使用独立分支/PR/证据；跨仓契约由 Code History 记录统一版本和消费方。
 7. 不得为了“并行”让多个工作流同时覆盖同一个共享文件、Schema 或配置；共享资源通过 owner、锁或协调提交避免竞争。
 8. Vben 明确暂停；未收到恢复指令前不将其纳入活动队列。
+9. 每次“继续推进”必须同时刷新并推进所有可独立执行的工作流；CI 失败、排队、缺日志或单一项目依赖不得成为全项目串行化理由。
 
 ## 5. 环境和数据边界
 
