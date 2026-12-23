@@ -349,3 +349,13 @@ Backend PR #2560 exact-head Run #15215 / `51424680277`，Linux Job `158901849692
 - #2560 Run #15215：Linux Job 确实分配 Runner ID 22（`onevue-mac-webflux-2`）并执行 8 steps，故其容器内缺Git、exit 127 是真实脚本执行故障；Unit/PostgreSQL/Alert仍 `runner_id=0`、`steps=[]`；Architecture/source guard同样未分配Runner。
 - #2557 Run #15206：Linux Job真实Runner ID 22执行8 steps；Unit/PostgreSQL/Alert仍 `runner_id=0`、`steps=[]`；Architecture/source guard未分配Runner。
 - 因此不能概括为“所有Runner离线”；当前可证事实是部分 Job 被真实Runner执行，其他 Job 没有分配Runner。Architecture/source guard的completed/failure是无Runner/无steps状态，不得记为源码guard失败。
+
+
+### 12.9 Admin Issue #544：安全导出真实菜单审计快照的 CLI
+
+- Admin main `eeb394a7570711a706bfefb32c42166d7877da96` 已具备只读双向 scanner、显式操作分类、菜单快照 API client 和 fixture；Backend main 已具备 `GET /system/audit/menu-catalog/snapshot`，要求 `system:audit:menu`，租户来自 `TenantContext.requireTenantId()`，节点由 `OnevueMenuRepository.findAllForTenant` 查询（当前租户 + GLOBAL、排除软删除、保留孤儿节点）。
+- 新增 Admin Draft PR #654：`https://github.com/jake1012wj/onevue-admin/pull/654`，head `9bb59743038f092db9c818437d0200848a707c8d`，base `eeb394a7570711a706bfefb32c42166d7877da96`，mergeable=true。
+- 新增 `tools/fetch-menu-catalog-audit-snapshot.mjs`：固定只读 GET，Bearer/BFF Cookie 二选一从环境变量读取；拒绝远程 HTTP、URL 凭据/query/hash 和 redirect；校验 tenantId、SHA-256 revision、TenantContext 来源、节点 ID 唯一性、资源类型和租户 scope；快照文件 0600 且拒绝覆盖。
+- 新增 `tools/fetch-menu-catalog-audit-snapshot.test.mjs`，纳入 `test:unit:admin-page-standard`；新增中文操作说明 `tools/AUTHZ_MENU_AUDIT_SNAPSHOT.md`。
+- 该 PR 的 exact-head CI 尚未出现可读 Run；本地 LOCAL_NOT_RUN。不能宣称测试通过。
+- 真实菜单挂载仍未验证：MenuPage fixture 的 10 个 MENU_BUTTON menuId 均为 null；需要当前开发环境具备 `system:audit:menu` 的认证会话，导出真实快照后，人工核验 route→MENU.component 并填充明确 menuId。没有自动猜测、没有资源/角色写入。
