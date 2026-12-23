@@ -1,10 +1,18 @@
 # OneVue 统一验收规则与公共验收套件目录
 
-- 生效日期：2026-12-02
+- 生效日期：2026-12-24（按全新开发环境与全项目并行推进规则更新）
 - 状态：REQUIRED
-- 适用仓库：`onevue-webflux`、`onevue-admin`、`onevue-ops`
+- 适用仓库：OneVue 项目组合全部关联仓库，包括 `onevue-webflux`、`onevue-admin`、`onevue-ops`、`onevue-code-history`、`uniapp-master`；`onevue-admin-vben` 保持暂停，未经明确恢复不安排开发/验收。
 - 历史索引：`knowledge/repeated-issues.md`、`knowledge/ai-dev-acceptance-lifecycle.md`、`knowledge/ai-dev-ui-acceptance.md`
 - 原则：按功能契约和验收套件复用，不按 PR、分支、模型会话重复验收。
+
+## 0. 项目环境与全项目调度前提（2026-12-24）
+
+- OneVue 当前是全新开发环境项目，不考虑任何生产环境，也不为旧生产/测试/开发环境保留兼容约束。项目自有数据、Schema、API、配置、模块和开发运行环境均可按目标架构修改、迁移、清空或重建。
+- 数据可修改不取消数据正确性、权限最小化、租户隔离、事务一致性、密钥保护和证据记录要求；项目外部真实数据、第三方账户和共享凭证不属于可随意清理的项目自有数据。
+- 每轮“继续推进”必须盘点整个 OneVue 项目组合，而非只看当前 PR/仓库/功能。凡无真实代码、契约、数据迁移、共享文件、资源互斥或安全前置依赖的任务，必须并行分析、设计、实现和验收。
+- 依赖只允许阻塞最小必要切片。可用版本化契约、Stub、Mock、Contract Test 让其他独立部分继续推进；权限主线优先处理安全风险，但不得冻结无依赖的前端、移动端、Ops、AI、Resource、File、Common 和其他项目。
+- 本文的验收状态区分本地与在线 CI：两者分别执行、分别记录、相互补充，不得互相冒充。远程 CI 不阻塞本地执行，本地环境不可用也不阻塞无依赖的在线 CI 或其他开发流。
 
 ## 1. 验收身份与证据模型
 
@@ -20,7 +28,7 @@
 - 运行类型：LOCAL_ACCEPTANCE / CI_SUPPLEMENTAL / MANUAL_REVIEW；
 - 结论：PASS / FAIL / NOT_RUN / NOT_VERIFIED / STALE_FOR_CURRENT_HEAD。
 
-GitHub Actions 是补充证据，不等于本地验收。没有本地 Runner 的精确 HEAD 报告时，不得写 LOCAL_ACCEPTANCE PASS。CI 成功只能写 CI_SUPPLEMENTAL PASS。
+本地 Runner 与 GitHub Actions/远程 Runner 是两条独立验收轨道，按各自 exact SHA、环境和 suite 分别记录。CI PASS 不等于本地 PASS；本地 PASS 也不等于在线 CI PASS。项目要求的两条轨道均须完成时，缺一项不得标记整体 ACCEPTED。任一轨道排队/失败/环境不可用，只阻塞真实依赖的切片，不冻结其他无依赖工作。
 
 ## 2. 公共验收套件目录
 
