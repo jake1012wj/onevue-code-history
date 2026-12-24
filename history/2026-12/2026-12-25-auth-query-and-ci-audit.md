@@ -2691,3 +2691,11 @@ Jobs API 仍返回正确 Job 状态，但没有步骤明细；Backend guard 的 
 - Backend Runner commit：`22b21d0b4c8389fab24925d1f1aa3d66b73acd6e`；换行修正 commit：`cc955fc9613d75251ab5b6adab449d8c27aa275d`；测试 commit：`f362318e16195a1631ec94a5896e16c8637cc22b`。
 - 远程回读验证 Runner 与测试文件内容及 compare 结果；分支相对基线 ahead 55 / behind 0。**本地 Python unittest、compile、Docker、Maven、PostgreSQL 均未执行**，状态为 `REMOTE_READBACK_VERIFIED / LOCAL_NOT_RUN`。
 - 未创建 PR、未合并、未部署；PEP 保持 OFF。
+
+
+#### §83 最终回读补记
+
+- Runner 后续修正提交：`cc955fc9613d75251ab5b6adab449d8c27aa275d`（换行参数）；`d6719a3d2512d352327ea38427ea59449c7b2637`（恢复错误证据换行）。
+- 测试后续修正提交：`d90479b35250980f65884bc93890cedc7ddea3e2`（测试 fixture 使用真实换行）。
+- 最终远程回读确认原子写入 helper、所有 Step 结果写入点、初始 Inventory/metadata 写入、finally 恢复异常隔离及 3 项新增回归测试均存在。
+- Backend 分支相对基线最终 compare：ahead 57 / behind 0。远程文件回读完成；本地测试仍未运行，不能据此判定测试通过。
