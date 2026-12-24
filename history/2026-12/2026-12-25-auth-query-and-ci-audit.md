@@ -2671,3 +2671,10 @@ Jobs API 仍返回正确 Job 状态，但没有步骤明细；Backend guard 的 
 
 - GitHub 远程源码回读不等于代码执行；本轮未运行 Python unittest、compile、Docker、Maven 或 PostgreSQL。
 - 状态保持 `REMOTE_READBACK_VERIFIED / LOCAL_NOT_RUN`。未创建 PR、未合并、未部署；PEP 保持 OFF。
+
+
+### §82 最终回读补记
+
+- 新增 UNSUPPORTED_CONDITION Inventory 回归测试提交：`60c619276b896a5b8a6d5b0646c5268c4a92a27e`。
+- 最终远程回读再次确认 Runner 增量持久化、有效 JSON 换行、主入口 finally 回填；测试含中断持久化与 UNSUPPORTED_CONDITION 两项覆盖；规则 §1.98 存在。
+- Backend 分支最新 compare：ahead 52 / behind 0。所有本轮变更仍为 `REMOTE_READBACK_VERIFIED / LOCAL_NOT_RUN`。
