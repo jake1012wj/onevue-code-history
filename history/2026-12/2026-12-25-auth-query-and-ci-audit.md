@@ -2710,3 +2710,14 @@ Jobs API 仍返回正确 Job 状态，但没有步骤明细；Backend guard 的 
 - Runner refactor commit：`551f32e425a9d65af151a3ee589360ab5864a181`；诊断换行修正：`520dfce7162eed17e975a4eb9c3ec5f7897c150b`。
 - Tests commit：`5da0e552570b44de3f2ef14170eaef3285a7c006`；stderr import：`e90315013016f4aab7211b9cbb5769c4f7bce7e3`；fixture 换行修正：`b03fda21c6f2b563ccd9c743c1635a097288466e`。
 - 本轮远程回读确认 helper 和两项测试存在；本地 unittest/compile/Docker/Maven/PostgreSQL 未执行，状态仍为 `REMOTE_READBACK_VERIFIED / LOCAL_NOT_RUN`。未创建 PR、未合并、未部署；PEP 保持 OFF。
+
+
+### §85 本地 Runner 对齐 GitHub 环境文件多行语义
+
+- Backend 验收分支：`acceptance/local-guard-failure-20261225`。
+- 发现 `_load_github_env()` 只解析 `NAME=VALUE`，会静默忽略 GitHub Actions 环境文件支持的 `NAME<<DELIMITER` 多行记录，导致后续 Step 环境与 GitHub Runner 不一致。
+- 新增 `parse_github_env_file()`：支持单行赋值（只按首个 `=` 分割）、多行 delimiter 赋值、CRLF 输入、重复变量后值覆盖；缺少结束 delimiter、非法记录或非法变量名时明确失败，不再静默丢弃。
+- `_load_github_env()` 统一使用解析器，并将变量应用到后续 Step 环境，保持“当前 Step 写入、后续 Step 生效”的执行顺序。
+- 新增 3 项测试：单行/多行与 CRLF/重复键；未闭合 delimiter；畸形记录拒绝。
+- Runner commits：`fe4fc8ca3ef8c0247bfd49aedbe1f61f313a4fcb`、`2e860cfbbeee0978f2d0e59291e038413ec300d8`；Tests commits：`1ea01e42bf115140f1cb5a6700603a9a4ef0a678`、`cedf865fa2ceace8fa6e747cd061f6370fdaf5fe`。
+- 远程回读验证解析器与测试 fixture；本地 unittest/compile/Docker/Maven/PostgreSQL 未执行，状态为 `REMOTE_READBACK_VERIFIED / LOCAL_NOT_RUN`。未创建 PR、未合并、未部署；PEP 保持 OFF。
