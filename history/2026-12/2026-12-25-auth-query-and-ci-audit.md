@@ -277,3 +277,15 @@ main：`97569d0b1df09beabf14c34bcb2aae03e1ec8a85`
 ### 状态
 
 本节为只读源码与测试审查；没有修改 Backend 源码/POM，没有启动应用上下文或执行 Maven。Flyway 唯一 owner 尚未实现；产品真实 Bean 图验收 `NOT_RUN`；本地验收 `LOCAL_NOT_RUN`。不将源码推断描述为运行时已复现。
+## 14. AI Config Flyway 与 Provider Backfill 开关语义复核（修正第 13 节）
+
+继续读取三个产品的 `application.yml`、`application-local.yml`、`ProviderMigrationExecutor` 与 `ProviderMigrationLeaseStore` 后，补充以下关键限定，避免把两种迁移混为一谈：
+
+- `AiConfigFlywayConfiguration` 的 Bean 使用 `initMethod="migrate"`，且其条件是六项独立 Config DB + Flyway 凭据齐全。AI Dev 显式 Import 此配置；AI Studio/Chat 扫描 `com.onevue.ai.config`，因此三个产品均具备发现该 Flyway Configuration 的路径。
+- 三个仓库内 application YAML 未直接配置这六项独立凭据；AI Dev/Studio/Chat 默认启用 `dev` profile，Nacos 配置也开启。是否在真实运行时满足条件，取决于外部 Nacos/环境属性，当前 Git 源码不足以确认运行环境是否注入。因此第 13 节结论应表述为：三个产品均可能在凭据被注入时自动执行 AI Config Flyway migration；不是已证实每次启动都执行。
+- `ProviderMigrationExecutor` 与 `ProviderMigrationLeaseStore` 均有 `@ConditionalOnProperty(prefix="onevue.ai.config.migration", name="enabled", havingValue="true")`，默认未开启。它们执行的是从平台 Provider Registry 到 AI Config DB 的数据 Backfill，与 Flyway Schema DDL migration 是两件不同的事。
+- 因此本轮没有执行 Provider Backfill，也没有证据表明 Backfill 被启用。用户当前要求保持 Backfill 不执行的限制继续有效。
+- 当前 `onevue-ai-config` 没有独立 Spring Boot Application 入口；它是被三个产品复用的配置/持久化模块。若建立唯一 migration owner，优先采用独立的一次性 migration runner/job（显式 profile/命令、单独数据库角色、审计和退出码），而不是未经设计就把整个 AI Config 变成第四个长期在线产品服务。
+- 迁移职责需要拆成两条：A) Schema Flyway DDL 由唯一 migration job 执行；B) Provider 数据 Backfill 由独立受控的 migration executor 执行，当前保持 disabled，待审批和单独验收后才可显式启动。产品服务不应持有 Flyway 凭据。
+
+本节修正第 13 节“可能都执行迁移”的精确含义：源码证明的是 Bean 装配路径和满足凭据条件后的自动迁移行为，不证明运行环境已提供凭据，也不证明迁移已实际运行。
