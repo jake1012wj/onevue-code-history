@@ -2353,3 +2353,30 @@ Jobs API 仍返回正确 Job 状态，但没有步骤明细；Backend guard 的 
 本轮仅读取远程源码并进行静态比较；没有修改 Backend 源码或 Workflow，没有运行测试，没有创建修复分支/PR，也没有触发 GitHub Actions。当前执行容器没有仓库工作区，无法安全完成本地实现与验证。PEP 继续 OFF；不合并、不部署、不执行 Backfill、不启用 Outbox Worker。
 
 状态：`LOCAL_CI_JOB_MAPPING_STEP_COVERAGE_GAP_CONFIRMED / TOP_LEVEL_RUNNER_DOES_NOT_CONSUME_MAPPING / DISCOVERY_TESTS_LACK_EXECUTION_PARITY_COVERAGE / SOURCE_UNMODIFIED / LOCAL_NOT_RUN / PEP_OFF`。
+
+
+## 71. 2026-12-25 本地 Workflow 映射不可执行状态必须阻断 CI（验收分支修复）
+
+在 Backend 验收分支 `acceptance/local-guard-failure-20261225` 继续核查 §70 指出的 Job 发现与本地执行映射闭环时，确认一个可独立修复的门禁缺口：
+
+- `discover_workflow_jobs.py` 已支持 `--require-executable`，且现有测试已覆盖真实 Workflow 映射完整时通过；但 `scripts/ci-local.sh` 与 `scripts/acceptance/run-local-architecture-guards.sh` 均未传入该参数。
+- 因此，当 Job 映射存在但 `executable=false` 时，发现器会输出 `LOCAL_WORKFLOW_DISCOVERY=PARTIAL` 并返回 0；本地 CI 可能继续执行静态任务序列，最终造成映射不完整未被强制标记失败。
+- 在验收分支将两个本地入口改为 `--require-executable --json`，确保未映射、过期映射或不可执行 Job 映射不能作为完整本地 CI 通过。
+- 新增 `test_require_executable_rejects_non_executable_mapping`，通过临时 Workflow/Mapping 验证不可执行映射返回非零并保留可解析 JSON 报告；修正测试 fixture 的换行转义。
+- 更新 `CONTINUATION-ENGINEERING-RULES.md` 至 1.96，新增规则要求本地 CI 与 Architecture Guard 均采用严格 discovery，并明确失败隔离与 LOCAL_NOT_RUN 证据要求；同步更新本地 Guard 交接单，说明独立 Guard 与完整 Backend 本地 CI 的执行边界。
+
+### 变更证据
+
+- 验收分支：`acceptance/local-guard-failure-20261225`，基线 `bd2697e24860e1682b166746e64b338ec3879c23`。
+- `scripts/ci-local.sh` 提交：`2ef6920aeb1b02a0a73e49f9ecf57efea2109855`。
+- `scripts/acceptance/run-local-architecture-guards.sh` 提交：`f7c8b92e64f428ed09831bacaa4af7fbcea3398f`。
+- 发现器回归测试新增提交：`fedd02c4bbb1bb79869ebb60717d936f37d75617`；fixture 转义修正提交：`0d53d8a0eb47ee6918df9a631af409208a5d9873`。
+- 规则 1.96 提交：`4c041bd0a217578aadcb507ed3effc46f811a776`。
+- 交接单同步提交：`21a5515aa50e97bfe2ea24b99f0388003cbada8a`。
+
+### 验证边界
+
+- 已通过 GitHub 文件回读确认两个 runner 都包含 `--require-executable --json`、测试用例存在且 fixture 文本已修正、规则版本为 1.96、交接单包含完整 CI 入口说明。
+- 未运行 Python unittest、Bash、Node、Maven、Docker 或 PostgreSQL；本轮变更状态为 `SOURCE_UPDATED / REMOTE_READBACK_VERIFIED / LOCAL_NOT_RUN`，不是测试通过。
+- 未触发在线 Workflow；未创建 PR、未合并、未部署。PEP 保持 OFF。
+- 该修复只收紧 Job 级 executable 门禁，不解决 §70 中顶层 runner 尚未消费结构化步骤映射、Workflow step 覆盖审计不足等更大范围问题；这些仍需独立设计与真实本地验收。
