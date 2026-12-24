@@ -1248,3 +1248,42 @@ Backend 仓库当前树中共有 328 个 SQL migration 文件。本轮只读取�
 4. 当前无本地 checkout，不能运行本地脚本或测试；本轮不改 Backend workflow/source，不重跑失败 Job，不创建新 Run，不更改 Runner 配置。
 
 状态：`MAIN_SHA_UNCHANGED / NO_OPEN_PR / GUARD_FAILURE_ANNOTATION_PRESENT_BUT_UNREADABLE / JOB_LOG_BLOB_NOT_FOUND / RUN_ARTIFACTS_ZERO / FOUR_SELF_HOSTED_JOBS_QUEUED_WITH_RUNNER_ID_ZERO / RUNNER_ONLINE_STATE_UNVERIFIED / WORKFLOW_ACTIVE / DIAGNOSTIC_LOG_OMISSIONS_CONFIRMED / LOCAL_NOT_RUN / PEP_OFF`。
+
+
+## 47. 2026-12-25 PostgreSQL suite coverage 门禁历史失败根因与当前 main 复核
+
+本节基于可下载的 GitHub Actions 原始 Job 日志，而非仅依赖 Job conclusion。历史 Run：`51617592533`，SHA `ecc81dffbde05abb00fd88a4ac4cfabbd9b28d5a`，Job `159545117636`（PostgreSQL integration tests）。
+
+### 历史失败根因（已由原始日志确认）
+
+1. `PostgreSQL suite coverage gate regression tests`：8 tests，全部通过。
+2. `Verify PostgreSQL suite coverage`：退出码 1，`SUITE_COVERAGE=GAP`。
+3. 当时发现 120 个 PostgreSQL 测试类，Workflow 显式声明 152 个类；有 4 个 PG 测试没有纳入 CI：`MembershipPersistenceRecordPostgresIT`、`NewRbacSubjectRevisionBackfillRunLedgerPostgresIT`、`R2dbcMembershipRepositoryAdapterPostgresIT`、`UserDataScopeStateMembershipTriggerPostgresIT`。
+4. `NewRbacSubjectRevisionBackfillRunLedgerPostgresIT` 涉及主体 revision Backfill；按当前项目约束，不得自动执行 Backfill。它应保留为明确排除项，而不是为了 coverage PASS 把它加入 CI。
+5. 其余三个缺失类属于普通 PostgreSQL IT，应纳入常规集成测试执行清单，不能排除。
+6. 覆盖门禁失败后，PostgreSQL 依赖启动、迁移和业务 IT 均未开始，后续步骤全部 skipped。因此不能将此 Run 计为任何 PostgreSQL IT 通过。
+7. 同一次 Job 的 artifact 上传因 GitHub Actions storage quota exceeded 而失败；但本次成功取得 Job 原始日志，因此历史失败原因可核实。上传配额失败是独立的诊断归档问题，不是 coverage gate 的退出码根因。
+
+### 当前 main 的静态复核
+
+当前 Backend main：`bd2697e24860e1682b166746e64b338ec3879c23`。
+
+1. 当前 `check_postgres_suite_coverage.py` 已显式将 `NewRbacSubjectRevisionBackfillRunLedgerPostgresIT` 登记在 `POSTGRES_TEST_EXCLUSIONS`，并校验排除项必须仍对应实际 PG 测试且不能同时被 Workflow 选择。这符合禁止 Backfill 的约束。
+2. 当前 Workflow 对普通 PG IT 的显式选择，经当前 main 完整递归 Git tree（`truncated=false`）与选择器静态解析交叉核对：发现 126 个符合脚本命名规则的 PG 测试类；未发现除 Backfill 明确排除项以外的漏选类；未发现 Workflow 选择了不存在的 Java 测试类。
+3. 上述是基于当前 Git tree 文件名与 Workflow selector 的静态核对，不是本地执行 `check_postgres_suite_coverage.py --strict`，也不是当前 SHA 的 Hosted Job 通过证据。当前 Run `51654169810` 的 PostgreSQL Job 仍 queued。
+4. 当前 main 对历史 coverage 缺口已有源码层修复迹象，但必须等待当前 SHA 上该门禁真实执行通过，才可关闭验收项。
+
+### Runner 排队时间线补充
+
+1. Run `51617592533` 的 macOS Runner `onevue-mac-webflux-2`（runner ID 22，group `Default`）于 `2026-12-24T16:03:45Z` 至 `16:16:35Z` 期间成功执行 Alert、Unit、Java 25 compile Jobs。
+2. 后续 Run `51636082378`（17:38:03Z）、`51643392105`（18:25:00Z）与当前 Run `51654169810`（19:36:43Z）的 macOS Jobs 均 queued，runner_id=0、runner_name 为空。
+3. 由此可确认 Runner 曾正常工作，且后续多批任务没有再获得 Runner 分配。不能仅据此断言 Runner 离线；在线/忙碌/服务进程/组权限仍需 Runner 管理面检查。
+
+### 下一步
+
+- 保持 Backfill 测试排除，不打开 Backfill。
+- 当前 main 必须在真实 Hosted PostgreSQL Job 中重新执行 coverage gate；确认三个普通缺失类已由实际 Maven suite 执行并有 XML/test count 证据。
+- 修复 GitHub Actions artifact storage quota（清理/降低历史 artifact 占用或调整保留策略）属于独立运维事项，不能以 `continue-on-error` 掩盖关键测试证据缺失。
+- 当前 Guard `159667290922` 日志仍返回 Azure `BlobNotFound`，不能用历史 PG coverage 根因解释当前 Guard failure。
+
+状态：`HISTORICAL_PG_COVERAGE_FAILURE_ROOT_CAUSE_CONFIRMED / 3_NON_BACKFILL_PG_SUITES_MISSING_AT_OLD_SHA / BACKFILL_TEST_REMAINS_EXCLUDED_BY_POLICY / CURRENT_MAIN_STATIC_COVERAGE_HAS_NO_UNEXCLUDED_MISSING_CLASS / CURRENT_SHA_PG_GATE_NOT_RUN / PRIOR_RUNNER_ID_22_CONFIRMED_ACTIVE_AT_16_03Z_TO_16_16Z / LATER_RUNNER_ASSIGNMENT_ABSENT / CURRENT_RUNNER_ONLINE_STATE_UNVERIFIED / CURRENT_GUARD_ROOT_CAUSE_UNVERIFIED / LOCAL_NOT_RUN / PEP_OFF`。
