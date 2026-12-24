@@ -517,3 +517,28 @@ main：`97569d0b1df09beabf14c34bcb2aae03e1ec8a85`
 ### 执行边界
 
 本节是 GitHub 元数据与 PR HEAD 静态源码复核，没有重跑任何 Job、没有创建新 Workflow Run、没有修改 Backend 源码，也没有执行本地测试。状态：`HOSTED_FAILURE_CONFIRMED / SELF_HOSTED_RUNNER_UNASSIGNED / ROOT_CAUSE_NOT_FULLY_VERIFIED / LOCAL_NOT_RUN`。PR #2582 保持 Open + Draft；不合并、不部署；PEP OFF；不执行 Backfill；不启用 Outbox Worker。
+
+
+
+## 24. 2026-12-25 PR 分支保护与 Runner 管理接口可见性核验
+
+本轮针对 PR #2582 的合并门禁与自托管 Runner 调度继续做只读核验，避免把不可见状态当成已配置。
+
+### 已确认
+
+1. PR #2582 仍为 Open + Draft，HEAD 未变化，仍为 `1b6739485f8f76541ce8bec8b6b6d801dce35135`；Run `51643871659` 中 Architecture Guard 为 failure，其余 4 个 Job 仍 queued。
+2. Branch API 对 PR head branch `architecture/domain-record-persistence-separation-20261224` 返回 `protected=false`、`protection.enabled=false`、required status checks enforcement 为 `off`。因此该 PR head branch 当前没有启用经典 Branch Protection 必需检查门禁。
+3. 尝试读取仓库 Rulesets API 时返回 GitHub 403，响应指出当前仓库/账户方案不支持该接口；因此无法确认是否存在 Rulesets。读取 main 分支 protection endpoint 也因当前 GitHub integration 权限不足返回 403。不得将 PR head branch 的结果外推为 main branch 或全仓保护状态。
+4. 尝试读取 Actions Runner 管理 API 时，当前 GitHub connector 拒绝该 endpoint（URL not allowed）。因此可以确认本次四个 self-hosted Job 没有分配 Runner（runner_id=0、runner_name 为空），但不能从当前接口读取 Runner 注册、在线/离线、标签匹配或组授权的直接状态。
+5. 当前 PR branch 列表接口能读取到大量历史/功能/验收分支；仅列出分支不代表它们有开放 PR、已运行测试或验收通过。分支状态必须逐一关联 PR/commit/workflow evidence，不得以分支存在作为测试状态。
+
+### 后续门禁要求
+
+- 在 GitHub 仓库设置侧人工/有权限接口核验 self-hosted Runner 的在线状态、标签、组授权、并发容量和仓库访问范围；恢复 runner 接单前，不要重复创建等价 Workflow Run。
+- 由仓库管理员确认 Rulesets 与 main branch protection 实际配置；若当前方案无法使用 Rulesets，应采用可用的分支保护与 CI 门禁方案，明确必需检查，并避免仅靠 Draft 描述作为保护。
+- PR head branch 与 main branch 分别记录保护状态；权限不足必须标记 `NOT_VERIFIED`，不能推断为关闭或开启。
+- 所有开放分支应按 branch→PR→HEAD SHA→workflow runs→job conclusions→本地证据链逐一核验。没有可验证成功记录的分支不得标记通过。
+
+### 执行边界
+
+本节只记录 GitHub API 只读结果与访问限制；没有更改分支保护、Rulesets、Runner、PR 或 Workflow，没有重跑任务，也没有修改 Backend 源码。PR #2582 继续 Open + Draft；不合并、不部署；PEP OFF；不执行 Backfill；不启用 Outbox Worker。
