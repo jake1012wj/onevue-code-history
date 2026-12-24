@@ -686,3 +686,36 @@ main：`97569d0b1df09beabf14c34bcb2aae03e1ec8a85`
 ### 执行边界
 
 本节基于 GitHub `main` 只读读取以下源码/测试：`UserDirectoryReadTransactionBoundaryTest`、`UserDirectoryReadTransactionalProxyTest`、`UserDirectoryReadTransactionalProxyPostgresIT`、`UserDirectoryQueryRepositoryPepPostgresIT`。未修改 Backend 源码，未运行 Maven/PostgreSQL IT。状态：`READ_ONLY_TRANSACTION_CONTRACT_CONFIRMED / EMAIL_LOCK_SQL_IT_MISSING / LOCAL_NOT_RUN`。PEP 保持 OFF；不执行 Backfill；不启用 Outbox Worker；不部署。
+
+
+## 29. 2026-12-25 邮箱定位缺少数据库唯一性约束与查询语义不一致
+
+继续审查 Backend `main` 的邮箱查询仓储、领域定位器和基线数据库结构，确认邮箱歧义不仅是 `LIMIT 1` 的调用层问题，数据库基线也没有为邮箱提供唯一性约束。
+
+### 已确认源码事实
+
+1. `UserRepository.findByEmailAndTenantId` 按 `u.email = :email`、`m.tenant_id = :tenantId`、`m.status = 1`、`u.is_deleted = 0` 查询，使用 `LIMIT 1` 并返回 `Mono<OnevueUser>`；同租户多条匹配时会静默选取一条。
+2. `UserServiceImpl.getByEmail(email, tenantId)` 直接委托该仓储方法；`AdminServiceImpl.findUserByEmailForManagement` 当前生产路径仍调用该方法，之后才检查 Membership、目标权限和目录数据范围。
+3. `UserDirectoryQueryRepository.locateUniqueTargetUserIdByEmail` 使用 Flux 读取最多两条，能够区分无结果、唯一和歧义；但它使用 `FOR SHARE OF u, m`，且尚未接入旧生产入口。
+4. `V1__baseline_schema.sql` 的 `onevue_user.email` 是可空的 `varchar(255)`。该基线定义的用户唯一约束/索引包括 username 等字段，但没有 email 唯一约束或 email 索引。
+5. 基线 `onevue_user_tenant` 具有 `UNIQUE(user_id, tenant_id)`，保证同一用户与同一租户的 Membership 关系唯一；它不约束同一租户下不同用户的 email 唯一。
+
+### 风险边界
+
+- 当前证据确认：应用层 `LIMIT 1` 会隐藏同租户重复邮箱；基线数据库不阻止重复邮箱，因此不能依赖数据库唯一约束保证唯一目标。
+- 这是目标定位歧义和错误目标选择风险；后续权限检查仍然存在，不能据此宣称已发生跨租户越权或权限绕过。
+- 不能直接新增 `UNIQUE(tenant_id, email)`：租户资格以 Membership 为准，用户主体可跨租户；email 可空；软删除和 inactive Membership 也影响唯一性语义。必须先定义唯一性范围、大小写/规范化策略、软删除后是否可复用、历史重复治理及并发写入行为。
+- 仅把读路径改成“取两条拒绝歧义”不能阻止并发写入继续产生歧义；必须同时设计邮箱写入约束或冲突工作流。
+
+### 下一步工程要求
+
+1. 明确 email 是全局主体标识、租户内标识，还是仅可重复的联系资料；禁止从旧 `tenant_id` 推导 Membership 唯一性。
+2. 定义大小写/Unicode/空白规范化与数据库 collation/索引表达式的一致策略，保持认证与管理查询语义一致。
+3. 盘点所有创建、修改、导入、第三方绑定与管理员编辑邮箱的写路径，确定数据库约束或显式身份验证/冲突工作流。
+4. 对重复、NULL、软删除主体、跨租户共享邮箱进行只读数据审计；规则确定前不执行数据修复或回填。
+5. 在真实 PostgreSQL IT 中覆盖并发邮箱写入、同租户多主体重复、跨租户共享、大小写差异、软删除和 Membership 状态变更。
+6. 生产读路径必须对 0/1/多条做显式处理；不允许 `LIMIT 1` 静默选取目标。
+
+### 执行边界
+
+本节直接读取 Backend `main` 的 `UserRepository.java`、`UserServiceImpl.java`、`UserDirectoryQueryRepository.java`、`AdminServiceImpl.java` 与 `V1__baseline_schema.sql`。关于“没有 email 唯一约束/索引”的结论严格限定为基线文件；本轮未穷举全部后续迁移文件，不能据此断言所有后续迁移均未增加相关索引。未修改 Backend 源码，未运行 SQL/Maven/PostgreSQL IT。状态：`BASELINE_EMAIL_UNIQUENESS_ABSENT / LIMIT_ONE_PRODUCTION_PATH_CONFIRMED / FULL_MIGRATION_INDEX_AUDIT_PENDING / LOCAL_NOT_RUN`。PEP 保持 OFF；不执行 Backfill；不启用 Outbox Worker；不部署。
