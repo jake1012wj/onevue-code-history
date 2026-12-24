@@ -2507,3 +2507,26 @@ Jobs API 仍返回正确 Job 状态，但没有步骤明细；Backend guard 的 
 - 已远程回读发现器、两种非法 fixture 和生产映射。
 - 未运行 Python unittest、本地 CI 或在线 Workflow；状态为 `SOURCE_UPDATED / REMOTE_READBACK_VERIFIED / LOCAL_NOT_RUN`。
 - 未创建 PR、未合并、未部署；PEP 保持 OFF。
+
+
+## 77. 2026-12-25 PostgreSQL Workflow 本地执行器拒绝重复可执行 Step 名称
+
+复核 Workflow-driven PostgreSQL runner 的证据与依赖跟踪后发现：本地执行器使用 Step 名称生成日志文件名，并使用 Step 名称关联前置依赖结果。若 Workflow 中两个可执行 shell Step 同名，后一个日志会覆盖前一个，依赖状态也可能被错误覆盖或引用。
+
+修复：
+
+- `parse_integration_steps()` 在解析完可执行 shell Step 后检查名称唯一性。
+- 发现重复名称时明确抛出 `ValueError`，拒绝继续执行，避免证据覆盖和依赖关联歧义。
+- 新增 `test_duplicate_executable_step_names_fail_closed`，构造两个同名可执行 Step，确认解析器 fail closed。
+- 该约束只针对可执行 shell Step；纯 `uses` 步骤不进入本地 shell 执行结果索引。
+
+### 变更证据
+
+- Runner 提交：`b54715b3fa316a2fbe1e496d3331a8f3c261094b`，blob `6a690f4877ffa30a5bc8e2682740ef1df33297b5`。
+- 回归测试提交：`ee0513e20ba5e834ea3f4e312c5274f30cec6cab`，blob `1b6888abcbd86e4c967962c8a3689bb18bb8ccea`。
+
+### 验证边界
+
+- 已远程回读确认 Runner 与测试变更。
+- 未运行 Python unittest、Workflow parser 或 PostgreSQL 集成验收；状态为 `SOURCE_UPDATED / REMOTE_READBACK_VERIFIED / LOCAL_NOT_RUN`。
+- 未触发在线 Workflow，未创建 PR、未合并、未部署；PEP 保持 OFF。
