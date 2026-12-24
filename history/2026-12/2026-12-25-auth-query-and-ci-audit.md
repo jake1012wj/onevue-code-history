@@ -1843,3 +1843,61 @@ Backend 仓库当前树中共有 328 个 SQL migration 文件。本轮只读取�
 - 不 rerun queued Workflow，不制造新 Run；不合并、不部署、不执行 Backfill、不启用 Outbox Worker；PEP OFF。
 
 状态：`ORDINARY_ASSIGN_REVOKE_SUBJECT_LOCKED_BY_APPLICATION_SERVICE / DELEGATED_ASSIGN_REVOKE_SUBJECT_LOCKED_BY_RR_BATCH_FENCE / GRANT_AND_ROLE_WRITES_USE_DEDICATED_BATCH_FENCES / REPOSITORY_JAVADOC_CONTRACT_PRESENT / ARCHITECTURE_GUARD_NOT_VERIFIED / FULL_CALLER_ENUMERATION_INCOMPLETE / LOCAL_NOT_RUN / HOSTED_NOT_PASSED / PEP_OFF`。
+
+
+## 60. 2026-12-25 现有普通 RBAC 顺序单测与架构调用者守卫设施复核
+
+基线 Backend `main@bd2697e24860e1682b166746e64b338ec3879c23`。本节修正第59节对测试设施的描述，并调查仓库中已有的架构守卫模式，避免重复建设或引入不必要依赖。
+
+### 已存在的普通 Assignment ApplicationService 单测
+
+- `onevue-system/src/test/java/com/onevue/system/authorization/rbac/NewRbacRoleAssignmentApplicationServiceTest.java` 已覆盖：
+  - GLOBAL 角色指派要求可信管理员上下文；
+  - TENANT 角色不能越过可信租户边界；
+  - 正常指派严格按 `lockRoleForAssignment → lockActiveSubject → assignRole` 顺序；
+  - RoleDefinition 锁失败时不访问 SubjectRegistry、不执行写入；
+  - USER/Membership 主体资格锁失败时不执行指派写入；
+  - 未注册主体类型拒绝写入；
+  - 撤销按 `lockRoleForRevocation → lockActiveSubject → revokeRole` 顺序；
+  - 主体失效时不执行撤销写入；
+  - null command 不触达仓储。
+- 这些测试直接用 Mockito 验证调用顺序和失败前置条件；它们是有价值的单元证据，不应再将“普通服务没有顺序单测”列为缺口。
+- 但 Mockito 不验证 PostgreSQL 行锁持有时间、隔离级别、两个独立事务的阻塞/线性化、实际事务提交/回滚，也不覆盖真实 AdminService Membership 生命周期路径。因此第58/59节提出的真实 PG 双事务竞争缺口仍然成立。
+- `NewRbacDelegatedRoleAssignmentApplicationServiceTest` 已验证委派 assign/update/revoke 写入必须处于 `authorizeAndExecute` 回调内；授权失败时不触达命令仓储。Fence 的真实主体锁和事务隔离另由 BatchFence/EvidenceProvider 及相关 PG IT 覆盖。
+
+### 已有架构守卫模式：不需要新引入 ArchUnit
+
+- Backend CI 的独立 `architecture-guards` job 已执行多个 Python 生产源码调用者守卫及回归测试，包括：
+  - `verify-menu-permission-mount-callers.py`
+  - `verify-role-menu-policy-snapshot-callers.py`
+  - `verify-role-permission-write-callers.py)
+  - 每个 guard 都有对应的 `scripts/architecture/tests/test_*.py`。
+- `verify-role-permission-write-callers.py` 已提供成熟的本地模式：扫描所有 `src/main/java/**/*.java`，定位指定方法调用、限制唯一允许调用类、检查事务注解和调用顺序，并通过临时目录测试验证正常路径、旁路调用、跨行调用、SQL 直接写入及测试源码排除。
+- `verify-role-menu-policy-snapshot-callers.py` 提供另一种服务引用 allowlist 模式：检查生产源码引用集合、唯一写调用者和调用次数。
+- `onevue-system/pom.xml` 当前没有 ArchUnit 依赖；现有架构守卫均使用 Python 脚本并在 CI 独立 job 运行。当前不应为这一项直接增加 ArchUnit 依赖，也不应将“必须字节码扫描”写成唯一实现方案。
+- 最小可行实现应沿用既有架构守卫设施：新增 `scripts/architecture/verify-new-rbac-command-repository-callers.py` 和配套 unittest，在全仓生产 Java 源码中识别 Repository 类型引用及写方法调用，按 method-level allowlist 校验调用者，并检测缺失/多余调用点。测试需覆盖多行链式调用、完整限定名、方法引用、未授权 Controller/Job/Service、允许调用者缺失、方法调用遗漏，以及测试目录排除。
+- 现有守卫主要是源码模式匹配而非完整 Java 编译器 AST；新增守卫必须明确其解析边界，避免把注释/字符串中的方法名误判为真实调用，也不能因无法解析而静默放行。若源码扫描无法可靠处理方法引用或复杂表达式，应在评估后选择 JavaParser/编译器 AST 或字节码补强，而不是先引入新依赖。
+- 当前 CI workflow 的 `architecture-guards` job 已为每个 guard/test 使用独立 `if: ${{ !cancelled() }}` step，并将诊断日志收集在 job 末尾；新增 RBAC guard 应作为独立 step 加入同一 job，并把日志加入 artifact 与 Step Summary 清单。
+
+### 现有 CI 证据复核
+
+- Backend Run `51654169810`：HEAD 仍为 `bd2697e24860e1682b166746e64b338ec3879c23`，workflow status `queued`、conclusion=null；Architecture and authorization source guards Job 已 completed/failure，另外 4 个 Job 仍 queued。
+- Workflow 文件当前已存在多个独立源码守卫步骤；本轮读取的 workflow blob SHA 为 `c56bd1238b8c60e9b0dc59b9698a274c18d24915`。没有 RBAC CommandRepository 专项调用者 guard step。
+- Admin Frontend Run `51495946684`：HEAD `c399a3c9ede73cff055a2807017ed39748dfbcf0`，completed/failure；Typecheck/build、Admin page standard unit tests、Changed admin page standard 均 failure；两个 authenticated E2E skipped。
+- Backend/Admin 当前 open PR 均为 0。没有 rerun queued Workflow，没有制造新 Run。
+
+### 修正后的缺口清单
+
+1. 普通 Assignment 的调用顺序单测已存在；缺口改为普通 assign/revoke 与真实 `AdminServiceImpl.deleteUser` 的双事务 PostgreSQL 交错。
+2. 普通 assign/revoke 与真实 `AdminServiceImpl.addUserToCurrentTenant` Membership 恢复流程的双事务竞争仍待覆盖。
+3. 缺少 New RBAC CommandRepository 方法级生产调用者架构守卫；应复用 Python architecture guard + unittest + workflow 独立 step。
+4. 全仓所有生产调用者仍未完成人工/自动穷举；本轮不能据此证明没有旁路。
+5. Backend Hosted Guard 已 failure，失败根因日志仍未取得；不能将其他 queued jobs 视为通过。Frontend 最新失败日志仍不可读，根因未确认。
+
+### 本轮执行边界
+
+- 本轮读取普通 Assignment 单测、委派 Assignment 单测、Repository 接口、system Maven POM、Backend CI workflow、现有角色权限调用者 guard 及其测试。
+- 仅远程静态审查；没有修改 Backend/Frontend 业务源码或架构脚本；未运行 Python unittest、Java 编译、普通单测、PostgreSQL IT、Frontend typecheck/build 或 E2E。
+- 不 rerun queued Workflow，不制造新 Run；不合并、不部署、不执行 Backfill、不启用 Outbox Worker；PEP OFF。
+
+状态：`ORDINARY_ASSIGNMENT_ORDER_UNIT_TESTS_PRESENT / DELEGATED_CALLBACK_UNIT_TESTS_PRESENT / REAL_ADMIN_MEMBERSHIP_LIFECYCLE_PG_RACE_GAP / REPOSITORY_METHOD_CALLER_ARCHITECTURE_GUARD_MISSING / EXISTING_PYTHON_GUARD_PATTERN_REUSABLE / BACKEND_HOSTED_GUARD_FAILURE_AND_OTHER_JOBS_QUEUED / FRONTEND_HOSTED_FAILURE / LOCAL_NOT_RUN / PEP_OFF`。
