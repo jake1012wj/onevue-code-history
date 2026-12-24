@@ -1145,3 +1145,15 @@ Backend 仓库当前树中共有 328 个 SQL migration 文件。本轮只读取�
 6. 补充 Gateway TraceFilter、GlobalExceptionHandler 的日志捕获测试，确保 path/query 不包含原始敏感参数。
 
 本轮只读审查 AccessLogWebFilter、AccessLogRecorder、AccessLogService、AccessLogQueryDataAdapter、AccessLog DTO、Gateway TraceFilter、GlobalExceptionHandler 及相关测试文件树；未修改 Backend 源码，未运行测试、Maven 或 PostgreSQL IT。状态：`EMAIL_PATH_RAW_URI_PERSISTED_IN_ACCESS_LOG / RAW_QUERY_PERSISTED_AS_REQUEST_DATA / ACCESS_LOG_DETAIL_RETURNS_RAW_FIELDS / GATEWAY_AND_EXCEPTION_PATH_LOGGING_PRESENT / FILTER_REDACTION_TESTS_NOT_FOUND / LOCAL_NOT_RUN / PEP_OFF`。
+
+
+## 43. 2026-12-25 访问日志敏感字段读取权限范围补充
+
+承接第 42 节，补查 `AccessLogController`，收紧关于日志读取面的结论：
+
+1. 访问日志详情 `GET /system/audit/access/{id}`、分页 `GET /system/audit/access/page`、CSV 导出 `GET /system/audit/access/export` 均显式要求 `system:audit:list`。
+2. `AccessLogService.detail/page/exportCsv` 均从可信 `TenantContext.requireTenantId()` 获取租户；Data Adapter 的详情 SQL 也限定 `l.tenant_id = :tenantId`。因此本轮没有证据表明任意登录用户可读取这些日志，读取面受到审计权限与租户边界约束。
+3. 但持有 `system:audit:list` 的授权主体可通过详情读取原始 `request_uri` 与 `request_data`，并可通过分页/CSV 查看原始 URI。敏感数据已被持久化这一点不因读取接口有权限保护而消失；权限控制是访问限制，不是日志最小化或脱敏。
+4. 现有 `AccessLogControllerAuthzTest` 验证无权限拒绝、有权限委托；未验证详情响应的敏感值脱敏，也未验证具有审计权限时不能读出邮箱路径段。修复仍应同时覆盖存储端脱敏和受权读取端测试。
+
+状态修正：`ACCESS_LOG_READ_REQUIRES_SYSTEM_AUDIT_LIST / TENANT_SCOPED_READ_CONFIRMED / RAW_SENSITIVE_VALUES_STILL_STORED_AND_VISIBLE_TO_AUDIT_READERS / UNAUTHORIZED_READ_NOT_ESTABLISHED`。本轮未修改 Backend 源码、未运行测试，PEP OFF。
