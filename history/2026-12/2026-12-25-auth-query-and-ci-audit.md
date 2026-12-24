@@ -861,3 +861,40 @@ Backend 仓库当前树中共有 328 个 SQL migration 文件。本轮只读取�
 ### 执行边界
 
 本节读取 Backend `main` 的 `UserController.java`、`AdminServiceImpl.java`、`UserMembershipCandidate.java`、`UserManagementLookupResponse.java`、`UserListFieldPermissionCatalog.java`、`V320__user_directory_field_resource_action_catalog.sql` 及相关字段目录测试。未修改 Backend 源码，未执行 HTTP/数据库测试，未启用 PEP。状态：`EMAIL_FIELD_PROJECTION_GAP_CONFIRMED_FOR_MEMBERSHIP_CANDIDATES / EMAIL_LOOKUP_ORACLE_RISK_CONFIRMED_BY_STATIC_PATH / RUNTIME_EXPLOITABILITY_NOT_TESTED / PEP_OFF`。不执行 Backfill；不启用 Outbox Worker；不部署。
+
+
+## 34. 2026-12-25 邮箱单目标查询与成员候选查询契约分离
+
+继续核对邮箱作为联系资料属性时，两个 Controller API 对“一个邮箱可能对应多个用户”的业务语义。
+
+### 已确认的两个不同 API 契约
+
+1. `GET /system/user/email/{email}`：
+   - `UserController.getByEmail` 返回 `Mono<UserManagementLookupResponse>`，是单目标管理查询，不是候选列表。
+   - 调用链为 `AdminServiceImpl.findUserByEmailForManagement` → `UserServiceImpl.getByEmail(email, tenantId)` → `UserRepository.findByEmailAndTenantId`。
+   - `findByEmailAndTenantId` 当前为 `Mono<OnevueUser>`，SQL 使用 `LIMIT 1`；同租户多个用户邮箱相同会被静默折叠为单一结果。
+   - `AdminServiceImpl` 外层保持只读 `REPEATABLE_READ`，并继续执行 Membership、目标用户权限和用户目录可见性检查；不能为了消除歧义而绕过这些检查或改成无租户全局查询。
+
+2. `GET /system/user/membership-candidates`：
+   - `UserController.membershipCandidates` 返回 `Flux<UserMembershipCandidate>`，明确是最多 20 条候选。
+   - `AdminServiceImpl.searchMembershipCandidates` 接受精确 username/email，按当前 `TenantContext` 查询全局有效、非平台管理员、当前租户无 ACTIVE Membership 的用户。
+   - SQL 对 username/email 使用 `LOWER(...)` 精确比较并 `LIMIT 20`；结果可包含多个同邮箱用户，DTO 带 userId、username、nickname、email、membershipState。
+   - 该 API 是“加入当前租户”的候选检索，不等同于一般用户目录单目标读取，也不能被当成通用邮箱查人 API。
+
+### 业务语义结论
+
+- 目前源码没有证明邮箱是登录标识或租户内唯一标识；不能增加全局 email UNIQUE，也不能把单目标接口的歧义通过任意排序或 `LIMIT 1` 隐藏。
+- 对现有 `GET /system/user/email/{email}`，在产品尚未决定“重复邮箱应返回多条还是限制唯一”之前，最安全且最小的兼容行为是：保留单目标返回契约，但 Repository 返回有界候选集合，Service 对 0 条返回既有 NOT_FOUND 语义、1 条继续既有 Membership/权限/Fence 检查、2 条及以上返回明确的 `ADMIN-USER-EMAIL-AMBIGUOUS`（或统一错误目录中经确认的等价冲突码）。不得任取第一条。
+- 若产品希望用户可从重复邮箱中选择目标，应另行设计明确的候选列表 API/交互，返回最小必要字段并逐个按目标权限校验；不要让原单目标接口暗中变成不确定选择。
+- `membership-candidates` 继续承担“添加租户成员”的候选用途，但必须落实第 33 节的 EMAIL 查询授权和字段投影要求；候选数量上限、精确匹配、租户上下文与生命周期过滤都应保留。
+
+### 验收要求
+
+- Service 单元测试：邮箱无匹配、唯一匹配、两个及以上匹配；重复匹配时不得触发任一目标的权限/详情读取。
+- PostgreSQL IT：同租户两名不同用户使用同一邮箱时，单目标 API 必须拒绝歧义；不同租户同邮箱不应互相影响；ACTIVE Membership 与软删除条件保持；在并发修改 Membership/邮箱时维持既有 REPEATABLE_READ 和用户/成员锁顺序。
+- Controller HTTP 测试：0/1/多条的 HTTP 状态和错误码稳定；唯一目标仍执行字段投影与目标权限检查；不得泄漏任意一个重复候选的 ID。
+- 候选列表测试：多条候选按既定上限返回，且 EMAIL 查询授权与 EMAIL 响应字段投影独立验证。
+
+### 执行边界
+
+本节读取 Backend `main` 的 `UserController.java`、`AdminServiceImpl.java`、`UserServiceImpl.java`、`UserRepository.java`、`UserMembershipCandidate.java` 与 `UserManagementLookupResponse.java`。本轮仅静态核对和契约整理，未修改 Backend 源码，未运行单元测试、HTTP 测试或 PostgreSQL IT。状态：`SINGLE_TARGET_EMAIL_API_AMBIGUITY_CONFIRMED / MEMBERSHIP_CANDIDATE_API_IS_MULTI_RESULT / PRODUCT_API_POLICY_PENDING / LOCAL_NOT_RUN`。PEP 保持 OFF；不执行 Backfill；不启用 Outbox Worker；不部署。
