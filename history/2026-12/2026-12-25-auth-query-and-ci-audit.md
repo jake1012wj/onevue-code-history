@@ -2530,3 +2530,26 @@ Jobs API 仍返回正确 Job 状态，但没有步骤明细；Backend guard 的 
 - 已远程回读确认 Runner 与测试变更。
 - 未运行 Python unittest、Workflow parser 或 PostgreSQL 集成验收；状态为 `SOURCE_UPDATED / REMOTE_READBACK_VERIFIED / LOCAL_NOT_RUN`。
 - 未触发在线 Workflow，未创建 PR、未合并、未部署；PEP 保持 OFF。
+
+
+## 78. 2026-12-25 PostgreSQL Workflow 所有具名 Step 均要求名称唯一
+
+继续检查 integration Job 的 Step inventory 后发现，§77 的唯一性检查只针对可执行 shell Step。具名的 `uses` action Step 会被本地 shell runner 排除，因此即使两个 action Step 同名，也不会触发原有检查；这会使 Workflow 清单和后续 Step parity 审计出现歧义。
+
+修复：
+
+- 在解析 shell 命令前，先扫描 integration Job 中所有具名 Step（包括 `uses` action）。
+- 所有具名 Step 名称必须唯一；重复即 fail closed。
+- 保留原有 unnamed `run` Step 拒绝逻辑。
+- 新增 `test_duplicate_names_across_action_steps_fail_closed`，覆盖两个同名 action Step。
+
+### 变更证据
+
+- Runner 提交：`f38fdcb68681eee7d3a0aeac96035b57e65d92ac`，blob `d5db264de313bf4e4c6adbdae2e851e90589420b`。
+- 测试提交：`8cb1df03fc4607d263ad22cd4f12f981fa03cc72`，blob `cd0bd1db9f66f3dbf1dd3790f59400892da03839`。
+
+### 验证边界
+
+- 已远程回读确认解析器在 shell 过滤前扫描所有具名 Step，且回归测试覆盖重复 action 名称。
+- 未运行 Python unittest、Workflow parser 或 PostgreSQL 集成验收；状态为 `SOURCE_UPDATED / REMOTE_READBACK_VERIFIED / LOCAL_NOT_RUN`。
+- 未触发在线 Workflow，未创建 PR、未合并、未部署；PEP 保持 OFF。
