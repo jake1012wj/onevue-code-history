@@ -761,3 +761,40 @@ main：`97569d0b1df09beabf14c34bcb2aae03e1ec8a85`
 ### 执行边界
 
 本节读取 Backend `main` 的 `UserController.java`、`AdminServiceImpl.java`、`UserSaveRequest.java`、`UserServiceImpl.java`、`SocialIdentityRepository.java`、`WeChatBindingRepository.java`、`V59__user_social_identity.sql`、`V326__social_identity_membership_lifecycle_fk.sql`。未修改 Backend 源码，未执行 Maven/PostgreSQL IT，未执行数据审计或迁移。状态：`EMAIL_WRITE_PATHS_PARTIALLY_CONFIRMED / NORMALIZATION_INCONSISTENCY_CONFIRMED / FULL_WRITE_PATH_AND_MIGRATION_AUDIT_PENDING / LOCAL_NOT_RUN`。PEP 保持 OFF；不执行 Backfill；不启用 Outbox Worker；不部署。
+
+
+## 31. 2026-12-25 邮箱相关迁移的定向复核（非全量审计）
+
+在第 29、30 节的基础上，继续检查 Backend `main` 中与用户/身份/目录相关的候选 Flyway migration，避免把 V1 基线结论直接外推到全部迁移。
+
+### 本次实际读取的候选迁移
+
+- `V49__user_profile_fields.sql`：只为 `onevue_user` 增加 weight、gender、english_name、remark、post_codes、offices_json、ext_json、custom_json；未修改 email。
+- `V50__user_data_scope.sql`：创建用户数据范围表，与邮箱字段无关。
+- `V59__user_social_identity.sql`：创建 `onevue_user_social`，唯一约束为 `(provider, open_id)`，不是 email。
+- `V91__file_storage_provider_identity.sql`、`V98__ai_studio_stage_attempt_node_membership.sql`：未发现 email DDL。
+- `V275__ai_dev_workspace_repository_identity.sql`：未发现 email DDL。
+- `V299__user_data_scope_explicit_state.sql`、`V300__user_data_scope_state_dimensions_complete.sql`：用户数据范围状态迁移，未发现 email DDL。
+- `V308__user_employee_tenant_scoped_relation.sql`：用户-员工租户关系与索引，不是 email 唯一约束。
+- `V309__auth_version_outbox_employee_membership_event.sql`：未发现 email DDL。
+- `V318__rbac_user_directory_scope_field_mapping.sql`、`V320__user_directory_field_resource_action_catalog.sql`、`V321__user_directory_lookup_field_resource_action_catalog.sql`：目录字段权限目录中包含 EMAIL 字段及 READ 操作定义，但没有在该字段目录中建立用户邮箱唯一约束。
+- `V323__oauth_client_global_identity.sql`：未发现 email DDL。
+- `V326__social_identity_membership_lifecycle_fk.sql`：为社交身份绑定增加 Membership 外键与级联删除，不约束用户邮箱。
+
+### 当前可支持的结论
+
+- 在本次实际读取的上述候选迁移中，没有发现对 `onevue_user.email` 创建 UNIQUE constraint/index 或统一 email canonical column 的定义。
+- V59/V326 的第三方身份唯一性与 Membership 完整性约束不能替代用户邮箱唯一性。
+- V320 的 EMAIL 目录资源只是授权字段目录，不能证明邮箱值在数据库中唯一或已验证。
+- GitHub 代码搜索接口本轮对 email 相关查询返回空结果，无法据此确认全仓没有其他迁移或 SQL 写入；代码搜索索引不作为全量审计证据。
+
+### 审计边界与剩余工作
+
+Backend 仓库当前树中共有 328 个 SQL migration 文件。本轮只读取上面列出的候选文件，没有逐一读取全部 328 个文件，也没有执行数据库 catalog 查询。因此状态必须保持为 `TARGETED_MIGRATION_REVIEW_NO_EMAIL_UNIQUE_DDL_FOUND / FULL_MIGRATION_AUDIT_PENDING`，不得写成“全量迁移不存在 email 唯一索引”。
+
+下一步需要在可执行的干净 checkout 与 PostgreSQL 环境中：
+1. 对所有 Flyway migration 和 schema SQL 做完整内容扫描，并核对 Flyway 实际迁移顺序。
+2. 对真实目标数据库查询 `pg_constraint`、`pg_indexes`、`information_schema.columns`，确认 email 列、索引、约束和触发器现状。
+3. 在统一邮箱身份规则确定后，先审计现存重复值/空白值/规范化冲突，再设计迁移；不能在没有数据审计时直接创建唯一索引。
+
+本节仅为静态候选迁移复核；未连接 PostgreSQL、未执行 Flyway、未修改 Backend 源码、未运行本地验收。状态：`TARGETED_MIGRATION_REVIEW_COMPLETE / FULL_MIGRATION_AUDIT_PENDING / DATABASE_CATALOG_NOT_RUN / LOCAL_NOT_RUN`。
