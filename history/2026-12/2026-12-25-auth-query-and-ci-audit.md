@@ -2457,3 +2457,30 @@ Jobs API 仍返回正确 Job 状态，但没有步骤明细；Backend guard 的 
 - 未运行 Python unittest、静态类型检查或完整本地 CI；状态为 `SOURCE_UPDATED / REMOTE_READBACK_VERIFIED / LOCAL_NOT_RUN`，不能视为测试通过。
 - 未触发 GitHub Actions，未创建 PR、未合并、未部署。PEP 保持 OFF。
 - 此项只加强 Job 映射文件的 schema 与命令声明自洽性，不解决 Workflow Step 覆盖审计、顶层 runner 消费结构化映射的问题。
+
+
+## 75. 2026-12-25 Workflow 映射必须绑定实际 Workflow 文件，并修复严格门禁测试夹具
+
+继续复核 §74 的严格映射 Schema 后发现两个关联问题：
+
+- 映射文件虽声明 `workflow`，发现器此前只检查该字段非空，没有核对它是否指向本次实际审计的 Workflow；因此可把另一条 Workflow 的 Job 映射误用于当前 Workflow。
+- 新增 `schema_version` 与 `workflow` 必填校验后，既有 `test_require_executable_rejects_non_executable_mapping` 的临时 JSON fixture 仍使用旧格式，缺少这两个字段，会在到达 executable 门禁断言前就因 Schema 错误退出。
+
+修复内容：
+
+- `build_report()` 比对映射声明的 Workflow 路径与实际 Workflow 文件路径；仓库内使用相对仓库根目录路径，临时测试文件使用文件名，路径不匹配即 fail closed。
+- 新增 `test_mapping_must_target_the_selected_workflow`，覆盖将 admin Workflow 映射误用于 backend Workflow 的场景。
+- 修复 strict executable rejection 测试 fixture，补齐 `schema_version=1` 和 `workflow` 字段，确保测试真正到达不可执行门禁。
+- 重新回读确认正式映射声明为 `.github/workflows/backend-ci.yml`，与默认审计目标一致。
+
+### 变更证据
+
+- `scripts/acceptance/discover_workflow_jobs.py`：提交 `179d2bda77b4ef0bb541f463660367a2e9a3292e`，blob `6600f7ec46943e638e14c7fed51f05402923ae04`。
+- `scripts/acceptance/tests/test_discover_workflow_jobs.py`：提交 `fb00031c42babcde226b6f5d538d9c28a3f19b2c`、`6ca46968f315f20eeaa791e35f11015bfb8b5868`，blob `13849b96b15c917650bfa9c3174758f1c4d95a08`。
+- Backend 验收分支相对基线 `bd2697e24860e1682b166746e64b338ec3879c23`：远程 compare ahead 27、behind 0。
+
+### 验证边界
+
+- 已远程回读确认路径匹配逻辑、新增回归用例、修复后的严格门禁 fixture，以及生产映射路径。
+- 未运行 Python unittest 或本地 CI；状态仍为 `SOURCE_UPDATED / REMOTE_READBACK_VERIFIED / LOCAL_NOT_RUN`。
+- 未触发在线 Workflow，未创建 PR、未合并、未部署。PEP 保持 OFF。
