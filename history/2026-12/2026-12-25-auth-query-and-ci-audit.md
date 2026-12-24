@@ -2787,3 +2787,6 @@ Jobs API 仍返回正确 Job 状态，但没有步骤明细；Backend guard 的 
 - Runner commits：`faec86421b43691211da829ddf3a4cdbb2368449`、`24a969c1745aa348953bfc13fdf7a977c6014d3b`、`ed469a30bee1b73cbdd37b3dae1809c9eb0603e8`、`7268a3bce6b8dd6cc3599998983346ea7aaf19f0`、`b04462268af548a97c29dd43c75064dfdaec731a`、`04480663d1702437e2148679bb6f54422c7b4f09`。
 - Test commits：`13b18508503be1fee29791616ba0b3dadb7e7855`、`b79af6d36e0ed6d48f121c02b02ca94f345ea10a`、`5db66ff852dc6a8c9e8625f039ec03217e72c908`、`efac7d9599c22a3c99e4349566b4198d9f6e3614`、`3dd05261a216586647216bd4700119f07bba6f13`、`7774e8694b31e3955171f96ba9e1a1ae3190c64e`。
 - 本地 unittest/compile/Docker/Maven/PostgreSQL 未执行，状态为 `REMOTE_READBACK_VERIFIED / LOCAL_NOT_RUN`。未触发 Workflow、未创建 PR、未合并、未部署；PEP 保持 OFF。
+
+
+- §90 后续校正：将本地 checkout 等价检查设为后续本地步骤的显式前置条件；Java/Maven 版本探针只依赖 checkout，不被误识别为 Maven 集成测试套件，也不依赖数据库初始化或自身。Inventory 的本地预检序号调整为 0、1，原 Workflow 步骤顺延；Maven suite coverage gate 排除 Java 版本探针。补充提交：Runner `9b7b7c1e46d22985800047f82e5ecd324e7be653`；相关测试依赖夹具修正见 `efac7d9599c22a3c99e4349566b4198d9f6e3614`、`7774e8694b31e3955171f96ba9e1a1ae3190c64e`。
