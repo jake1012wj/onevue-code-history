@@ -1088,3 +1088,26 @@ Backend 仓库当前树中共有 328 个 SQL migration 文件。本轮只读取�
 5. 将重复邮箱 0/1/多条与事务/锁冲突按第 27–35 节既定顺序单独修复，不要把类型化投影改造当作重复邮箱问题的替代方案。
 
 本轮只读 main 源码、DTO、Controller 和两个既有测试文件；未修改 Backend 源码，未执行本地测试、Maven 或 PostgreSQL IT，未触发 Workflow rerun。状态：`EMAIL_ROUTE_AUTHORITY_CONFIRMED / FIELD_PERMISSION_READ_SEPARATE_FROM_TARGET_QUERY / ID_ALWAYS_PROJECTED / TRUSTED_PROJECTION_OVERLOAD_NOT_WIRED / EMAIL_HTTP_TEST_COVERAGE_NOT_FOUND / LOCAL_NOT_RUN / PEP_OFF`。
+
+
+## 41. 2026-12-25 邮箱响应主键语义与可信投影测试覆盖复核
+
+基线：Backend `main@bd2697e24860e1682b166746e64b338ec3879c23`。本轮针对第 40 节的 ID 字段和 trusted projection 进一步查找同类契约与测试。
+
+### 新增确认
+
+1. `UserListFieldPermissionPolicy` 的类级契约明确说明：用户列表/CSV 导出保留主键用于稳定分页和管理操作，其他可展示字段受角色字段白名单控制。这为邮箱响应 DTO 始终返回 `id` 提供了既有设计先例。因此目前更准确的判断不是“已确认 ID 泄露”，而是邮箱 DTO 应明确继承相同的基础标识例外，并对 ID 的目标引用用途做 API 契约说明。仍需确认邮箱端点不将该 ID 作为绕过目标授权的后续访问凭证。
+2. `UserManagementLookupResponse` 只找到生产 DTO 文件；按递归 main tree 未找到对应专门测试类，也未找到测试引用 `UserManagementLookupResponse.from` 的源码路径。当前没有 DTO 单元测试证据覆盖 `id` 固定返回、空字段权限、有限字段、独立通配符、混合通配符 fail-closed、trusted projection 绑定拒绝。
+3. `NewRbacTrustedUserDirectoryFieldProjection` 自身测试较完整，覆盖显式字段资源映射、未知资源拒绝、父级有限范围、有限 DENY 排除、批量快照/计划对象绑定、空字段授权、PBAC/ABAC 非 CLEAR 拒绝和错误父级快照拒绝。这证明可信投影构造器有单元测试，不代表邮箱 Controller 已接入或端到端执行该投影。
+4. 邮箱路由当前只有 `@PreAuthorize("hasAuthority('system:user:list')")`。这属于接口入口 authority；目标 Membership、数据范围与目标用户可见性在 AdminService 另行检查。当前源码证据不足以单凭缺少 Controller 角色表达式断定授权绕过，但应将 endpoint authority、角色/租户主体限制和服务层目标授权矩阵放进同一 HTTP 测试。
+5. 邮箱 DTO 的两个 `from` 重载均无专属 DTO 测试；Controller 的 `Mono.zip` 仍分别订阅目标查询与字段权限查询。第 40 节关于字段权限与目标查询未建立同一显式快照的判断仍成立。
+
+### 修复要求细化
+
+- 将 `id` 明确列为基础响应标识（若产品确认沿用用户列表契约），并在 DTO Javadoc/OpenAPI 与 WebTestClient 中明确其固定返回语义；其他敏感/可展示字段继续默认隐藏。
+- 为 DTO 增加单元测试，覆盖 Set 投影和 trusted projection 两个入口，特别是空集合、字段 token、独立 `*`、混合 `*`、不匹配的 USER_DIRECTORY/READ/dataScopeRequired 证明。
+- 邮箱 HTTP 测试需通过真实 Controller 与服务 mock/测试适配器验证：缺失 `system:user:list` 拒绝、授权入口可达、目标用户无 Membership/超出数据范围拒绝、允许字段只投影白名单、ID 按基础标识契约返回。
+- 最终实现应由 AdminService 返回包含用户和同一服务端授权快照的不可变查询结果，或提供专门的受信任响应工厂；不要用 `Mono.zip` 并行拼接两个独立读取的权限结果。
+- trusted New RBAC projection 当前不能作为 PEP OFF 期间的伪造替代物。需为当前旧授权兼容路径定义显式、可审计的 legacy projection result；PEP 仍保持 OFF，待完整业务验收后另行启用。
+
+本轮只读审查 DTO、trusted projection、同类列表字段策略及递归测试文件树；未修改 Backend 源码，未运行测试、Maven 或 PostgreSQL IT。状态：`ID_BASELINE_EXCEPTION_CONFIRMED / EMAIL_DTO_TEST_CLASS_NOT_FOUND_IN_MAIN_TREE / TRUSTED_PROJECTION_UNIT_TESTS_EXIST / EMAIL_CONTROLLER_TRUSTED_PROJECTION_NOT_WIRED / AUTHORITY_PLUS_SERVICE_TARGET_CHECKS / LOCAL_NOT_RUN / PEP_OFF`。
