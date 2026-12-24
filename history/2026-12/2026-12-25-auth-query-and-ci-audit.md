@@ -578,3 +578,40 @@ main：`97569d0b1df09beabf14c34bcb2aae03e1ec8a85`
 ### 执行边界
 
 本节为只读复核记录；没有改动 Backend PR、分支、Workflow、Runner 或保护规则，没有重跑任务、合并或部署。PR #2582 继续 Open + Draft；PEP OFF；不执行 Backfill；不启用 Outbox Worker。
+
+
+
+## 26. 2026-12-25 管理邮箱查询未接入唯一目标定位器
+
+本轮继续只读追踪 Backend `main` 分支的邮箱管理查询调用链，确认此前实现的唯一邮箱定位器仍未接入生产入口；当前 PEP OFF 路径也继续经过旧的 `Mono + LIMIT 1` 查询。
+
+### 已确认的生产调用链
+
+1. `onevue-system/.../controller/UserController.java` 的 `GET /system/user/email/{email}` 调用 `AdminService.findUserByEmailForManagement(email)`。
+2. `AdminServiceImpl.findUserByEmailForManagement` 在 `REPEATABLE_READ` 事务中调用 `executeUserDirectoryWithPep(READ_ACTION, ...)`，回调内仍执行 `userService.getByEmail(email.trim(), snapshot.tenantId())`。
+3. `executeUserDirectoryWithPep` 在 `userDirectoryPepEnabled == false` 时走既有租户快照路径，再执行同一回调；因此 PEP OFF 并不会绕过或修复该邮箱查询。
+4. `UserServiceImpl.getByEmail(String, Long)` 直接调用 `UserRepository.findByEmailAndTenantId(email, tenantId)`，只对空结果转换业务错误，没有检查多条结果。
+5. `UserRepository.findByEmailAndTenantId` 返回 `Mono<OnevueUser>`，SQL 使用当前租户 ACTIVE Membership 和未软删除过滤，但包含 `LIMIT 1`，未提供唯一性/歧义检测，也没有明确排序。相同租户邮箱出现多条候选时，生产链会静默取得至多一条候选。
+6. AdminService 后续仍检查目标 Membership、目标权限和用户目录 SQL 可见性；因此本发现确认的是目标选择歧义及错误目标选择风险，不据此宣称已经发生越权。
+
+### 已有定位器与测试为何没有形成修复
+
+- `UserDirectoryQueryRepository.locateUniqueTargetUserIdByEmail(email, tenantId)` 已实现：精确邮箱（仅 trim）、租户 ACTIVE Membership、主体未软删除、按 ID 排序、`FOR SHARE OF u, m`，并通过 `.take(2)` 区分 0/1/多条。
+- `UserDirectoryQueryRepositoryEmailTargetTest` 已有 Mockito 单元测试，覆盖唯一结果、无结果、多结果、第二条后停止读取和无效输入不访问数据库。
+- 但该方法的 Javadoc 明确写明调用来源为“后续 New RBAC 邮箱 READ 执行器”，且当前 `AdminServiceImpl.findUserByEmailForManagement` 没有调用它。该测试只验证未接入生产调用链的 helper，不构成生产入口回归测试。
+- 现有 `UserServiceImplTenantTest.emailLookupUsesTenantAndHidesMissingRows` 仅验证租户参数和空结果错误，未验证重复邮箱拒绝。
+- 当前检索到的 `UserDirectoryQueryRepositoryPepPostgresIT` 覆盖用户目录 count/page 与 PEP 测试事务，不覆盖邮箱定位器的真实 PostgreSQL 行为；未发现该定位器的 PostgreSQL IT 证据。
+
+### 修复要求
+
+1. 将管理邮箱入口迁移到唯一目标定位边界，删除该生产调用链对 `Mono<OnevueUser> + LIMIT 1` 的依赖；不要仅修改未被调用的 helper。
+2. 对 0、1、多条候选分别定义稳定的业务错误语义；多条必须拒绝歧义，不得静默选择。保留租户 ACTIVE Membership、软删除、主体状态、目标用户权限和用户目录数据范围校验。
+3. 明确邮箱大小写/规范化语义，保持与既有契约一致；不能在没有数据迁移与唯一约束评估时擅自改成大小写不敏感。
+4. 让邮箱定位、目标 Membership/权限/范围校验处于同一个受控 `REPEATABLE_READ` 事务；审查 `FOR SHARE` 锁与 read-only 事务、并发成员关系撤销的数据库语义。
+5. 增加真实 PostgreSQL IT：唯一命中、无命中、同租户重复邮箱、跨租户同邮箱、软删除主体、停用 Membership、主体停用及并发 Membership 撤销；验证不会因第一条候选不可见而静默选择或遗漏其他候选。
+6. 增加 AdminService 生产入口测试，断言它确实调用唯一定位器；不能只测试 helper 本身。
+7. 全仓检索并迁移 `findByEmailAndTenantId` 的调用点；保留旧 API 前必须证明没有认证/管理入口继续依赖 `LIMIT 1`。
+
+### 执行边界
+
+本节基于 GitHub `main` 分支文件的只读源码检查，未修改 Backend 源码、未运行单元测试或 PostgreSQL IT，也没有更改 PR。状态：`PRODUCTION_CALL_CHAIN_GAP_CONFIRMED / DATABASE_IT_NOT_VERIFIED / LOCAL_NOT_RUN`。PEP 保持 OFF；不执行 Backfill；不启用 Outbox Worker；不部署。
