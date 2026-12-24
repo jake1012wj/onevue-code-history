@@ -304,3 +304,37 @@ main：`97569d0b1df09beabf14c34bcb2aae03e1ec8a85`
 建议实施时采用：`findByEmailAndTenantId` 返回 `Flux<OnevueUser>`，SQL 删除 `LIMIT 1`、保留 `m.status = 1` 与 `u.is_deleted = 0`、保留精确 `u.email = :email`（大小写语义不变）；Service 使用 `take(2).collectList()` 区分 0/1/2+，只有 1 条返回，2+ 使用稳定的 ambiguity error；AdminService 的 REPEATABLE_READ、membership、target authorization、directory fence 原样保留。PostgreSQL IT 覆盖同租户重复邮箱 fail-closed、跨租户隔离、停用用户仍可定位、软删除/非 ACTIVE membership 不可定位，并验证唯一 membership 约束拒绝重复 `(user_id, tenant_id)`。
 
 状态：只读复核完成；未修改 Backend 源码；未确认 `UserService.getByEmail(email, tenantId)` 全仓所有调用方（GitHub Code Search 对本次查询返回空结果，不能视为完整检索）；本地验收 `LOCAL_NOT_RUN`。
+## 16. AI Config 唯一迁移执行器缺口与测试覆盖复核
+
+本轮进一步读取根 POM、AI Config/Dev/Studio/Chat 四个 POM、Flyway 配置、三个产品 Application、现有 Boundary Tests 与 Config Migration Tests，结论如下：
+
+### 16.1 当前没有独立 Schema migration runner
+- 根聚合 POM 只有 `onevue-ai-config`、`onevue-ai-chat`、`onevue-ai-studio`、`onevue-ai-dev` 等模块；递归 Git Tree 未发现 AI Config migration 专用 Spring Boot Application 或独立启动入口。
+- `onevue-ai-config/pom.xml` 是普通 jar 模块，依赖 AI Core、common/database、framework、WebFlux、R2DBC、`spring-jdbc`、Flyway Core/PostgreSQL 驱动；没有 Spring Boot repackage/startup main 入口。
+- Dev/Studio/Chat 三个产品 POM 都直接依赖 `onevue-ai-config`。因此即使将扫描范围从 `com.onevue.ai.config` 收窄，只要产品仍直接依赖这个 jar，仍需审查其传递类路径与显式 Import，不能把“缩小扫描范围”误认为移除了 Flyway 类和 JDBC migration 凭据依赖。
+
+### 16.2 当前 Flyway 的执行条件与权限边界
+- `AiConfigFlywayConfiguration` 由 `AiConfigConnectionsReadyCondition` 控制；Condition 要求 R2DBC app datasource 三项和 JDBC Flyway migrator 三项全部非空。Flyway Bean 使用 `initMethod="migrate"`。
+- Dev Application 显式 `@Import(AiConfigFlywayConfiguration.class)`；Studio 与 Chat 扫描整个 `com.onevue.ai.config`，均会发现该配置。源码证明的是满足条件时具备自动迁移路径，不证明当前环境已注入凭据或已执行迁移。
+- 现有条件把运行时读写账号和 schema migrator 账号绑在同一个 Condition 上：如果产品服务只应运行 Provider 配置读写而不应迁移 Schema，那么当前配置粒度无法单独表达“只启用 R2DBC runtime adapter、禁止 Flyway”。这正是需要拆分的边界。
+
+### 16.3 产品 Bean 边界测试覆盖不足
+- Studio/Chat `*ApplicationBoundaryTest` 只反射断言 `@SpringBootApplication.scanBasePackages` 字符串数组，没有启动产品 ApplicationContext，也没有断言 `aiConfigFlyway` Bean 不存在、Config JDBC 凭据不被读取、Config Flyway 不会执行。
+- 本轮查阅的 AI Dev 测试树中未发现 `AiDevApplicationBoundaryTest`；不能声称三个产品都有启动边界测试。
+- `AiConfigFlywayConfigurationTest` 只在单配置 `ApplicationContextRunner` 中检查凭据缺失时不创建 Bean、只有 Flyway 凭据不创建 Bean、非法 URL 失败；没有产品上下文级别的 denylist 测试。
+- `AiConfigDatabaseConfigurationTest` 验证独立 R2DBC 连接工厂与默认应用连接不相同；这是有价值的连接隔离测试，但并不验证 Flyway owner。
+
+### 16.4 与 Provider Backfill 分离
+- `ProviderMigrationExecutor` 和 `ProviderMigrationLeaseStore` 各自受 `onevue.ai.config.migration.enabled=true` 控制；它们是跨源/目标数据库 Provider 数据迁移，不是 Schema Flyway DDL。
+- `ProviderMigrationExecutor.migrate()` 是显式方法；本轮没有调用它，也没有执行任何 Provider Backfill。不得因类在组件扫描范围内就推断数据 Backfill 已经运行。
+- Backfill 的执行授权、来源 Schema、租约/Fencing、账本和检查点测试继续独立保留；它不能成为 Flyway Schema migration 的触发入口。
+
+### 16.5 实施拆分建议（按最小权限）
+1. 从运行时 `onevue-ai-config` 中拆出 Flyway JDBC 配置和 migration 执行依赖，避免产品服务类路径必须携带 `spring-jdbc`、Flyway、JDBC PostgreSQL 驱动；运行时 R2DBC adapter 与 DDL migration job 分开。
+2. 新增一次性 `onevue-ai-config-migration` 启动模块/可执行任务，只有它装配 Flyway 配置、接受 `onevue.ai.config.flyway.*` 凭据，并在显式 migration 命令/Job 中执行；普通应用启动不得触发 DDL。
+3. 产品运行角色只获得其实际需要的 `ai_config` DML/SELECT 权限，不持有 schema CREATE/ALTER/DROP 权限；migration 角色仅由受控 Job 使用。不得把 migration secret 注入 Dev/Studio/Chat。
+4. 为 Dev/Studio/Chat 分别建立真实 ApplicationContextRunner/启动装配测试：断言不存在 `aiConfigFlyway`、Flyway migrator、migration datasource；同时断言产品必需的 Provider runtime Port/Adapter 存在。单独测试 migration runner 能创建 Flyway Bean、校验配置并显式执行 migration；普通 context refresh 不触发 `migrate()`。
+5. 为三产品增加扫描/Bean allowlist 与 denylist 测试，防止继续宽泛扫描整个 `com.onevue.ai.config`；同时核对 Dev 的显式 Import 和 Studio/Chat 的自动扫描都被覆盖。
+6. 迁移执行采用一次性 Job：部署系统负责串行调度和单实例约束，Flyway schema history/lock 负责数据库侧协调；Job 输出版本、执行时间、退出码和迁移日志。产品服务滚动重启/扩容不参与 schema migration。
+
+状态：只读源码、POM、资源树和测试审查；未修改 Backend 源码或 POM；未创建 migration runner；未运行 Maven/应用上下文测试；Backfill 未执行；本地验收 `LOCAL_NOT_RUN`。
