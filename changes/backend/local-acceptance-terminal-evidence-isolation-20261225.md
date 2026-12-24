@@ -34,3 +34,12 @@
 - Runner follow-up commit: `13ed10b360e6c8725100b465a6c6d921e09a4fdb`.
 - Regression-test commit: `90242266804a8b657b0ab28d526748f0c1fd2bc5`.
 - Added tests for successful-workflow lock-release failure and lock-release failure concurrent with an original business exception.
+
+
+## Follow-up: post-run terminal verification fail-closed
+- Found a post-return gap in `main()`: after `_run_acceptance()` returned, the final `run-status.json` read occurred outside a protective exception handler. If that read failed after a successful run, the process could fail while the persisted terminal state remained `COMPLETED`.
+- Wrapped the final status read. A read failure now best-effort records FAILED/INTERRUPTED evidence through `preserve_failed_run_status()` and re-raises the original read exception.
+- Fixed the `INITIALIZING` fallback: a zero workflow return code can no longer be written as a FAILED terminal exit code of zero. It now records `TerminalStatusNotFinalized`, workflow exit code separately, writes both terminal mirrors, and returns a non-zero code.
+- Runner commit: `e7cdb3c880a55e4f49a711a6398ec752006fa19f`.
+- Regression-test commit: `7ad7702d1e69627a947832e9a2c21bada4ded334`.
+- Added tests for post-run status-read failure after COMPLETED and INITIALIZING plus zero return code.
