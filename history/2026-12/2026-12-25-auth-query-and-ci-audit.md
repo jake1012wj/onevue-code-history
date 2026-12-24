@@ -1726,3 +1726,63 @@ Backend 仓库当前树中共有 328 个 SQL migration 文件。本轮只读取�
 - 不合并、不部署、不执行 Backfill、不启用 Outbox Worker；PEP OFF。
 
 状态：`ASSIGNMENT_VS_USER_DEACTIVATION_BOTH_DIRECTIONS_PG_IT_PRESENT / MEMBERSHIP_DELETE_RACE_PG_IT_PRESENT / CROSS_TENANT_LAST_MEMBERSHIP_PG_IT_PRESENT / BATCH_DELETE_LOCK_ORDER_PG_IT_PRESENT / RESTORE_THEN_ASSIGN_PG_IT_PRESENT / ASSIGN_REVOKE_VS_PRODUCTION_MEMBERSHIP_REMOVE_REACTIVATE_RACE_IT_STILL_MISSING / LOCAL_NOT_RUN / HOSTED_NOT_PASSED / PEP_OFF`。
+
+
+## 58. 2026-12-25 普通指派/撤销、委派指派与真实 Membership 生命周期调用边界复核
+
+基线 Backend `main@bd2697e24860e1682b166746e64b338ec3879c23`；本轮重新确认 Backend/Admin main SHA 与最近 Workflow Run，均未变化。
+
+### 生产 Membership 生命周期适配器职责
+
+- `R2dbcMembershipLifecycleAdapter.addOrReactivate` 要求已有响应式事务，查询目标 USER/tenant 的 Membership 并 `FOR UPDATE`；重复行或未知状态 fail-closed；只将 status=0 恢复为 ACTIVE/MEMBER，新增路径使用唯一键冲突保护。
+- `remove` 同样要求加入已有事务，按 userId/tenantId 查询 Membership `FOR UPDATE`，拒绝重复行，删除唯一目标行；本适配器不自行开启事务，也不锁 USER。
+- `MembershipLifecyclePort` 明确将 USER 上层锁、SubjectRevision、Assignment 撤销和 Outbox 责任交给调用方。生产调用方必须先锁 USER，并在同一 transactionManager 事务内完成后续写入。
+- 适配器单测目前验证无事务上下文时拒绝 add/reactivate、remove、lockActiveRole、changeRole；该单测不是锁顺序或并发测试。
+
+### 普通 RBAC 指派/撤销调用链
+
+- `NewRbacRoleAssignmentApplicationService.assign` 是普通管理指派入口，`@Transactional(transactionManager="transactionManager")`；校验可信租户、管理员、主体/角色/作用域/有效期/expected revision，顺序为 RoleDefinition 锁 → `NewRbacSubjectRegistry.lockActiveSubject`（USER → ACTIVE Membership）→ `commands.assignRole`。
+- `revoke` 同样由应用服务事务包裹，顺序为 RoleDefinition 锁 → ACTIVE SubjectRegistry → `commands.revokeRole`；必须提供正数 expected assignment revision。
+- 两个方法都依赖 SubjectRegistry 锁定主体资格，正常路径不直接跳过 Membership 资格检查。
+- 生产用户删除 `AdminServiceImpl.deleteUser` 由主 transactionManager 包裹，顺序为预锁当前租户现有 ACTIVE 指派的 RoleDefinition → USER FOR UPDATE → `MembershipLifecyclePort.remove` → SubjectRevision/Outbox → 批量撤销 ACTIVE Assignment → 必要时删除最后一个 USER。
+- `AdminServiceImpl.addUserToCurrentTenant` 同样由主 transactionManager 包裹，顺序为 Tenant → New RBAC RoleDefinition → legacy Role → USER → Membership → SubjectRevision；恢复后会撤销历史 New RBAC Assignment，不会自动恢复旧授权。
+- 这两条生产生命周期写路径都不直接调用普通 Assignment ApplicationService；用户删除和成员恢复会通过低层命令仓储执行生命周期必要的锁定/批量撤销。
+
+### 委派指派与删除并发测试：重要限定
+
+- `R2dbcNewRbacDelegatedManagementUserDeletionRacePostgresIT.deletionHoldingTargetRoleDefinitionMakesCompleteDelegationFailClosedAfterCommit` 使用两个真实 PostgreSQL backend、两个独立事务、`pg_blocking_pids` 验证委派指派等待目标 RoleDefinition 锁。
+- 但该 IT 的 deletion 事务是测试内显式组合的命令：`lockSubjectRoleDefinitions → USER FOR UPDATE → Membership FOR UPDATE → delete Membership → SubjectRevision → revokeAllActiveAssignments → delete USER`。它不是调用生产 `AdminServiceImpl.deleteUser` 本身。
+- 该测试执行的是 `NewRbacDelegatedRoleAssignmentApplicationService.assign`，不是普通 `NewRbacRoleAssignmentApplicationService.assign` 或普通 `revoke`。
+- 因此它证明委派路径与“按生产顺序模拟的用户删除事务”竞争时 fail-closed，但不能替代普通指派/撤销与真实 AdminService 删除方法的端到端竞争测试。
+- `AdminServiceCrossTenantDeleteRacePostgresIT` 直接调用真实 `AdminService.deleteUser`，覆盖跨租户成员删除、重复删除、最后 Membership 删除等，但当前核对的用例没有同时启动普通 RBAC Assignment assign/revoke。
+- `AdminServiceTenantLifecyclePostgresIT` 覆盖真实成员恢复清理历史授权及恢复提交后显式重新指派；这是顺序测试，不是恢复与指派同时竞争。
+- `NewRbacManagementAssignmentFenceConcurrencyPostgresIT` 已覆盖普通指派与 USER 停用的两种锁竞争顺序；不是 Membership remove/reactivate 的竞争测试。
+
+### 精确剩余缺口
+
+1. 普通 `NewRbacRoleAssignmentApplicationService.assign` 与真实 `AdminServiceImpl.deleteUser` 的双事务交错（Assignment 先持锁、删除先持锁两种顺序）。
+2. 普通 `revoke` 与真实 `deleteUser` 的竞争，验证 expected revision、SubjectRevision、Outbox 只按合法串行顺序变化。
+3. 普通 assign/revoke 与真实 `addUserToCurrentTenant` 的 Membership 恢复竞争，验证恢复清理历史 Assignment 与并发显式新指派的线性化结果。
+4. 对上述场景验证失败/冲突后 Membership、Assignment、SubjectRevision、New RBAC Outbox、auth_version Outbox 无部分提交。
+5. 增加架构/调用边界测试：低层 `NewRbacAuthorizationCommandRepository` 的 `assignRole/revokeRole` 常规业务调用只能来自受信任 ApplicationService；`AdminServiceImpl` 只允许调用生命周期所需的 `lockSubjectRoleDefinitions/revokeAllActiveAssignments`，避免未来新增 Controller/Job 直接绕过主体资格校验。这里是边界约束建议，不代表已发现现有未授权调用者。
+
+### 风险判断
+
+- 现有证据没有证明普通指派/撤销存在锁反转或授权绕过；普通应用服务与 Admin 生命周期路径的 RoleDefinition → USER → Membership 顺序设计一致。
+- 生产 Membership Lifecycle Adapter 本身不锁 USER 是显式端口合同，不应单独认定为缺陷；必须由上层调用方先锁 USER 并维持同一事务。当前已核对的 AdminService add/delete 调用链遵循该合同。
+- 委派删除并发 IT 是真实 PostgreSQL 交错测试，但删除侧使用测试内组合而非直接调用 AdminService；报告时不得将其描述成真实 AdminService 删除端到端测试。
+- 普通 assign/revoke 与真实 AdminService 删除/恢复并发覆盖仍未找到；标记为精确剩余测试缺口，而非已证实漏洞。
+
+### 当前 CI 与 PR 状态
+
+- Backend main：`bd2697e24860e1682b166746e64b338ec3879c23`；open PR `[]`；Run `51654169810` 仍 queued/conclusion=null。
+- Admin main：`c399a3c9ede73cff055a2807017ed39748dfbcf0`；open PR `[]`；Run `51495946684` completed/failure。
+- 未 rerun queued Workflow，未制造新 Run。
+
+### 本轮执行边界
+
+- 读取生产 `R2dbcMembershipLifecycleAdapter`、`MembershipLifecyclePort`、普通 Assignment ApplicationService、Delegated Assignment ApplicationService、`AdminServiceImpl.addUserToCurrentTenant/deleteUser`、Lifecycle adapter 单测及三组相关 PostgreSQL IT。
+- 本轮仅远程静态审查；未修改 Backend/Frontend 业务源码，未运行本地 Java 编译、单测、PostgreSQL IT、Frontend 检查或 E2E。
+- 不合并、不部署、不执行 Backfill、不启用 Outbox Worker；PEP OFF。
+
+状态：`ORDINARY_ASSIGN_REVOKE_LOCK_ORDER_STATICALLY_CONSISTENT / DELEGATED_ASSIGN_VS_DELETE_SEQUENCE_PG_IT_PRESENT_BUT_DELETE_SIDE_IS_TEST_COMPOSED / REAL_ADMIN_DELETE_PG_IT_PRESENT_WITHOUT_ORDINARY_ASSIGN_REVOKE_RACE / RESTORE_THEN_ASSIGN_SEQUENTIAL_IT_PRESENT / ORDINARY_ASSIGN_REVOKE_VS_REAL_MEMBERSHIP_DELETE_REACTIVATE_PG_IT_MISSING / LOCAL_NOT_RUN / HOSTED_NOT_PASSED / PEP_OFF`。
