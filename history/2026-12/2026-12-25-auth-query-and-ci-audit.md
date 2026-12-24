@@ -2610,3 +2610,29 @@ Jobs API 仍返回正确 Job 状态，但没有步骤明细；Backend guard 的 
 - Inventory 的 `local_status` 是执行能力分类，不代表该次验收已执行/通过；Shell 的实际结果仍以执行结果报告为准。外部 Action 明确标为本地不执行，后续仍需逐项评估是否有本地等价检查。
 - 状态：`SOURCE_UPDATED / REMOTE_READBACK_VERIFIED / LOCAL_NOT_RUN`。
 - 未触发在线 Workflow，未创建 PR、未合并、未部署；PEP 保持 OFF。
+
+
+## 81. 2026-12-25 PostgreSQL Workflow Inventory 回填逐步真实执行结果
+
+继续闭环 §80 的完整 Workflow Step Inventory 时发现：workflow-step-inventory.json 在执行前写入，只能说明 Step 类型和本地执行能力；真正执行后生成的 step-results.json 没有回填 Inventory。因此报告中的 Shell Step 即使实际 FAIL、SKIPPED_CONDITION 或 SKIPPED_DEPENDENCY_FAILED，Inventory 仍只显示 LOCAL_EXECUTABLE，无法单独审计 Workflow 每项的最终状态。
+
+修复内容：
+
+- 新增 apply_execution_results()，按已强制唯一的 Step 名称，将 step-results.json 的真实结果映射回 Workflow 原始 Inventory。
+- Shell Step 新增 execution_status 与 execution_result：已执行命令保留 PASS/FAIL、退出码、命令、日志和条件；条件跳过保留 SKIPPED_CONDITION 与原因；依赖阻断保留 SKIPPED_DEPENDENCY_FAILED 与失败依赖清单；缺少对应执行记录的 Shell Step 标记 NOT_RUN，不推断通过。
+- Action Step 的 execution_status 明确为 EXTERNAL_ACTION_NOT_EXECUTED_LOCALLY，execution_result=null；不伪造本地 Action 执行结果。
+- 执行器先保留执行前 Inventory，再于 shell steps 完成并写出 step-results.json 后更新同一 workflow-step-inventory.json，保持原始 ordinal 与 Workflow 顺序。
+- 新增回归测试覆盖 Action 未执行、Shell PASS、条件跳过、依赖阻断及 Action 结果为空。
+
+### 变更证据
+
+- Backend 验收分支：acceptance/local-guard-failure-20261225。
+- Runner：提交 3a4d7a71fc68a90fac17e35afbdc08c728f6d45a。
+- 测试：提交 81ccf77c5051db866430899f85958f0af19f6de7。
+- 基线：bd2697e24860e1682b166746e64b338ec3879c23。
+
+### 验证边界
+
+- 变更通过 GitHub Connector 写入远程验收分支；尚需逐文件远程回读核对最终源码与测试。
+- 当前会话无本地 OneVue checkout，未运行 Python unittest、compile、Workflow parser、Docker、Maven 或 PostgreSQL 集成测试；状态必须保持 SOURCE_UPDATED / LOCAL_NOT_RUN，不能视为测试通过。
+- 不触发新的 GitHub Actions，不创建 PR、不合并、不部署；PEP 保持 OFF。
