@@ -1287,3 +1287,34 @@ Backend 仓库当前树中共有 328 个 SQL migration 文件。本轮只读取�
 - 当前 Guard `159667290922` 日志仍返回 Azure `BlobNotFound`，不能用历史 PG coverage 根因解释当前 Guard failure。
 
 状态：`HISTORICAL_PG_COVERAGE_FAILURE_ROOT_CAUSE_CONFIRMED / 3_NON_BACKFILL_PG_SUITES_MISSING_AT_OLD_SHA / BACKFILL_TEST_REMAINS_EXCLUDED_BY_POLICY / CURRENT_MAIN_STATIC_COVERAGE_HAS_NO_UNEXCLUDED_MISSING_CLASS / CURRENT_SHA_PG_GATE_NOT_RUN / PRIOR_RUNNER_ID_22_CONFIRMED_ACTIVE_AT_16_03Z_TO_16_16Z / LATER_RUNNER_ASSIGNMENT_ABSENT / CURRENT_RUNNER_ONLINE_STATE_UNVERIFIED / CURRENT_GUARD_ROOT_CAUSE_UNVERIFIED / LOCAL_NOT_RUN / PEP_OFF`。
+
+
+## 48. 2026-12-25 访问日志 CSV 公式注入边界与客户端 IP 输入链复核
+
+基线 Backend `main@bd2697e24860e1682b166746e64b338ec3879c23`。
+
+### 已确认的导出实现
+
+1. `AccessLogService.exportCsv` 使用 `queryPort.page` 查询当前租户最多 1000 条记录，再调用 `toCsv`。
+2. `toCsv` 将 `clientIp` 等文本字段传入 `csvCell`。
+3. `csvCell` 仅在包含逗号、双引号、LF 或 CR 时按 RFC 4180 加双引号并转义内部双引号；对以 `=`, `+`, `-`, `@` 等电子表格公式触发字符开头的内容没有前缀中和或拒绝逻辑。RFC 4180 结构转义不等同于电子表格公式注入防护。
+4. 现有 `AccessLogServiceTest.exportUsesDedicatedThousandRowLimitAndDescendingSort` 只断言 CSV 表头、租户、行数上限和排序；未覆盖公式前缀、控制字符或导出字段恶意值。
+
+### 可控输入链证据
+
+1. `AccessLogWebFilter.clientIp` 优先读取请求头 `X-Forwarded-For`，若非空直接取逗号前第一段并 `trim()`，没有在该方法内校验 IP 字面量或验证该头来自可信代理。
+2. 同一 Filter 将该值作为 `AccessLogEvent.clientIp` 传给 `AccessLogRecorder`；Recorder 将其原样写入 `onevue_access_log.client_ip`（仅 null 时替换空字符串）。
+3. `AccessLogQueryDataAdapter` 的分页映射将 `client_ip` 映射到 `AccessLogDtos.AccessLogItem.clientIp`；CSV 导出随后直接写出该字段。
+4. 因此，只要上游入口允许请求方控制或伪造 `X-Forwarded-For`，该值就可能携带公式前缀进入 CSV。当前静态审查未确认所有部署入口是否会覆盖/剥离该头，故可控性以代理信任边界为条件；不声称已观察到真实利用或执行。
+
+### 风险判断与修复要求
+
+- 已确认：CSV 输出层缺少 spreadsheet formula neutralization；客户端 IP 采集路径信任 `X-Forwarded-For` 字符串而不验证格式。
+- 条件性风险：若请求方可影响该头，审计 CSV 打开时可能触发电子表格公式解释；实际影响取决于电子表格软件及其安全提示/策略。
+- 修复应同时覆盖两层：
+  1. 仅从可信代理链解析客户端 IP；无可信来源时使用 remote address 或显式标记未知，拒绝把任意 XFF 文本当作 IP。
+  2. CSV 对所有非数值文本字段执行 spreadsheet-safe 编码：识别开头空白/控制字符后的 `=`, `+`, `-`, `@` 等公式前缀并中和；随后再做 RFC 4180 引号转义。不要把 CSV 引号转义误认为公式防护，也不要不加区分地破坏数值字段。
+  3. 补 `AccessLogServiceTest` 恶意输入矩阵：公式前缀、前导空格/Tab/CR/LF、逗号/引号/换行组合、普通 IP/普通文本；并补 Filter 测试验证不可信 XFF 不被直接采信。
+- 本轮只完成源码静态追踪；未修改 Backend、未运行 JUnit/PG IT，也未在真实代理部署中验证 XFF 行为。
+
+状态：`CSV_RFC4180_ESCAPING_PRESENT / SPREADSHEET_FORMULA_NEUTRALIZATION_MISSING / XFF_STRING_DIRECTLY_TRUSTED_BY_FILTER / XFF_PROXY_TRUST_BOUNDARY_NOT_FULLY_VERIFIED / EXPORT_TESTS_LACK_FORMULA_CASES / LOCAL_NOT_RUN / PEP_OFF`。
