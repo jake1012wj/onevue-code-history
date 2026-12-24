@@ -1946,3 +1946,59 @@ Backend 仓库当前树中共有 328 个 SQL migration 文件。本轮只读取�
 - 不合并、不部署、不执行 Backfill、不启用 Outbox Worker；PEP OFF。
 
 状态：`REAL_PG_REVOKE_VS_SQL_SIMULATED_USER_DELETE_TEST_PRESENT / REAL_ADMIN_DELETE_VS_ASSIGN_REVOKE_RACE_GAP / REAL_ADMIN_REACTIVATION_VS_ASSIGN_REVOKE_RACE_GAP / REAL_ADMIN_FULL_OUTBOX_ATOMICITY_RACE_GAP / ARCHITECTURE_GUARD_NOT_IMPLEMENTED / HOSTED_BACKEND_GUARD_FAILURE_UNDIAGNOSED / FRONTEND_HOSTED_FAILURE / LOCAL_NOT_RUN / PEP_OFF`。
+
+
+## 62. 2026-12-25 New RBAC CommandRepository 方法级调用白名单与现有 Python 守卫扫描边界
+
+基线 Backend `main@bd2697e24860e1682b166746e64b338ec3879c23`。本节基于完整读取现有角色权限关系守卫、对应 unittest、Backend workflow guard job、New RBAC CommandRepository 端口及主要生产调用服务，细化新增守卫的最小范围。
+
+### 已确认的生产写方法与调用者
+
+Command Port：`onevue-system/src/main/java/com/onevue/system/authorization/rbac/NewRbacAuthorizationCommandRepository.java`；R2DBC 实现：`R2dbcNewRbacAuthorizationCommandRepository.java`。应按方法名而非仅按 Repository 类型做 allowlist：
+
+| Command 方法 | 唯一预期生产调用者 | 责任边界 |
+|---|---|---|
+| `assignRole` | `NewRbacRoleAssignmentApplicationService` | 普通指派；先锁 RoleDefinition，再锁 USER/ACTIVE Membership |
+| `revokeRole` | `NewRbacRoleAssignmentApplicationService` | 普通撤销；先锁 RoleDefinition，再锁 USER/ACTIVE Membership |
+| `createRoleDefinition` | `NewRbacTenantRoleCreationApplicationService` | 角色定义创建；由专用 BatchFence 授权编排 |
+| `updateRoleDefinition` | `NewRbacTenantRoleUpdateApplicationService` | 角色定义更新；由专用 BatchFence 授权编排 |
+| `saveGrant` | `NewRbacTenantRoleGrantManagementApplicationService` | Grant 写入；由专用 BatchFence 授权编排 |
+| `revokeGrant` | `NewRbacTenantRoleGrantManagementApplicationService` | Grant 撤销；由专用 BatchFence 授权编排 |
+| `lockSubjectRoleDefinitions` | `AdminServiceImpl` | 用户删除前预锁现有角色定义 |
+| `revokeAllActiveAssignments` | `AdminServiceImpl` | 用户删除路径在 SubjectRevision 递增后批量撤销 |
+
+`lockRoleForAssignment`、`lockRoleForRevocation` 是只读锁操作，不属于本轮写方法 allowlist；新增守卫仍可额外校验它们不被非预期调用者使用，但不得把只读方法误算作写入口。R2DBC Repository 实现类中的方法定义也不应被当作 Port 调用点。
+
+### 现有守卫可复用的机制与不足
+
+- `verify-role-permission-write-callers.py` 通过递归扫描 `src/main/java/**/*.java`，在完整文件上匹配换行可拆分的调用形式；按调用文件、方法体、事务注解和锁调用先后做检查。
+- 对应 unittest 已覆盖合法调用者、生产旁路调用者、跨行调用、SQL DML 旁路、无调用点、测试目录排除等。
+- `backend-ci.yml` 的 `architecture-guards` Job 已把 guard 与 unittest 分成独立 `if: !cancelled()` step，并把各自日志纳入 artifact 与 Step Summary；新增守卫应沿用这一结构，不需要新增 Job。
+- 当前角色权限守卫直接对原始 Java 文本执行正则，没有先剥离注释、普通字符串、字符字面量与 Java text block。因而形如注释/字符串中的伪调用文本可能被误认为调用点；现有测试没有覆盖这类 false-positive。其方法声明定位也依赖简化正则，不是 Java AST。
+- `verify-role-menu-policy-snapshot-callers.py` 的服务类型引用扫描同样是原始文本包含判断，可能把注释/字符串中的类型名当作引用。故新守卫不能简单复制其扫描策略并宣称语义级解析。
+- 当前 workflow 的架构守卫步骤已经逐项独立运行并保存日志；但本次 Backend guard job 的日志下载仍返回 Azure `BlobNotFound`，artifact 列表为空，job steps 也为空，不能从现有 Run 还原失败步骤或根因。
+
+### 新守卫建议的可执行设计
+
+新增：
+- `scripts/architecture/verify-new-rbac-command-repository-callers.py`
+- `scripts/architecture/tests/test_verify_new_rbac_command_repository_callers.py`
+
+最低要求：
+1. 扫描所有生产 Java 文件，不以包名、目录名或文件名推断调用合法性；测试源码单独排除。
+2. 先做轻量 Java lexical masking：保留换行与字符偏移，将 line/block comments、普通字符串、字符字面量、text blocks 的内容替换为空白；正确处理转义与 text block 结束定界。方法引用 `::method`、静态导入、完整限定名与跨行链式调用要么明确支持，要么对无法解析的写调用 fail closed。
+3. 对 Repository Port 的注入/字段/构造器类型引用建立生产引用清单；只允许列出的应用服务引用 Port。实现类自身的 `implements NewRbacAuthorizationCommandRepository` 是定义关系，不是业务调用者；测试目录不参与生产 allowlist。
+4. 对上表八个写/生命周期方法分别做 method-level caller allowlist，不能只按允许类放行整个文件；同一类其他方法、匿名类/lambda、内部类都应定位到真实最近方法声明。
+5. 检查每个允许调用点至少落在预期应用服务方法内；普通 assign/revoke 需保留现有 RoleDefinition → SubjectRegistry(USER/Membership) → command 顺序要求。其余专用 BatchFence 的调用顺序由相应 ApplicationService/Fence 测试负责，守卫不得虚构不在同一方法体内的锁调用。
+6. 对缺少预期调用点、意外新增调用点、允许调用者丢失 Port 引用、未授权 Controller/Job/Service 调用、直接引用 R2DBC 实现类绕过 Port 等情况失败。
+7. 配套 unittest 覆盖：注释伪调用、字符串伪调用、字符字面量、text block、跨行调用、方法引用、静态导入、完整限定名、同一允许类错误方法调用、匿名/内部类、未授权生产类、测试目录排除、缺失调用点、重复调用点、Port 实现定义不误报。
+8. 轻量词法扫描无法可靠区分所有 Java 语法时，不得静默放行；应输出文件与行号并 fail closed，必要时再评估 JavaParser/编译 AST。当前不建议仅为此引入 ArchUnit。
+
+### 本轮 CI 复核
+
+- Backend main 仍为 `bd2697e24860e1682b166746e64b338ec3879c23`；Run `51654169810` 仍 queued/conclusion=null；Architecture Guard Job `159667290922` completed/failure，其余四个 Job queued。
+- 尝试重新获取该 Job 日志，仍返回 Azure `BlobNotFound`；artifact 查询返回空；steps 查询返回空。Guard 失败根因仍为 `UNDIAGNOSED`。
+- Admin main 仍为 `c399a3c9ede73cff055a2807017ed39748dfbcf0`；Run `51495946684` completed/failure，三个检查失败，两个 E2E skipped。
+- 本轮没有 rerun queued workflow、没有触发新 run、没有修改 Backend/Frontend 代码，也没有执行任何本地测试。
+
+状态：`NEW_RBAC_METHOD_ALLOWLIST_DEFINED / EXISTING_PYTHON_GUARD_HAS_RAW_TEXT_FALSE_POSITIVE_RISK / GUARD_TEST_MATRIX_DEFINED / WORKFLOW_STEP_AND_ARTIFACT_PATTERN_CONFIRMED / HOSTED_GUARD_FAILURE_LOG_UNAVAILABLE / LOCAL_NOT_RUN / PEP_OFF`。
