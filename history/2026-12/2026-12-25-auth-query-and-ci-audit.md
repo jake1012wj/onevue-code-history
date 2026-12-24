@@ -1025,3 +1025,34 @@ Backend 仓库当前树中共有 328 个 SQL migration 文件。本轮只读取�
 6. 单独报告 shell steps executed、Maven suite commands executed、Surefire/Failsafe tests discovered/run、0-test suites、failed/skipped/dependency-blocked；任何必需 suite tests=0 都必须失败关闭。
 
 本轮仅读取 main Runner、测试文件、Workflow 和 PR 评论；未执行本地命令，未修改 Backend 源码，未运行 Maven/PG IT，未触发新 Workflow。状态：`LOCAL_RUN_COMMENT_UNVERIFIED / FULL_UNIT_AND_IT_ZERO_REPORTED / COMPOSE_OVERRIDE_GAP_CONFIRMED / SHA_DIRTY_TREE_GAP_CONFIRMED / INTERRUPT_CLEANUP_GAP_CONFIRMED / TIMEOUT_GAP_CONFIRMED / REPORT_DELETION_SCOPE_GAP_CONFIRMED / LOCAL_NOT_RUN_THIS_SESSION`。PEP OFF；不执行 Backfill；不启用 Outbox Worker；不部署；不回滚 main。
+
+
+## 39. 2026-12-25 PR 合并状态与 main Hosted 验收再核对
+
+### 分支与 PR 状态（本轮重新读取）
+
+- Backend `refs/heads/main` 当前仍指向 `bd2697e24860e1682b166746e64b338ec3879c23`，与上一轮记录一致。
+- PR #2582 的独立元数据接口返回 `state=closed`、`merged=true`、`merged_at=2026-12-24T19:36:42Z`、merge commit `3a8beb7bd8270efaf3f4e36fe91199efa54f923d`。其 PR body 仍包含“本 PR 保持 Draft”“未完成验收前不合并”以及旧的 Open/Draft 状态叙述；这些描述与元数据事实不一致，不能继续以 PR body 当作当前状态。
+- 当前用户 PR 查询返回 `open_prs=[]`。这表示本次查询未发现开放 PR，不代表所有代码已完成验收。
+- 本轮 main SHA 未变化，故没有可据以宣称 Runner 缺口已修复的新提交。
+
+### main Hosted Run 最新复核
+
+- Run `51654169810`（backend-ci #15651，head `bd2697e...`）仍为 `queued`，`conclusion=null`。
+- Jobs API 返回：
+  - Architecture and authorization source guards：`completed/failure`，Job ID `159667290922`。
+  - Linux Java 25 compile and architecture checks：`queued`。
+  - Unit tests：`queued`。
+  - PostgreSQL integration tests：`queued`。
+  - Alert adapter security smoke：`queued`。
+- 五个 Job 的 steps 字段均为空/不可见。当前没有任何必需 Job 的通过证据。
+- 尝试从 GitHub connector 直接读取 check-run/annotations/check-suite 详情时，connector 返回 `400 URL is not an allowed public GitHub repository or search endpoint`；本轮没有取得 annotation 正文，不对 Guard failure 根因作推断。
+
+### 本轮执行边界与决策
+
+- 重新读取了 main ref、PR 元数据、用户开放 PR 列表、main Run 和 Jobs；未触发 rerun，也未创建新 Workflow Run。
+- 未修改 Backend 源码，未运行本地测试；本轮无可执行 checkout，因此仍不能实施前述本地 Runner 安全修复。
+- PR #2582 已合并的事实与原验收门槛不一致，登记为流程偏差；不自动 revert，不对 main 做历史改写。
+- 继续保持 PEP OFF；不执行 Backfill；不启用 Outbox Worker；不部署。
+
+状态：`PR_2582_MERGED_CONFIRMED / PR_BODY_STATUS_STALE / NO_OPEN_PR_FOUND / MAIN_SHA_UNCHANGED / HOSTED_GUARD_FAILURE_ROOT_CAUSE_NOT_VERIFIED / FOUR_REQUIRED_JOBS_QUEUED / LOCAL_NOT_RUN`。
