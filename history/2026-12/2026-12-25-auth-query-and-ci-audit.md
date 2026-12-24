@@ -1901,3 +1901,48 @@ Backend 仓库当前树中共有 328 个 SQL migration 文件。本轮只读取�
 - 不 rerun queued Workflow，不制造新 Run；不合并、不部署、不执行 Backfill、不启用 Outbox Worker；PEP OFF。
 
 状态：`ORDINARY_ASSIGNMENT_ORDER_UNIT_TESTS_PRESENT / DELEGATED_CALLBACK_UNIT_TESTS_PRESENT / REAL_ADMIN_MEMBERSHIP_LIFECYCLE_PG_RACE_GAP / REPOSITORY_METHOD_CALLER_ARCHITECTURE_GUARD_MISSING / EXISTING_PYTHON_GUARD_PATTERN_REUSABLE / BACKEND_HOSTED_GUARD_FAILURE_AND_OTHER_JOBS_QUEUED / FRONTEND_HOSTED_FAILURE / LOCAL_NOT_RUN / PEP_OFF`。
+
+
+## 61. 2026-12-25 既有直接撤销/删除 PostgreSQL 竞争测试的真实调用边界复核
+
+基线 Backend `main@bd2697e24860e1682b166746e64b338ec3879c23`。本节进一步检查第58–60节所述普通 Assignment 与 Membership 生命周期并发缺口，重点核对之前可能遗漏的 `NewRbacDirectRoleRevocationSubjectDeletionPostgresIT`。
+
+### 新发现：存在普通 revoke 与 USER 删除的真实 PostgreSQL 双事务竞争测试
+
+- `NewRbacDirectRoleRevocationSubjectDeletionPostgresIT.directRevocationWaitsForUserDeletionAndCannotMutateMissingSubject` 创建真实 PostgreSQL 两个事务：
+  - 删除侧事务先锁 RoleDefinition、USER、Membership，递增 SubjectRevision，删除 Membership 和 USER，然后持锁等待测试释放；
+  - 撤销侧调用真实 `NewRbacRoleAssignmentApplicationService.revoke`，并通过独立事务运行；
+  - 测试使用 `pg_backend_pid()` 与 `pg_blocking_pids()` 确认 revoke 确实阻塞于删除事务持有的 USER 行锁；
+  - 删除提交后，revoke 必须因 USER 主体不存在/已删除而失败；
+  - 最终断言 USER/Membership 已删除、Assignment 仍 ACTIVE、SubjectRevision 只递增一次、Subject Outbox 未新增。
+- 这是一项有价值的真实 PostgreSQL 竞争测试，证明普通 revoke 能在 USER 删除先赢时 fail closed；此前第58–60节未把该用例列为明确证据，现予补记。
+- 但删除侧通过测试私有 SQL helper 组合 RoleDefinition/USER/Membership 锁、revision bump、Membership/USER delete；没有调用真实 `AdminServiceImpl.deleteUser`，也未覆盖生产 AdminService 的 Assignment 批量撤销、auth_version Outbox 和最后 Membership 删除编排。因此它不能替代真实 AdminService 端到端竞争测试。
+
+### 其他相邻测试的准确边界
+
+- `NewRbacRoleRevocationConcurrencyPostgresIT.concurrentRevocationsWithSameExpectedRevisionHaveOneWinnerAndRollbackLoserRevision` 覆盖相同 expected revision 的并发撤销竞争及失败方 revision 回滚；它验证 revoke/revoke，不验证 Membership 生命周期。
+- `AdminServiceCrossTenantDeleteRacePostgresIT` 直接调用真实 `AdminService.deleteUser`，覆盖资料更新/删除、重复 Membership 删除、两个租户并发删除最后 Membership 等，但未与普通 New RBAC assign/revoke 同时交错。
+- `AdminServiceTenantLifecyclePostgresIT.reactivatedMemberCanReceiveANewExplicitRbacAssignmentAfterRestoreCommits` 在真实恢复事务提交后再调用真实 Assignment ApplicationService 显式指派；这是顺序验收，不是并发交错。
+- 同文件中的 `durableBackfillRunAndRealMembershipReactivationSerializeWithoutDeadlock` 覆盖 Backfill 与真实 Membership 恢复并发；对本轮 RBAC Assignment 生命周期竞争问题没有直接替代作用，且 Backfill 不得在当前开发验收中主动执行。
+- 因此真实并发覆盖应精确表述为：
+  1. 普通 revoke vs 测试 SQL 模拟 USER/Membership 删除：已有真实 PG 双事务测试；
+  2. 普通 revoke vs 真实 `AdminServiceImpl.deleteUser`：仍缺；
+  3. 普通 assign vs 真实 `AdminServiceImpl.deleteUser`：仍缺；
+  4. 普通 assign/revoke vs 真实 `AdminServiceImpl.addUserToCurrentTenant` 恢复：仍缺；
+  5. 删除/恢复路径完整验证 Membership、Assignment、SubjectRevision、New RBAC Outbox、auth_version Outbox 的合法串行结果与无部分提交：仍缺。
+- 不应将第1项重复登记为完全没有测试；也不应把第1项扩张解释为真实 AdminService 生命周期端到端已覆盖。
+
+### 当前 CI 与仓库状态
+
+- Backend main 仍为 `bd2697e24860e1682b166746e64b338ec3879c23`；最新 Run `51654169810` 状态 queued、conclusion=null；Architecture Guard Job `159667290922` failure，其余 4 个 Jobs queued。
+- Admin main 仍为 `c399a3c9ede73cff055a2807017ed39748dfbcf0`；最新 Run `51495946684` completed/failure，3 个检查失败、2 个 E2E skipped。
+- Backend/Admin open PR 均为 0。没有 rerun queued Workflow，没有制造新 Run。
+- Backend check-run 详情 API 在当前 GitHub connector 下不允许读取；先前日志/annotations 仍不可用，因此 Guard failure 根因未确认。不得猜测失败原因。
+
+### 本轮执行边界
+
+- 本轮只读取现有 PostgreSQL IT 源码和 GitHub Actions 状态；没有修改 Backend/Frontend 业务源码或测试源码。
+- 未运行本地 Java/Python 测试、PostgreSQL IT、Frontend 检查或 E2E；源码存在不等于测试已执行。
+- 不合并、不部署、不执行 Backfill、不启用 Outbox Worker；PEP OFF。
+
+状态：`REAL_PG_REVOKE_VS_SQL_SIMULATED_USER_DELETE_TEST_PRESENT / REAL_ADMIN_DELETE_VS_ASSIGN_REVOKE_RACE_GAP / REAL_ADMIN_REACTIVATION_VS_ASSIGN_REVOKE_RACE_GAP / REAL_ADMIN_FULL_OUTBOX_ATOMICITY_RACE_GAP / ARCHITECTURE_GUARD_NOT_IMPLEMENTED / HOSTED_BACKEND_GUARD_FAILURE_UNDIAGNOSED / FRONTEND_HOSTED_FAILURE / LOCAL_NOT_RUN / PEP_OFF`。
