@@ -993,3 +993,35 @@ Backend 仓库当前树中共有 328 个 SQL migration 文件。本轮只读取�
 4. 在真实 checkout 运行首阶段命令、完整 Architecture Guard 与本地 CI，保存真实退出码和日志；之后才针对新 SHA 获取 Hosted 验收结果。
 
 本轮仅读取 main 文件和 GitHub Actions 状态，未修改 Backend 源码、未运行本地测试、未触发 rerun、未创建新 Workflow Run。状态：`DIAGNOSTIC_ARTIFACT_GAP_CONFIRMED / EXECUTION_MAPPING_GAP_STILL_OPEN / HOSTED_ROOT_CAUSE_NOT_VERIFIED / LOCAL_NOT_RUN`。不自动回滚 main、不部署；PEP OFF；不执行 Backfill；不启用 Outbox Worker。
+
+
+## 38. 2026-12-25 合并后本地 PostgreSQL Runner 安全缺口复核
+
+### 新证据：PR 评论中的本地验收自述
+
+- PR #2582 的评论 `8044237694` 自述：本地 PostgreSQL workflow 64 steps PASS、0 failed、0 dependency-blocked，strict coverage COMPLETE，Python 30 tests pass；同时明确写出“全量 unit/IT=0”。
+- 该评论是 PR 参与者自述，不是本轮可独立复核的本地命令输出、日志、报告文件或 commit-exact source evidence。尤其全量 unit/IT=0，不能把 64 个 Workflow shell steps 的执行器成功解释成 64 个 PostgreSQL suites 测试通过。
+- 当前 main 对应 Run `51654169810` 仍为 `queued`，Architecture Guard Job 已 failure，其他 4 Jobs queued；这不提供上述本地运行的可重复证据。
+
+### main 最新 Runner 源码复核
+
+基线 `bd2697e24860e1682b166746e64b338ec3879c23`，文件 `scripts/acceptance/run_postgres_workflow_locally.py`（blob `7caaa8f58bfc52488c8cb550ea1977f895729c2f`）与其测试文件（blob `27c9d8971e34c11a5b45cc736eaa648ec975bff3`）：
+
+1. **Compose 项目名仍可被外部覆盖。** `project = os.environ.get("COMPOSE_PROJECT_NAME", f"onevue-ci-{run_id}-{attempt}")` 仍信任继承环境变量。后续将其写入 Runner env；Workflow 的清理步骤通过该变量执行 `docker compose down --volumes --remove-orphans`。因此 run-scoped 默认命名并没有消除外部 `COMPOSE_PROJECT_NAME` 覆盖共享资源的风险。现有测试未覆盖外部覆盖和拒绝不安全项目名。
+2. **仍没有 commit-exact source gate。** CLI 只有 `--report-dir` 与 `--list-steps`，没有 `--expected-sha`；执行前只记录 `git rev-parse HEAD`、branch，不执行 staged/unstaged/untracked dirty-tree 检查。不能保证被测文件树等于记录的 commit。
+3. **本地手动 dispatch SHA 步骤仍被跳过。** `execute_steps()` 将 `GITHUB_EVENT_NAME` 固定为 `local`；`condition_skip_reason()` 对 `github.event_name == 'workflow_dispatch'` 返回 `manual dispatch only`。没有本地等价的 expected SHA 校验替代项。
+4. **中断清理仍无本地 finally/SIGINT/SIGTERM 闭环。** Runner 逐步 `subprocess.run`，没有 `try/finally` 或信号处理确保退出前清理 Compose 项目。Workflow YAML 的 `if: always()` 只适用于 GitHub Actions 执行，不会自动保护本地 Python Runner 的 Ctrl-C/进程中断。
+5. **无单步 timeout 执行。** `subprocess.run()` 未传 `timeout`，Runner 不执行 Workflow Job/step timeout 的等价限制。挂起命令可能无限等待。
+6. **清理测试报告范围过宽。** 执行前对 `ROOT.rglob('target')` 下所有 `surefire-reports`、`failsafe-reports` 或名称含 `-reports` 的目录直接 `shutil.rmtree`。这会删除工作树中所有模块的既有报告，不局限于本次运行生成的报告目录；没有备份/运行目录隔离，也没有针对并发本地 Maven 任务的保护。
+7. **测试未锁定上述安全属性。** `test_run_postgres_workflow_locally.py` 有解析、条件、依赖和报告相关单测，但当前测试内容未覆盖外部 Compose 项目名、expected SHA、dirty tree、Ctrl-C/SIGTERM cleanup、step timeout 与报告目录不相互破坏。
+
+### 修复顺序
+
+1. 项目名由 Runner 内部生成且拒绝外部覆盖，或仅接受专用参数并校验固定本地命名空间；所有清理命令仅使用已验证的项目名。
+2. 加 `--expected-sha`，在任何文件删除、Docker/Compose/数据库副作用前检查 HEAD；默认拒绝 dirty tree，若允许 patch 验收则明确标记非 commit-exact。
+3. 为本地执行实现可测试的 timeout、SIGINT/SIGTERM/KeyboardInterrupt finally 清理；确保不会清理其他 run 或其他 Compose 项目。
+4. 不清空全仓库 target 报告目录；将每次执行报告写入独立 run-scoped 输出，并仅归档本次执行产物。
+5. 测试覆盖外部变量攻击、SHA 缺失/不匹配、三类 dirty tree、命令 timeout、中断清理、并发报告隔离及共享 Compose 资源保护。
+6. 单独报告 shell steps executed、Maven suite commands executed、Surefire/Failsafe tests discovered/run、0-test suites、failed/skipped/dependency-blocked；任何必需 suite tests=0 都必须失败关闭。
+
+本轮仅读取 main Runner、测试文件、Workflow 和 PR 评论；未执行本地命令，未修改 Backend 源码，未运行 Maven/PG IT，未触发新 Workflow。状态：`LOCAL_RUN_COMMENT_UNVERIFIED / FULL_UNIT_AND_IT_ZERO_REPORTED / COMPOSE_OVERRIDE_GAP_CONFIRMED / SHA_DIRTY_TREE_GAP_CONFIRMED / INTERRUPT_CLEANUP_GAP_CONFIRMED / TIMEOUT_GAP_CONFIRMED / REPORT_DELETION_SCOPE_GAP_CONFIRMED / LOCAL_NOT_RUN_THIS_SESSION`。PEP OFF；不执行 Backfill；不启用 Outbox Worker；不部署；不回滚 main。
