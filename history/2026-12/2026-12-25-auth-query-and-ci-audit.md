@@ -1500,3 +1500,57 @@ Backend 仓库当前树中共有 328 个 SQL migration 文件。本轮只读取�
 - PEP 保持 OFF；未执行 Backfill、未启用 Outbox Worker、未部署。
 
 状态：`ROLE_CREATE_DATA_SCOPE_FORCED_SELF_CONFIRMED / FRONTEND_FORM_DEFAULT_ALL_BACKEND_CREATE_SELF_MISMATCH_CONFIRMED / LEGACY_REQUEST_FIELDS_IGNORED_BY_BACKEND_CONFIRMED / BASIC_ROLE_UPDATE_CANNOT_MUTATE_DATA_SCOPE_CONFIRMED / DEDICATED_DATA_SCOPE_ENDPOINT_IS_WRITE_BOUNDARY_CONFIRMED / API_ENTITY_COUPLING_DEBT_CONFIRMED / NO_CONFIRMED_PRIVILEGE_ESCALATION / LOCAL_NOT_RUN / HOSTED_CI_PENDING / PEP_OFF`。
+
+
+## 54. 2026-12-25 最新主线验收复核与 RBAC 指派/Grant fail-closed 边界
+
+### 最新仓库状态（本轮重新读取）
+
+- Backend `jake1012wj/onevue-webflux` main：`bd2697e24860e1682b166746e64b338ec3879c23`，未前进。
+- Admin Frontend `jake1012wj/onevue-admin` main：`c399a3c9ede73cff055a2807017ed39748dfbcf0`，未前进。
+- Code History main：`44030f23387870cee03374dd785a019f854d7803`（本节提交后更新）。
+- Backend 当前开放 PR：`[]`；Frontend 当前开放 PR：`[]`。这表示当前没有待审分支，不能视为验收通过。
+- Backend 最新 workflow Run `51654169810`，run attempt 1，HEAD 与 main 一致，状态仍 `queued`、conclusion=null。
+  - `Architecture and authorization source guards` Job `159667290922`：completed/failure。
+  - `Linux Java 25 compile and architecture checks (Docker on Mac)` Job `159667290493`：queued。
+  - `Unit tests` Job `159667290766`：queued。
+  - `PostgreSQL integration tests` Job `159667290917`：queued。
+  - `Alert adapter security smoke` Job `159667290951`：queued。
+  - 四个待运行 Job 的 runner_id=0、runner_name 为空；只能确认尚未被 Runner 接手，不能断言 Runner 离线或已删除。
+- Frontend 最新 main workflow Run `51495946684`，run attempt 2，HEAD `c399a3c9ede73cff055a2807017ed39748dfbcf0`，completed/failure。
+  - `Typecheck and build` Job `159632236235`：failure，1 annotation。
+  - `Admin page standard unit tests` Job `159632238059`：failure。
+  - `Changed admin page standard` Job `159632238678`：failure。
+  - `Authenticated AI Development Workbench isolation E2E` 与 `Authenticated AI Studio and video E2E` 均 skipped。
+  - GitHub Actions job log 下载返回 Azure `BlobNotFound`；annotation URL 当前连接拒绝读取。因此无法从当前可用证据确认三个 Frontend failure 的根因，不得猜测为代码编译错误或测试断言错误。
+- Backend guard job 同样此前日志返回 `BlobNotFound`，annotation 内容不可读取。不得 rerun 仍 queued/running jobs，不得通过新 push 制造新的 workflow run 来掩盖原失败。
+
+### RBAC RoleAssignment 审查
+
+审查文件：`NewRbacRoleAssignmentApplicationService`、`NewRbacDelegatedRoleAssignmentApplicationService`。
+
+1. 普通 RoleAssignment 服务从可信 tenant 上下文校验管理员权限；校验 subjectType/subjectId、roleKey、角色 GLOBAL/TENANT scope 和有效时间窗。
+2. 指派写入先锁角色定义，再锁 ACTIVE Subject，之后才写入并校验 expected assignment revision；代码注释给出的锁顺序为 `RoleDefinition -> SubjectDirectory -> SubjectRevision -> RoleAssignment`。
+3. 撤销必须提供正数 expected revision；锁顺序与用户删除、管理 BatchFence 一致，注释为 `RoleDefinition -> USER -> Membership -> SubjectRevision`。
+4. Delegated assignment 进一步限制 subjectType 必须为 USER、拒绝给 actor 自身指派；委派撤销也仅针对其他 USER，并要求显式授权执行。
+5. 当前静态审查未发现由请求体自行指定 tenant 代替可信 tenant 的路径；但尚未逐一读取底层 Repository SQL、Membership lock SQL 和并发 PostgreSQL IT 的全部断言，不能据此宣称锁顺序在所有数据库路径均已被证明。
+
+### RBAC RoleGrant 审查
+
+审查文件：`NewRbacRoleGrantApplicationService`、`NewRbacTenantRoleGrantManagementApplicationService`。
+
+1. 通用 RoleGrant 写入口要求可信租户和 Grant 管理员权限；roleKey/grantKey/effect 均做格式/枚举校验，effect 只接受 PERMIT/DENY；GLOBAL grant 仅平台管理员可维护，TENANT grant 必须与可信 tenant 一致。
+2. 目标 resource/action 必须存在于服务端注册表；数据资源必须显式使用 FINITE 或 UNRESTRICTED；非数据资源只能使用 NONE 且范围文档为空对象。
+3. FINITE 范围 AST 只做配置结构、资源目录版本、字段白名单编译校验，不执行 SQL。Runtime Resolver 在 PEP 查询谓词链路完成验收前仍 fail closed。
+4. 通用 RoleGrant 入口拒绝非空 constraints document；租户 Grant 管理服务进一步仅允许 PERMIT、空约束和 NONE/UNRESTRICTED 范围；对写入后的完整 ACTIVE Grant 集合复核 actor PERMIT 与 Delegation Ceiling，撤销走独立 revision Fence。
+5. RoleGrant Evaluator 仍为未启用 PEP 的安全边界，不得将当前管理服务/静态校验描述为运行时 PEP 已生效。Grant Evaluator 的未完成求值路径返回 INDETERMINATE；PEP 继续保持 OFF。
+
+### 本轮判断与后续
+
+- Backend 与 Frontend 均无开放 PR；Frontend main 最新 Hosted workflow 已明确失败，Backend 最新 Hosted workflow 仍处于 Guard failure + 其余 Jobs queued。当前工程没有可以宣称验收通过的主线状态。
+- Frontend job logs / annotations 当前不可读取，失败根因未确定。下一步应优先恢复可读取的 Actions 原始日志/annotations 或本地精确 SHA 环境，逐个还原三个失败 Job 的真实命令和错误，再修复完整失败集合；不得通过只重跑某一子步骤或删掉检查来伪绿。
+- RBAC 指派和 Grant 管理代码具有可信 tenant、锁顺序、revision、scope、fail-closed 等明确约束；下一步应继续读取 Repository/BatchFence 的实际 SQL 与 PostgreSQL IT 并发断言，重点验证 ACTIVE Membership 在事务内锁定与 tenant 角色指派的完整链。
+- 本轮只做远程静态审查和 Code History 文档记录；未修改 Backend/Frontend 业务源码，未运行本地命令、TypeScript、单测、PostgreSQL IT 或 E2E。
+- 不合并、不部署、不 rerun queued Jobs、不执行 Backfill、不启用 Outbox Worker；PEP OFF。
+
+状态：`BACKEND_MAIN_UNCHANGED / BACKEND_GUARD_FAILURE / BACKEND_OTHER_JOBS_QUEUED / FRONTEND_MAIN_HOSTED_FAILURE_CONFIRMED / FRONTEND_FAILURE_ROOT_CAUSE_UNAVAILABLE_BLOBNOTFOUND / NO_OPEN_BACKEND_OR_FRONTEND_PR / RBAC_ASSIGNMENT_STATIC_GUARDS_CONFIRMED / ROLE_GRANT_STATIC_FAIL_CLOSED_CONFIRMED / REPOSITORY_LOCK_SQL_REVIEW_PENDING / LOCAL_NOT_RUN / PEP_OFF`。
