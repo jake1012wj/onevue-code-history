@@ -1658,3 +1658,71 @@ Backend 仓库当前树中共有 328 个 SQL migration 文件。本轮只读取�
 - 不合并、不部署、不执行 Backfill、不启用 Outbox Worker；PEP OFF。
 
 状态：`ASSIGNMENT_APP_SERVICE_LOCK_ORDER_CONFIRMED_STATIC / REVISION_ASSIGNMENT_OUTBOX_ATOMICITY_STATICALLY_SUPPORTED / BULK_REVOKE_OUTBOX_CTE_GUARD_CONFIRMED / LOW_LEVEL_REPOSITORY_REQUIRES_CALLER_SUBJECT_LOCK / APPLICATION_SERVICE_MEMBERSHIP_CONCURRENCY_IT_MISSING / LOCAL_NOT_RUN / HOSTED_NOT_PASSED / PEP_OFF`。
+
+
+## 57. 2026-12-25 New RBAC Assignment × USER/Membership 生命周期并发覆盖复核（修正第55/56节缺口范围）
+
+基线 Backend `main@bd2697e24860e1682b166746e64b338ec3879c23`；本轮重新读取该 SHA 的相关测试文件与当前 main refs，main 未变化。
+
+### 对此前结论的修正
+
+第55/56节称“New RBAC Assignment 与 Membership 生命周期真实 PostgreSQL 并发交错覆盖不足”，方向上指出了剩余缺口，但没有充分纳入仓库中已存在的 `NewRbacManagementAssignmentFenceConcurrencyPostgresIT`、`AdminServiceCrossTenantDeleteRacePostgresIT`、`AdminServiceBatchDeleteAtomicityPostgresIT` 和 `AdminServiceTenantLifecyclePostgresIT`。现将缺口精确收窄，不再笼统称缺少 Assignment × USER 生命周期并发测试。
+
+### 已存在的 PostgreSQL 并发证据
+
+1. `NewRbacManagementAssignmentFenceConcurrencyPostgresIT.concurrentUserDeactivationWinsBeforeRoleAssignmentCanLockSubject`
+   - 使用两个独立 PostgreSQL backend 和真实事务。
+   - 生命周期事务先锁 USER `FOR UPDATE`，再锁 Membership `FOR UPDATE`，保持锁后启动真实 `NewRbacRoleAssignmentApplicationService.assign`。
+   - 通过 `pg_blocking_pids` 断言指派事务确实等待 USER 行锁；生命周期事务将 USER 停用并提交后，指派失败，数据库中不得出现 Assignment。
+2. `concurrentUserDeactivationWaitsForRoleAssignmentThatLockedSubjectFirst`
+   - 指派先完成写入但保持事务及 USER/Membership 锁，再启动生命周期 USER 更新。
+   - 通过 `pg_blocking_pids` 验证生命周期更新等待指派事务；指派提交后生命周期更新才继续。
+   - 证明两种竞争先后顺序下，USER 锁可以串行化指派与停用。
+3. 同一 IT 的 `concurrentNewAssignmentAfterRoleScanInvalidatesRepeatableReadLockProtocolProbe` 覆盖 REPEATABLE_READ 角色扫描后并发新增 Assignment 导致旧锁协议探针失败，避免使用过期 SubjectRevision 继续受保护写入。
+4. `AdminServiceCrossTenantDeleteRacePostgresIT` 覆盖：
+   - 同一 USER 的资料更新与租户 Membership 删除并发，不发生死锁；
+   - 同一租户重复删除 Membership 不重复递增 SubjectRevision；
+   - 两个 tenant 并发删除同一 USER 的最后 Membership，不遗留孤儿 USER；
+   - 两个 tenant 各自获得 SubjectRevision 和 Outbox 事件。
+5. `AdminServiceBatchDeleteAtomicityPostgresIT` 覆盖：
+   - 多用户批量删除中后续 Outbox 故障会回滚整个批次；
+   - 两个重叠批量删除即使输入顺序相反，也按 USER ID 升序锁定；测试用 `pg_blocking_pids` 确认两个事务实际等待同一 blocker，最终仅一个批次成功；
+   - 成功批量删除后，每个用户有对应 SubjectRevision 与 New RBAC Outbox。
+6. `AdminServiceTenantLifecyclePostgresIT` 覆盖 Membership 恢复时撤销历史 New RBAC Assignment、SubjectRevision/Outbox 同事务提交，以及恢复事务提交后通过真实 `NewRbacRoleAssignmentApplicationService.assign` 重新显式指派成功。
+7. `NewRbacRoleAssignmentApplicationServiceTest` 覆盖应用服务先锁 RoleDefinition 再访问 SubjectRegistry；主体不存在/停用时不写 Assignment；撤销同样先验证主体并传递 expected revision。
+8. `NewRbacRoleRetirementAssignmentLockPostgresIT` 覆盖 RoleDefinition 生命周期与指派之间的双向锁等待/失败关闭，证明 RoleDefinition 锁顺序的并发保护。
+
+### 仍然没有被上述测试完全证明的边界
+
+- `NewRbacManagementAssignmentFenceConcurrencyPostgresIT` 的两种方向主要是 USER 停用竞争：第一种明确先锁 USER + Membership，再修改 USER status；第二种持有 USER/Membership 锁期间修改 USER status。它们并未直接调用生产 `MembershipLifecyclePort.remove/reactivate` 来改变 Membership 行状态。
+- `AdminServiceCrossTenantDeleteRacePostgresIT` 确实覆盖生产 `AdminService.deleteUser` 与真实 Membership 删除/最后成员删除竞争，但当前已核对的并发用例没有让真实 `NewRbacRoleAssignmentApplicationService.assign/revoke` 与该 `deleteUser` Membership 删除路径同时竞争。
+- `AdminServiceTenantLifecyclePostgresIT` 的恢复后显式指派是顺序测试，不是恢复与指派的同时竞争测试。
+- `NewRbacRoleAssignmentApplicationServiceTest` 是 Mock 单元测试；不能替代 PostgreSQL 并发测试。
+- 本轮未找到专门覆盖真实 `NewRbacRoleAssignmentApplicationService.revoke` 与 Membership 删除/恢复竞争的 PostgreSQL IT。已有 `NewRbacRoleAssignmentRevocationFencePostgresIT` 主要覆盖 Assignment revoke 与受保护读 Fence 的交错，不等价于 Membership 生命周期交错。
+
+### 更新后的风险判断与最小剩余测试集
+
+- 不再把“Assignment × USER 停用并发”列为缺失；两种先后顺序均已有真实 PostgreSQL 两事务测试。
+- 不再把“Membership 删除自身并发安全”列为缺失；生产删除路径、重复删除、跨 tenant 最后成员删除、批量删除锁序均已有真实 PostgreSQL 覆盖。
+- 精确剩余缺口是 `ASSIGN/REVOKE × production Membership remove/reactivate` 的端到端并发交错：
+  1. 真实 Assignment 指派先锁 RoleDefinition、USER、Membership 并持有事务；生产 `deleteUser`/Membership remove 随后启动，必须等待并在指派提交后撤销刚产生的 Assignment。
+  2. 生产 Membership remove 先锁 USER/Membership 并持有事务；Assignment assign/revoke 随后启动，必须等待；删除提交后 assign/revoke 必须因 ACTIVE Membership 不存在而失败，不能递增 revision 或写 Outbox。
+  3. Membership reactivate 与 assign 同时竞争：若恢复先提交，后续显式 assign 可成功；若 assign 在恢复提交前取得锁，必须失败，不能凭历史 Membership 重新激活前授权。
+  4. 增加真实 revoke 与 remove 竞争，验证 expected assignment revision、SubjectRevision 和 Outbox 不重复递增。
+- 所有场景使用真实生产 `MembershipLifecyclePort`、真实 `NewRbacRoleAssignmentApplicationService`、相同 transactionManager、两个 PostgreSQL backend；用 `pg_blocking_pids` 和最终 DB 状态断言，不以固定 sleep 作为唯一同步方式。
+
+### 当前仓库/CI 状态复核
+
+- Backend main：`bd2697e24860e1682b166746e64b338ec3879c23`；open PR `[]`。
+- Backend Run `51654169810`：queued、conclusion=null，HEAD 与 main 一致；不 rerun queued Jobs。
+- Admin Frontend main：`c399a3c9ede73cff055a2807017ed39748dfbcf0`；open PR `[]`。
+- Frontend Run `51495946684`：completed/failure，HEAD 与 main 一致。
+- 本轮未运行任何测试；以上是从测试源码读取到的覆盖设计，不代表这些 IT 在当前环境或当前 SHA 已成功执行。
+
+### 本轮执行边界
+
+- 读取并交叉核对 `NewRbacManagementAssignmentFenceConcurrencyPostgresIT`、`NewRbacRoleRetirementAssignmentLockPostgresIT`、`NewRbacRoleAssignmentApplicationServiceTest`、`AdminServiceCrossTenantDeleteRacePostgresIT`、`AdminServiceBatchDeleteAtomicityPostgresIT`、`AdminServiceTenantLifecyclePostgresIT` 及生产删除/批量删除实现。
+- 本轮仅远程静态审查与测试源码覆盖审计；未修改 Backend/Frontend 业务源码，未执行本地 Java 编译、单测、PostgreSQL IT 或 E2E。
+- 不合并、不部署、不执行 Backfill、不启用 Outbox Worker；PEP OFF。
+
+状态：`ASSIGNMENT_VS_USER_DEACTIVATION_BOTH_DIRECTIONS_PG_IT_PRESENT / MEMBERSHIP_DELETE_RACE_PG_IT_PRESENT / CROSS_TENANT_LAST_MEMBERSHIP_PG_IT_PRESENT / BATCH_DELETE_LOCK_ORDER_PG_IT_PRESENT / RESTORE_THEN_ASSIGN_PG_IT_PRESENT / ASSIGN_REVOKE_VS_PRODUCTION_MEMBERSHIP_REMOVE_REACTIVATE_RACE_IT_STILL_MISSING / LOCAL_NOT_RUN / HOSTED_NOT_PASSED / PEP_OFF`。
