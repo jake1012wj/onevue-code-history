@@ -2195,3 +2195,35 @@ Backend `.github/workflows/backend-ci.yml` 当前明确配置：
 - 没有 rerun、dispatch、取消任何 workflow；不合并、不部署、不执行 Backfill、不启用 Outbox Worker；PEP OFF。
 
 状态：`BACKEND_RUN_QUEUE_BACKLOG_CONFIRMED / MAC_RUNNER_ASSIGNMENT_NOT_OBSERVED / RUNNER_HEALTH_NOT_VERIFIED / UBUNTU_GUARD_FAILURE_UNDIAGNOSED / NO_NEW_RUNS / LOCAL_NOT_RUN / PEP_OFF`。
+
+
+## 66. 2026-12-25 Frontend Run #4072 Check Run 元数据与日志/annotations 访问边界复核
+
+基线 Admin `main@c399a3c9ede73cff055a2807017ed39748dfbcf0`，Workflow Run `51495946684`，attempt 2。继续利用 Check Runs API 补足此前仅有 Job summary 的状态证据。
+
+### Check Run 元数据补充
+
+- Run #4072 的 5 个 check runs 均对应同一 HEAD SHA `c399a3c9ede73cff055a2807017ed39748dfbcf0`。
+- `Typecheck and build`：check run `159632236235`，failure，annotations_count=1，job labels 为 `ubuntu-latest`，runner_id=0，runner_name 为空。
+- `Admin page standard unit tests`：check run `159632238059`，failure，annotations_count=0；job payload 的 runner_id/runner_name 为空，steps=[]。
+- `Changed admin page standard`：check run `159632238678`，failure，annotations_count=0；job payload 的 runner_id/runner_name 为空，steps=[]。
+- 两个 authenticated E2E check runs 均为 skipped；标签是 `[self-hosted, macOS, ARM64, onevue-mac]`，runner_id/runner_name 为空，steps=[]。
+- Typecheck check run 报告恰好 1 条 annotation，但当前 GitHub fetch connector 对 `/check-runs/{id}/annotations` 子资源拒绝访问（endpoint-not-allowed）；job logs 下载返回 Azure `BlobNotFound`。另外两个失败 check run 没有 annotations。
+- Workflow run payload 显示 attempt 2、event=push、head_branch=main、head_sha 与 main 相同；没有关联 PR。
+
+### 证据解释边界
+
+- Frontend 三个失败 Job 的 status/conclusion 已确认；但 steps=[] 与 runner_id 空值不能直接证明命令执行过，也不能证明 job 没有被 Runner 接手。Typecheck 的 runner_id=0 也不是有效 runner 身份证据。
+- Typecheck 有一条 annotation 只证明 GitHub Check Run 记录了一个 annotation；内容当前不可读取，不能推断具体 TS 错误、依赖错误或构建错误。
+- Unit tests / Changed admin page standard 没有 annotations，不代表没有失败原因；日志不可读取仍是诊断阻塞。
+- 两个 E2E skipped 不是通过，也不能以此判定 E2E 测试内容失败；它们未执行。
+- 不能因 job 元数据异常而 rerun；先恢复 annotation/log 读取并确认实际失败步骤，避免重复消耗 Runner 和产生更多无诊断记录。
+
+### 本轮执行边界
+
+- 新读取 Frontend main workflow runs、Run #4072 详情、attempt 2 jobs、Commit Check Runs。
+- 已确认 Frontend 失败类型的元数据、annotations 数量与 Runner 字段缺失；未读取到 annotation 正文或 job logs。
+- 未修改 Frontend/Backend 源码，未执行本地 typecheck、unit tests、changed-page tests 或 E2E；没有 rerun 或 dispatch。
+- 不合并、不部署；PEP OFF，不执行 Backfill，不启用 Outbox Worker。
+
+状态：`FRONTEND_FAILURE_CHECK_RUN_METADATA_REFINED / ONE_ANNOTATION_BODY_UNAVAILABLE / JOB_LOGS_BLOB_NOT_FOUND / E2E_SKIPPED_NOT_PASSED / LOCAL_NOT_RUN / PEP_OFF`。
