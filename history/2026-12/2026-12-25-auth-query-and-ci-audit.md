@@ -1554,3 +1554,52 @@ Backend 仓库当前树中共有 328 个 SQL migration 文件。本轮只读取�
 - 不合并、不部署、不 rerun queued Jobs、不执行 Backfill、不启用 Outbox Worker；PEP OFF。
 
 状态：`BACKEND_MAIN_UNCHANGED / BACKEND_GUARD_FAILURE / BACKEND_OTHER_JOBS_QUEUED / FRONTEND_MAIN_HOSTED_FAILURE_CONFIRMED / FRONTEND_FAILURE_ROOT_CAUSE_UNAVAILABLE_BLOBNOTFOUND / NO_OPEN_BACKEND_OR_FRONTEND_PR / RBAC_ASSIGNMENT_STATIC_GUARDS_CONFIRMED / ROLE_GRANT_STATIC_FAIL_CLOSED_CONFIRMED / REPOSITORY_LOCK_SQL_REVIEW_PENDING / LOCAL_NOT_RUN / PEP_OFF`。
+
+
+## 55. 2026-12-25 USER → Membership 锁顺序与 PostgreSQL 并发验收缺口
+
+基线 Backend `main@bd2697e24860e1682b166746e64b338ec3879c23`。
+
+### 已确认的生产写路径锁顺序
+
+1. `R2dbcNewRbacSubjectRegistry.lockActiveSubject` 将 USER 与 Membership 分成两条 SQL：
+   - USER：`onevue_user WHERE id=:subjectId AND status=1 AND is_deleted=0 FOR SHARE`。
+   - Membership：`onevue_user_tenant WHERE user_id=:userId AND tenant_id=:tenantId AND status=1 ORDER BY id LIMIT 2 FOR SHARE`。
+   - 要求恰好一条 ACTIVE Membership；0 条或多于 1 条均拒绝。
+2. `AdminServiceImpl.updateUser` 先 `userRepository.findByIdForUpdate`，再调用 `MembershipLifecyclePort.lockActiveRole` / `changeRole`，即 USER → Membership。
+3. `AdminServiceImpl.deleteUser` 先锁 New RBAC 角色定义，再 `findByIdForUpdate` 锁 USER，之后调用 `MembershipLifecyclePort.remove` 锁/删 Membership，随后递增 SubjectRevision、撤销 Assignment、写 Outbox；锁序与 SubjectRegistry 一致。
+4. `AdminServiceImpl.addUserToCurrentTenant` 先校验租户与角色锁，再锁 USER，最后 `addOrReactivate` 锁 Membership；恢复时清理旧 legacy 角色授权和写 New RBAC SubjectRevision/Outbox。
+5. `R2dbcMembershipLifecycleAdapter` 明确要求调用方先锁 USER；add/reactivate、remove、lockActiveRole 在既有事务内对 Membership 使用 `FOR UPDATE`。其 SQL 不自行锁 USER，因此调用方顺序是正确性的必要前提。
+6. `R2dbcNewRbacTenantRoleCreationBatchFence` 在 REPEATABLE_READ 中先校验 transaction timestamp/registry/角色定义，再通过 `lockActiveSubjectForAssignment` 验证 actor USER/Membership，随后锁 SubjectRevision 与 Assignment。角色定义锁在 USER 之前，和用户成员关系生命周期写入中的角色定义 → USER → Membership 顺序一致。
+
+### PostgreSQL 测试证据与缺口
+
+- `NewRbacSubjectRegistryPostgresIT` 覆盖：缺失 USER、跨租户 Membership、USER 停用/软删除、Membership 非 ACTIVE、重复 ACTIVE Membership、未注册主体类型，以及全局 USER 在 home tenant 之外的有效 Membership。
+- 该 IT 的 `@BeforeEach` 创建临时表；测试直接调用 `registry.lockActiveSubject`，没有将调用放入 `TransactionalOperator` / `R2dbcTransactionManager` 事务。PostgreSQL autocommit 下 `FOR SHARE` 锁在语句事务结束时释放。因此这些用例证明查询过滤和失败关闭，不证明 USER/Membership 行锁在跨语句、跨并发事务期间持续持有。
+- `NewRbacRoleAssignmentRevocationFencePostgresIT` 是真实 PostgreSQL 并发闸门测试：一个受保护操作持有 Fence，另一个事务执行 Assignment revoke；测试用 `pg_blocking_pids` 观察 writer 被阻塞，并验证保护操作结束后撤销提交、旧快照再次执行失败。但它主要证明 SubjectRevision/Assignment 撤销 Fence，不等同于 Membership 删除/停用与 RoleAssignment 指派之间的竞态覆盖。
+- `R2dbcMembershipRepositoryAdapterPostgresIT` 覆盖租户限定查询、重复行失败关闭和事务内删除；当前审查到的用例没有并发事务验证 Membership 删除/恢复/状态变更会等待 SubjectRegistry 的 USER→Membership 锁。
+- 历史 `RolePermissionMembershipRacePostgresIT` 是旧式角色/权限关系的并发测试，不可作为 New RBAC RoleAssignment 与 Membership 的锁竞态测试证据。
+
+### 风险判断
+
+- 生产路径静态锁顺序一致：New RBAC 授权读路径先 USER 再 Membership；Membership 生命周期写路径由调用方先 USER 再 Membership。没有发现本轮可确认的锁顺序反转。
+- 但当前 SubjectRegistry IT 在 autocommit 中执行，无法证明锁存续；New RBAC Assignment 对 Membership revoke/reactivate/user disable 的真实 PostgreSQL 并发交错覆盖不足。标记为 `CONCURRENCY_TEST_GAP`，不是已证实生产竞态漏洞。
+- 还需核对用户状态更新、最后一个 Membership 删除导致 USER 删除，以及跨租户 USER 的多 Membership 生命周期批量路径，确认所有写路径都遵循 USER → Membership，并验证死锁重试/失败时授权不会短暂放行。
+- 不得通过只在单元测试 mock 行锁来替代 PostgreSQL 两连接/两事务竞争测试。
+
+### 建议修复与验收任务
+
+1. 将 `NewRbacSubjectRegistryPostgresIT` 的锁验证拆分为纯资格查询测试与事务锁测试；后者通过真实事务持有 SubjectRegistry 锁。
+2. 增加 PostgreSQL 双连接并发测试：Fence 先锁 USER/Membership，另一个事务停用/删除/恢复 Membership 或更新 USER 状态；通过 `pg_blocking_pids` 证明生命周期写入等待，Fence 释放后再复核快照/SubjectRevision，旧证据不得执行。
+3. 反向场景也要覆盖：生命周期写先锁 USER 并变更 Membership，Fence 必须等待并在获得锁后看到不再有效的主体而 fail closed。
+4. 覆盖最后 Membership 删除与 USER 删除的同事务路径，以及一个 USER 同时加入多个 tenant 时互不串扰的锁序。
+5. 运行 Backend 精确 SHA 的本地 PostgreSQL IT 与 Hosted 对应 Job；当前 main Hosted Job 仍未完成，不能将测试源码存在标记为通过。
+
+### 本轮执行边界
+
+- 本轮读取 SubjectRegistry、TenantRoleCreationBatchFence、DelegatedManagementBatchFence、MembershipLifecycleAdapter、MembershipCreationAdapter、AdminServiceImpl 的加入/更新/删除用户路径，以及相关 PostgreSQL IT。
+- 本轮只做静态源码和测试设计审查；没有修改 Backend/Frontend 业务源码，没有本地 checkout，没有执行测试或 SQL。
+- Backend main 仍为 `bd2697e24860e1682b166746e64b338ec3879c23`；Backend Run `51654169810` 的 Guard failure 与其他 Jobs queued 状态未在本节执行后重跑。Frontend main Run `51495946684` 仍是已知 failure，日志 BlobNotFound，根因不可读。
+- 不合并、不部署、不 rerun queued Jobs、不执行 Backfill、不启用 Outbox Worker；PEP OFF。
+
+状态：`USER_MEMBERSHIP_LOCK_ORDER_STATICALLY_CONSISTENT / SUBJECT_REGISTRY_FILTER_TESTS_CONFIRMED / SUBJECT_REGISTRY_LOCK_LIFETIME_NOT_TESTED_AUTOCOMMIT / MEMBERSHIP_ASSIGNMENT_CONCURRENCY_COVERAGE_GAP / NO_CONFIRMED_LOCK_ORDER_REVERSAL / LOCAL_NOT_RUN / HOSTED_NOT_PASSED / PEP_OFF`。
