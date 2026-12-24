@@ -2770,3 +2770,20 @@ Jobs API 仍返回正确 Job 状态，但没有步骤明细；Backend guard 的 
 - Runner commits：`eb442c37b7fbf7c66f43a7c60e3f122c8b34fad9`、`825a23cccc60466a199009b7c87f6b1c77da06c8`、`34909b237b888981283c7a6d62ea80648cfbdf11`、`d9182b4c53b43727eefc2db0cf84fe96f0b9ecc2`、`09029dd83c76030a4a30336fd9b3cfd0dcfffe57`、`0beb968db49e60d4007f9a6118ed63c3c155c41f`。
 - Test commits：`ce1898b2a075b984eee2b20c8e8f112d18448eba`、`f2d3ec179b5aed78b5a7f08f2d7a7f354c010bab`、`2ac32a2b975f2f673146a9a330f9c54055fe4bd4`、`c702e7fe8d886d84cb1c8140333d343fa80da36f`、`6190983cbd52dc326a256cd00a33c7f4c25af876`、`6160f85ea84505b062f40df8a0009e457274f638`、`53a2593bd13d65d430b6ad569774e62804986492`、`838f606eb3e35857374ea802ddccfabcdf2f2c4f`。
 - 本地 unittest/compile/Docker/Maven/PostgreSQL 未执行，状态仍为 `REMOTE_READBACK_VERIFIED / LOCAL_NOT_RUN`。未创建 PR、未合并、未部署；PEP 保持 OFF。
+
+
+### §90 外部 Action 未知结果的三态条件语义与本地等价检查
+
+- Backend 验收分支：`acceptance/local-guard-failure-20261225`。
+- 修复本地 Runner 的条件语义漏洞：外部 Action 被排除在本地 Shell 步骤列表之外时，不能把它的未知执行结果当成“没有失败”，再据此错误判定 `success()` 或 `failure()`。
+- `WorkflowStep` 增加前序未解析外部 Action 记录。解析 Workflow 时，`actions/checkout` 与 `actions/setup-java` 仍明确记录为本地未执行的外部 Action，但分别通过本地 checkout 工作区检查和 Java/Maven 版本检查提供等价证据；其他没有本地等价检查的 Action 会将未知状态传递给后续 Shell Step。
+- 条件采用三态判定：
+  - 已知本地失败优先于未知 Action：`success()` 明确跳过，`failure()` 明确执行。
+  - 没有已知失败但存在未执行外部 Action：`success()` 与 `failure()` 均记录 `INDETERMINATE_CONDITION`，作为验收失败，不执行依赖该判断的命令。
+  - `always()` 与 `!cancelled()` 不依赖成功/失败推断，前序有失败或未知 Action 时仍继续执行。
+- 新增 checkout 本地等价前置检查，并将其作为后续本地步骤的依赖；Java 版本探针只依赖 checkout，不错误依赖数据库初始化或自身。Maven 测试套件仍依赖 Java 检查及原有数据库前置条件。
+- Inventory 对 checkout/setup-java 继续保留 `EXTERNAL_ACTION_NOT_EXECUTED_LOCALLY`，并分别关联本地等价检查结果；没有把等价检查报告为外部 Action 已执行。
+- 新增测试覆盖未知 Action 条件三态、已知失败优先级、`always()`/`!cancelled()` 持续执行、解析器传播未知 Action、indeterminate 结果持久化、checkout 等价检查及依赖隔离。
+- Runner commits：`faec86421b43691211da829ddf3a4cdbb2368449`、`24a969c1745aa348953bfc13fdf7a977c6014d3b`、`ed469a30bee1b73cbdd37b3dae1809c9eb0603e8`、`7268a3bce6b8dd6cc3599998983346ea7aaf19f0`、`b04462268af548a97c29dd43c75064dfdaec731a`、`04480663d1702437e2148679bb6f54422c7b4f09`。
+- Test commits：`13b18508503be1fee29791616ba0b3dadb7e7855`、`b79af6d36e0ed6d48f121c02b02ca94f345ea10a`、`5db66ff852dc6a8c9e8625f039ec03217e72c908`、`efac7d9599c22a3c99e4349566b4198d9f6e3614`、`3dd05261a216586647216bd4700119f07bba6f13`、`7774e8694b31e3955171f96ba9e1a1ae3190c64e`。
+- 本地 unittest/compile/Docker/Maven/PostgreSQL 未执行，状态为 `REMOTE_READBACK_VERIFIED / LOCAL_NOT_RUN`。未触发 Workflow、未创建 PR、未合并、未部署；PEP 保持 OFF。
