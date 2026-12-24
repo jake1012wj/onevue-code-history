@@ -2636,3 +2636,12 @@ Jobs API 仍返回正确 Job 状态，但没有步骤明细；Backend guard 的 
 - 变更通过 GitHub Connector 写入远程验收分支；尚需逐文件远程回读核对最终源码与测试。
 - 当前会话无本地 OneVue checkout，未运行 Python unittest、compile、Workflow parser、Docker、Maven 或 PostgreSQL 集成测试；状态必须保持 SOURCE_UPDATED / LOCAL_NOT_RUN，不能视为测试通过。
 - 不触发新的 GitHub Actions，不创建 PR、不合并、不部署；PEP 保持 OFF。
+
+
+### §81 后续校正与最终回读
+
+- 远程源码回读发现首次写入的 Inventory JSON 换行转义需要修正，已改为真实换行；并将执行前 Inventory 初始化为 Shell=NOT_RUN、Action=EXTERNAL_ACTION_NOT_EXECUTED_LOCALLY，避免进程中断时只留下能力标记。
+- 回归测试 import 补齐 parse_integration_step_inventory，并扩展覆盖 FAIL、NOT_RUN；此前一次测试编辑未完整替换测试函数，已整体重写该测试函数后再次回读。
+- 最终相关提交：Runner 结果回填 3a4d7a71fc68a90fac17e35afbdc08c728f6d45a；Runner 换行修正 68759b4f3ab7f6047d3ad817e701a1f238519b10；测试覆盖修正 84c5426c318e8f8ddb10354f67558432cbed0ed4、dcdbbee97a7f19e91f1c282cb30469507dd45151；执行前 NOT_RUN 初始化 9004848722ec4e19b22c1616abcaf3c1d6266393。
+- 远程最终回读确认 Runner 的执行前/执行后 Inventory 写入、真实换行、测试导入与 PASS/FAIL/跳过/依赖阻断/NOT_RUN/Action 状态断言；Backend 验收分支相对基线 ahead 47 / behind 0。
+- 本地 Python 测试仍未执行；最终状态 REMOTE_READBACK_VERIFIED / LOCAL_NOT_RUN，不得标记测试通过。
