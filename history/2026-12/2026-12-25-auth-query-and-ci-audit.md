@@ -490,3 +490,30 @@ main：`97569d0b1df09beabf14c34bcb2aae03e1ec8a85`
 ### 执行边界
 
 这是 PR HEAD 的静态审查；没有 Backend checkout，未修改 Backend 源码，未运行 Python/Bash/Maven/Docker/PostgreSQL 测试。状态：`STATIC_EVIDENCE_INTEGRITY_GAP_CONFIRMED / LOCAL_NOT_RUN`。不代表 Hosted Architecture Guard failure 的已证实根因。PR #2582 继续 Open + Draft；PEP OFF；不执行 Backfill；不启用 Outbox Worker；不部署。
+
+
+
+## 23. 2026-12-25 Backend PR #2582 Hosted CI 失败与自托管 Runner 排队阻塞的进一步证据
+
+本轮通过 GitHub Actions Run、Jobs、Check Runs 与分支 API 重新核验 Backend PR #2582，HEAD 为 `1b6739485f8f76541ce8bec8b6b6d801dce35135`，Run 为 `51643871659`。
+
+### 已确认的执行事实
+
+1. Workflow Run 创建时间为 `2026-12-24T18:28:08Z`，本轮查询时仍为 `queued`，没有形成完整的 Run 结论。
+2. 五个 Job 中，`Architecture and authorization source guards` 使用 `ubuntu-latest`，在 `18:28:14Z` 已结束且结论为 `failure`，运行窗口约 6 秒。
+3. 其余四个 Job（Unit、PostgreSQL integration、Linux Java 25 compile、Alert smoke）使用自托管标签 `[self-hosted, macOS, ARM64, onevue-mac]`，均仍为 `queued`。Jobs API 对这四项返回 `runner_id=0`、空 `runner_name`、空 `runner_group_name`，表明本次任务没有分配到 Runner；这属于执行基础设施/Runner 可用性阻塞，不是测试通过，也不能据此判定测试代码失败。
+4. Architecture Guard Check Run 返回 `annotations_count=1`，但 Check Run 详情与 annotations endpoint 在当前 GitHub 连接中不可读取；Job steps 为空、日志下载返回 BlobNotFound、Run artifacts 数量为 0。因此实际失败命令和 annotation 正文仍未取得。
+5. 已读取 Workflow，Architecture Guard 的第一个执行步骤先运行 `discover_workflow_jobs.py --json`，再运行 `test_discover_workflow_jobs`。PR HEAD 的映射表五项均声明 `executable=true`，但该测试文件仍断言真实映射有 1 个 non-executable Job，且 `--require-executable` 必须失败。按当前源码逻辑，这两条断言与映射表矛盾，是确定的测试代码缺陷；由于 Hosted 日志不可读，不能将其写成唯一且已证实的 Hosted failure 根因。
+6. Branch API 对该 PR 分支返回 `protected=false`、`protection.enabled=false`、required status checks enforcement 为 `off`。这说明该分支当前未显示经典 Branch Protection/必需状态检查约束；不能据此推断 Repository Rulesets 状态。项目仍必须遵守本地验收完成后才能合并的工程规则。
+
+### 后续处理要求
+
+- 先修正发现器测试断言与状态语义，再扩展命令映射有效性、调度消费和实际执行覆盖率测试；不能只把预期值机械改成当前输出。
+- 检查并恢复 `onevue-mac` 自托管 Runner 的在线/可接单状态；确认四个 queued Job 有实际 Runner 分配后，才可将 Hosted 运行视为有效验收执行。
+- 获取 Architecture Guard 的完整 Check Run annotation/step log，确认失败命令与实际根因；不可仅根据 6 秒耗时或静态测试缺陷猜测。
+- 在本地与 GitHub 两侧分别记录命令、退出码、测试数量、失败/跳过、日志路径、环境、branch、SHA 和时间；未运行不得记为通过。
+- 为 PR 分支建立与项目合并规则一致的保护/必需检查机制；在规则确认前，不得依赖 PR 页面上的 mergeable 状态代替验收门禁。
+
+### 执行边界
+
+本节是 GitHub 元数据与 PR HEAD 静态源码复核，没有重跑任何 Job、没有创建新 Workflow Run、没有修改 Backend 源码，也没有执行本地测试。状态：`HOSTED_FAILURE_CONFIRMED / SELF_HOSTED_RUNNER_UNASSIGNED / ROOT_CAUSE_NOT_FULLY_VERIFIED / LOCAL_NOT_RUN`。PR #2582 保持 Open + Draft；不合并、不部署；PEP OFF；不执行 Backfill；不启用 Outbox Worker。
