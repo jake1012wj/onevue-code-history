@@ -338,3 +338,16 @@ main：`97569d0b1df09beabf14c34bcb2aae03e1ec8a85`
 6. 迁移执行采用一次性 Job：部署系统负责串行调度和单实例约束，Flyway schema history/lock 负责数据库侧协调；Job 输出版本、执行时间、退出码和迁移日志。产品服务滚动重启/扩容不参与 schema migration。
 
 状态：只读源码、POM、资源树和测试审查；未修改 Backend 源码或 POM；未创建 migration runner；未运行 Maven/应用上下文测试；Backfill 未执行；本地验收 `LOCAL_NOT_RUN`。
+
+## 17. 2026-12-25 PR #2582 最新运行状态复核
+
+本轮再次读取 PR、PR HEAD 对应的 Workflow Runs、Run Jobs 与 Artifacts：
+
+- PR #2582 仍为 Open + Draft，未合并；HEAD 仍为 `1b6739485f8f76541ce8bec8b6b6d801dce35135`，Base SHA 仍为 `97569d0b1df09beabf14c34bcb2aae03e1ec8a85`。
+- PR Run `51643871659` 仍为 `queued`。Job 列表显示 Architecture and authorization source guards 为 `completed / failure`，其余 Alert adapter security smoke、PostgreSQL integration tests、Linux Java 25 compile and architecture checks、Unit tests 均为 `queued`。
+- 失败 Job `159632936914` 的 Jobs API 仍未提供 steps 或 logs URL；本次重新查询 Run Artifacts，返回空列表。失败 annotation 正文与实际执行日志仍不可用。
+- 因此不能判断 Architecture Guard 的任何具体命令是否运行，也不能将 failure 归因于源码或某项测试。状态维持 `HOSTED_FAILURE / NO_STEP_OR_LOG_EVIDENCE / ROOT_CAUSE_NOT_VERIFIED`；其余 Job 是 `QUEUED`，不是通过。
+- 本轮没有触发 rerun，没有创建新 Workflow，没有修改 Backend 源码或 PR 分支。GitHub Actions 执行前/执行层级的根因仍需通过仓库管理员可见的 Actions 服务端诊断或可读取的 Check Run annotation 确认。
+- PR 描述中的分支差异仍为 ahead 56 / behind 8；本地 checkout 不可用，因此分支同步、冲突审查和本地验收均未执行。
+
+本轮执行边界：`LOCAL_NOT_RUN`；PR 保持 Draft，不合并；PEP OFF；不执行 Provider Backfill；不启用 Outbox Worker；不部署。
