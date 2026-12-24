@@ -2577,3 +2577,6 @@ Jobs API 仍返回正确 Job 状态，但没有步骤明细；Backend guard 的 
 - 已远程回读确认解析规则与三项测试源文件已提交。
 - 未运行 Python unittest、YAML parser 或 PostgreSQL 集成验收；状态为 `SOURCE_UPDATED / REMOTE_READBACK_VERIFIED / LOCAL_NOT_RUN`。
 - 未触发在线 Workflow，未创建 PR、未合并、未部署；PEP 保持 OFF。
+
+
+§79 后续校正：远程回读发现 Action `uses` 检测正则的反斜杠转义多了一层，已修正为 Python raw regex `r"^        uses:\\s*\\S+"`，避免合法的未命名 Action 被误判为未知 Step。修正提交：`c3c3f39d4fa0e698ba413c7727bb50df72d93da5`，blob `cf74bd67cb5702ce49f3c64685d5b5fd0e75abbc`。该修正仍未运行测试。
