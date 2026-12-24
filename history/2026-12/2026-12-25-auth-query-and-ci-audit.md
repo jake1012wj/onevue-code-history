@@ -2131,3 +2131,67 @@ Command Port：`onevue-system/src/main/java/com/onevue/system/authorization/rbac
 - 不合并、不部署、不执行 Backfill、不启用 Outbox Worker；PEP OFF。
 
 状态：`REAL_LIFECYCLE_FIXTURE_REUSE_CONFIRMED / NEW_ASSIGNMENT_LIFECYCLE_RACE_IT_DESIGN_READY / LOCAL_NOT_RUN / HOSTED_CI_BACKLOG_UNDIAGNOSED / PEP_OFF`。
+
+
+## 65. 2026-12-25 Backend Actions 队列积压与 self-hosted Runner 可观测边界复核
+
+本节基于最新 GitHub Actions REST 可读数据与 Backend workflow 源码复核，不将队列现象误判为 Runner 离线，也不通过重复触发制造更多排队任务。
+
+### 当前主线与最近运行状态
+
+- Backend `main`：`bd2697e24860e1682b166746e64b338ec3879c23`。
+- Admin Frontend `main`：`c399a3c9ede73cff055a2807017ed39748dfbcf0`。
+- Backend 最近 10 个 workflow runs（Run #15642 至 #15651）全部为 `queued`、`conclusion=null`；最新 Run `51654169810` / #15651 对应当前 main SHA。
+- 最新 Run 的 jobs：
+  - `Architecture and authorization source guards`（Job `159667290922`）：completed / failure。
+  - `Linux Java 25 compile and architecture checks (Docker on Mac)`（Job `159667290493`）：queued。
+  - `Unit tests`（Job `159667290766`）：queued。
+  - `PostgreSQL integration tests`（Job `159667290917`）：queued。
+  - `Alert adapter security smoke`（Job `159667290951`）：queued。
+- 最新 Frontend Run `51495946684` / #4072：completed / failure。
+- Backend 与 Admin main refs 未变化；当前仍没有可供复核/验收的 open PR。
+
+### workflow 配置可直接证明的执行路由
+
+Backend `.github/workflows/backend-ci.yml` 当前明确配置：
+- `architecture-guards` 使用 `ubuntu-latest`。
+- `linux-compile`、`unit`、`postgres-integration`、`alert-channel` 均使用标签 `[self-hosted, macOS, ARM64, onevue-mac]`。
+- concurrency group 按 `ref + SHA + event` 隔离，`cancel-in-progress: false`，因此不同 SHA/event 的运行不会互相替代或自动取消。
+- `workflow_dispatch` 要求 `expected_sha`，但它不是 Runner 可用性的修复机制；当前不应为了重试而手动再触发一批工作流。
+
+由此可确认：最新 Run 中四个 queued job 对应专用 Mac self-hosted Runner 执行池；Ubuntu 架构守卫已独立启动并失败。不能把 Ubuntu Guard failure 与 Mac Runner 排队混成一个根因。
+
+### Runner 状态为何仍未定论
+
+- 最新 Job 查询未返回有效的 `runner_id`、`runner_name`、steps；queued jobs 没有开始时间。
+- GitHub Connector 的通用 fetch 对仓库 `/actions/runners` endpoint 返回 endpoint-not-allowed；不能从当前连接读取 Runner registration/online/busy/last-seen 信息。
+- Job logs 对 Guard failure 仍返回 Azure `BlobNotFound`；workflow run artifacts 列表为空，无法恢复具体失败 step 的输出。
+- 因此状态应记录为：
+  - Mac jobs：`QUEUED_NO_RUNNER_ASSIGNMENT_OBSERVED`；
+  - Runner online/offline/busy：`NOT_VERIFIED`；
+  - Guard failure root cause：`UNDIAGNOSED_LOG_UNAVAILABLE`。
+- 不得推断 Runner 已离线、被删除、权限错误或容量不足；这些都需要 Runner 管理端观测或管理员侧证据。
+
+### 不应采取的错误修复
+
+1. 不要将四个 Mac jobs 全部改成 `ubuntu-latest`：这会绕过用户要求的 Mac mini ARM64 + Docker Desktop/Linux ARM64 验收目标，且无法替代真实 Mac 环境。
+2. 不要取消旧 SHA 的 queued runs：用户要求每个待验收 SHA 有独立证据；除非明确建立可审计的过期任务取消策略，否则不能静默丢弃。
+3. 不要重复 dispatch 或 rerun：这只会扩大队列，不会恢复 Runner 注册或诊断 Guard failure。
+4. 不要将 Guard failure 标为 Runner 问题：Guard 使用 GitHub-hosted Ubuntu，必须先取得其实际日志。
+5. 不要把 workflow queued 解释为测试已运行或通过。
+
+### 下一步可执行的恢复顺序
+
+1. 由有仓库 Runner 管理权限的操作者，在 GitHub Settings → Actions → Runners 核对 `onevue-mac` Runner 的 Online/Idle/Busy 状态、最近心跳、标签、Runner group 仓库授权和并发上限；记录截图/导出信息与时间。
+2. 若 Runner Online/Idle 但 jobs 仍不分配，检查 Runner group access、标签精确匹配、组织/仓库并发额度及排队限制；若 Offline，恢复本机 runner service 和 Docker Desktop，再观察一个既有 queued job 是否被接手，不新建 run。
+3. 对 Guard Job，优先在 GitHub Actions 页面打开 Job 的具体失败 step 和 annotations；若 GitHub 页面也无法取日志，则从 workflow 的 Step Summary/artifact 恢复。当前 artifact 为 0，因此需要管理员确认 GitHub Actions 日志保留/存储服务状态，不能猜测源码 guard 哪条失败。
+4. Guard 根因确认后先修复具体失败项，再在可执行本地工作区运行对应 Python unittest；随后仅对修复提交的确切 SHA 运行完整 local + GitHub 验收。
+5. 恢复后仍需处理历史 queued backlog：先建立每个 SHA 的有效性/是否仍需验收判定与审计记录，再按用户确认的保留策略处理，不直接批量取消。
+
+### 本轮执行边界
+
+- 已重新读取 Backend/Admin main refs、最近 Actions runs、最新 Backend jobs 和 Backend workflow 文件。
+- 只完成远程状态与 workflow 静态复核；未访问 Runner 管理端、未运行本地测试、未修改 Backend/Admin 源码。
+- 没有 rerun、dispatch、取消任何 workflow；不合并、不部署、不执行 Backfill、不启用 Outbox Worker；PEP OFF。
+
+状态：`BACKEND_RUN_QUEUE_BACKLOG_CONFIRMED / MAC_RUNNER_ASSIGNMENT_NOT_OBSERVED / RUNNER_HEALTH_NOT_VERIFIED / UBUNTU_GUARD_FAILURE_UNDIAGNOSED / NO_NEW_RUNS / LOCAL_NOT_RUN / PEP_OFF`。
