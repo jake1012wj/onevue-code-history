@@ -798,3 +798,32 @@ Backend 仓库当前树中共有 328 个 SQL migration 文件。本轮只读取�
 3. 在统一邮箱身份规则确定后，先审计现存重复值/空白值/规范化冲突，再设计迁移；不能在没有数据审计时直接创建唯一索引。
 
 本节仅为静态候选迁移复核；未连接 PostgreSQL、未执行 Flyway、未修改 Backend 源码、未运行本地验收。状态：`TARGETED_MIGRATION_REVIEW_COMPLETE / FULL_MIGRATION_AUDIT_PENDING / DATABASE_CATALOG_NOT_RUN / LOCAL_NOT_RUN`。
+
+
+## 32. 2026-12-25 Auth 登录契约确认：当前邮箱不是登录标识
+
+为避免邮箱唯一性改造错误扩大为全局身份重构，继续核对 Auth 模块真实登录请求、Port 和 Adapter。
+
+### 已确认的认证契约
+
+- `LoginRequest` 只包含 `username`（以及密码/租户相关请求字段），没有 email 登录字段。
+- `AuthUserLookupPort` 暴露 `authenticateByUsername`、`findByUsername`、`findByUsernameAndTenantId`、`findByPhone` 等查询；没有 email lookup Port。
+- `R2dbcAuthUserLookupAdapter.authenticateByUsername` 调用 `UserRepository.findNotDeletedByUsername`，没有按 email 查询。
+- SMS 登录请求使用 phone，调用 `AuthUserLookupPort.findByPhone(phone, tenantId)`。
+- Passwordless 登录请求使用 username，调用 `findByUsername(username)`。
+- `AuthenticatedUserSnapshot` 包含 email 字段，Adapter 将其映射进认证快照；但认证查询并不使用 email 来定位用户。当前可见用途是登录上下文/用户资料输出，而不是登录标识。
+
+### 架构结论
+
+基于当前 main 的实际接口契约，`onevue_user.email` 应先按**联系资料属性**治理，不应未经产品决策就提升为全局认证主体标识，也不应因此直接增加全局唯一约束或把 email 加入 Auth 登录查询。
+
+这不代表邮箱字段无需治理：
+
+1. 管理端现有 `GET /system/user/email/{email}` 返回单一目标，因此必须明确同一租户重复邮箱时的行为。可选方向是返回候选列表，或在产品明确要求“租户内唯一联系邮箱”后实施租户范围约束；在决策前查询必须拒绝歧义，不能 `LIMIT 1`。
+2. 若邮箱仅为联系资料，跨租户/跨用户共享邮箱应按产品隐私和联系信息策略处理，不可用全局唯一约束误伤主体模型。
+3. 写入仍需统一空白处理和格式/长度验证。规范化要遵循联系资料语义，不应擅自将 local-part 全部小写；域名可按标准处理，但需与存储、检索和展示规则一致。
+4. 如果未来要将邮箱作为登录标识，必须作为独立身份能力设计：验证状态、变更验证、主体/租户范围、冲突处理、恢复流程、Auth Port 和登录 DTO 一并变更，并补真实 PostgreSQL 并发测试；不能只给 email 加索引。
+
+### 执行边界
+
+本节读取 Backend `main` 的 `LoginRequest.java`、`AuthUserLookupPort.java`、`R2dbcAuthUserLookupAdapter.java`、`AuthServiceImpl.java`、`AuthenticatedUserSnapshot.java`、`SmsLoginController.java`、`PasswordlessLoginController.java`。结论限定于当前 Auth 源码契约；不代表所有外部 SSO/未来认证插件均已穷举。未修改 Backend 源码，未运行 Auth 测试或 PostgreSQL IT。状态：`EMAIL_NOT_AUTHENTICATION_IDENTIFIER_IN_CURRENT_AUTH_CONTRACT / EMAIL_CONTACT_ATTRIBUTE_POLICY_RECOMMENDED / PRODUCT_SCOPE_DECISION_PENDING / LOCAL_NOT_RUN`。PEP 保持 OFF；不执行 Backfill；不启用 Outbox Worker；不部署。
