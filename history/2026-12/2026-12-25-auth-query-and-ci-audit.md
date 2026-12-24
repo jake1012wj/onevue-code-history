@@ -1345,3 +1345,50 @@ Backend 仓库当前树中共有 328 个 SQL migration 文件。本轮只读取�
 - 本轮仅完成静态源码/配置/测试树检查；未修改 Backend，未运行测试，未访问实际 Nginx/Ingress/负载均衡器配置。
 
 状态：`GATEWAY_FORWARD_HEADER_TRUST_CONFIG_NOT_FOUND_IN_CHECKED_FILES / EXTERNAL_PROXY_CHAIN_NOT_VERIFIED / ACCESS_LOG_FILTER_TEST_NOT_FOUND / CSV_FORMULA_TEST_COVERAGE_MISSING / LOCAL_NOT_RUN / PEP_OFF`。
+
+
+
+## 50. 2026-12-25 统一 RBAC 授权快照与旧式独立写入口并存审查
+
+基线 Backend `main@bd2697e24860e1682b166746e64b338ec3879c23`。本节仅审查源码与调用链，不表示 PEP 已启用；当前开发约束仍为 PEP OFF。
+
+### 已确认的统一授权入口
+
+1. `AdminController.saveRoleAuthorization` 暴露 `PUT /system/authorization/roles/{id}/resource-tree`，描述为统一授权资源树编辑器的一次性提交，包含 `expectedRevision`、`menuIds`、`permissionCodes`、`officeCodes` 和可选的 `dataPolicyBindings`。
+2. `AdminServiceImpl.saveRoleAuthorization` 调用 `RoleService.assignAuthorizationSnapshot`；实现先取得菜单树 advisory lock，再锁定角色、验证 revision 和完整目标集合，在同一事务内替换关系、最多递增一次 revision，并写撤权 Outbox。
+3. `RoleServiceImpl.assignAuthorizationSnapshot` 对菜单、权限码、机构编码先做完整预校验，再执行关系替换；DELETE 行数必须等于先前读取数量，INSERT 必须恰好影响一行，否则返回错误使事务回滚。
+4. 统一入口对角色菜单、按钮权限和自定义机构关系有明确的租户可见性验证；机构编码通过 `findExistingOfficeCodesInTenant` 按当前 tenant、有效状态和行锁校验。
+
+### 仍然公开且实际连通的独立写入口
+
+1. `AdminController` 仍保留：
+   - `PUT /system/role/{id}/menus` → `AdminServiceImpl.assignRoleMenus` → `RoleService.assignMenus`；
+   - `PUT /system/role/{id}/permissions` → `AdminServiceImpl.assignRolePermissions` → `RoleService.assignPermissionsAndReportChange`；
+   - `PUT /system/role/{id}/depts` → `AdminServiceImpl.assignRoleDepts` → `RoleService.assignDataDepts`；
+   - `PUT /system/role/{id}/data-scope` → `AdminServiceImpl.updateRoleDataScope` → `RoleService.updateDataScope`。
+2. Controller 文档仍指向管理端 `RolePage.tsx` 的 `handleAssignMenus`、`handleAssignPermissions`、`handleAssignDepts` 和独立数据范围弹窗；这不是仅残留未使用的 Java 方法，而是仍被 Controller/API 合同公开的写入路径。
+3. `RoleServiceImpl` 注释明确说明统一快照写入口之外，旧三个独立接口继续使用原有实现与合同。
+4. 独立菜单和权限接口各自取得菜单树锁、锁角色、校验 expectedRevision 并原子替换各自集合；独立机构接口锁角色并校验租户机构，但只替换 `onevue_role_dept`；独立 data-scope 接口只更新 `data_scope/biz_scope`。这些路径各自具有局部事务和 revision 防护，但它们不会把菜单、按钮权限、机构范围、数据策略绑定作为同一个完整授权快照提交。
+
+### 架构缺口与风险边界
+
+- 已确认的架构缺口：统一授权快照入口与旧式独立写 API 并存，管理端还存在独立的旧 handler 合同。因而“角色授权资源树的一次性完整快照”不是唯一写入边界；调用方仍可分步改变同一角色的菜单/按钮/机构/数据范围状态。
+- 这并不直接证明存在越权漏洞：独立路径仍执行角色范围、租户、revision 和局部关系校验，且没有在本次静态审查中发现它们能跨租户写入。
+- 但分步写入会留下中间授权状态，并使前端可能同时存在两套交互/刷新/冲突处理合同；也增加遗漏某一关系集合、缓存失效或绑定清理逻辑的维护风险。
+- 旧式独立 `assignDataDepts` 与统一快照中的 office-code replacement 并非同一入口；独立 `updateRoleDataScope` 又单独维护 data-scope/biz-scope。需要明确它们是否作为有意保留的独立业务能力，还是统一授权编辑器应接管的同一聚合写边界，不能只靠 API 名称推断。
+
+### 建议的收敛顺序
+
+1. 先核对前端当前实际调用，确认统一资源树编辑器是否已覆盖全部角色授权操作；对仍在用的独立 UI 操作制定迁移/下线顺序。
+2. 将角色授权写边界明确拆成两个层次：角色定义/成员指派等独立聚合操作，以及角色授权快照（菜单、按钮权限、数据范围、菜单数据策略绑定）的单一原子聚合操作。不要把用户成员关系强行塞进菜单资源树快照。
+3. 在确认无调用后再移除旧 API/DTO/Service 方法；在过渡期若必须保留，明确标注兼容期限，并让它们委托同一领域应用服务/同一事务规则，避免两套独立业务实现。
+4. 补 Controller/API 合同测试与前端调用测试，覆盖并发 revision 冲突、任一子集合校验失败时全部回滚、Outbox 仅对实际变化产生、统一入口与过渡入口最终状态一致。
+5. 维持 PEP OFF；本节审查不触发 PEP、Backfill、Outbox Worker 或部署。
+
+### 本轮执行边界
+
+- 已读取当前 main 的 `RoleRepositoty`、`RoleServiceImpl`、`AdminServiceImpl`、`AdminController` 及新 RBAC 租户 Grant 管理服务/测试源码。
+- 仅完成 GitHub 源码静态检查；没有本地 checkout，未修改 Backend 源码，未执行 Java/JUnit/PostgreSQL 测试，也未证明上述接口在当前部署环境中实际被调用。
+- 当前 main CI Run `51654169810` 仍为 queued，Guard failure 原始日志不可读取；四个 self-hosted Job 仍排队，不能用静态审查替代 Hosted 验收。
+
+状态：`UNIFIED_ROLE_AUTHORIZATION_SNAPSHOT_API_CONFIRMED / LEGACY_INDEPENDENT_ROLE_AUTHORIZATION_APIS_STILL_EXPOSED / FRONTEND_LEGACY_HANDLERS_REFERENCED_IN_CONTROLLER_CONTRACT / TENANT_AND_REVISION_GUARDS_PRESENT_IN_REVIEWED_PATHS / NO_DIRECT_CROSS_TENANT_WRITE_CONFIRMED / API_CONSOLIDATION_REQUIRED / PEP_OFF / LOCAL_NOT_RUN / HOSTED_CI_PENDING`。
