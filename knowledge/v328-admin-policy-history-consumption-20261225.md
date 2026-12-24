@@ -41,3 +41,17 @@
 - 生产/开发库历史记录数量：NOT_VERIFIED。
 - 禁用菜单 GET 产品语义：NOT_SPECIFIED。
 - PEP：OFF；Outbox Worker：OFF。
+
+## 重要更正：历史绑定会阻断整个角色授权树（2026-12-25）
+
+此前本记录第 3 节曾写成“历史绑定无法投影到当前树，因此角色树不显示该孤立项”。该结论不完整且有误，现明确更正：
+
+- AuthorizationResourceTreeService.load 同时读取当前有效菜单树与 getRoleMenuDataPolicyBindings 返回的角色全部绑定。
+- findByRole 不过滤菜单软删除；findAllForTenant 会过滤软删除菜单。
+- AuthorizationMenuResource.buildTree 会运行 validateRolePolicyBindings，要求绑定必须对应当前树中已存在、类型 MENU 且角色已授权的节点。
+- 软删除菜单的绑定 key 不存在于当前 nodes 时会抛出 MENU_DATA_POLICY_BINDING_MENU_NOT_GRANTED，角色授权树整体可能失败；不是静默隐藏。
+- RolePage.refreshRolePolicyBindings 先加载角色授权树，成功后才处理内嵌绑定/旧 GET 回退，所以树加载失败时不会进入独立绑定 GET。
+- 直接校验单测 AuthorizationMenuResourceTest.rejectsRolePolicyBindingWhenMenuGrantIsAbsent 已覆盖相同异常；但尚无测试覆盖“软删除过滤菜单 + 历史绑定仍返回 + load 整体失败”的完整路径。
+- 业务修复需要显式处理 ORPHANED/DELETED 历史项，并避免聚合完整快照将未展示历史绑定静默删除；不能仅过滤或伪装为有效菜单。
+
+修正后的 Backend 文档分支：docs/v328-orphan-policy-binding-tree-failure-20261225；提交：cac808fe1931d76b6f4bc74633d0fc812817f492；新增 A.29.4.15。此前 A.29.4.15 工作分支未合并，本次从 main 新建分支，保留原分支历史。
