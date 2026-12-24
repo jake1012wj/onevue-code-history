@@ -898,3 +898,30 @@ Backend 仓库当前树中共有 328 个 SQL migration 文件。本轮只读取�
 ### 执行边界
 
 本节读取 Backend `main` 的 `UserController.java`、`AdminServiceImpl.java`、`UserServiceImpl.java`、`UserRepository.java`、`UserMembershipCandidate.java` 与 `UserManagementLookupResponse.java`。本轮仅静态核对和契约整理，未修改 Backend 源码，未运行单元测试、HTTP 测试或 PostgreSQL IT。状态：`SINGLE_TARGET_EMAIL_API_AMBIGUITY_CONFIRMED / MEMBERSHIP_CANDIDATE_API_IS_MULTI_RESULT / PRODUCT_API_POLICY_PENDING / LOCAL_NOT_RUN`。PEP 保持 OFF；不执行 Backfill；不启用 Outbox Worker；不部署。
+
+
+## 35. 2026-12-25 邮箱查询测试覆盖与授权回归缺口
+
+在第 34 节确认 API 契约后，继续检查现有测试是否覆盖实际生产调用链及 HTTP 字段授权。
+
+### 已确认测试事实
+
+- `UserServiceImplTenantTest.emailLookupUsesTenantAndHidesMissingRows` 只 mock `UserRepository.findByEmailAndTenantId` 返回 `Mono.empty()`，断言 `DB-RESULT-NULL` 和租户参数；没有覆盖唯一结果、重复结果、停用用户、软删除/ACTIVE Membership SQL 条件。
+- `UserDirectoryQueryRepositoryEmailTargetTest` 覆盖唯一、零条、多条、第二条后停止读取、输入校验及 SQL 片段，但它测试的是 `UserDirectoryQueryRepository.locateUniqueTargetUserIdByEmail`，不是 `UserController.getByEmail` 实际调用的 `UserServiceImpl -> UserRepository` 路径。
+- 该定位器测试使用 Mockito/StepVerifier，不是 PostgreSQL IT；它不能证明 `FOR SHARE` 在生产事务边界中可执行，也不能替代第 27/28 节记录的只读 REPEATABLE_READ 与锁模式冲突分析。
+- 已检查的 `UserControllerMembershipHttpSecurityTest` 覆盖 membership-candidates 的匿名拒绝、角色/权限组合，但成功用例仅断言 HTTP 200；没有断言响应 JSON 不包含 email，也没有覆盖 EMAIL.READ 授权矩阵。
+- `UserControllerMembershipAuthorizationMetadataTest` 仅验证该路由的角色/权限注解、GET 路径和 Flux 返回类型，不验证字段投影或邮箱查询授权。
+- 当前检索到的相关测试没有证明 `GET /system/user/email/{email}` 的 HTTP 响应字段投影、邮箱匹配侧信道、目标 ID 泄露、重复邮箱拒绝或 URL 日志脱敏已经得到覆盖。
+
+### 修复测试顺序
+
+1. 先统一生产查询链契约：避免将 `UserDirectoryQueryRepository` 中带 `FOR SHARE` 的查询原语直接塞入现有只读 REPEATABLE_READ 路径，除非先证明事务兼容；优先设计符合既有事务隔离和锁序的候选查询方案。
+2. 为 `UserRepository.findByEmailAndTenantId` 建立实际 SQL 候选查询测试，再为 `UserServiceImpl` 增加 0/1/多条行为测试；调用方必须明确消费多条结果并拒绝歧义。
+3. 为 `AdminServiceImpl.findUserByEmailForManagement` 增加服务层测试，验证多条候选时不触发目标 ID、Membership、字段或目录详情读取；唯一候选仍完整执行既有权限/Fence 检查。
+4. 为 Controller 增加真实 WebTestClient 测试，覆盖 EMAIL.READ 有/无、候选查询与字段展示分别授权、0/1/多条结果、HTTP 状态/错误码及响应 JSON 字段。
+5. 为真实 PostgreSQL IT 覆盖相同租户重复邮箱、跨租户相同邮箱、ACTIVE/INACTIVE Membership、软删除、停用用户、并发邮箱/Membership 修改和事务代理属性。
+6. 为网关/应用访问日志添加 URL 脱敏测试，迁移邮箱查询请求契约时确保日志、trace 与错误响应不泄漏原始邮箱。
+
+### 执行边界
+
+本节读取 Backend `main` 的 `UserServiceImplTenantTest.java`、`UserDirectoryQueryRepositoryEmailTargetTest.java`、`UserControllerMembershipHttpSecurityTest.java`、`UserControllerMembershipAuthorizationMetadataTest.java` 及其对应生产类。仅静态测试覆盖审查；未修改 Backend 源码，未运行任何测试，未执行 PostgreSQL IT。状态：`PRODUCTION_EMAIL_LOOKUP_CHAIN_UNCOVERED_FOR_DUPLICATES / EXISTING_UNIQUE_LOCATOR_TEST_IS_NOT_PRODUCTION_PATH / HTTP_EMAIL_AUTHORIZATION_COVERAGE_GAP / LOCAL_NOT_RUN`。PEP 保持 OFF；不执行 Backfill；不启用 Outbox Worker；不部署。
