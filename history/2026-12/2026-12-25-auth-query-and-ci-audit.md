@@ -79,3 +79,19 @@ main：`97569d0b1df09beabf14c34bcb2aae03e1ec8a85`
 - PR 评论 `8042723642` 已更正“文件路径重叠”结论。
 
 本轮状态：分支同步 `NOT_RUN`；本地验收 `LOCAL_NOT_RUN`；Hosted Architecture Guard `FAILURE / ROOT_CAUSE_NOT_VERIFIED`。继续保持 PR Draft、PEP OFF；不执行 Backfill、不启用 Outbox Worker、不部署。
+
+
+## 7. 2026-12-25 Workflow 调度边界复核
+
+重新读取 Backend main 的 `.github/workflows/backend-ci.yml` 和 PR #2582 当前描述，补充调度边界：
+
+- `architecture-guards` Job 使用 GitHub-hosted `ubuntu-latest`。
+- `linux-compile`、`unit`、`alert-channel` 与 `integration` 使用 `[self-hosted, macOS, ARM64, onevue-mac]` 标签。
+- PR Run `51643871659` 当前 Job 列表：Architecture and authorization source guards 为 completed/failure；Alert smoke、PostgreSQL integration、Linux Java 25 compile、Unit 均 queued。
+- main Run `51643392105` 此前同样未完成验收。Queued 不等于 runner 已执行或检查通过。
+- Architecture Guard 的 Job steps 查询为空、日志归档不可取得；Workflow YAML 已确认该 Job 声明了 checkout、多个独立 guard/test steps 及诊断上传/摘要步骤。仅凭当前证据不能断定失败发生在 checkout、runner provisioning、GitHub Actions 服务端还是 job 容器初始化。
+- 因为 Architecture Guard 使用 GitHub-hosted runner，而其余主要 Job 使用专用 macOS self-hosted runner，必须分别调查两类调度路径，不能将全部异常归为单一 Runner 池问题。
+- PR 描述已同步更正：main 的 8 个提交与 PR 11 个变更文件未发现同路径冲突；这不等于分支已同步。
+- 本地工作区仍未发现 OneVue checkout；没有执行本地测试、编译或数据库集成验收。
+
+状态仍为：分支同步 `NOT_RUN`；本地验收 `LOCAL_NOT_RUN`；Hosted Architecture Guard `FAILURE / ROOT_CAUSE_NOT_VERIFIED`；其他 Hosted Jobs `QUEUED`。不合并 Draft PR、不部署；PEP OFF；不执行 Backfill；不启用 Outbox Worker。
