@@ -2580,3 +2580,33 @@ Jobs API 仍返回正确 Job 状态，但没有步骤明细；Backend guard 的 
 
 
 §79 后续校正：远程回读发现 Action `uses` 检测正则的反斜杠转义多了一层，已修正为 Python raw regex `r"^        uses:\\s*\\S+"`，避免合法的未命名 Action 被误判为未知 Step。修正提交：`c3c3f39d4fa0e698ba413c7727bb50df72d93da5`，blob `cf74bd67cb5702ce49f3c64685d5b5fd0e75abbc`。该修正仍未运行测试。
+
+
+## 80. 2026-12-25 PostgreSQL Workflow 生成完整 Step Inventory
+
+针对 §78–§79 确认的 Step parity 缺口，新增 integration Job 全量 Step inventory，不再只把 shell 命令当作 Workflow 的全部步骤。
+
+实现：
+
+- 新增 `parse_integration_step_inventory()`，按 Workflow 原始顺序逐项记录 ordinal、名称、类型、条件和本地处理状态。
+- `run` 记录为 `SHELL / LOCAL_EXECUTABLE`。
+- `uses` 记录为 `ACTION / EXTERNAL_ACTION_NOT_EXECUTED_LOCALLY`，明确本地不执行外部 Action，不再从验收视野中消失。
+- 无名 Action 使用稳定的序号占位名称 `unnamed-step-N`。
+- `--list-steps` 改为输出完整 inventory。
+- 正常验收在报告目录生成 `workflow-step-inventory.json`。
+- 新增测试验证 Action/Shell 顺序、类型与仓库 Workflow Step 数量一致。
+- 修正 inventory JSON 文件末尾换行及测试 import/Workflow 字符串转义。
+
+### 变更证据
+
+- Inventory runner：`f6c4cacf918c8f1f2c66709fe93e0c512650947d`。
+- Inventory tests：`79297e4a24102c39865d12a60cceb395b9f805b9`。
+- JSON newline correction：`137ccdbca5ccf6a0db4c1ca9745b1626d3a36182`。
+- Test import/fixture correction：`512b04fbe503881863666da3ae9c2ae73ed74591`。
+
+### 验证边界
+
+- 已远程回读检查 runner、测试和 JSON 写入逻辑；尚未运行 Python unittest 或真实 PostgreSQL Workflow。
+- Inventory 的 `local_status` 是执行能力分类，不代表该次验收已执行/通过；Shell 的实际结果仍以执行结果报告为准。外部 Action 明确标为本地不执行，后续仍需逐项评估是否有本地等价检查。
+- 状态：`SOURCE_UPDATED / REMOTE_READBACK_VERIFIED / LOCAL_NOT_RUN`。
+- 未触发在线 Workflow，未创建 PR、未合并、未部署；PEP 保持 OFF。
