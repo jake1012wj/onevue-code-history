@@ -441,3 +441,27 @@ main：`97569d0b1df09beabf14c34bcb2aae03e1ec8a85`
 ### 执行边界
 
 本节为 PR HEAD 静态源码审查；没有 Backend checkout，未修改 Backend 源码，未运行 Python/Bash/Maven/Docker/PostgreSQL/Redis 测试，未触发 Hosted rerun。新发现状态：`STATIC_GAP_CONFIRMED / LOCAL_NOT_RUN`。它们不是当前 Architecture Guard Hosted failure 的已证实根因。PR #2582 保持 Open + Draft；PEP OFF；不执行 Backfill；不启用 Outbox Worker；不部署。
+
+
+## 21. 2026-12-25 本地 PostgreSQL Runner Compose 项目名可被外部环境覆盖
+
+本轮继续静态审查 Backend PR #2582 HEAD `1b6739485f8f76541ce8bec8b6b6d801dce35135` 的本地 PostgreSQL Runner 与 shell wrapper，发现一项资源隔离安全缺口：
+
+### 已确认调用链
+
+1. `scripts/acceptance/run-local-postgres-integration.sh` 直接继承调用者环境，没有清除或拒绝外部传入的 `COMPOSE_PROJECT_NAME`。
+2. `scripts/acceptance/run_postgres_workflow_locally.py::main()` 使用 `os.environ.get("COMPOSE_PROJECT_NAME", f"onevue-local-{os.getpid()}")` 选择 Compose 项目名，因此调用者环境中的同名变量会覆盖本应自动生成的本地隔离名称。
+3. Workflow 的 `Clean only this run's Compose project` 与 `Stop CI dependencies` 都执行带 `down --volumes --remove-orphans` 的 Compose 清理，目标完全由 `COMPOSE_PROJECT_NAME` 决定。
+4. 因而，如果运行者环境残留了其他开发任务、共享服务或部署项目的 Compose 项目名，本地验收启动前的清理可能删除该项目的容器、网络和卷。代码注释声称项目名独立隔离，但当前实现没有强制保证。
+
+### 修复要求
+
+- 本地 Runner 必须自行生成不可与 Hosted 命名空间混淆的项目名，例如带固定 `onevue-local-` 前缀、随机/进程唯一后缀的名称；默认不得信任调用者提供的 `COMPOSE_PROJECT_NAME`。
+- 如确需支持显式覆盖，必须要求专用 `ONEVUE_LOCAL_COMPOSE_PROJECT_NAME` 参数，并严格校验允许前缀、字符集、长度、非空及禁止 Hosted/共享项目命名空间；不满足条件直接拒绝运行，不能回退到不安全名称。
+- Runner 启动前输出并持久化项目名及隔离校验结果；所有 Compose 命令只能使用经验证的项目名。
+- 增加回归测试：外部 `COMPOSE_PROJECT_NAME` 指向已有共享项目时，Runner 不得使用该值；非法显式名称必须在任何 Docker 命令执行前失败；并发本地 Runner 必须得到不同项目名；清理只能命中当前 Run 登记的项目。
+- 增加无 Docker mock 的命令构造测试，断言清理命令中的 project 参数始终为经过隔离验证的本地名称；另增加可选 Docker IT 验证其他 project 的容器/卷保持不变。
+
+### 执行边界
+
+本节是 PR HEAD 的只读源码审查；没有 Backend checkout，未修改 Backend 源码，未运行 Python/Bash/Docker/PostgreSQL 测试，未执行任何 Compose 清理命令，也未触发 Hosted rerun。状态：`STATIC_SECURITY_GAP_CONFIRMED / LOCAL_NOT_RUN`。这是新增的本地资源隔离风险，不是当前 Architecture Guard Hosted failure 的已证实根因。PR #2582 保持 Open + Draft；PEP OFF；不执行 Backfill；不启用 Outbox Worker；不部署。
