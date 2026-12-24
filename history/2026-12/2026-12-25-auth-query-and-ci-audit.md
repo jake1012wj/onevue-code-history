@@ -827,3 +827,37 @@ Backend 仓库当前树中共有 328 个 SQL migration 文件。本轮只读取�
 ### 执行边界
 
 本节读取 Backend `main` 的 `LoginRequest.java`、`AuthUserLookupPort.java`、`R2dbcAuthUserLookupAdapter.java`、`AuthServiceImpl.java`、`AuthenticatedUserSnapshot.java`、`SmsLoginController.java`、`PasswordlessLoginController.java`。结论限定于当前 Auth 源码契约；不代表所有外部 SSO/未来认证插件均已穷举。未修改 Backend 源码，未运行 Auth 测试或 PostgreSQL IT。状态：`EMAIL_NOT_AUTHENTICATION_IDENTIFIER_IN_CURRENT_AUTH_CONTRACT / EMAIL_CONTACT_ATTRIBUTE_POLICY_RECOMMENDED / PRODUCT_SCOPE_DECISION_PENDING / LOCAL_NOT_RUN`。PEP 保持 OFF；不执行 Backfill；不启用 Outbox Worker；不部署。
+
+
+## 33. 2026-12-25 用户目录邮箱字段读取授权缺口
+
+继续核对 V320 将 EMAIL 分类为敏感个人信息并登记 `USER_DIRECTORY.FIELD.EMAIL/READ` 后，沿两个实际 Controller 路径检查字段授权是否真正约束邮箱检索与响应。
+
+### 已确认路径 A：membership candidates 响应未执行字段白名单投影
+
+- `UserController.membershipCandidates` 为 `GET /system/user/membership-candidates`，仅要求角色 `ADMIN/TENANT_OWNER/TENANT_ADMIN` 与 `system:user:edit`。
+- Controller 直接返回 `adminService.searchMembershipCandidates(username, email)`，没有读取 `currentUserFieldPermissions()`，也没有调用可信字段投影。
+- `AdminServiceImpl.searchMembershipCandidates` 的 SQL 同时选择 `u.email`，无论调用方按 username 还是 email 定位，都会把候选用户 email 映射到 `UserMembershipCandidate.email`。
+- `UserMembershipCandidate` record 无字段过滤逻辑，直接序列化 email。
+- 因而当前代码路径没有证明调用方具有 `system:user:email`（旧字段白名单）或 New RBAC `USER_DIRECTORY.FIELD.EMAIL/READ`，仍会返回邮箱字段。这里确认的是字段授权执行缺口；不据此声称所有拥有 edit 权限的人都可访问任意租户用户，SQL 仍限制当前 TenantContext、用户有效状态及可加入成员条件。
+
+### 已确认路径 B：邮箱定位接口存在字段授权与检索授权分离
+
+- `UserController.getByEmail` 的 `GET /system/user/email/{email}` 仅要求 `system:user:list`。
+- Controller 再读取 `AdminServiceImpl.currentUserFieldPermissions()`，用旧字段 token 对 `UserManagementLookupResponse` 做投影；因此响应中的 email 字段可被隐藏。
+- 但邮箱作为路径参数已参与目标定位；`UserManagementLookupResponse.from(OnevueUser, Set<String>)` 无论字段白名单如何，都会输出目标 `id`。因此未获邮箱字段读取授权的调用方仍可能通过匹配/不匹配响应及目标 ID 获得邮箱关联信息。实际可观察范围受 `system:user:list`、租户、Membership、目标用户权限和用户目录数据范围限制。
+- 该 GET 路由把邮箱值放入 URL path；需要评估网关、反向代理、访问日志、链路追踪和浏览器历史的路径记录风险。建议迁移为 POST 查询体或受控查询参数，并对日志字段脱敏。
+- 当前 Controller 使用旧字段白名单 Set 重载，而 DTO 的可信 New RBAC Projection 重载未在该 Controller 路径使用。由于开发期 PEP 必须保持 OFF，这不应被误报为 PEP 已启用；但新旧字段授权边界必须在 PEP 切换前完成明确适配。
+
+### 设计与修复要求
+
+1. `membership-candidates` 的字段响应必须使用与用户目录其他接口一致的服务端字段投影；未授权 EMAIL.READ 时 email 不得出现在 JSON 中。更严格的方案是将候选选择所需的最小字段与可展示字段分离，按调用者权限返回。
+2. 以 email 作为查询条件也应单独检查 EMAIL.READ/查询授权，不能只靠响应投影；否则仍可能构成邮箱存在性探测。若业务确需允许“按邮箱加入成员”，应定义独立、最小化的 `MEMBERSHIP_CANDIDATE_LOOKUP_BY_EMAIL` 操作，并限制速率、审计和返回字段，不自动授予 EMAIL.READ。
+3. `GET /email/{email}` 应改为不把邮箱放在 URL path 的请求契约；同时要求邮箱定位能力与 EMAIL 字段读取能力分别明确，不可把普通 `system:user:list` 当作敏感字段读取授权。
+4. 不论 PEP OFF/ON，Controller、Service 与 DTO 都必须有同一套可验证字段投影契约；PEP OFF 使用明确的旧 RBAC 兼容适配器，PEP ON 才使用可信 New RBAC Projection。不得让两套逻辑在无测试情况下隐式混用。
+5. 增加 Controller HTTP 安全测试与 Service/DTO 测试：仅有 `system:user:edit` 但无 EMAIL.READ 时按 username/email 查询均不得返回 email；未授权的 email 查询不能暴露目标 ID/匹配状态；获准的最小候选查询只能返回规定字段；租户和 Membership 限制仍保持。
+6. 为路径日志脱敏增加网关/应用日志集成测试，确认 email 不会被记录为 URL path 或 query 原文。
+
+### 执行边界
+
+本节读取 Backend `main` 的 `UserController.java`、`AdminServiceImpl.java`、`UserMembershipCandidate.java`、`UserManagementLookupResponse.java`、`UserListFieldPermissionCatalog.java`、`V320__user_directory_field_resource_action_catalog.sql` 及相关字段目录测试。未修改 Backend 源码，未执行 HTTP/数据库测试，未启用 PEP。状态：`EMAIL_FIELD_PROJECTION_GAP_CONFIRMED_FOR_MEMBERSHIP_CANDIDATES / EMAIL_LOOKUP_ORACLE_RISK_CONFIRMED_BY_STATIC_PATH / RUNTIME_EXPLOITABILITY_NOT_TESTED / PEP_OFF`。不执行 Backfill；不启用 Outbox Worker；不部署。
