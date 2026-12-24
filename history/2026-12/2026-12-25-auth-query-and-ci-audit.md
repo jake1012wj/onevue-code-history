@@ -2405,3 +2405,30 @@ Jobs API 仍返回正确 Job 状态，但没有步骤明细；Backend guard 的 
 - 已通过远程源码回读确认清理函数、调用点、回归测试及映射说明。
 - 未运行 Python unittest；未执行真实文件清理、Maven、Docker 或 PostgreSQL 集成测试。状态为 `SOURCE_UPDATED / REMOTE_READBACK_VERIFIED / LOCAL_NOT_RUN`。
 - 未触发 GitHub Actions；不创建 PR、不合并、不部署。PEP 保持 OFF。
+
+
+## 73. 2026-12-25 补齐本地 CI 的 Docker 重试与 Bash 语法回归步骤
+
+继续核对 Backend Workflow 与本地 ci-local.sh 时，确认两项可直接补齐的步骤遗漏：
+
+- linux-compile Workflow Job 包含 scripts/acceptance/tests/test-docker-pull-with-retry.sh，原本地入口只运行 Linux Java 25 容器脚本，没有执行该 Docker 拉取重试回归。
+- architecture-guards Workflow Job 显式运行 bash -n scripts/ci-local.sh，原本地入口没有对应语法检查。
+
+在 Backend 验收分支 acceptance/local-guard-failure-20261225 更新：
+
+- scripts/ci-local.sh 新增独立 docker-pull-retry-tests 与 local-ci-shell-syntax 步骤，均通过既有 run_step 记录命令、退出码和独立日志；失败不会阻止后续独立任务。
+- scripts/acceptance/workflow-job-map.json 将两项命令加入对应 Job 映射。
+- 同步把 Unit Job 的 runner diagnostics/JDK 安装/XML 汇总证据步骤、Alert Job 的 dispatch SHA 校验/runner diagnostics/结果发布与诊断附件明确标为尚未逐项对齐，避免把主要测试命令映射误读为完整 Workflow step parity。
+
+### 变更证据
+
+- scripts/ci-local.sh：commit 28de5f8aad2b2dee00dea917152806a8d82c5c0e，blob a228ef371eba2c157e13a3c52ade6a76d75c4ef1。
+- scripts/acceptance/workflow-job-map.json：commit 25479f73c4fa54053b460a8e13e2a17920959909，blob a5a7386d2cf9ea16613499672fba2e09fb1f54e3。
+- 分支相对基线 bd2697e24860e1682b166746e64b338ec3879c23：ahead 18、behind 0；远程 compare 显示预期文件变更包含上述两个文件。
+
+### 验证边界
+
+- 已通过 GitHub 远程回读确认两个新增步骤及其映射均存在。
+- 未运行 bash -n、Docker retry tests 或完整本地 CI；状态为 SOURCE_UPDATED / REMOTE_READBACK_VERIFIED / LOCAL_NOT_RUN，不是验收通过。
+- 未触发 GitHub Actions，未创建 PR、未合并、未部署。PEP 保持 OFF。
+- Workflow step parity 仍未闭环：Unit 与 Alert 的环境/诊断/证据步骤尚未逐项映射；顶层 runner 仍未消费结构化映射。下一步应在可运行的本地工作区实现并测试机器可审计的 step coverage，而不是继续扩张未经本地验证的静态命令表。
