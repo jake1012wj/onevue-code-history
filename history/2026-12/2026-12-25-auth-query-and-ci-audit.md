@@ -1318,3 +1318,30 @@ Backend 仓库当前树中共有 328 个 SQL migration 文件。本轮只读取�
 - 本轮只完成源码静态追踪；未修改 Backend、未运行 JUnit/PG IT，也未在真实代理部署中验证 XFF 行为。
 
 状态：`CSV_RFC4180_ESCAPING_PRESENT / SPREADSHEET_FORMULA_NEUTRALIZATION_MISSING / XFF_STRING_DIRECTLY_TRUSTED_BY_FILTER / XFF_PROXY_TRUST_BOUNDARY_NOT_FULLY_VERIFIED / EXPORT_TESTS_LACK_FORMULA_CASES / LOCAL_NOT_RUN / PEP_OFF`。
+
+
+## 49. 2026-12-25 X-Forwarded-For 可信代理配置与访问日志过滤器测试覆盖复核
+
+基线 Backend `main@bd2697e24860e1682b166746e64b338ec3879c23`。
+
+### 配置审查
+
+1. 复核 `onevue-gateway/src/main/resources/application.yml`、`application-dev.yml`、`application-local.yml` 及 `doc/nacos/onevue-gateway-dev.yaml`、`onevue-gateway-prod.yaml`，未发现显式的 `server.forward-headers-strategy`、可信代理 CIDR 或 X-Forwarded-For allowlist 配置。
+2. 这只能说明上述已检查的 Gateway 配置文件没有显式声明该策略；不能据此证明 Spring Boot/Cloud 的默认行为、外部 ingress/load balancer 配置或生产代理链没有其他处理。
+3. `AccessLogWebFilter` 位于 system 服务（不是 Gateway）中，读取到达 system 的 `X-Forwarded-For` 第一段并直接记为 `clientIp`。Gateway 配置中的路由定义本身不足以证明该头由可信代理覆盖或清理。
+
+### 测试覆盖审查
+
+1. 当前树中可见 `AccessLogServiceTest`、`AccessLogControllerAuthzTest`、`AccessLogQueryDataAdapterPostgresIT`；未发现 `AccessLogWebFilter` 对应测试类。
+2. `AccessLogServiceTest` 仅覆盖分页租户上下文、分页边界、导出行数与排序，没有覆盖公式前缀中和、CSV 引号/控制字符组合，也没有覆盖 `X-Forwarded-For` 的可信代理校验。
+3. 因而现有测试不足以防止 CSV spreadsheet formula injection，也不足以锁定 Filter 对伪造转发头的行为。
+
+### 当前结论与实施门槛
+
+- `XFF_TRUST_POLICY_NOT_EXPLICIT_IN_CHECKED_GATEWAY_CONFIGS`：配置层尚未找到显式可信代理策略；不推断实际代理拓扑。
+- `ACCESS_LOG_FILTER_TEST_NOT_FOUND_IN_CURRENT_TREE`：没有发现专门的 Filter 测试类。
+- 建议后续将代理信任边界作为部署契约明确化，并用实际代理链集成测试验证；不能简单把任意 XFF 头视为真实来源。
+- CSV 防护应在服务端输出层统一实现，并以字段语义区分数值/文本；对文本先处理中和公式触发前缀，再进行 RFC 4180 转义。
+- 本轮仅完成静态源码/配置/测试树检查；未修改 Backend，未运行测试，未访问实际 Nginx/Ingress/负载均衡器配置。
+
+状态：`GATEWAY_FORWARD_HEADER_TRUST_CONFIG_NOT_FOUND_IN_CHECKED_FILES / EXTERNAL_PROXY_CHAIN_NOT_VERIFIED / ACCESS_LOG_FILTER_TEST_NOT_FOUND / CSV_FORMULA_TEST_COVERAGE_MISSING / LOCAL_NOT_RUN / PEP_OFF`。
