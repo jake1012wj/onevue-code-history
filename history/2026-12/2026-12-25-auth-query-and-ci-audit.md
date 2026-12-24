@@ -2289,3 +2289,23 @@ Backend `.github/workflows/backend-ci.yml` 当前明确配置：
 - Guard Check Run 仍为 failure、annotations_count=1；annotation 正文与 Job logs 不可读取；steps API 为空；artifacts 为空。故本次具体失败步骤仍未定位。
 
 本轮未修改 Workflow/业务源码，未运行本地脚本或测试，未 rerun/dispatch。状态：`WORKFLOW_JOB_IDS_AND_LOCAL_MAPPING_MATCH / PREVIOUS_MISMATCH_HYPOTHESIS_REJECTED / GUARD_FAILURE_ROOT_CAUSE_UNKNOWN`。
+
+
+## 69. 2026-12-25 Backend/Admin CI 状态与日志下载二次复核
+
+本轮重新通过 GitHub API 查询默认分支最新提交及对应 push Workflow：
+
+- Backend main SHA 仍为 `bd2697e24860e1682b166746e64b338ec3879c23`；Run #15651 / `51654169810` 仍为 queued。
+- Backend 五个 Job：Architecture and authorization source guards（Job `159667290922`）completed/failure；Linux Java 25 compile、Unit tests、PostgreSQL integration tests、Alert adapter smoke 四个 Job 仍 queued。
+- Admin main SHA 仍为 `c399a3c9ede73cff055a2807017ed39748dfbcf0`；Run #4072 / `51495946684` 仍为 completed/failure。
+- Admin Typecheck/build、Admin page standard unit tests、Changed admin page standard 三个 Job 仍 failure；两个 authenticated E2E Job 为 skipped。
+
+### 日志下载重试结果
+
+再次调用 Backend Guard Job 与三个 Admin 失败 Job 的日志下载接口，四次均返回 HTTP 404 对应 Azure `BlobNotFound`，本次响应时间集中在 `2026-12-24T20:28:14Z` 至 `20:28:17Z`。这证明当前连接器日志下载路径仍无法提供这些 Job 的日志；它不证明 GitHub 原始日志必然已被删除，也不提供失败根因。
+
+Jobs API 仍返回正确 Job 状态，但没有步骤明细；Backend guard 的 Check Run annotation 正文仍未取得。没有发现新的 Runner 状态信息。未触发 rerun/dispatch，避免给当前排队系统增加负载。
+
+### 工程边界
+
+本轮只完成状态刷新与日志可用性复核，没有修改 Workflow、业务源码或测试；没有执行本地命令，不能提供本地退出码/测试数。当前失败根因仍为 `UNKNOWN`，失败与 skipped 均不能计为通过。PEP 维持 OFF。
