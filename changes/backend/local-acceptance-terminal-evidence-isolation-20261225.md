@@ -26,3 +26,11 @@
 ## Next work
 - Continue reviewing outer `main()` exception/lock-release interaction and verify terminal state, runner summary, and process exit status remain aligned under combined failures.
 - Run the regression suite in a mounted local workspace before treating this branch as accepted.
+
+
+## Follow-up: lock-release terminal consistency
+- Found an additional path: if business acceptance completed and terminal files said `COMPLETED`, but unlocking the report directory failed, `main()` raised and returned a non-zero process result while the terminal files could remain `COMPLETED`.
+- Updated `release_report_directory_lock()`: when unlock/close fails without an already-active business exception, it best-effort downgrades a previously `COMPLETED` run to `FAILED`, writes a non-zero terminal exit code and `LockReleaseError` to both mirrors, and records mirror-write failures. When a business exception is already active, the original exception and its terminal status remain authoritative.
+- Runner follow-up commit: `13ed10b360e6c8725100b465a6c6d921e09a4fdb`.
+- Regression-test commit: `90242266804a8b657b0ab28d526748f0c1fd2bc5`.
+- Added tests for successful-workflow lock-release failure and lock-release failure concurrent with an original business exception.
