@@ -2678,3 +2678,16 @@ Jobs API 仍返回正确 Job 状态，但没有步骤明细；Backend guard 的 
 - 新增 UNSUPPORTED_CONDITION Inventory 回归测试提交：`60c619276b896a5b8a6d5b0646c5268c4a92a27e`。
 - 最终远程回读再次确认 Runner 增量持久化、有效 JSON 换行、主入口 finally 回填；测试含中断持久化与 UNSUPPORTED_CONDITION 两项覆盖；规则 §1.98 存在。
 - Backend 分支最新 compare：ahead 52 / behind 0。所有本轮变更仍为 `REMOTE_READBACK_VERIFIED / LOCAL_NOT_RUN`。
+
+
+### §83 Workflow 验收证据原子持久化与恢复失败隔离
+
+- Backend 验收分支：`acceptance/local-guard-failure-20261225`。
+- `scripts/acceptance/run_postgres_workflow_locally.py` 新增 `atomic_write_text` / `atomic_write_json`：在目标报告目录内创建临时文件，写入并 flush/fsync 后通过 `os.replace` 原子替换，避免中断或磁盘写入失败留下半截 JSON；替换失败时保留既有目标文件并清理临时文件。
+- `step-results.json` 的初始化、逐 Step 增量持久化和最终写入统一使用原子写入；Workflow Inventory 与 run metadata 也使用同一原子 JSON 写入入口。
+- 新增 `reconcile_inventory_file`，从已持久化的 Step 结果回填 Inventory；JSON 读取/解析失败时不覆盖现有 Inventory。
+- 主入口 `finally` 对 Inventory 回填异常进行隔离并写出 `inventory-reconciliation-error.txt`；如果已有原始执行异常（包括 KeyboardInterrupt），回填异常只记录诊断，不覆盖原始异常；若执行本身没有异常，则回填失败继续向上抛出，避免以成功退出掩盖证据损坏。
+- 新增回归测试：原子替换失败时保留旧文件且清理临时文件；中断后的部分 PASS 正确回填、未执行步骤保留 NOT_RUN；损坏的 step-results JSON 不覆盖现有 Inventory。
+- Backend Runner commit：`22b21d0b4c8389fab24925d1f1aa3d66b73acd6e`；换行修正 commit：`cc955fc9613d75251ab5b6adab449d8c27aa275d`；测试 commit：`f362318e16195a1631ec94a5896e16c8637cc22b`。
+- 远程回读验证 Runner 与测试文件内容及 compare 结果；分支相对基线 ahead 55 / behind 0。**本地 Python unittest、compile、Docker、Maven、PostgreSQL 均未执行**，状态为 `REMOTE_READBACK_VERIFIED / LOCAL_NOT_RUN`。
+- 未创建 PR、未合并、未部署；PEP 保持 OFF。
