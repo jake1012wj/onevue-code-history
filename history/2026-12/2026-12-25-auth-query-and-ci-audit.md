@@ -2732,3 +2732,14 @@ Jobs API 仍返回正确 Job 状态，但没有步骤明细；Backend guard 的 
 - 新增/调整测试：多 Step 使用不同环境文件；GITHUB_ENV 畸形记录写入后仍持久化 Runner 错误且后续独立 Step 执行；支持表达式正确展开；不支持表达式拒绝且结果持久化。
 - Runner commits：`fdc229b73e4cf6c5910fa8f728f004d86a427219`、`87849cde9c9dfb564abdfb7b9153f67af481c6fb`、`0eb0bdc572e206f5de19dd0e8eb44575c124d2c7`；Tests commits：`9256b1c39cffbcc2ff2e8c9c3e2e5c0372256973`、`a31b7846d4b166e591ad105516ceb6f6f85998ca`、`b6cec4d7075215b74421f7ef9ecea2e40efbe806`、`1e18747a5757c1a7248f64a0c9d82677e419b80d`。
 - 远程回读验证代码与测试内容；本地 unittest/compile/Docker/Maven/PostgreSQL 未执行，状态为 `REMOTE_READBACK_VERIFIED / LOCAL_NOT_RUN`。未创建 PR、未合并、未部署；PEP 保持 OFF。
+
+
+### §87 GitHub 条件语义回归与 Runner 环境变量保护
+
+- Backend 验收分支：`acceptance/local-guard-failure-20261225`。
+- 审查当前 `backend-ci.yml` integration Job 的实际条件：默认/显式 `success()` 仅在此前无失败时运行；`failure()` 仅在此前发生失败时运行；`always()` 与 `!cancelled()` 在本地未取消的执行上下文中即使此前有失败仍继续；手动派发专用 Step 在本地跳过；未知条件保持 fail closed。
+- 增加 `always()`、`!cancelled()` 在前序失败后的回归测试，补强现有 `failure()`、默认成功条件和未知条件测试。
+- 发现 `GITHUB_ENV` 可覆盖本地 Runner 管理的 Compose 项目名，可能破坏本地任务隔离。新增保护：拒绝覆盖所有 `GITHUB_*`、`RUNNER_*` 以及本地隔离关键变量 `COMPOSE_PROJECT_NAME`；错误会通过既有 `LOCAL_RUNNER_ERROR` 路径持久化，不应用其中任何变量。
+- 新增测试验证受保护变量整体拒绝且环境不被部分修改，以及普通变量仍可供后续 Step 使用。
+- Runner commit：`7c1d70942497850c07bc529029a7f1706c627c84`；Tests commit：`e956765a48755e85ff210b92b825a6b15b4500c3`。
+- 远程回读确认保护逻辑、条件分支和测试存在；本地 unittest/compile/Docker/Maven/PostgreSQL 未执行，状态为 `REMOTE_READBACK_VERIFIED / LOCAL_NOT_RUN`。未创建 PR、未合并、未部署；PEP 保持 OFF。
