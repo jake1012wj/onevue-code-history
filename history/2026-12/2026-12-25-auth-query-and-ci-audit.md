@@ -2756,3 +2756,17 @@ Jobs API 仍返回正确 Job 状态，但没有步骤明细；Backend guard 的 
 - 远程回读确认解析实现和测试已写入分支；本地 unittest/compile/Docker/Maven/PostgreSQL 未执行，状态为 `REMOTE_READBACK_VERIFIED / LOCAL_NOT_RUN`。未创建 PR、未合并、未部署；PEP 保持 OFF。
 
 - §88 后续校正：环境映射键值分隔符的空白正则已修正为正确识别空格与制表符；Runner 最新提交：`9da831be66f3a25f4018d4bbcda76057057dd0d8`。
+
+
+### §89 外部 setup-java Action 的本地等价前置检查
+
+- Backend 验收分支：`acceptance/local-guard-failure-20261225`。
+- 确认 integration Job 的 `actions/setup-java` 配置要求 Temurin Java 25，但本地 Runner 之前仅把外部 Action 标为未在本地执行，没有在 Maven 测试前验证本地 Java 版本。
+- 新增 Workflow 解析：从 integration Job 的 setup-java Action 读取 `java-version`；缺失、不支持或多个 Action 声明冲突版本时 fail closed。
+- 在本地步骤序列最前面插入明确标记的等价检查：核对 `java -version` 和 `./mvnw -v` 都使用 Workflow 要求的 Java 主版本。该步骤的命令、退出码、日志和结果进入逐步持久化的执行报告。
+- 所有 Maven 步骤增加该前置依赖；Java 检查失败时 Maven suites 被标记为依赖失败跳过，但不阻止独立 Python 等非 Maven 检查继续执行。
+- Inventory 保留原始 setup-java Action 的 `EXTERNAL_ACTION_NOT_EXECUTED_LOCALLY` 状态，并附加本地等价前置检查证据；不把外部 Action 伪装成已执行成功。
+- 新增测试覆盖版本解析、缺失/冲突配置拒绝、外部 Action 与本地等价证据关联，以及 Java 检查失败只阻断 Maven suites。
+- Runner commits：`eb442c37b7fbf7c66f43a7c60e3f122c8b34fad9`、`825a23cccc60466a199009b7c87f6b1c77da06c8`、`34909b237b888981283c7a6d62ea80648cfbdf11`、`d9182b4c53b43727eefc2db0cf84fe96f0b9ecc2`、`09029dd83c76030a4a30336fd9b3cfd0dcfffe57`、`0beb968db49e60d4007f9a6118ed63c3c155c41f`。
+- Test commits：`ce1898b2a075b984eee2b20c8e8f112d18448eba`、`f2d3ec179b5aed78b5a7f08f2d7a7f354c010bab`、`2ac32a2b975f2f673146a9a330f9c54055fe4bd4`、`c702e7fe8d886d84cb1c8140333d343fa80da36f`、`6190983cbd52dc326a256cd00a33c7f4c25af876`、`6160f85ea84505b062f40df8a0009e457274f638`、`53a2593bd13d65d430b6ad569774e62804986492`、`838f606eb3e35857374ea802ddccfabcdf2f2c4f`。
+- 本地 unittest/compile/Docker/Maven/PostgreSQL 未执行，状态仍为 `REMOTE_READBACK_VERIFIED / LOCAL_NOT_RUN`。未创建 PR、未合并、未部署；PEP 保持 OFF。
