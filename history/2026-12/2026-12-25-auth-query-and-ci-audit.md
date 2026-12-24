@@ -2266,3 +2266,26 @@ Backend `.github/workflows/backend-ci.yml` 当前明确配置：
 - 保留现有 `if: !cancelled()` 独立步骤语义；诊断上传与 Summary 仍使用 `if: always()`，不得用诊断步骤覆盖原始 Job 结果。
 
 本轮状态：`BACKEND_GUARD_DIAGNOSTIC_COVERAGE_GAP_CONFIRMED / FAILURE_ROOT_CAUSE_UNKNOWN / WORKFLOW_NOT_MODIFIED / LOCAL_NOT_RUN`。
+
+
+## 68. 2026-12-25 Backend Workflow Job ID 映射复核（更正疑似不一致判断）
+
+针对上一轮初步发现的 `integration` / `postgres-integration` 疑似命名差异，按 Backend SHA `bd2697e24860e1682b166746e64b338ec3879c23` 重新严格限定到顶层 `jobs:` 区段解析后，确认实际 Job ID 为：
+
+- `architecture-guards`
+- `linux-compile`
+- `unit`
+- `alert-channel`
+- `integration`
+
+同 SHA 的 `scripts/acceptance/workflow-job-map.json` 恰好包含以上五个 ID，缺失映射为 0，过期映射为 0。发现器测试也明确断言真实 Workflow 的 discovered_job_count=5、non_executable_job_count=0，并断言 `integration: IMPLEMENTED_NOT_VERIFIED executable=true`。
+
+因此，先前根据历史摘要中“PostgreSQL integration”显示名称推断 Job ID 为 `postgres-integration` 的判断不成立；`integration` 映射命名不是本次 Guard failure 的已证实原因。Workflow 的显示名称与 job_id 必须区分。
+
+### 本轮静态复核补充
+
+- `discover_workflow_jobs.py --json` 的结构性映射检查与当前映射文件在静态内容上吻合。
+- 角色权限写入守卫源码仍使用原始 Java 文本正则与大括号深度识别，尚未实现 Java lexical masking；其潜在误报/漏报边界与 §62 相同，但没有日志证据将其认定为 #15651 失败根因。
+- Guard Check Run 仍为 failure、annotations_count=1；annotation 正文与 Job logs 不可读取；steps API 为空；artifacts 为空。故本次具体失败步骤仍未定位。
+
+本轮未修改 Workflow/业务源码，未运行本地脚本或测试，未 rerun/dispatch。状态：`WORKFLOW_JOB_IDS_AND_LOCAL_MAPPING_MATCH / PREVIOUS_MISMATCH_HYPOTHESIS_REJECTED / GUARD_FAILURE_ROOT_CAUSE_UNKNOWN`。
