@@ -1392,3 +1392,30 @@ Backend 仓库当前树中共有 328 个 SQL migration 文件。本轮只读取�
 - 当前 main CI Run `51654169810` 仍为 queued，Guard failure 原始日志不可读取；四个 self-hosted Job 仍排队，不能用静态审查替代 Hosted 验收。
 
 状态：`UNIFIED_ROLE_AUTHORIZATION_SNAPSHOT_API_CONFIRMED / LEGACY_INDEPENDENT_ROLE_AUTHORIZATION_APIS_STILL_EXPOSED / FRONTEND_LEGACY_HANDLERS_REFERENCED_IN_CONTROLLER_CONTRACT / TENANT_AND_REVISION_GUARDS_PRESENT_IN_REVIEWED_PATHS / NO_DIRECT_CROSS_TENANT_WRITE_CONFIRMED / API_CONSOLIDATION_REQUIRED / PEP_OFF / LOCAL_NOT_RUN / HOSTED_CI_PENDING`。
+
+
+## 51. 2026-12-25 RBAC 前端真实调用链与 dataScope 空值风险复核（修正第 50 节）
+
+本节基于 Backend main `bd2697e24860e1682b166746e64b338ec3879c23` 与 Admin Frontend 默认分支当前文件复核，对第 50 节中依赖 Controller 注释推断前端仍调用旧式 API 的部分作精确修正。
+
+### 前端实际调用链（已由代码确认）
+
+1. `onevue-admin/src/pages/admin/RolePage.tsx` 的 `handleAssignMenus`、`handleAssignPermissions`、`handleAssignDepts` 三个 handler，当前都调用 `saveRoleAuthorizationSnapshot`，即 `PUT /system/authorization/roles/{id}/resource-tree`；三者均提交菜单、权限码、机构编码完整集合和同一角色 revision。
+2. 因此 Backend `AdminController` 中仍写着旧 `RolePage.tsx#handleAssignMenus/handleAssignPermissions/handleAssignDepts` 调用来源的 API 注释已过期；不能将该注释当作当前前端仍在调用旧菜单/权限/机构写 API 的证据。
+3. `src/api/admin.ts` 仍导出 `assignRoleMenus`、`assignRolePermissions`、`assignRoleDepts` 等旧式 API helper；本次仅确认这些 helper 仍存在，未对整个 Frontend 仓库完成调用点穷举，故不声称它们全仓库无人使用。
+4. 角色级数据范围弹窗则确实仍使用独立路径：`RolePage.tsx#handleSaveDataScope` 调用 `updateRoleDataScope`，API 指向 `PUT /system/role/{id}/data-scope`。统一资源树 API 的 Controller 文档明确说明角色级 `data_scope/biz_scope` 不属于该请求，因此该独立能力应作为单独的角色策略属性聚合评估，不应简单并入菜单/按钮资源树。
+
+### dataScope 默认值边界（修正风险级别）
+
+1. 前端 `openDataScopeEditor` 对 `row.dataScope` 缺失时回填 `ALL`；后端 `RoleServiceImpl.validScope(null)` 回退 `SELF`；角色创建服务也显式设置 `SELF`。这三个默认值存在契约不一致。
+2. 但 Backend 基线迁移 `V1__baseline_schema.sql` 定义 `onevue_role.data_scope` 为 `NOT NULL DEFAULT 'ALL'`。因此不能仅凭 Java 字段可空或 DTO 的 `?? 'ALL'` 推断正常数据库记录会返回 null，也不能将“打开后不改直接保存会扩大范围”写成已证实漏洞。
+3. 当前可确认的是：前端和服务层对缺失值采用不同 fail-safe 默认值，数据库基线又采用 ALL 默认值。应继续核验 DTO 投影、历史迁移是否改变该约束、所有角色写入路径是否始终显式赋值；在证明 null 可达之前，将其列为默认值契约一致性问题，而非已证实越权。
+
+### 修正后的结论
+
+- 当前 RolePage 的菜单/按钮/机构编辑已收敛到统一快照 API；第 50 节“前端旧 handler 仍调用旧菜单/权限/机构 API”的表述应以本节为准。
+- Backend 旧菜单/权限/机构 API 仍然公开，旧 helper 仍导出；需要完成全仓库调用点扫描，再决定是否下线，而不是直接删除。
+- 角色级 dataScope/bizScope 独立接口仍被当前 RolePage 使用，且 API 合同明确将其排除在资源树快照之外；应确认这是刻意划分的策略属性边界，并保证独立写入仍与统一授权 revision/缓存失效保持一致。
+- dataScope 默认值不一致已确认，但 null 数据可达性未确认；基线 V1 schema 为 NOT NULL DEFAULT ALL。
+
+状态：`ROLEPAGE_MENU_PERMISSION_OFFICE_HANDLERS_USE_UNIFIED_SNAPSHOT_CONFIRMED / BACKEND_LEGACY_ENDPOINTS_STILL_EXPOSED / LEGACY_HELPERS_EXIST_CALLSITE_COVERAGE_INCOMPLETE / ROLE_DATA_SCOPE_ENDPOINT_STILL_USED_BY_ROLEPAGE / DATA_SCOPE_DEFAULT_CONTRACT_MISMATCH_CONFIRMED / NULL_DATA_SCOPE_DATABASE_REACHABILITY_NOT_CONFIRMED / NO_CONFIRMED_PRIVILEGE_ESCALATION / PEP_OFF / LOCAL_NOT_RUN`。
