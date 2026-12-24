@@ -351,3 +351,36 @@ main：`97569d0b1df09beabf14c34bcb2aae03e1ec8a85`
 - PR 描述中的分支差异仍为 ahead 56 / behind 8；本地 checkout 不可用，因此分支同步、冲突审查和本地验收均未执行。
 
 本轮执行边界：`LOCAL_NOT_RUN`；PR 保持 Draft，不合并；PEP OFF；不执行 Provider Backfill；不启用 Outbox Worker；不部署。
+
+
+## 18. 2026-12-25 本地 Workflow Job 发现器回归测试与映射表不一致
+
+审查 Backend PR #2582 当前 HEAD `1b6739485f8f76541ce8bec8b6b6d801dce35135` 的以下文件：
+
+- `.github/workflows/backend-ci.yml`
+- `scripts/acceptance/workflow-job-map.json`
+- `scripts/acceptance/discover_workflow_jobs.py`
+- `scripts/acceptance/tests/test_discover_workflow_jobs.py`
+- `scripts/ci-local.sh`
+- `scripts/acceptance/run-local-architecture-guards.sh`
+
+### 已确认的静态矛盾
+
+1. 当前 Workflow 的顶层 Job IDs 是 `architecture-guards`、`linux-compile`、`unit`、`alert-channel`、`integration`；映射表也包含这五项，没有 unmapped 或 stale Job。
+2. 当前映射表把五项全部标记为 `executable: true`，其中 integration 标记 `IMPLEMENTED_NOT_VERIFIED`，含义是实现存在但未验收。
+3. 但 `test_discover_workflow_jobs.py` 的 `test_json_mode_keeps_stdout_valid_json` 断言当前真实映射有 `non_executable_job_count == 1`，并断言 stderr 输出 `LOCAL_WORKFLOW_DISCOVERY=PARTIAL`。
+4. 同一测试文件的 `test_require_executable_rejects_partial_real_workflow_mapping` 仍断言 `--require-executable` 返回 1，并要求输出 `integration: MAPPED_NOT_IMPLEMENTED executable=false`。
+5. 这两条测试断言与当前映射表直接冲突。按当前发现器实现，五个映射项均 executable=true 且无 unmapped/stale 项时，默认发现结果应为 COMPLETE；`--require-executable` 不应因 integration 而失败。这是可静态证明的测试 fixture/断言漂移，但尚未运行 Python 测试，不能报告具体实际退出码或测试失败数量。
+6. Workflow 的 Architecture Guard 明确执行 `python3 -m unittest scripts.acceptance.tests.test_discover_workflow_jobs -v`。因此该矛盾是本次 `Architecture and authorization source guards` failure 的一个具体待核实候选原因，但因 GitHub Job 无 steps、无 logs、无 annotation，不能断言它就是本次 Hosted failure 根因。
+
+### 本地执行闭环的另一处边界
+
+- `scripts/ci-local.sh` 先执行发现器，但随后仍由脚本硬编码顺序调用 architecture、Linux compile、unit、alert、PostgreSQL integration 等命令。
+- `workflow-job-map.json` 的 `local_commands` 没有被 `ci-local.sh` 读取；发现报告与实际执行计划没有程序化绑定。新增/删除 Workflow Job 时，映射和实际 runner 命令可能再次漂移。
+- `run-local-architecture-guards.sh` 执行发现器测试，但本身仍是固定命令列表。它没有消费发现器 JSON 来核对本地 Job 执行覆盖率。
+- 因此“Job 发现”“映射表”“本地实际执行计划”目前是三个可独立漂移的维护点。长期修复应由单一解析结果生成执行计划，或至少在执行前对 Workflow Job IDs、mapping IDs、local command registry 做严格集合/覆盖率校验；未支持 Job 必须显式 NOT_IMPLEMENTED 并使完整本地验收失败，不能只报告 PARTIAL 后继续声称完整。
+- 不应简单把 `--require-executable` 加到现有发现步骤就认为问题解决；还必须确认映射命令被实际调度、执行顺序/依赖与 Workflow 语义一致，并对本地不支持的 Hosted-only 目标（例如 native Linux x86_64）单独记录为 NOT_RUN/NOT_SUPPORTED，而不是用 ARM64 容器结果替代。
+
+### 处理状态
+
+本轮为 PR HEAD 静态文件审查，未修改 Backend 文件、未触发 rerun、未执行 Python unittest/Bash/Maven/Docker。状态为 `STATIC_CONTRADICTION_CONFIRMED / LOCAL_NOT_RUN`。下一步需在真实 checkout 中先修复过期测试断言或明确映射语义，再新增测试验证 Workflow→mapping→executor 的端到端覆盖率，并实际运行 Architecture Guard 测试。
