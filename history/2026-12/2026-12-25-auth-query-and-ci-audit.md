@@ -1786,3 +1786,60 @@ Backend 仓库当前树中共有 328 个 SQL migration 文件。本轮只读取�
 - 不合并、不部署、不执行 Backfill、不启用 Outbox Worker；PEP OFF。
 
 状态：`ORDINARY_ASSIGN_REVOKE_LOCK_ORDER_STATICALLY_CONSISTENT / DELEGATED_ASSIGN_VS_DELETE_SEQUENCE_PG_IT_PRESENT_BUT_DELETE_SIDE_IS_TEST_COMPOSED / REAL_ADMIN_DELETE_PG_IT_PRESENT_WITHOUT_ORDINARY_ASSIGN_REVOKE_RACE / RESTORE_THEN_ASSIGN_SEQUENTIAL_IT_PRESENT / ORDINARY_ASSIGN_REVOKE_VS_REAL_MEMBERSHIP_DELETE_REACTIVATE_PG_IT_MISSING / LOCAL_NOT_RUN / HOSTED_NOT_PASSED / PEP_OFF`。
+
+
+## 59. 2026-12-25 New RBAC 写仓储调用边界与委派事务 Fence 实现复核
+
+基线 Backend `main@bd2697e24860e1682b166746e64b338ec3879c23`。本节继续第58节，聚焦普通指派/撤销、委派指派/撤销、角色 Grant 写入口的事务与调用者约束。
+
+### 普通指派/撤销：资格锁由应用服务保证
+
+- `NewRbacRoleAssignmentApplicationService.assign` 明确执行 RoleDefinition 锁 → `NewRbacSubjectRegistry.lockActiveSubject` → `commands.assignRole`，整个方法声明主 `transactionManager` 事务。
+- `revoke` 执行 RoleDefinition 锁 → `lockActiveSubject` → `commands.revokeRole`，要求正数 expected assignment revision，并在同一主事务内执行。
+- 低层 `R2dbcNewRbacAuthorizationCommandRepository.assignRole/revokeRole` 自身会验证参数、角色定义、revision 与 Outbox 原子写入，但不会自行证明目标 USER 和 ACTIVE Membership；它们依赖上层应用服务持有主体目录锁。这是明确的分层前置条件，不是低层方法可独立安全调用的证明。
+
+### 委派指派/撤销：BatchFence 已实际串联目标主体锁
+
+- `NewRbacDelegatedRoleAssignmentApplicationService.assign/revoke` 本身不声明事务，也不直接锁目标 USER/Membership；两者都将写操作作为 Supplier 交给 `NewRbacDelegatedManagementAuthorizationService.authorizeAndExecute`。
+- `R2dbcNewRbacDelegatedManagementBatchFence.inTransaction` 使用主 transactionManager 建立 `PROPAGATION_REQUIRED + REPEATABLE_READ` 事务；`execute` 依次校验事务隔离级别、事务时间、资源目录、操作者及目标角色锁、角色 Grant、主体锁、Assignment 锁，最后才调用 `protectedWrite`。
+- `R2dbcNewRbacDelegatedManagementEvidenceProvider.lockDelegationPrincipals` 对操作者与目标 USER ID 去重并升序排列，逐一调用 `subjectRegistry.lockActiveSubjectForAssignment`；该方法要求同一 REPEATABLE_READ 事务，目标主体缺失、停用或 Membership 无效会在写入前失败。
+- 因此委派路径不是绕过主体锁；资格锁在 BatchFence 事务中发生于最终低层 `assignRole/revokeRole` 之前。上一节“委派应用服务自身不锁主体”的表述应理解为锁被委托到 Fence，而不是缺少锁。
+- 委派服务当前由内部配置注册，不接入 Controller/HTTP 路由；其存在不等于租户委派功能已对外启用。PEP 仍 OFF。
+
+### 低层写仓储当前可确认的生产调用边界
+
+- 普通 `assignRole/revokeRole`：已直接确认的生产调用者是普通 `NewRbacRoleAssignmentApplicationService` 和委派 `NewRbacDelegatedRoleAssignmentApplicationService`；委派写操作由上述 BatchFence 提供主体锁。
+- `lockSubjectRoleDefinitions/revokeAllActiveAssignments`：生产用户删除及成员恢复生命周期由 `AdminServiceImpl` 编排，负责在 USER/Membership 生命周期变更前锁定角色定义、在 SubjectRevision 递增后撤销当前租户主体指派。
+- `saveGrant/revokeGrant`：由 `NewRbacTenantRoleGrantManagementApplicationService` 在自己的 `BatchFence.inTransaction/execute` 受保护写回调内调用；不是普通 Assignment 写入口。
+- `createRoleDefinition/updateRoleDefinition`：由租户角色创建/更新应用服务在各自 BatchFence 受保护写回调内调用。
+- `NewRbacDelegatedManagementConfiguration` 以主 `transactionManager` 装配委派 Fence、EvidenceProvider 和 ApplicationService。默认 Grant Evaluator 为保守实现，不能因 Bean 装配自动得到 PERMIT。
+- 本轮代码搜索服务对方法名查询未返回结果，且全量抓取 522 个 system 主 Java 文件超出单轮工具调用上限；因此上述是逐文件已确认的主要调用链，不宣称完成了全仓库所有 Java/Kotlin/反射/测试/Job/迁移调用点穷举。
+
+### 架构约束与当前缺口
+
+- 仓储接口 Javadoc 已写明 `assignRole/revokeRole` 必须在主体资格锁之后同一事务执行；`lockSubjectRoleDefinitions/revokeAllActiveAssignments` 也注明了调用来源和顺序。
+- 但 Javadoc 不是编译期约束，无法阻止未来 Controller、Job、Scheduler 或其他 Service 直接注入接口并调用低层写方法。
+- 本轮没有确认到针对 `NewRbacAuthorizationCommandRepository` 注入点/方法调用者的专门架构测试。由于调用者全仓扫描未穷尽，这一项标记为 `ARCHITECTURE_GUARD_NOT_VERIFIED`，不写成“当前存在越权调用”或“已证明没有旁路”。
+- 建议的最小架构守卫应按 method-level allowlist 而非 package-wide allowlist：
+  1. `assignRole/revokeRole` 仅允许普通 Assignment ApplicationService 与委派 Assignment ApplicationService 调用；
+  2. `lockSubjectRoleDefinitions/revokeAllActiveAssignments` 仅允许 AdminService 生命周期编排调用；
+  3. `saveGrant/revokeGrant` 仅允许 TenantRoleGrantManagementApplicationService 调用；
+  4. `createRoleDefinition/updateRoleDefinition` 仅允许对应 TenantRoleCreation/Update ApplicationService 调用；
+  5. 测试代码可在单独规则中白名单，不得放宽生产代码规则。
+- 守卫应扫描编译后的字节码调用关系或采用 ArchUnit method-call rules；不能只 grep 源码，因为方法引用、静态导入和间接包装会漏检。新增规则应加入独立 CI step，前置步骤失败时仍按 workflow 规则运行。
+
+### 本轮结论
+
+- 普通和委派 Assignment 写路径都存在主体资格锁；委派路径通过 REPEATABLE_READ BatchFence + EvidenceProvider 锁操作者/目标主体，不是绕过锁。
+- 低层 repository 的安全性仍依赖上层事务/主体锁合同；当前源码 Javadoc 有合同，但尚未验证专门架构守卫。
+- 未发现已证实的生产越权调用者；但全仓调用者穷举未完成，不作无旁路保证。
+- 普通 assign/revoke 与真实 AdminService 删除/恢复并发 PG IT 仍是下一项测试缺口；本轮不重复已有委派/USER 停用覆盖。
+
+### 当前状态与执行边界
+
+- Backend main：`bd2697e24860e1682b166746e64b338ec3879c23`；最新 Run `51654169810` 仍 queued/conclusion=null；open PR `[]`。
+- Admin main：`c399a3c9ede73cff055a2807017ed39748dfbcf0`；最新 Run `51495946684` completed/failure；open PR `[]`。
+- 本轮仅远程静态源码审查；未修改 Backend/Frontend 业务源码，未执行本地编译、单测、PostgreSQL IT、Frontend 检查或 E2E。
+- 不 rerun queued Workflow，不制造新 Run；不合并、不部署、不执行 Backfill、不启用 Outbox Worker；PEP OFF。
+
+状态：`ORDINARY_ASSIGN_REVOKE_SUBJECT_LOCKED_BY_APPLICATION_SERVICE / DELEGATED_ASSIGN_REVOKE_SUBJECT_LOCKED_BY_RR_BATCH_FENCE / GRANT_AND_ROLE_WRITES_USE_DEDICATED_BATCH_FENCES / REPOSITORY_JAVADOC_CONTRACT_PRESENT / ARCHITECTURE_GUARD_NOT_VERIFIED / FULL_CALLER_ENUMERATION_INCOMPLETE / LOCAL_NOT_RUN / HOSTED_NOT_PASSED / PEP_OFF`。
