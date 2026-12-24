@@ -2309,3 +2309,47 @@ Jobs API 仍返回正确 Job 状态，但没有步骤明细；Backend guard 的 
 ### 工程边界
 
 本轮只完成状态刷新与日志可用性复核，没有修改 Workflow、业务源码或测试；没有执行本地命令，不能提供本地退出码/测试数。当前失败根因仍为 `UNKNOWN`，失败与 skipped 均不能计为通过。PEP 维持 OFF。
+
+
+
+## 70. 2026-12-25 Backend 本地 CI Job 映射与 Workflow 执行步骤覆盖复核
+
+基线 Backend `main@bd2697e24860e1682b166746e64b338ec3879c23`。本轮重新读取以下文件并核对 Job ID、Workflow steps、本地映射和发现器测试：
+
+- `.github/workflows/backend-ci.yml`（blob `c56bd1238b8c60e9b0dc59b9698a274c18d24915`）
+- `scripts/ci-local.sh`（blob `7158a019039dcc8c6c1fc16753a4d04d83f256eb`）
+- `scripts/acceptance/workflow-job-map.json`（blob `1bfd40b0f88f881c5c53db9529375dc015d72705`）
+- `scripts/acceptance/run-local-architecture-guards.sh`（blob `bcb09cd111f101c720a69a4bf391363a70cb1fbc`）
+- `scripts/acceptance/discover_workflow_jobs.py`（blob `19e0e4d1be737673a0b09946a85c375fe726f747`）
+- `scripts/acceptance/tests/test_discover_workflow_jobs.py`（blob `efb05340c3ed3745700690a6fb1b14ed9f7c7208`）
+- `scripts/acceptance/run_postgres_workflow_locally.py`（blob `7caaa8f58bfc52488c8cb550ea1977f895729c2f`）
+
+### 确认的覆盖问题
+
+1. `ci-local.sh` 调用发现器后，仍使用静态 `run_step` 序列执行本地任务；没有读取发现 JSON 或 `workflow-job-map.json`，没有按发现的 Job ID 调度，也没有逐个核对每个发现 Job 的实际执行结果。
+2. `workflow-job-map.json` 的 `local_commands` 并不完整表达 Workflow Job 的所有执行步骤和证据步骤：
+   - `linux-compile` 只映射 Java 25 容器脚本；Workflow 还包含 Docker Desktop 可用性/启动检查、Docker 版本诊断和有界镜像拉取重试测试。
+   - `alert-channel` 只映射冒烟脚本；Workflow 还包含 workflow_dispatch 精确 SHA 校验、Runner 诊断、结果发布和诊断附件步骤。
+   - `unit` 映射了主要测试命令，但未表达 Runner 诊断和 XML 测试结果汇总/归档步骤。
+   - `architecture-guards` 的本地脚本自行维护一份 Guard/测试列表；Workflow 也独立维护一份步骤列表，当前没有机器校验两者步骤覆盖一致。
+3. `discover_workflow_jobs.py` 仅检查 Job ID 映射是否存在、是否 executable、是否有 stale ID；不会比较 Workflow 的 step 名称/命令与本地映射覆盖。
+4. `test_discover_workflow_jobs.py` 覆盖顶层 Job 发现、缺失/过期 Job ID、executable 状态和 JSON 输出；没有测试顶层 runner 是否消费映射，也没有测试 Workflow step 与本地执行步骤的覆盖一致性。
+5. PostgreSQL `integration` runner 与上述静态路径不同：它会解析 Workflow integration Job 的具名 shell steps，并对声明/解析数量进行校验。它仍需真实本地执行验收，且其历史 report 清理风险见既有记录。
+
+### 影响与边界
+
+这是静态源码核对确认的架构缺口：Job 级别的发现、映射和实际执行没有形成统一闭环；部分 Job 的本地映射也不能单独证明与 Workflow 的所有执行/诊断步骤等价。不能据此断言上述遗漏的辅助步骤已经造成某次业务测试失败，也不能把该问题认定为 Backend Run #15651 Guard failure 的根因。
+
+### 建议修复方向
+
+- 将映射改为结构化步骤定义，明确区分测试/验收步骤、环境准备、诊断和证据归档；不要直接对任意字符串使用 `shell -c` 执行。
+- 顶层 runner 消费发现结果和结构化映射，逐个 Job 产出 EXECUTED / NOT_RUN / BLOCKED / NOT_MAPPED 状态。
+- 对能够从 Workflow 安全解析的 Job（至少 architecture-guards、linux-compile、unit、alert-channel）增加 step 覆盖审计；对不支持的表达式或 action 明确标为 NOT_SUPPORTED/NOT_VERIFIED，不静默忽略。
+- 新增回归测试：新增/删除 Job、映射缺失/过期、命令变更、步骤缺失、独立 Job 失败继续执行、依赖失败阻断、诊断步骤未执行、报告状态一致性。
+- 保留 integration runner 已有的 Workflow-driven 执行方式，避免为统一调度而退化为第二套硬编码命令表。
+
+### 本轮执行边界
+
+本轮仅读取远程源码并进行静态比较；没有修改 Backend 源码或 Workflow，没有运行测试，没有创建修复分支/PR，也没有触发 GitHub Actions。当前执行容器没有仓库工作区，无法安全完成本地实现与验证。PEP 继续 OFF；不合并、不部署、不执行 Backfill、不启用 Outbox Worker。
+
+状态：`LOCAL_CI_JOB_MAPPING_STEP_COVERAGE_GAP_CONFIRMED / TOP_LEVEL_RUNNER_DOES_NOT_CONSUME_MAPPING / DISCOVERY_TESTS_LACK_EXECUTION_PARITY_COVERAGE / SOURCE_UNMODIFIED / LOCAL_NOT_RUN / PEP_OFF`。
