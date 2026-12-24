@@ -2645,3 +2645,29 @@ Jobs API 仍返回正确 Job 状态，但没有步骤明细；Backend guard 的 
 - 最终相关提交：Runner 结果回填 3a4d7a71fc68a90fac17e35afbdc08c728f6d45a；Runner 换行修正 68759b4f3ab7f6047d3ad817e701a1f238519b10；测试覆盖修正 84c5426c318e8f8ddb10354f67558432cbed0ed4、dcdbbee97a7f19e91f1c282cb30469507dd45151；执行前 NOT_RUN 初始化 9004848722ec4e19b22c1616abcaf3c1d6266393。
 - 远程最终回读确认 Runner 的执行前/执行后 Inventory 写入、真实换行、测试导入与 PASS/FAIL/跳过/依赖阻断/NOT_RUN/Action 状态断言；Backend 验收分支相对基线 ahead 47 / behind 0。
 - 本地 Python 测试仍未执行；最终状态 REMOTE_READBACK_VERIFIED / LOCAL_NOT_RUN，不得标记测试通过。
+
+
+## 82. 2026-12-25 Workflow Step 结果增量持久化与中断恢复
+
+复查 §81 时发现，执行器此前只在全部 Shell Steps 结束后写出 step-results.json。若进程在中途被 Ctrl-C、异常终止或外部终止，已经完成的步骤结果可能全部丢失；而执行前 Inventory 会继续显示 NOT_RUN，造成证据失真。
+
+修复与规则：
+
+- `execute_steps()` 在开始时初始化 step-results.json 空数组；每个 PASS/FAIL、UNSUPPORTED_CONDITION、SKIPPED_CONDITION、SKIPPED_DEPENDENCY_FAILED 结果产生后立即写入当前完整结果集。
+- 主执行入口使用 finally，在正常返回或异常传播前读取已持久化的 step-results.json，并尽可能回填 workflow-step-inventory.json；没有已完成结果的步骤保持 NOT_RUN。
+- 明确 `UNSUPPORTED_CONDITION` 是失败状态而不是普通条件跳过，并新增 Inventory 回填测试。
+- 新增中断回归测试：模拟首个步骤成功、第二个步骤抛出 KeyboardInterrupt，验证首个步骤的 PASS 仍保留在有效 JSON 结果文件中。
+- 工程规则新增 §1.98，要求逐步持久化和中断恢复。
+
+### 变更证据
+
+- Backend 验收分支：`acceptance/local-guard-failure-20261225`。
+- Runner 增量持久化：`774868c909cf944f42541751437730126a8f437c`；JSON 换行修正：`cd402ea78f13a8e8d132333c2486aebb85147f8a`。
+- 中断测试：`4cf4fc0792e79907da353c849e1f7aaba99e0003`；UNSUPPORTED_CONDITION Inventory 测试：`60c619276b896a5b8a6d5b0646c5268c4a92a27e`。
+- 规则 §1.98：`78b58a3156170916fc21ff11595f99b1498d42bd`。
+- 远程回读确认增量写入、finally 回填、中断测试及规则；Backend 分支相对基线当时 ahead 51 / behind 0（新增最后测试提交后应以最新 compare 为准）。
+
+### 验证边界
+
+- GitHub 远程源码回读不等于代码执行；本轮未运行 Python unittest、compile、Docker、Maven 或 PostgreSQL。
+- 状态保持 `REMOTE_READBACK_VERIFIED / LOCAL_NOT_RUN`。未创建 PR、未合并、未部署；PEP 保持 OFF。
