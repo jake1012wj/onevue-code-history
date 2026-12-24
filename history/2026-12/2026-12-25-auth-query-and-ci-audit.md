@@ -2553,3 +2553,27 @@ Jobs API 仍返回正确 Job 状态，但没有步骤明细；Backend guard 的 
 - 已远程回读确认解析器在 shell 过滤前扫描所有具名 Step，且回归测试覆盖重复 action 名称。
 - 未运行 Python unittest、Workflow parser 或 PostgreSQL 集成验收；状态为 `SOURCE_UPDATED / REMOTE_READBACK_VERIFIED / LOCAL_NOT_RUN`。
 - 未触发在线 Workflow，未创建 PR、未合并、未部署；PEP 保持 OFF。
+
+
+## 79. 2026-12-25 PostgreSQL Workflow Step 类型解析拒绝静默遗漏
+
+继续检查 integration Job 的 YAML Step parser，发现具名 Step 如果既没有 `run` 也没有 `uses`，以及未命名且既不是 `run` 也不是 `uses` 的 Step，都会被当作普通非 shell Step 静默忽略。这样新增的未知 Step 类型可能绕过本地验收覆盖检查。
+
+修复：
+
+- 明确识别 `run` 与 `uses` 两类 Step。
+- 未命名的 `run` Step 继续 fail closed。
+- 未命名的未知 Step 类型 fail closed；未命名 `uses` 仍允许，因为当前 Workflow 已存在此类 Action，且它不作为 shell 命令执行。
+- 具名但既不是 `run` 也不是 `uses` 的 Step fail closed。
+- 新增三项测试：未命名 Action 合法但不进入 shell 执行列表、未命名未知类型拒绝、具名未知类型拒绝。
+
+### 变更证据
+
+- Runner 提交：`8679260b6ce910a662c0ddadbe8fb8a67ef8809c`，blob `8ad17be294d4e118d85bf21aa6efd71d2a38c214`。
+- 测试提交：`c397cd54605cfe8231db71a777bd189adf76cc3f`，blob `b7c17827318a5da27bca1a62bfdeac0062934c8d`。
+
+### 验证边界
+
+- 已远程回读确认解析规则与三项测试源文件已提交。
+- 未运行 Python unittest、YAML parser 或 PostgreSQL 集成验收；状态为 `SOURCE_UPDATED / REMOTE_READBACK_VERIFIED / LOCAL_NOT_RUN`。
+- 未触发在线 Workflow，未创建 PR、未合并、未部署；PEP 保持 OFF。
