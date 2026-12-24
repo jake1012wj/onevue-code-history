@@ -65,3 +65,17 @@ main：`97569d0b1df09beabf14c34bcb2aae03e1ec8a85`
 3. 实现 Auth user lookup PostgreSQL IT 并纳入 Workflow/local runner。
 4. 修复并验证 GitHub Actions 启动前失败根因；分别记录本地和 Hosted 验收证据。
 5. 继续并行盘点 Admin、Ops、AI Dev、AI Studio、AI Chat 与公共模块，不因 Backend 单一分支受阻而停摆。
+
+
+## 6. 2026-12-25 后续复核更正
+
+本节更正前文第 1 节“分支文件存在重叠”的表述。重新读取 main 相对 merge-base 的 8 个提交变更文件，并与 PR #2582 的 11 个变更文件路径逐一比对后，**未发现两组变更存在同路径文件冲突**。此前“文件存在重叠”缺少证据，予以撤回。
+
+- PR #2582 仍为 Open + Draft，HEAD 仍为 `1b6739485f8f76541ce8bec8b6b6d801dce35135`；main 仍为 `97569d0b1df09beabf14c34bcb2aae03e1ec8a85`。
+- PR 与 main 的相关 Workflow 分别为 #15649、#15650；两者 Architecture Guard Job 均为 completed/failure，步骤数组为空，日志归档不可取得（BlobNotFound）；其余 Job queued。根因仍为 `NOT_VERIFIED`。
+- 当前执行容器根目录及常见挂载位置均未发现 OneVue checkout。因此本轮不能完成分支合并同步、不能运行本地测试，也不能声称完成冲突解决。
+- GitHub PR API 当前报告 `mergeable=true`，这仅是 GitHub 对可合并状态的估计，不等于已同步 main，也不替代本地完整构建与验收。
+- Auth 邮箱查询风险仍待处理：需先取得完整调用点，再统一多候选、ACTIVE、软删除和租户 Membership 语义；PostgreSQL IT 尚未实现。
+- PR 评论 `8042723642` 已更正“文件路径重叠”结论。
+
+本轮状态：分支同步 `NOT_RUN`；本地验收 `LOCAL_NOT_RUN`；Hosted Architecture Guard `FAILURE / ROOT_CAUSE_NOT_VERIFIED`。继续保持 PR Draft、PEP OFF；不执行 Backfill、不启用 Outbox Worker、不部署。
