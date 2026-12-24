@@ -192,3 +192,40 @@ main：`97569d0b1df09beabf14c34bcb2aae03e1ec8a85`
 ### 本轮结论
 
 三产品的直接 Maven 产品依赖边界目前基本分离，AI Dev 没有直接依赖 AI Studio/Chat；但 `onevue-ai-core` 与 `onevue-ai-config` 仍承载过多平台/运行时/持久化职责，是下一阶段真正需要拆分的共享边界。不能仅凭模块拆分或 README 声明就认定 AI 体系已经完全解耦。
+## 11. 2026-12-25 AI Core 类级归属与重复适配器复核
+
+审查基准仍为 Backend main `97569d0b1df09beabf14c34bcb2aae03e1ec8a85`。本节读取了 Core 关键 Java 源码、AI Config 的 Provider 实现，以及 AI Dev/Studio 各自的 HTTP Factory。
+
+### A. 必须从 Core 移出的平台适配器
+
+- `TenantProviderConfigurationStore`：直接依赖 `DatabaseClient`、R2DBC PostgreSQL Json、`TenantContext`、Spring Component/Conditional、HTTP Status。它是迁移期 legacy 数据库 Adapter，不属于 Core；应移到 AI Config 的 legacy persistence adapter 包，并继续受独立连接 fallback 条件保护。
+- `TenantProviderRegistry`：同样直接依赖 R2DBC `DatabaseClient` 和 `TenantContext`，属于 Provider Runtime Lookup 的持久化 Adapter，应与配置 Store 同归 AI Config，而非 Core。
+- `LegacyProviderConfigurationManagementAdapter`：是连接新 Port 与旧 Store 的迁移桥接，依赖 Spring Conditional/Component，随 Store 一并移入 AI Config；迁移结束后删除 fallback，而非永久保留在 Core。
+- `ProviderRuntimeDescriptor.adapterFamily()` 直接抛 Spring `ResponseStatusException`，使本应为不可变运行时快照的 record 依赖 Web 层。应将 adapter type 校验移入 adapter/应用边界，领域/契约层只返回类型或使用不依赖 Spring 的领域异常。
+- `JwtAuthConverter`、`TokenAuthConverter`、`SecurityConfig`、`AiTenantContextWebFilter` 属于服务认证/HTTP 过滤器适配。Auth 是 OneVue 唯一认证入口；AI 产品只能消费平台认证后的主体/租户上下文，不应在 AI Core 复制 JWT 认证转换或独立认证策略。需按 AI Dev、AI Studio、AI Chat 服务安全配置逐一核对，再迁移到服务组合层或平台认证适配器，避免破坏资源服务器的 JWT 验证。
+
+### B. 运行时 SPI 与具体实现边界
+
+- `ProviderConfigurationManagement`、`ProviderRuntimeLookup`、`ProviderSecretResolver`、`ProviderModelCatalog` 与 `TenantLlmRuntime` 是可保留的共享接口候选；但当前均使用 Reactor `Mono/Flux`，因此不是纯 Java `ai-contract`，应归 `ai-runtime-spi`（反应式运行时接口）而非无框架的纯契约包。
+- `ProviderConfigurationManagement` 的 Command/View 使用 Java records，方向正确；但 `InferenceRequest`、`InferenceResponse`、`LlmRequest`、`LlmResponse`、`RuntimeContext` 仍是 Lombok `@Data/@Builder` 可变 class。应先明确 API DTO、领域输入输出、运行时上下文的边界，再按不可变 record 迁移；不能简单全量替换而丢失 builder、默认值、集合防御性拷贝或序列化兼容。
+- `ProviderHttpClientFactory`、`ProviderHttpClientTransport`、DNS/IP pinning、Netty Resolver 和 WebClient 是网络运行时实现，保留在受控的 `ai-runtime-adapter`/平台 Provider 网络适配层；纯契约模块不得依赖这些实现。
+- Provider 厂商实现（OpenAI、Claude、Gemini、DeepSeek、Qwen、Ollama 等）是 Provider adapter，不是基础契约。应从共享接口按插件/适配器注册，不应让纯契约层包含厂商 DTO、HTTP Client、编译器实现。
+
+### C. 新发现的重复与无效工具
+
+- AI Dev 与 AI Studio 各自实现 `ProviderHttpClientFactory` 和 `ProviderAddressResolverGroup`，逻辑高度重复；两者都依赖平台 `ProviderNetworkPolicySnapshotReader` 和 Core `ProviderHttpClientTransport`。应抽取共享的无状态传输构造/解析策略实现，产品差异（Ollama loopback、LM Studio、private LAN）作为显式策略输入，避免两套安全实现长期漂移。
+- AI Studio 的 Factory 仍保留 `ignoredLegacyPinnedLanFlag` 参数并按其选择 LM Studio resolver，参数名表明兼容历史但实际影响路由；应在调用点迁移后删除旧重载，不能继续保留误导性参数。
+- Core `MysqlQueryTool` 当前仅读取 SQL 字符串并返回空 `rows`；`WebSearchTool` 返回硬编码 Spring 文档链接，均不是可执行工具实现。它们不应以真实工具能力注册给 Agent。应删除占位实现或明确标记为 disabled/unavailable，工具注册必须只暴露有真实执行器、权限、超时、审计与数据边界的实现。
+
+### D. 推荐拆分顺序
+
+1. 先把 `TenantProviderConfigurationStore`、`TenantProviderRegistry`、`LegacyProviderConfigurationManagementAdapter` 从 Core 移到 AI Config；保持 Port 与数据库行为不变，并增加 fallback / 独立连接上下文 IT。
+2. 将 `ProviderRuntimeDescriptor` 的 Spring 异常移出契约 record；增加未知 adapter type 的 fail-closed 单测。
+3. 抽取 AI Dev/Studio 重复 Provider HTTP transport 策略，先统一测试矩阵（公网 DNS rebinding、loopback、RFC1918、CIDR 快照变化、IPv4/IPv6、资源关闭），再移除重复实现。
+4. 从 Core 移除认证转换/服务过滤配置，明确 AI 产品仅消费平台 Auth 的认证主体与 tenant context；分别验证三个产品的独立 Security Context 启动。
+5. 将纯 records/commands/results/events 迁移到 `ai-contract`；Reactor SPI 迁移到 `ai-runtime-spi`；Provider 厂商 DTO/转换/HTTP 客户端放到 adapter 层；DAG/Node/Tool 执行器根据实际调用方决定共享 runtime 或产品私有。
+6. 禁止占位 Mysql/WebSearch 工具进入工具注册表；增加工具可用性、授权、审计和失败关闭测试。
+
+### 状态与限制
+
+本节是类级只读审查，尚未移动源码或修改 POM；没有执行 Maven、启动测试上下文或验证网络安全回归。代码迁移 `NOT_IMPLEMENTED`，本地验收 `LOCAL_NOT_RUN`。以上建议不得被描述为已完成重构。
