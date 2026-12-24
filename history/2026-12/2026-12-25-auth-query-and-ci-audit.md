@@ -2380,3 +2380,28 @@ Jobs API 仍返回正确 Job 状态，但没有步骤明细；Backend guard 的 
 - 未运行 Python unittest、Bash、Node、Maven、Docker 或 PostgreSQL；本轮变更状态为 `SOURCE_UPDATED / REMOTE_READBACK_VERIFIED / LOCAL_NOT_RUN`，不是测试通过。
 - 未触发在线 Workflow；未创建 PR、未合并、未部署。PEP 保持 OFF。
 - 该修复只收紧 Job 级 executable 门禁，不解决 §70 中顶层 runner 尚未消费结构化步骤映射、Workflow step 覆盖审计不足等更大范围问题；这些仍需独立设计与真实本地验收。
+
+## 72. 2026-12-25 本地 PostgreSQL 验收仅清理 Maven 测试报告（避免误删业务报告）
+
+复核 `scripts/acceptance/run_postgres_workflow_locally.py` 时发现，本地 integration runner 在执行前清理 `target` 下所有名称包含 `-reports` 的目录。该条件超出了其注释所述的“清理 Maven 测试报告”范围，可能删除业务或其他工具生成的报告数据。
+
+在 Backend 验收分支 `acceptance/local-guard-failure-20261225` 收紧清理边界：
+
+- 抽取 `clean_maven_test_reports(root)`，只删除 `target/surefire-reports` 与 `target/failsafe-reports`。
+- 跳过符号链接目录，避免沿链接误触外部工作区数据。
+- 保留 `target` 下的其他 `*-reports` 目录。
+- 新增 `test_cleanup_removes_only_surefire_and_failsafe_reports`，覆盖 Surefire/Failsafe 删除与业务报告保留行为。
+- 同步更新 `workflow-job-map.json` 的 integration 说明，明确清理范围及尚未验收状态。
+
+### 变更证据
+
+- Runner：`803d733090f66bd59f61ba9f72177dd049d0b70a`
+- 回归测试：`7abab566b1f4c9c24f8ab21540bcfc8e5127a190`
+- Job 映射说明：`2bd527f716d1785b831a818dd7128a9f427522fe`
+- 验收分支：`acceptance/local-guard-failure-20261225`
+
+### 验证边界
+
+- 已通过远程源码回读确认清理函数、调用点、回归测试及映射说明。
+- 未运行 Python unittest；未执行真实文件清理、Maven、Docker 或 PostgreSQL 集成测试。状态为 `SOURCE_UPDATED / REMOTE_READBACK_VERIFIED / LOCAL_NOT_RUN`。
+- 未触发 GitHub Actions；不创建 PR、不合并、不部署。PEP 保持 OFF。
