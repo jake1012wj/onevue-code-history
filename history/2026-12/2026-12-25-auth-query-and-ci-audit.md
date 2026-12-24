@@ -410,3 +410,34 @@ main：`97569d0b1df09beabf14c34bcb2aae03e1ec8a85`
 ### 本轮执行边界
 
 本轮只读取 PR HEAD 静态文件并确认上述逻辑缺口；没有修改 Backend 源码、没有提交 PR 修复、没有运行 Python unittest/Bash/Maven/Docker，也没有触发新的 GitHub Actions Run。当前执行环境仍无 Backend 仓库 checkout，状态为 `STATIC_GAP_CONFIRMED / LOCAL_NOT_RUN`。Architecture Guard Hosted Failure 的根因仍为 `NOT_VERIFIED`，不能将本节静态发现等同于已定位 Hosted failure。PR #2582 继续保持 Draft；PEP OFF；不执行 Backfill；不启用 Outbox Worker；不部署。
+
+
+## 20. 2026-12-25 PostgreSQL 本地 Runner 超时与中断清理语义缺口
+
+本轮只读复核 Backend PR #2582 HEAD `1b6739485f8f76541ce8bec8b6b6d801dce35135` 的 `.github/workflows/backend-ci.yml`、`scripts/acceptance/run_postgres_workflow_locally.py` 与 `scripts/acceptance/run-local-postgres-integration.sh`，发现两项新的本地验收可靠性缺口：
+
+### 20.1 Job 超时未被本地 Runner 执行
+
+- GitHub integration Job 明确设置 `timeout-minutes: 60`。
+- 本地 Runner 的 `execute_steps()` 使用 `subprocess.run(...)`，没有 timeout 参数；`main()` 也未解析或执行 Job 级超时。
+- 因此本地 PostgreSQL 集成验收可能无限等待，而 GitHub Hosted Job 最迟按 60 分钟终止；两边执行语义不一致，也无法保证本地执行器自身有界。
+- 修复应读取 Workflow Job 的 timeout-minutes，建立单调时钟总 deadline，并将剩余时间传给每个 step；超时后记录专用状态/退出码、终止当前 shell 进程组并进入资源清理。不得将 timeout 记为 PASS 或普通 SKIPPED。
+
+### 20.2 本地进程被中断时没有保证 Compose 清理
+
+- Workflow 定义 `Stop CI dependencies`，使用 `if: always()`，正常失败路径会执行当前 Compose 项目的 down/volumes 清理。
+- 本地 Runner 没有 SIGINT/SIGTERM 处理、没有顶层 try/finally 清理路径；`execute_steps()` 对 KeyboardInterrupt/外部终止没有恢复逻辑。
+- 本地 Compose project 默认包含当前 Python PID。若用户中断本地 CI 或进程被外部终止，后续 `Stop CI dependencies` step 不会运行；下一次启动使用新 PID 的 project 名，正常启动前的清理也不会命中旧 project，可能遗留容器、网络和卷。
+- 修复应在 Runner 生命周期建立可恢复的 cleanup guard：捕获可处理信号、记录中断状态、停止/等待当前 step 子进程、对本次唯一 project 执行限定范围的 Compose down；正常退出与失败退出共用 finally 清理。SIGKILL/主机掉电无法保证即时清理，应额外写入带 project 名、run metadata 和状态的残留登记，并提供只清理明确登记且确认归属的 stale-project 回收命令；严禁全局 prune 或清理其他任务资源。
+
+### 验收要求
+
+1. 测试 Job deadline 到期时 step 进程被终止、后续清理仍运行、最终状态为 TIMEOUT/FAILURE。
+2. 测试 SIGINT/SIGTERM 时记录中断、停止子进程并仅清理当前 project。
+3. 测试清理失败必须保留明确失败证据与残留 project 登记；不得覆盖原始测试失败。
+4. 测试并发两个本地 project 时，中断其中一个不会清理另一个。
+5. 本地报告需记录配置超时、实际耗时、超时 step、终止结果、cleanup 退出码及残留资源标识。
+
+### 执行边界
+
+本节为 PR HEAD 静态源码审查；没有 Backend checkout，未修改 Backend 源码，未运行 Python/Bash/Maven/Docker/PostgreSQL/Redis 测试，未触发 Hosted rerun。新发现状态：`STATIC_GAP_CONFIRMED / LOCAL_NOT_RUN`。它们不是当前 Architecture Guard Hosted failure 的已证实根因。PR #2582 保持 Open + Draft；PEP OFF；不执行 Backfill；不启用 Outbox Worker；不部署。
