@@ -955,3 +955,41 @@ Backend 仓库当前树中共有 328 个 SQL migration 文件。本轮只读取�
 本轮仅调用 GitHub API 核对 PR、merge commit、main ref、compare 祖先关系、main 最新提交 diff 与 workflow jobs；未修改 Backend 源码，未运行本地测试或 PostgreSQL IT，未执行部署、回滚或历史改写。状态：`PR_2582_MERGED / MAIN_CONTAINS_MERGE_COMMIT / MAIN_GUARD_FAILURE / OTHER_REQUIRED_JOBS_QUEUED / ROOT_CAUSE_NOT_VERIFIED / LOCAL_NOT_RUN_THIS_SESSION`。
 
 后续以当前 main HEAD 为唯一工作基线：先取得 Architecture Guard 失败 annotation/日志或复现命令，定位根因；再在可用 checkout 中审查 Runner 变更是否真正关闭既有安全缺口，并完成本地 + Hosted 双通道验收。禁止把 PR merge 事件、PR 评论中的自述或 queued Jobs 当作测试通过证据。PEP 保持 OFF；不执行 Backfill；不启用 Outbox Worker；不部署；不自动 revert。
+
+
+## 37. 2026-12-25 main Architecture Guard 诊断产物与执行映射复核
+
+### 复核基线
+
+- Backend main HEAD：`bd2697e24860e1682b166746e64b338ec3879c23`。
+- Workflow Run：`51654169810`。
+- Architecture Guard Job：`159667290922`，状态 `completed/failure`。
+- 其他四个 Job：仍为 `queued`。
+- 本轮重新请求五个 Job 的 steps，均返回空数组；五个 Job logs 均返回 Azure `BlobNotFound`。失败命令和 annotation 正文仍不可读取，Hosted 根因保持 `NOT_VERIFIED`。
+
+### 已确认的诊断产物缺口
+
+只读检查 `.github/workflows/backend-ci.yml`：
+
+1. Architecture Guard 的首个步骤 `Discover workflow jobs and audit local execution mappings` 执行发现器，并将 unittest 输出写入 `workflow-job-discovery-tests.log`。
+2. `Preserve architecture guard diagnostics` 的 artifact path 未包含 `workflow-job-discovery-tests.log`，也未包含 `workflow-job-discovery.json` 或 PostgreSQL module audit test 的独立日志。
+3. `Publish architecture guard diagnostics summary` 的循环清单同样没有这些首阶段产物。
+4. 因此，首个步骤失败时，其关键日志没有进入当前设计的 artifact / Step Summary 诊断通道。该缺口会降低失败可诊断性；它本身不能证明当前 Guard 是在哪个测试或命令失败。
+
+### 执行映射完整性仍未闭环
+
+读取 `scripts/acceptance/discover_workflow_jobs.py`、`workflow-job-map.json`、`scripts/ci-local.sh`、`run-local-architecture-guards.sh` 与 `test_discover_workflow_jobs.py`：
+
+- 发现器仍以 `bool(item.get("executable", False))` 作为可执行判断；没有校验 `local_commands` 是否非空且均为有效字符串，没有校验命令是否注册，也没有核对实际消费者/调度证据。
+- 映射表声明的命令仍未成为本地总执行计划的唯一数据源；`scripts/ci-local.sh` 和 Architecture Guard Runner 保留各自固定命令序列。
+- 测试文件中当前两个真实 Workflow 断言与当前映射表在静态文本层面一致：5 个 Job、0 个 non-executable，integration 显示 `IMPLEMENTED_NOT_VERIFIED executable=true`。这只排除了先前已过期断言仍留在当前文件这一种静态可能，不代表测试已经运行，也不解释 Hosted Guard failure。
+- 当前发现器及映射闭环缺口仍需要真实 checkout 中实现命令注册、唯一计划消费、执行覆盖率与逐命令证据校验；不可仅增加测试或修改期望值。
+
+### 后续修复要求
+
+1. 将 discovery JSON、discovery unittest、PostgreSQL module audit unittest 的日志纳入 artifact 和 Step Summary；即使首阶段失败也必须有 `if: always()` 诊断步骤保存已有日志。
+2. 让本地执行计划由单一 Job 映射/命令注册清单生成；验证 Workflow Job IDs、映射 IDs、命令注册、实际调度与执行证据集合一致。
+3. 对空命令、非法命令、未注册命令、重复命令、未消费映射、实际执行覆盖率不足添加 fail-closed 回归测试。
+4. 在真实 checkout 运行首阶段命令、完整 Architecture Guard 与本地 CI，保存真实退出码和日志；之后才针对新 SHA 获取 Hosted 验收结果。
+
+本轮仅读取 main 文件和 GitHub Actions 状态，未修改 Backend 源码、未运行本地测试、未触发 rerun、未创建新 Workflow Run。状态：`DIAGNOSTIC_ARTIFACT_GAP_CONFIRMED / EXECUTION_MAPPING_GAP_STILL_OPEN / HOSTED_ROOT_CAUSE_NOT_VERIFIED / LOCAL_NOT_RUN`。不自动回滚 main、不部署；PEP OFF；不执行 Backfill；不启用 Outbox Worker。
