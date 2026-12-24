@@ -465,3 +465,28 @@ main：`97569d0b1df09beabf14c34bcb2aae03e1ec8a85`
 ### 执行边界
 
 本节是 PR HEAD 的只读源码审查；没有 Backend checkout，未修改 Backend 源码，未运行 Python/Bash/Docker/PostgreSQL 测试，未执行任何 Compose 清理命令，也未触发 Hosted rerun。状态：`STATIC_SECURITY_GAP_CONFIRMED / LOCAL_NOT_RUN`。这是新增的本地资源隔离风险，不是当前 Architecture Guard Hosted failure 的已证实根因。PR #2582 保持 Open + Draft；PEP OFF；不执行 Backfill；不启用 Outbox Worker；不部署。
+
+
+## 22. 2026-12-25 本地 PostgreSQL 验收证据未绑定干净工作树与目标 SHA
+
+继续只读审查 Backend PR #2582 HEAD `1b6739485f8f76541ce8bec8b6b6d801dce35135` 的 `scripts/acceptance/run_postgres_workflow_locally.py`，发现本地验收证据的源码归属尚未被强制保证：
+
+### 已确认事实
+
+- `main()` 将 `GITHUB_EVENT_NAME` 固定设置为 `local`；`condition_skip_reason()` 对 `github.event_name == 'workflow_dispatch'` 返回 `manual dispatch only`，因此 Workflow 中的 `Verify exact source SHA for manual acceptance` 步骤在本地 Runner 中总是被跳过。
+- 本地 Runner 没有 `--expected-sha` 参数，也没有在启动任何 Compose/DB 操作前执行目标 SHA 比较。
+- `run-metadata.json` 只记录 `git rev-parse HEAD` 和 branch；没有采集 `git status --porcelain`、tracked diff、staged diff、untracked 文件，也没有拒绝 dirty working tree。
+- 因此开发者可以在存在未提交/未跟踪修改的工作树运行完整 PostgreSQL 验收，而报告仍只标记 HEAD SHA。该证据不能证明被验收的实际文件树等于报告记录的 commit。
+- 目前 Hosted manual dispatch 的 SHA guard 不能补足本地缺口：本地 Runner 明确将事件类型设为 `local`，并跳过该步骤。
+
+### 修复要求
+
+1. 增加必填 `--expected-sha`（或等价明确参数）；在启动 Docker、Compose 清理、数据库操作之前，比较 expected SHA 与 HEAD，缺失/不匹配直接退出并写入失败证据。
+2. 默认要求 Git 工作树干净：检查 staged、unstaged、untracked 文件；发现任意变化即拒绝完整验收。若未来确需验证工作树补丁，必须将 patch/diff 内容摘要、文件清单、状态和独立工作树标识写入证据，并明确标记为非 commit-exact 验收，不得与精确 SHA 通过记录混同。
+3. 报告同时记录 expected SHA、actual HEAD、branch、dirty flag、porcelain 状态摘要、tracked diff hash、untracked 文件列表及 Runner 脚本自身版本；验证在任何资源副作用前完成。
+4. 增加测试：缺少 expected SHA、不匹配 SHA、staged/unstaged/untracked 变更均在调用 Docker 前失败；干净且 SHA 匹配才允许继续；测试报告不能将 dirty tree 记为 commit-exact PASS。
+5. 将 Hosted 与本地的验收证据 schema 统一，分别保留 execution environment，不允许仅凭 HEAD 字段宣称相同源码树。
+
+### 执行边界
+
+这是 PR HEAD 的静态审查；没有 Backend checkout，未修改 Backend 源码，未运行 Python/Bash/Maven/Docker/PostgreSQL 测试。状态：`STATIC_EVIDENCE_INTEGRITY_GAP_CONFIRMED / LOCAL_NOT_RUN`。不代表 Hosted Architecture Guard failure 的已证实根因。PR #2582 继续 Open + Draft；PEP OFF；不执行 Backfill；不启用 Outbox Worker；不部署。
