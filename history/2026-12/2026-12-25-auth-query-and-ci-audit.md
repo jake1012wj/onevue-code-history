@@ -1462,3 +1462,41 @@ Backend 仓库当前树中共有 328 个 SQL migration 文件。本轮只读取�
 - 本轮没有验证运行数据库的实际 catalog，也没有验证部署数据的 null 比例。
 
 状态：`ROLE_DATA_SCOPE_FRONTEND_AND_BACKEND_PERMISSION_MATCH_CONFIRMED / TENANT_CONTEXT_TRUST_BOUNDARY_CONFIRMED / AUTHORIZATION_REVISION_AND_OUTBOX_INVALIDATION_CONFIRMED_IN_SOURCE / GLOBAL_ROLE_MEMBER_INVALIDATION_SCOPE_REVIEWED / SERVICE_UNIT_TEST_CASES_PRESENT_NOT_EXECUTED / DATA_SCOPE_SEPARATE_POLICY_PROPERTY_BOUNDARY_DOCUMENTED / OLD_HELPER_REPO_WIDE_CALLSITE_SCAN_INCOMPLETE / NO_CONFIRMED_PRIVILEGE_ESCALATION / PEP_OFF / LOCAL_NOT_RUN / HOSTED_CI_PENDING`。
+
+
+## 53. 2026-12-25 角色创建/基础编辑数据范围默认值与 API 兼容字段审查
+
+基线 Backend `main@bd2697e24860e1682b166746e64b338ec3879c23`、Admin Frontend `main@c399a3c9ede73cff055a2807017ed39748dfbcf0`。
+
+### 已确认的角色创建语义
+
+1. 当前前端 `RolePage.tsx` 的 `roleCrud.emptyValues` 将表单本地 `dataScope` 初始值设为 `ALL`，但角色基础编辑表单并不拥有数据范围写权限；数据范围通过独立弹窗提交。
+2. 前端 `onSave` 在创建/编辑角色时仍把 `dataScope/bizScope` 放入 `RoleSaveRequest`，并在编辑时优先保留列表行原值，避免基础角色编辑意外覆盖数据范围。
+3. Backend `AdminController.saveRole` 的 API 文档明确声明 `dataScope/bizScope` 是历史兼容字段，服务端忽略且不持久化；数据范围变更必须走独立、受 `system:role:data-scope:edit` 保护的 API。
+4. `RoleServiceImpl.create` 不采纳请求体中的 dataScope/bizScope，固定写入 `dataScope=SELF`、`bizScope=null`，并初始化 `authorizationRevision=1`。这落实了“创建角色默认最小 SELF，只有专用权限接口可显式扩大”的后端规则。
+5. `RoleServiceImpl.update` 不修改已有 dataScope/bizScope；只处理角色编码、名称、保护标记、字段权限、状态和排序等基础属性。授权属性变化要求提交当前 authorizationRevision，递增版本并写成员 Outbox；纯名称/排序更新不触发授权版本变更。
+6. `RoleServiceImpl.updateDataScope` 是唯一审查到的角色级 dataScope/bizScope 写入口；它要求非 null scope，独立校验 revision，实际变化才递增版本并写 Outbox。
+
+### 结论与风险定级
+
+- 当前创建时前端本地默认值 ALL 与后端实际创建值 SELF 不一致，但因为后端明确忽略兼容字段并固定写 SELF，这不是数据范围扩大漏洞；创建后重新加载应展示后端返回的 SELF。
+- 编辑时前端把已有 dataScope/bizScope 作为兼容字段回传，后端忽略它们，避免旧客户端/旧页面字段误覆盖专用数据范围接口。这是有意兼容行为，但请求 DTO 容易让开发者误以为基础保存可以更新数据范围。
+- `RoleSaveRequest` 继续把 dataScope/bizScope 定义为可写字段，与服务端实际忽略语义不够清晰；建议在确认旧客户端迁移完成后，从基础保存请求类型移除这两个字段，并让角色响应类型保留只读属性。移除前需核对所有调用方，避免破坏仍在使用的兼容客户端。
+- Controller 当前请求体仍直接使用持久化实体 `OnevueRole`，而不是独立 API DTO；这延续了 API DTO 与持久化模型耦合，属于模型边界债务。本轮未改变接口，避免无本地构建/合同测试条件下直接改造请求形状。
+
+### 后续动作
+
+1. 将创建表单本地 dataScope 默认值改为与后端真实创建规则一致，或从基础角色表单状态彻底移除 dataScope/bizScope；不要显示一个用户无法通过该表单保存的伪设置。
+2. 将基础保存请求 DTO 与角色响应模型分离：基础保存请求不包含 dataScope/bizScope，响应字段作为只读展示；独立数据范围 API 继续承载写操作。
+3. 盘点所有旧客户端、API helper 和表格/批量字段权限保存调用，完成兼容期后再删除请求兼容字段及旧后端接口。
+4. 增加 HTTP 合同测试：创建请求即使携带 `dataScope=ALL` 也必须返回 SELF；基础编辑请求携带不同 dataScope/bizScope 不得覆盖数据库值；专用数据范围接口在授权成功时才能改变范围。
+5. 本轮仅静态审查，没有运行上述测试；不将源码断言当作验收通过。
+
+### 本轮执行边界
+
+- 已读取 `RoleServiceImpl.save/create/update/updateDataScope`、`AdminController.saveRole`、`AdminServiceImpl.saveRole`，以及 Frontend `RolePage.tsx` 和 `RoleSaveRequest/saveRole` 定义。
+- 未修改 Backend/Frontend 业务源码；没有本地 checkout，未执行构建、单测或 PostgreSQL IT。
+- Backend main 和 Hosted CI 状态本轮复核仍未发生变化：main SHA `bd2697e24860e1682b166746e64b338ec3879c23`；Run `51654169810` queued；Guard `159667290922` failure；4 个 self-hosted Jobs queued。
+- PEP 保持 OFF；未执行 Backfill、未启用 Outbox Worker、未部署。
+
+状态：`ROLE_CREATE_DATA_SCOPE_FORCED_SELF_CONFIRMED / FRONTEND_FORM_DEFAULT_ALL_BACKEND_CREATE_SELF_MISMATCH_CONFIRMED / LEGACY_REQUEST_FIELDS_IGNORED_BY_BACKEND_CONFIRMED / BASIC_ROLE_UPDATE_CANNOT_MUTATE_DATA_SCOPE_CONFIRMED / DEDICATED_DATA_SCOPE_ENDPOINT_IS_WRITE_BOUNDARY_CONFIRMED / API_ENTITY_COUPLING_DEBT_CONFIRMED / NO_CONFIRMED_PRIVILEGE_ESCALATION / LOCAL_NOT_RUN / HOSTED_CI_PENDING / PEP_OFF`。
