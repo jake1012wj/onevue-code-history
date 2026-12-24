@@ -719,3 +719,45 @@ main：`97569d0b1df09beabf14c34bcb2aae03e1ec8a85`
 ### 执行边界
 
 本节直接读取 Backend `main` 的 `UserRepository.java`、`UserServiceImpl.java`、`UserDirectoryQueryRepository.java`、`AdminServiceImpl.java` 与 `V1__baseline_schema.sql`。关于“没有 email 唯一约束/索引”的结论严格限定为基线文件；本轮未穷举全部后续迁移文件，不能据此断言所有后续迁移均未增加相关索引。未修改 Backend 源码，未运行 SQL/Maven/PostgreSQL IT。状态：`BASELINE_EMAIL_UNIQUENESS_ABSENT / LIMIT_ONE_PRODUCTION_PATH_CONFIRMED / FULL_MIGRATION_INDEX_AUDIT_PENDING / LOCAL_NOT_RUN`。PEP 保持 OFF；不执行 Backfill；不启用 Outbox Worker；不部署。
+
+
+## 30. 2026-12-25 用户邮箱写入入口盘点与规范化不一致
+
+继续追踪 Backend `main` 中 `onevue_user.email` 的实际写入入口，确认邮箱唯一性问题不能仅靠查询侧处理；现有写路径也没有统一规范化边界。
+
+### 已确认写入入口
+
+1. **租户管理员创建用户**：`UserController.createUser` → `AdminServiceImpl.createUser`。从 `UserSaveRequest.email` 直接调用 `user.setEmail(request.getEmail())`，未在该入口执行统一 trim/大小写规范化或邮箱唯一性检查。
+2. **租户管理员更新用户**：`UserController.update` → `AdminServiceImpl.updateUser`。请求 email 非 null 时直接进入 `UPDATE onevue_user SET ... email = :email`，未见统一规范化或邮箱唯一性检查。
+3. **用户本人更新资料**：`UserController.updateProfile` → `AdminServiceImpl.updateOwnProfile`。该入口对 email 调用 `trim()` 后直接 `userRepository.save(user)`；未见与管理员创建/更新共用的唯一性检查或规范化服务。
+4. **CSV 用户导入**：`AdminServiceImpl.importUsersCsv` 将 CSV email 填入 `UserSaveRequest`，随后复用 `createUser(request)`；因此继承创建用户入口的原始 email 写入行为，没有独立的邮箱规则。
+5. `UserSaveRequest.email` 只有字段与 Swagger 描述，没有 Bean Validation 约束（未发现 `@Email`、长度或统一规范化注解）。`OnevueUser.email` 仍是持久化实体直接字段。
+
+### 与第三方身份绑定的边界
+
+- `SocialIdentityRepository.bind` 的唯一键为 `(provider, open_id)`，并对不同 owner 冲突拒绝覆盖。
+- `WeChatBindingRepository.bind` 的唯一键为 `(tenant_id, openid, app_type)`，并拒绝不同 user owner 冲突。
+- `V326` 为第三方身份绑定增加 Membership 外键与级联清理。
+- 这些约束保护的是外部 provider identity，不是用户邮箱；不能把社交绑定唯一约束当作 email 唯一性保障。第三方绑定本身也没有证据表明会更新 `onevue_user.email`。
+
+### 新增结论
+
+- 已确认至少三个直接邮箱写入入口（管理员创建、管理员更新、本人资料更新）使用不同处理方式；CSV 导入复用创建路径。
+- 目前不能认定邮箱写入完全无验证：本轮只检查上述入口和 DTO，尚未穷举所有 service/repository/外部导入写路径及数据库触发器；但这些已确认入口没有统一邮箱身份策略。
+- 创建入口和管理员更新入口保留请求原始字符串；本人资料入口 trim。相同邮箱在不同空白输入下可能存储成不同值，而查询使用精确相等；这会造成身份匹配不一致。
+- 当前不应擅自做 lowercase：邮箱 local-part 的大小写语义、域名规范化、Unicode/IDNA、验证确认状态和产品身份策略都需要明确；应先定义 canonicalization 规则，再做迁移与唯一性约束。
+- 用户本人资料更新入口未见与管理员写入口相同的显式事务/行锁结构；需单独验证其事务、审计和认证版本语义，但本节不将其直接定性为安全绕过。
+
+### 下一步工程要求
+
+1. 先定义 email 的身份属性与规范化算法；对“缺失/空字符串/全空白”定义一致存储语义。
+2. 将管理员创建、管理员更新、本人资料更新、CSV 导入统一委托到一个邮箱变更领域用例/Port；调用方不得自行 trim/lowercase。
+3. 该用例必须在写入前执行冲突检测，并依赖数据库最终并发约束或等价的原子唯一性策略，不能只做先查后写。
+4. 若邮箱承担登录/找回凭据身份，增加邮箱验证状态和变更验证流程；未验证的新邮箱不能直接替代已验证身份。若只是联系资料，则必须禁止 Auth 入口把它当作唯一凭据。
+5. 写入失败需返回稳定、可区分的“邮箱已占用/规范化冲突/验证未完成”业务错误，不泄漏其他租户用户资料。
+6. 为四条路径增加统一契约测试与 PostgreSQL 并发写入 IT，覆盖 NULL、空白、前后空格、大小写、Unicode、跨租户共享和同租户冲突。
+7. 全量盘点其余写入点与所有后续 Flyway migration；当前唯一性缺失结论仍只限定在已读的 V1 基线，不能推断后续全部迁移均未创建 email 索引。
+
+### 执行边界
+
+本节读取 Backend `main` 的 `UserController.java`、`AdminServiceImpl.java`、`UserSaveRequest.java`、`UserServiceImpl.java`、`SocialIdentityRepository.java`、`WeChatBindingRepository.java`、`V59__user_social_identity.sql`、`V326__social_identity_membership_lifecycle_fk.sql`。未修改 Backend 源码，未执行 Maven/PostgreSQL IT，未执行数据审计或迁移。状态：`EMAIL_WRITE_PATHS_PARTIALLY_CONFIRMED / NORMALIZATION_INCONSISTENCY_CONFIRMED / FULL_WRITE_PATH_AND_MIGRATION_AUDIT_PENDING / LOCAL_NOT_RUN`。PEP 保持 OFF；不执行 Backfill；不启用 Outbox Worker；不部署。
