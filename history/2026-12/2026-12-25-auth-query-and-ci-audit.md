@@ -121,3 +121,43 @@ main：`97569d0b1df09beabf14c34bcb2aae03e1ec8a85`
 - 当前 `UserServiceImplTenantTest` 仅覆盖空结果与租户参数传递；Auth adapter 仅有 Mockito 测试，未发现 Auth user lookup 专用 PostgreSQL IT。已有 `OnevueUserTenantRepositoryPostgresIT` 覆盖的是成员关系仓储，不覆盖邮箱用户 JOIN 查询。
 - GitHub Code Search 对该方法返回 `incomplete_results=true` 且 0 项，不能据此宣称完成全仓调用点检索。以上调用链仅以直接读取的 Controller、AdminServiceImpl、UserServiceImpl、UserService、UserRepository 源码为证。
 - 没有本地 checkout；本轮未改业务代码、未执行测试。状态：源码审查 `READ_ONLY_CONFIRMED`；修复 `NOT_IMPLEMENTED`；本地验收 `LOCAL_NOT_RUN`。
+
+## 9. 2026-12-25 邮箱查询唯一性与目录状态语义复核
+
+本节基于 Backend main `97569d0b1df09beabf14c34bcb2aae03e1ec8a85` 的实际 Git Blob，继续复核第 8 节待确认事项。
+
+### 数据库约束
+
+- `V1__baseline_schema.sql` 中 `onevue_user.email` 为可空字段，没有邮箱唯一约束，也没有按 tenant/email 的唯一索引。
+- `onevue_user_tenant` 存在 `uk_user_tenant UNIQUE (user_id, tenant_id)`，因此同一个 user 在同一个 tenant 不可能存在两条 membership 记录；“重复 ACTIVE membership JOIN 行”在当前基线约束下不是可构造的数据状态。
+- 该约束不阻止同一 tenant 内不同 user 使用相同 email。故邮箱定位仍可能出现多个不同用户候选，不能以 `LIMIT 1` 静默选取其中之一。
+
+### 停用用户目录语义
+
+- `UserDirectoryBaseSqlBuilder` 固定要求当前 tenant 的 membership `m.status = 1` 与用户 `u.is_deleted = 0`。
+- 用户 `u.status` 是可选筛选条件；调用方传入 status 才追加 `u.status = :status`。因此默认用户目录查询包含未软删除但已停用的用户，管理员可以通过状态筛选进一步查询。
+- `findUserByEmailForManagement` 在目标可见性查询中传入空 status，当前语义同样允许停用但未软删除的目标用户继续进入管理授权判断。
+- 因此不能简单在管理邮箱定位 SQL 增加 `u.status = 1`；那会造成邮箱定位与用户目录不一致，并可能隐藏管理员需要管理的停用用户。ACTIVE 用户过滤应保留在认证入口，而非无差别应用到管理目录。
+
+### 已有新 RBAC 定位原语
+
+- `UserDirectoryQueryRepository.locateUniqueTargetUserIdByEmail` 已实现精确邮箱匹配、ACTIVE Membership、未软删除、`FOR SHARE OF u, m`、最多读取两条并对重复候选 fail-closed。
+- 其 Javadoc 明确说明这是后续 New RBAC 邮箱 READ 执行器使用的定位原语，当前未接入旧生产入口；不能把它误报为已修复当前 `AdminServiceImpl -> UserService -> UserRepository` 调用链。
+- 该 helper 不过滤 `u.status`，与当前管理目录包含停用用户的语义一致。
+- `UserDirectoryQueryRepositoryEmailTargetTest` 已覆盖零条、唯一、重复、读取到第二条即拒绝、非法输入；但它是 Mockito SQL 行为测试，不是真实 PostgreSQL IT。
+
+### 修复方案收敛
+
+1. 不增加管理邮箱查询的 `u.status = 1` 条件。
+2. 将 `UserRepository.findByEmailAndTenantId` 从 `Mono + LIMIT 1` 改为可暴露全部候选的查询契约（例如 `Flux<OnevueUser>`），在 `UserService/AdminService` 管理边界明确处理 0/1/多条：0 条维持未找到语义，1 条继续 membership/目标权限/目录 Fence，2 条及以上拒绝歧义；不能静默选择。
+3. 在同一 `REPEATABLE_READ` 事务中保留租户 membership、软删除、目标授权和目录可见性检查；不要将邮箱命中本身视为 READ 授权。
+4. 增加真实 PostgreSQL IT：跨租户同邮箱隔离、同租户重复邮箱 fail-closed、唯一邮箱、停用用户仍可被管理目录定位、软删除用户不可定位、非 ACTIVE membership 不可定位、REPEATABLE_READ 下目标可见性一致性。
+5. `onevue_user_tenant` 的重复 membership 用例应验证数据库唯一约束拒绝重复插入，而不是构造不可能的双行 JOIN 结果。
+
+### GitHub Actions annotation 取证
+
+- Backend main Run `51643392105` 与 PR Run `51643871659` 的 Architecture Guard Check Run 均显示 `conclusion=failure`、`annotations_count=1`；其余主要 jobs 仍 queued。
+- 通过 GitHub Fetch connector 读取 Check Runs 的 `/annotations` 子资源返回 `400 URL not allowed`；Job steps 仍为空，日志归档仍不可取得。因此 annotation 正文和服务端失败原因继续为 `NOT_VERIFIED`，不能猜测为代码 guard、checkout 或 runner provisioning 的具体故障。
+- 本轮没有重跑任何 queued/failed job，也没有触发新 Workflow。
+
+本轮结论：邮箱管理查询的停用用户语义已确认；重复 ACTIVE membership 行由数据库唯一约束排除；真实缺陷是同租户不同用户重复邮箱会被 `LIMIT 1` 隐藏。修复仍 `NOT_IMPLEMENTED`，本地验收 `LOCAL_NOT_RUN`。PR 保持 Draft，不合并；PEP OFF，不执行 Backfill，不启用 Outbox Worker，不部署。
