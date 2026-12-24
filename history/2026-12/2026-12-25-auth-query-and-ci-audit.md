@@ -95,3 +95,29 @@ main：`97569d0b1df09beabf14c34bcb2aae03e1ec8a85`
 - 本地工作区仍未发现 OneVue checkout；没有执行本地测试、编译或数据库集成验收。
 
 状态仍为：分支同步 `NOT_RUN`；本地验收 `LOCAL_NOT_RUN`；Hosted Architecture Guard `FAILURE / ROOT_CAUSE_NOT_VERIFIED`；其他 Hosted Jobs `QUEUED`。不合并 Draft PR、不部署；PEP OFF；不执行 Backfill；不启用 Outbox Worker。
+
+
+## 8. 2026-12-25 Auth / 邮箱租户查询调用链复核
+
+本次通过 Backend main 的完整 Git Tree 与实际源码 Blob 复核，修正此前将邮箱查询直接归类为认证入口风险的表述：
+
+### 已确认调用链
+
+- `UserController.getByEmail`：`GET /system/user/email/{email}`，要求 `system:user:list`。
+- Controller 实际调用 `AdminService.findUserByEmailForManagement`，不是直接调用 `UserService`。
+- `AdminServiceImpl.findUserByEmailForManagement` 在 REPEATABLE_READ 只读事务中校验邮箱非空，然后通过 `userService.getByEmail(email.trim(), snapshot.tenantId())` 定位目标。
+- 随后执行 membership 校验、目标访问限制与用户目录查询可见性判断。
+- `UserServiceImpl.getByEmail(email, tenantId)` 调用 `UserRepository.findByEmailAndTenantId`。
+- `UserRepository.findByEmailAndTenantId` 当前 SQL：INNER JOIN `onevue_user_tenant`，限定目标 tenant、`m.status = 1`、`u.is_deleted = 0`，但未限定 `u.status = 1`，并使用 `LIMIT 1` + `Mono`。
+- 该调用链属于租户内用户目录/管理邮箱定位，不是 Auth 登录凭据验证入口；不得把它描述为当前 Auth password/SSO 登录绕过。
+- `UserService` 与 `UserServiceImpl` 的 Javadoc 仍声称 UserController 直接调用 `UserService.getByEmail`，与当前 Controller 实际实现不一致，需要后续同步调用来源文档。
+
+### 风险与下一步
+
+- `LIMIT 1` 隐藏同租户内重复邮箱或重复 ACTIVE Membership JOIN 行；服务层无法知道是否存在歧义。
+- 缺少 `u.status = 1`，可能先定位停用但未软删除的用户，再进入管理可见性判断。是否应排除停用目标需结合用户目录语义确认；不得仅为“修复”而擅自改变管理端对停用用户的可见性。
+- 下一步先检查邮箱/成员关系唯一约束与停用用户目录产品语义，再将仓储查询改为返回全部候选，由管理服务明确要求唯一结果；若停用用户仍可被管理员检索，则 ACTIVE 过滤应放在认证入口而非无差别目录入口。
+- 补充真实 PostgreSQL IT：跨租户同邮箱隔离、同租户重复邮箱、重复 ACTIVE membership 行、软删除用户、停用用户、唯一用户，以及 REPEATABLE_READ 事务内 membership/target visibility 约束。
+- 当前 `UserServiceImplTenantTest` 仅覆盖空结果与租户参数传递；Auth adapter 仅有 Mockito 测试，未发现 Auth user lookup 专用 PostgreSQL IT。已有 `OnevueUserTenantRepositoryPostgresIT` 覆盖的是成员关系仓储，不覆盖邮箱用户 JOIN 查询。
+- GitHub Code Search 对该方法返回 `incomplete_results=true` 且 0 项，不能据此宣称完成全仓调用点检索。以上调用链仅以直接读取的 Controller、AdminServiceImpl、UserServiceImpl、UserService、UserRepository 源码为证。
+- 没有本地 checkout；本轮未改业务代码、未执行测试。状态：源码审查 `READ_ONLY_CONFIRMED`；修复 `NOT_IMPLEMENTED`；本地验收 `LOCAL_NOT_RUN`。
