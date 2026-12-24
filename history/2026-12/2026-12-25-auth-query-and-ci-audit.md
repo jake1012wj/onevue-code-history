@@ -1111,3 +1111,37 @@ Backend 仓库当前树中共有 328 个 SQL migration 文件。本轮只读取�
 - trusted New RBAC projection 当前不能作为 PEP OFF 期间的伪造替代物。需为当前旧授权兼容路径定义显式、可审计的 legacy projection result；PEP 仍保持 OFF，待完整业务验收后另行启用。
 
 本轮只读审查 DTO、trusted projection、同类列表字段策略及递归测试文件树；未修改 Backend 源码，未运行测试、Maven 或 PostgreSQL IT。状态：`ID_BASELINE_EXCEPTION_CONFIRMED / EMAIL_DTO_TEST_CLASS_NOT_FOUND_IN_MAIN_TREE / TRUSTED_PROJECTION_UNIT_TESTS_EXIST / EMAIL_CONTROLLER_TRUSTED_PROJECTION_NOT_WIRED / AUTHORITY_PLUS_SERVICE_TARGET_CHECKS / LOCAL_NOT_RUN / PEP_OFF`。
+
+
+## 42. 2026-12-25 邮箱路径参数进入访问日志的隐私泄露面复核
+
+基线：Backend `main@bd2697e24860e1682b166746e64b338ec3879c23`。本轮从邮箱查询 DTO/授权边界转查实际访问日志采集、持久化、查询和测试覆盖。
+
+### 已确认的数据流
+
+1. `UserController.getByEmail` 路由为 `GET /system/user/email/{email}`，邮箱值位于 URL path segment。
+2. `AccessLogWebFilter.filter` 直接读取 `exchange.getRequest().getPath().value()`；请求结束时将 `exchange.getRequest().getURI().getRawPath()` 作为 `requestUri` 写入 `AccessLogRecorder.AccessLogEvent`。`title(uri, method)` 仅将纯数字路径段替换为 `/{id}`，不会脱敏邮箱、手机号或其他字符串路径参数。
+3. 同一过滤器还将 `exchange.getRequest().getURI().getRawQuery()` 作为 `requestData` 记录；没有看到 query 参数白名单或敏感参数屏蔽。
+4. `AccessLogRecorder.insert` 将 `requestUri` 写入 `onevue_access_log.request_uri`，将 `requestData` 写入 `request_data`，并异步持久化；因此这不是仅存在于内存日志的理论风险。
+5. `AccessLogQueryDataAdapter.detail` 将 `request_uri` 和 `request_data` 原样映射到 `AccessLogDtos.AccessLogDetail`；访问日志详情接口因此可读取持久化的原始路径和 query 内容。其分页结果也原样返回 `request_uri`。分页 CSV 当前导出 URI 字段。
+6. `GlobalExceptionHandler` 对标准状态异常和业务异常记录 `exchange.getRequest().getPath().value()`；兜底异常也记录 path。邮箱路径段可能进入应用日志。Gateway `TraceFilter` 多处 debug/warn/error 日志同样输出请求 path。当前不能假设仅修复数据库访问日志过滤器就能消除所有路径日志暴露。
+7. Backend main Git Tree 中未发现 `AccessLogWebFilter` 或 `AccessLogRecorder` 对应测试文件。已有 `AccessLogServiceTest` 仅覆盖租户上下文、分页边界和 CSV 上限；`AccessLogControllerAuthzTest` 仅覆盖访问日志查询权限，均未覆盖敏感 URL 参数脱敏、query 参数脱敏、日志存储字段和详情响应。
+
+### 风险边界
+
+- 对 `GET /system/user/email/{email}`，若邮箱以 path segment 传入，当前 AccessLogWebFilter 会把 raw path 持久化；这一点由直接源码数据流确认。
+- 若邮箱含 URL 编码字符，rawPath 会保留 URL 编码形式，但仍可识别/解码为邮箱标识；编码不是脱敏措施。
+- 原始 query 同样完整记录，可能包含 token-like、个人资料或其他敏感参数。当前源码未做 allowlist/redaction。
+- 访问日志详情 API 可返回 requestData 和 requestUri，扩大了持久化数据的可访问面；本轮未穷举该 Controller 的每个字段级授权规则，因此不宣称任意普通用户可读取这些数据。
+- 这是日志最小化/个人信息暴露风险；没有证据表明日志已经被未授权主体访问，不将其定性为已发生的数据外泄。
+
+### 修复顺序
+
+1. 建立统一 URI 日志规范：敏感路由 path segment 必须按 route template 记录（例如 `/system/user/email/{email}`），而不是原始路径；不能依赖纯数字 ID 替换。
+2. `requestData` 不得默认记录完整 raw query。优先记录空值或经过 allowlist 的非敏感参数；token、email、phone、password、code、ticket、secret 等敏感值必须 fail-closed 脱敏。最好从结构化 route metadata 获取参数敏感性，不用脆弱的字符串正则作为唯一边界。
+3. Gateway `TraceFilter` 与 `GlobalExceptionHandler` 的 path 日志统一使用安全 route template/脱敏 URI；异常日志不得把未经清理的 path 或 query 拼进消息。
+4. 对历史访问日志的处理需要独立评估：确定保留期限、查询/导出权限、是否需要按策略清理已持久化的敏感路径数据；本轮不执行删除或数据迁移。
+5. 增加 WebFilter 单元测试：邮箱 path segment、手机号 path segment、URL 编码值、敏感 query、普通允许 query、匿名/已认证请求；验证事件对象不包含原始敏感值。增加 Recorder/数据库集成测试，验证最终存储值和详情 API 输出均已脱敏。
+6. 补充 Gateway TraceFilter、GlobalExceptionHandler 的日志捕获测试，确保 path/query 不包含原始敏感参数。
+
+本轮只读审查 AccessLogWebFilter、AccessLogRecorder、AccessLogService、AccessLogQueryDataAdapter、AccessLog DTO、Gateway TraceFilter、GlobalExceptionHandler 及相关测试文件树；未修改 Backend 源码，未运行测试、Maven 或 PostgreSQL IT。状态：`EMAIL_PATH_RAW_URI_PERSISTED_IN_ACCESS_LOG / RAW_QUERY_PERSISTED_AS_REQUEST_DATA / ACCESS_LOG_DETAIL_RETURNS_RAW_FIELDS / GATEWAY_AND_EXCEPTION_PATH_LOGGING_PRESENT / FILTER_REDACTION_TESTS_NOT_FOUND / LOCAL_NOT_RUN / PEP_OFF`。
