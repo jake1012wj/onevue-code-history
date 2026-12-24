@@ -1056,3 +1056,35 @@ Backend 仓库当前树中共有 328 个 SQL migration 文件。本轮只读取�
 - 继续保持 PEP OFF；不执行 Backfill；不启用 Outbox Worker；不部署。
 
 状态：`PR_2582_MERGED_CONFIRMED / PR_BODY_STATUS_STALE / NO_OPEN_PR_FOUND / MAIN_SHA_UNCHANGED / HOSTED_GUARD_FAILURE_ROOT_CAUSE_NOT_VERIFIED / FOUR_REQUIRED_JOBS_QUEUED / LOCAL_NOT_RUN`。
+
+
+## 40. 2026-12-25 邮箱管理查询字段投影与授权快照边界复核
+
+基线：Backend `main@bd2697e24860e1682b166746e64b338ec3879c23`。本轮沿用第 27–35 节邮箱链路审查，新增核对 Controller、响应 DTO 与现有 HTTP 测试的连接边界。
+
+### 已确认实现
+
+1. `UserController.getByEmail` 路由为 `GET /system/user/email/{email}`，方法注解是 `@PreAuthorize("hasAuthority('system:user:list')")`。接口说明承诺响应按当前调用方字段权限白名单过滤。
+2. Controller 使用 `Mono.zip(adminService.findUserByEmailForManagement(email), adminService.currentUserFieldPermissions())`，之后通过 `UserManagementLookupResponse.from(user, Set<String>)` 生成响应。
+3. `AdminServiceImpl.findUserByEmailForManagement` 自身是 `readOnly=true, REPEATABLE_READ`，先调用 `executeUserDirectoryWithPep(READ_ACTION, ...)`，再调用 `userService.getByEmail(email.trim(), tenantId)`，之后校验 Membership、目标访问范围和用户目录 SQL 可见性。
+4. `executeUserDirectoryWithPep` 在 `userDirectoryPepEnabled=false` 时走旧授权快照路径；字段权限 `currentUserFieldPermissions()` 是 Controller 另行订阅的服务调用，不是 `findUserByEmailForManagement` 返回的同一查询快照对象。
+5. `UserManagementLookupResponse` 的 Set 字段投影重载中，`id` 始终直接输出，不经过 `allowedFields` 判断；username、nickname、platformAdmin、email、phone、address、age、securityQuestion、lastLoginTime、status 才逐字段检查 token。DTO 另有 `NewRbacTrustedUserDirectoryFieldProjection` 重载，但当前 Controller 调用的是 `Set<String>` 重载。
+6. `UserManagementLookupResponse.from(user, Set)` 是 public 静态入口，接受任意 Set；当前 Controller 传入的是服务端 `currentUserFieldPermissions()` 结果，未见客户端直接传入，但该重载本身不携带资源、动作、data-scope 或 revision 证明。
+7. 现有 `UserControllerMembershipHttpSecurityTest` 覆盖 membership-candidates 和 membership mutation；没有覆盖 `/email/{email}`。`UserControllerMembershipAuthorizationMetadataTest` 也不覆盖邮箱方法。当前可见 HTTP 测试没有验证邮箱端点匿名/权限矩阵、响应 JSON 字段投影、ID 暴露契约或字段权限与查询授权快照一致性。
+
+### 风险与结论边界
+
+- **字段授权快照不共用：** 邮箱目标查询的事务性授权/数据范围验证与 Controller 单独读取字段权限不是同一显式快照契约。即使两者都来自服务端，权限在两个读取之间变化时，不能证明字段投影与目标读取处于同一授权版本。当前源码不足以证明已发生越权，登记为 `AUTHORIZATION_SNAPSHOT_ALIGNMENT_NOT_ESTABLISHED`。
+- **ID 固定输出：** DTO 注释称仅投影白名单字段，但 `id` 无条件返回。若产品契约有意将 ID 作为不可隐藏的资源标识，应在 API 契约中明确并在安全测试中断言；若 ID 也属于字段授权，则当前实现与文档承诺不一致。现有测试未明确此语义，登记为 `ID_FIELD_POLICY_UNSPECIFIED`，不直接定性为 ID 泄露漏洞。
+- **可信投影重载未接入：** DTO 已提供绑定 `USER_DIRECTORY/READ/dataScopeRequired` 的 trusted projection 重载，但当前 HTTP 路径仍使用普通 Set 重载。这说明更强的类型化投影边界尚未贯通 Controller。PEP 运行时仍保持 OFF，不应为修复此问题而打开 PEP。
+- **重复邮箱歧义仍是独立问题：** 本轮没有发现生产调用链改用 `locateUniqueTargetUserIdByEmail` 的证据；此前 `UserService.getByEmail` + `LIMIT 1` 风险仍按第 27–35 节处理，不在此重复扩大结论。
+
+### 建议修复顺序
+
+1. 明确 `id` 是否属于始终返回的基础标识；同步 API 文档、DTO 设计和字段权限测试。
+2. 将用户目标读取、目标授权和字段投影整合为一个服务端不可变授权结果/快照，在同一响应式事务边界内读取；不要 Controller 以 `Mono.zip` 独立读取第二份权限。
+3. Controller 只接受服务端可信投影对象，移除或收窄可传任意 Set 的公共投影入口；当前 PEP OFF 时使用明确标记的 legacy projection adapter，不激活 PEP。
+4. 新增真实 WebTestClient 邮箱端点测试：匿名、仅 list、角色组合、字段权限为空/有限/独立 `*`/畸形通配符、ID 契约、敏感字段缺省、查询目标无权访问、字段权限并发变化。
+5. 将重复邮箱 0/1/多条与事务/锁冲突按第 27–35 节既定顺序单独修复，不要把类型化投影改造当作重复邮箱问题的替代方案。
+
+本轮只读 main 源码、DTO、Controller 和两个既有测试文件；未修改 Backend 源码，未执行本地测试、Maven 或 PostgreSQL IT，未触发 Workflow rerun。状态：`EMAIL_ROUTE_AUTHORITY_CONFIRMED / FIELD_PERMISSION_READ_SEPARATE_FROM_TARGET_QUERY / ID_ALWAYS_PROJECTED / TRUSTED_PROJECTION_OVERLOAD_NOT_WIRED / EMAIL_HTTP_TEST_COVERAGE_NOT_FOUND / LOCAL_NOT_RUN / PEP_OFF`。
