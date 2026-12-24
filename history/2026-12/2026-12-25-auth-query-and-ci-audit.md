@@ -542,3 +542,39 @@ main：`97569d0b1df09beabf14c34bcb2aae03e1ec8a85`
 ### 执行边界
 
 本节只记录 GitHub API 只读结果与访问限制；没有更改分支保护、Rulesets、Runner、PR 或 Workflow，没有重跑任务，也没有修改 Backend 源码。PR #2582 继续 Open + Draft；不合并、不部署；PEP OFF；不执行 Backfill；不启用 Outbox Worker。
+
+
+
+## 25. 2026-12-25 CI 日志可恢复性与 main 漂移文件范围复核
+
+本轮重新读取 PR #2582 的 changed files、commit comparison、Workflow Run、五个 Job 的 steps/logs，目的是判断是否出现可执行的新证据，以及 main 漂移是否触及 PR 当前变更路径。
+
+### 复核结果
+
+1. PR #2582 的 11 个 changed files 仍为：
+   - `.github/workflows/backend-ci.yml`
+   - `doc/code-history/2026-12-25-local-ci-independent-step-evidence.md`
+   - `docs/development/CONTINUATION-ENGINEERING-RULES.md`
+   - `scripts/acceptance/run-local-architecture-guards.sh`
+   - `scripts/acceptance/run-local-postgres-integration.sh`
+   - `scripts/acceptance/run_postgres_workflow_locally.py`
+   - `scripts/acceptance/tests/test_run_postgres_workflow_locally.py`
+   - `scripts/acceptance/tests/test_verify_postgres_workflow_module_references.py`
+   - `scripts/acceptance/verify_postgres_workflow_module_references.py`
+   - `scripts/acceptance/workflow-job-map.json`
+   - `scripts/ci-local.sh`
+2. Compare PR branch（base）到 main（head）仍为 diverged：main 比 PR branch 多 8 commits，PR branch 比 main 多 56 commits。main 侧 8 commits 的 24 个文件均位于 Auth、System Membership/Authorization 和相关 PostgreSQL 测试路径；与 PR 的 11 个 changed paths 没有同路径重叠。该结果只降低直接文本冲突风险，不能证明语义兼容，仍需真实 Git merge/rebase 后审查最终树。
+3. PR HEAD 的 pull_request Workflow Run 仍只有 `51643871659`，状态 queued、无 conclusion；本轮没有观察到新 Run 或新 HEAD。
+4. 再次分别请求五个 Job（Architecture Guard、Alert Adapter、PostgreSQL Integration、Linux Java 25 Compile、Unit）的 steps 和 logs。五个 steps 响应均为空数组；五个 logs 下载均返回 Azure `BlobNotFound`。因此当前连接器无法恢复该 Run 的 Job 日志，且不是只对失败 Job 单独发生。没有新增证据可确认 Architecture Guard 的失败命令，也无法从日志判断其他 queued Job 是否曾开始执行。
+5. 不触发任何 rerun，也不创建新 Workflow Run；不把空 steps / BlobNotFound 解释成 Job 未执行、成功或代码根因。
+
+### 处理结论
+
+- Hosted failure 根因仍为 `NOT_VERIFIED`；之前发现的过期断言仍是高优先级静态缺陷候选，但不是已证实的实际失败点。
+- self-hosted Job 的 runner 分配阻塞仍未解除；本轮没有 Runner 管理 API 权限。
+- main 漂移需整合的 8 commits / 24 files 已明确到 Auth、Membership、Authorization、PostgreSQL IT 范围；整合时应重点做领域边界、事务/锁顺序、租户 membership 与 PEP OFF 的语义回归。
+- 由于没有本地 checkout，本轮仍不能修改或测试 Backend 源码。所有本地验收保持 `LOCAL_NOT_RUN`。
+
+### 执行边界
+
+本节为只读复核记录；没有改动 Backend PR、分支、Workflow、Runner 或保护规则，没有重跑任务、合并或部署。PR #2582 继续 Open + Draft；PEP OFF；不执行 Backfill；不启用 Outbox Worker。
