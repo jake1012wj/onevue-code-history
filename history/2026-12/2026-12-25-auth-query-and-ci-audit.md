@@ -384,3 +384,29 @@ main：`97569d0b1df09beabf14c34bcb2aae03e1ec8a85`
 ### 处理状态
 
 本轮为 PR HEAD 静态文件审查，未修改 Backend 文件、未触发 rerun、未执行 Python unittest/Bash/Maven/Docker。状态为 `STATIC_CONTRADICTION_CONFIRMED / LOCAL_NOT_RUN`。下一步需在真实 checkout 中先修复过期测试断言或明确映射语义，再新增测试验证 Workflow→mapping→executor 的端到端覆盖率，并实际运行 Architecture Guard 测试。
+
+
+## 19. 2026-12-25 Workflow Job executable 声明与本地命令覆盖校验缺口
+
+继续静态审查 Backend PR #2582 HEAD `1b6739485f8f76541ce8bec8b6b6d801dce35135` 的发现器、映射表和执行脚本，确认上一节记录的执行计划漂移之外，还存在发现器自身的完整性校验缺口。
+
+### 已确认问题
+
+1. `scripts/acceptance/discover_workflow_jobs.py` 的 `build_report()` 对已映射 Job 直接读取 `bool(item.get("executable", False))`，没有验证 `local_commands` 字段是否存在、是否为非空数组、命令项是否为空字符串。
+2. `--require-executable` 的失败条件仅包含 `non_executable_job_count > 0`，没有将缺失/空命令、命令注册缺失或本地执行计划覆盖率不足纳入判定。
+3. 因此映射项即使声明 `executable: true`，但没有有效的本地命令，也可能被报告为 executable；在没有额外执行器校验时，发现器可能输出 `LOCAL_WORKFLOW_DISCOVERY=COMPLETE`，形成“发现完整”但不能证明任务可执行的假完整状态。
+4. `scripts/ci-local.sh` 仍然硬编码调用各本地 Job 命令；`workflow-job-map.json` 的 `local_commands` 并未被它消费。
+5. `scripts/acceptance/run-local-architecture-guards.sh` 也有独立硬编码的 guard 命令列表。因此仅让顶层 `ci-local.sh` 消费映射表仍不足以证明 Architecture Guard 内部每个检查均已被执行。
+
+### 修复要求
+
+1. 发现器必须校验映射结构：每个声明 executable 的 Job 都必须有非空 `local_commands` 数组，且每条命令必须是非空、可解析的命令定义；无效项应报告明确原因并使 `--require-executable` 返回非零。
+2. 分离“有映射”“有实现”“本地已验证”语义。Integration 的 `IMPLEMENTED_NOT_VERIFIED` 不应被误读为已验收通过；executable 也不能仅由配置布尔值单方面证明。
+3. 将 Workflow Job IDs、映射 IDs、命令注册表和实际调度计划做严格集合及覆盖率校验；发现未映射、过期映射、空命令、重复执行映射、命令无消费者等情况均应 fail-closed。
+4. 对 Architecture Guard 内部检查建立独立的命令注册与覆盖校验，或让其执行计划也由唯一清单生成；不能保留第二份未经核对的固定列表。
+5. 增加回归测试：缺失 `local_commands`、空数组、空字符串、重复命令、未知命令注册、Workflow 新增 Job 未映射、映射中存在 stale Job、声明 executable 但没有调度消费者时必须失败；有效映射则验证计划中的每个命令均被准确调度一次。
+6. 端到端验收必须验证实际命令执行记录，而不仅是发现器 JSON 中的静态字段。
+
+### 本轮执行边界
+
+本轮只读取 PR HEAD 静态文件并确认上述逻辑缺口；没有修改 Backend 源码、没有提交 PR 修复、没有运行 Python unittest/Bash/Maven/Docker，也没有触发新的 GitHub Actions Run。当前执行环境仍无 Backend 仓库 checkout，状态为 `STATIC_GAP_CONFIRMED / LOCAL_NOT_RUN`。Architecture Guard Hosted Failure 的根因仍为 `NOT_VERIFIED`，不能将本节静态发现等同于已定位 Hosted failure。PR #2582 继续保持 Draft；PEP OFF；不执行 Backfill；不启用 Outbox Worker；不部署。
