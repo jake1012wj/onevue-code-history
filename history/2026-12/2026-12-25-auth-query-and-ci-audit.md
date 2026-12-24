@@ -1183,3 +1183,35 @@ Backend 仓库当前树中共有 328 个 SQL migration 文件。本轮只读取�
 - 测试至少断言：邮箱/手机号路径参数不出现在 title、URI、query log、Gateway 日志、异常日志；URL 编码输入同样不能恢复出原始值；签名仍使用原始请求路径。
 
 本轮未修改 Backend 源码、未运行测试或本地全仓库日志扫描；只读确认上述调用链。状态：`AUTHENTICATED_EMAIL_REQUEST_IS_LOGGED / RAW_URI_DUPLICATED_IN_TITLE_AND_REQUEST_URI / RAW_QUERY_PERSISTED / GATEWAY_SIGNATURE_REQUIRES_RAW_PATH / SAFE_LOG_PATH_MUST_BE_SEPARATE / GLOBAL_EXCEPTION_PATH_LOGGING_CONFIRMED / FULL_LOG_SINK_AUDIT_PENDING / LOCAL_NOT_RUN / PEP_OFF`。
+
+
+## 45. 2026-12-25 访问日志 Schema、查询投影与现有日志测试边界补充
+
+基线 Backend `main@bd2697e24860e1682b166746e64b338ec3879c23`。
+
+### Schema 与查询链确认
+
+1. `V37__access_log.sql` 定义 `onevue_access_log.request_uri VARCHAR(1000) NOT NULL`，并建立 `(tenant_id, request_uri)` 索引；`log_title VARCHAR(300)`。这意味着脱敏策略必须在写入前稳定执行，不能依赖字段长度截断；URI 查询索引目前针对原始 URI 值。
+2. `V38__access_log_detail.sql` 将 `request_data` 定义为 `TEXT`，没有长度上限或字段级敏感值约束。Recorder 将 Query 原样绑定该字段（null 归一为空字符串）。
+3. `AccessLogQueryDataAdapter.page` 将 `request_uri` 映射到 `AccessLogItem.requestUri`，详情 SQL 将 `request_uri`、`request_data` 映射到 `AccessLogDetail`。Controller 的 page/detail/export 均要求 `system:audit:list`；租户过滤由 Service/Adapter 执行。授权边界仍存在，但不构成保存原始敏感数据的理由。
+4. Page SQL 查询 `request_uri` 并可按其筛选；因此历史数据清理或字段语义变更需要同时考虑查询筛选、索引、CSV 与 UI 展示，不可只改采集器。
+5. Schema 层未见 request_uri 脱敏约束或 request_data allowlist；历史原始值的保留/清理期限未由 V37/V38 定义。本轮未执行数据库 catalog 查询，也未检查所有后续 migration 是否另有 ALTER。
+
+### 对既有测试结论的纠正
+
+先前章节中“未发现 GlobalExceptionHandler 或 TraceFilter 测试”的表述不准确，当前 main tree 确实存在：
+- `onevue-framework/src/test/java/com/onevue/framework/exception/GlobalExceptionHandlerTest.java`：覆盖 HTTP 状态映射、允许列表及异常 reason 不反射到 HTTP 响应；未捕获日志输出，也未断言邮箱/手机号 path 不进入日志。
+- `onevue-gateway/src/test/java/com/onevue/gateway/filter/TraceFilterTest.java`：覆盖 BFF Authorization 注入、避免重复 Authorization、签名使用转发 Authorization；未验证带敏感路径参数时日志脱敏，也未断言签名仍使用包含真实 path 参数的原始路径。
+- 当前 tree 未发现 `AccessLogWebFilter` 专属测试路径。该结论仅指未发现专属测试文件，不代表没有间接测试。
+
+因此应准确表述为：Gateway 与异常处理器已有功能测试，但缺少本次隐私安全属性的日志捕获断言；AccessLogWebFilter 缺少专属测试证据。不能将“存在测试”误写为“脱敏安全已验证”。
+
+### 下一步修复与验证增量
+
+- `AccessLogWebFilter` 增加专属测试：邮箱/手机号/编码路径参数在 `logTitle`、`requestUri` 均不可见；raw query 不写入或只保留明确 allowlist。
+- Gateway TraceFilter 测试捕获日志输出，确认敏感参数不出现在日志，同时在 chain 中验证签名上下文的 path 仍是原始 path（包括 path variable）。
+- GlobalExceptionHandler 测试捕获三类异常日志，确认日志只含安全 route template/traceId/status/code，不含原始 path/query；同时保留现有 HTTP 响应断言。
+- 评估 `request_uri` 索引与查询语义：优先存 route template；若必须支持路径实例查询，需改成受控、脱敏后的结构化字段，不能重新存原始 PII。
+- 历史记录修复应先定义 retention、合法目的和审计审批；未获明确策略前不做历史数据删除/批量改写。
+
+状态：`ACCESS_URI_VARCHAR_1000_INDEXED / ACCESS_LOG_TITLE_VARCHAR_300 / REQUEST_DATA_TEXT_UNBOUNDED / PAGE_AND_DETAIL_RETURN_STORED_URI / GLOBAL_EXCEPTION_TEST_EXISTS_NO_LOG_ASSERTIONS / TRACE_FILTER_TEST_EXISTS_NO_PATH_LOG_ASSERTIONS / ACCESS_LOG_FILTER_TEST_NOT_FOUND / POSTGRES_CATALOG_NOT_RUN / LOCAL_NOT_RUN / PEP_OFF`。
