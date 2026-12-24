@@ -925,3 +925,33 @@ Backend 仓库当前树中共有 328 个 SQL migration 文件。本轮只读取�
 ### 执行边界
 
 本节读取 Backend `main` 的 `UserServiceImplTenantTest.java`、`UserDirectoryQueryRepositoryEmailTargetTest.java`、`UserControllerMembershipHttpSecurityTest.java`、`UserControllerMembershipAuthorizationMetadataTest.java` 及其对应生产类。仅静态测试覆盖审查；未修改 Backend 源码，未运行任何测试，未执行 PostgreSQL IT。状态：`PRODUCTION_EMAIL_LOOKUP_CHAIN_UNCOVERED_FOR_DUPLICATES / EXISTING_UNIQUE_LOCATOR_TEST_IS_NOT_PRODUCTION_PATH / HTTP_EMAIL_AUTHORIZATION_COVERAGE_GAP / LOCAL_NOT_RUN`。PEP 保持 OFF；不执行 Backfill；不启用 Outbox Worker；不部署。
+
+
+## 36. 2026-12-25 PR #2582 已合并与 main 验收状态复核
+
+### 状态更正（以 GitHub 当前 API 为准）
+
+- PR #2582 `architecture/domain-record-persistence-separation-20261224` 当前为 `closed` 且 `merged=true`，合并时间 `2026-12-24T19:36:42Z`，合并提交 `3a8beb7bd8270efaf3f4e36fe91199efa54f923d`。
+- 合并提交父节点为原 PR HEAD `1b6739485f8f76541ce8bec8b6b6d801dce35135` 与当时 main `97569d0b1df09beabf14c34bcb2aae03e1ec8a85`，提交信息为 `merge verified main into reopened #2582`。
+- 当前 `main` HEAD 已前进至 `bd2697e24860e1682b166746e64b338ec3879c23`，其父节点正是上述 merge commit；Compare API 显示 merge commit 是当前 main 的祖先，main 在其后增加 1 个提交。因此 PR 的代码确实已经进入 main，不能再描述为“PR 仍 Open + Draft”。
+- 该状态与此前工程规则中“本地验收、分支同步及必需 Hosted 检查通过前不合并”的门槛不一致。这里只记录事实和流程偏差，不推测是谁触发或批准合并，也不尝试重写 main 历史或自动回滚。
+
+### 合并后的 CI 状态
+
+- main HEAD `bd2697e24860e1682b166746e64b338ec3879c23` 对应 Push Workflow Run `51654169810`（run number `15651`），当前 `queued`。
+- 该 Run 的 `Architecture and authorization source guards` Job 已 `completed/failure`；`Linux Java 25 compile and architecture checks`、`Unit tests`、`PostgreSQL integration tests`、`Alert adapter security smoke` 仍 `queued`，不能计为通过。
+- 该 Guard Job 的步骤与日志当前不可读取；failure 根因保持 `NOT_VERIFIED`。本轮未触发 rerun。
+- 原 PR Run `51643871659` 的状态仍为 queued，Guard failure，其余 4 Jobs queued；该旧 Run 不作为 main 当前 SHA 的验收结果。
+
+### main 后续提交审查
+
+- `bd2697e...` 的提交信息为 `fix(ci): register missing PG suites and isolate local workflow report evidence`，只变更 `.github/workflows/backend-ci.yml`、`docs/development/CONTINUATION-ENGINEERING-RULES.md`、`scripts/acceptance/run_postgres_workflow_locally.py` 三个文件。
+- Workflow 将 5 个此前遗漏的 Auth/Membership/Outbox PostgreSQL IT 类加入既有 Maven 测试选择器。
+- 本地 PostgreSQL Runner 调整 run-id / Compose project 名称，并清理 target 下旧测试报告目录以避免历史报告复制覆盖；这只是静态读取提交 diff，不能据此证明前述第 20–22 节的 Compose 外部变量隔离、timeout、interrupt cleanup、expected SHA/dirty tree 等缺口已全部修复。
+- 当前 main 最新提交的 CI Guard 仍失败，说明上述提交尚未获得完整 Hosted 验收。
+
+### 本轮处理边界与后续
+
+本轮仅调用 GitHub API 核对 PR、merge commit、main ref、compare 祖先关系、main 最新提交 diff 与 workflow jobs；未修改 Backend 源码，未运行本地测试或 PostgreSQL IT，未执行部署、回滚或历史改写。状态：`PR_2582_MERGED / MAIN_CONTAINS_MERGE_COMMIT / MAIN_GUARD_FAILURE / OTHER_REQUIRED_JOBS_QUEUED / ROOT_CAUSE_NOT_VERIFIED / LOCAL_NOT_RUN_THIS_SESSION`。
+
+后续以当前 main HEAD 为唯一工作基线：先取得 Architecture Guard 失败 annotation/日志或复现命令，定位根因；再在可用 checkout 中审查 Runner 变更是否真正关闭既有安全缺口，并完成本地 + Hosted 双通道验收。禁止把 PR merge 事件、PR 评论中的自述或 queued Jobs 当作测试通过证据。PEP 保持 OFF；不执行 Backfill；不启用 Outbox Worker；不部署；不自动 revert。
