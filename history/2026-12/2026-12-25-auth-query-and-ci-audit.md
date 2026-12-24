@@ -229,3 +229,14 @@ main：`97569d0b1df09beabf14c34bcb2aae03e1ec8a85`
 ### 状态与限制
 
 本节是类级只读审查，尚未移动源码或修改 POM；没有执行 Maven、启动测试上下文或验证网络安全回归。代码迁移 `NOT_IMPLEMENTED`，本地验收 `LOCAL_NOT_RUN`。以上建议不得被描述为已完成重构。
+## 12. AI Dev / Studio Provider DNS 适配器二次核验与第 11 节修正
+
+进一步读取 `ProviderAddressResolverGroup`、`ProviderAddressPolicy`、`ValidatedProviderAddressResolverGroup` 和 `ProviderHttpClientTransport` 后，修正第 11 节关于重复安全实现的表述：
+
+- AI Dev 与 AI Studio 的 `ProviderAddressResolverGroup` / `ProviderAddressPolicy` 确实存在同包结构的薄适配器重复，但二者均委托 `onevue-ai-core` 的 `ValidatedProviderAddressResolverGroup` 与 `ProviderAddressPolicy` 执行核心校验；不能说两边各自实现了独立 DNS/IP 验证算法。
+- 真正重复的是产品级 resolver/factory 组合和策略 API 包装。AI Dev 提供 public、Ollama loopback、LM Studio loopback、private LAN 四种 resolver；AI Studio 同样提供四类，但保留额外旧构造签名/重载。应共享 resolver policy factory 或以不可变策略 record 表达允许项，同时保留产品显式策略差异。
+- Core `ValidatedProviderAddressResolverGroup` 在一次 `resolveAll` 中创建一次策略谓词，对整组 DNS 答案逐个校验；拒绝空结果/任何不允许地址，并返回已解析 socket addresses 以 pin 住通过校验的 IP。Core `ProviderHttpClientTransport` 使用 `HttpClient.newConnection()`，注释说明每次 Provider 请求重新执行 DNS 策略，避免复用旧连接绕过 CIDR 撤销。
+- AI Dev/Studio 的 resolver adapters 均从 `ProviderNetworkPolicySnapshotReader.current()` 捕获一次快照，private-LAN 仅接受规范 RFC1918 IPv4 literal 且解析地址与 literal 一致，并命中当前快照；域名解析到已允许私网地址不会自动获得 private-LAN literal 权限。
+- AI Studio Factory 的 `create(builder, allowLoopbackOllama, ignoredLegacyPinnedLanFlag)` 第三个参数虽然名称为 ignored，但实际参与 resolver 选择（选择 LM Studio resolver），属于 API 命名与语义不一致；应先迁移调用点再删旧 overload，不能据名称推断它完全无效。
+
+因此第 11 节的准确结论是：DNS/IP 核心安全校验集中在 Core，Dev/Studio 仍有重复的产品策略包装与 Factory wiring；下一步应抽取共享策略组合并用同一安全回归矩阵验证，而不是重写或分叉核心校验算法。未发现本轮证据足以确认可利用的 DNS 安全绕过，不应将重复代码直接描述为漏洞。
