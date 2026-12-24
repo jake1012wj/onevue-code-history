@@ -615,3 +615,38 @@ main：`97569d0b1df09beabf14c34bcb2aae03e1ec8a85`
 ### 执行边界
 
 本节基于 GitHub `main` 分支文件的只读源码检查，未修改 Backend 源码、未运行单元测试或 PostgreSQL IT，也没有更改 PR。状态：`PRODUCTION_CALL_CHAIN_GAP_CONFIRMED / DATABASE_IT_NOT_VERIFIED / LOCAL_NOT_RUN`。PEP 保持 OFF；不执行 Backfill；不启用 Outbox Worker；不部署。
+
+
+
+## 27. 2026-12-25 唯一邮箱定位器的行锁与只读事务冲突
+
+在继续评估第 26 节建议的生产接入方式时，进一步对照 `AdminServiceImpl.findUserByEmailForManagement` 的事务属性与 `UserDirectoryQueryRepository.locateUniqueTargetUserIdByEmail` 的 SQL，发现一个必须先解决的数据库执行冲突。
+
+### 已确认的源码事实
+
+1. `AdminServiceImpl.findUserByEmailForManagement` 标注：
+   `@Transactional(transactionManager = "transactionManager", readOnly = true, isolation = Isolation.REPEATABLE_READ)`。
+2. 唯一邮箱定位器 SQL 使用：
+   `FOR SHARE OF u, m`，意图锁定用户与 Membership 行，防止同一事务内定位后主体/Membership 被并发变更。
+3. 该定位器当前只有 Mockito/StepVerifier 单元测试；测试检查 SQL 字符串包含 `FOR SHARE`，没有在真实 PostgreSQL read-only transaction 中执行。
+4. PostgreSQL 对只读事务中的行锁命令拒绝执行；`SELECT ... FOR SHARE` 会报 `cannot execute SELECT FOR SHARE in a read-only transaction`。PostgreSQL 社区提交记录明确说明只读事务的行锁路径会被拒绝；实际数据库错误行为仍须在项目所用 PostgreSQL 版本上做 IT 复核。
+
+### 风险与影响
+
+- 如果直接把第 26 节唯一定位器接入当前管理邮箱入口，调用仍处于 read-only `REPEATABLE_READ` 事务，则预计在执行 `FOR SHARE` 时失败，而不是完成唯一定位。
+- 不能简单删除 `FOR SHARE` 来绕过错误，因为这会改变原定位器试图提供的并发 Membership/主体状态 Fence。
+- 也不能只把方法改成 `readOnly = false` 就视为完成；必须审查锁顺序、事务持续时间、并发 Membership 撤销/用户停用、所有后续权限查询是否处于同一事务，以及锁冲突和死锁风险。
+- 当前尚未证明该冲突已在运行环境实际触发，因为 helper 尚未接入该入口且没有真实 PostgreSQL 执行证据；状态为静态兼容性冲突已确认、运行时复现待做。
+
+### 修复与验收要求
+
+1. 在项目实际使用的 PostgreSQL 版本上增加真实 IT：read-only + `FOR SHARE` 必须验证为预期数据库错误；read-write + `FOR SHARE` 验证锁行为。
+2. 设计并明确该管理 READ 用例的事务访问模式。若需要悲观行锁，使用明确的 read-write 事务并审查其副作用/路由；若不需要行锁，则设计可证明安全的替代并发控制，不得静默删锁。
+3. 维持单一事务内的唯一邮箱定位、Membership 状态检查、目标权限、数据范围 Fence；定义并验证并发撤销与停用时的可线性化语义。
+4. 增加两个以上事务并发 IT：邮箱定位与 Membership 撤销竞争、邮箱定位与用户停用竞争；检查结果只能成功于一个定义明确的顺序，或明确失败重试，不能返回已失效目标。
+5. 为死锁/序列化失败定义有限重试边界和证据；不可无限重试，也不可把冲突降级为普通未找到。
+6. 在真实 PostgreSQL IT 通过之前，不将唯一定位器接入视为已完成，也不修改现有生产事务属性来掩盖失败。
+
+### 执行边界
+
+本节由 GitHub `main` 源码静态对照与 PostgreSQL 官方/社区资料交叉确认；没有本地 Backend checkout，未运行 PostgreSQL SQL/IT，未修改 Backend 源码。状态：`STATIC_TRANSACTION_MODE_CONFLICT_CONFIRMED / POSTGRES_RUNTIME_IT_NOT_RUN / LOCAL_NOT_RUN`。PEP 保持 OFF；不执行 Backfill；不启用 Outbox Worker；不部署。
