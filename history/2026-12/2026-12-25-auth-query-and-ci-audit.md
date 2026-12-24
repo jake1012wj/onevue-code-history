@@ -1603,3 +1603,58 @@ Backend 仓库当前树中共有 328 个 SQL migration 文件。本轮只读取�
 - 不合并、不部署、不 rerun queued Jobs、不执行 Backfill、不启用 Outbox Worker；PEP OFF。
 
 状态：`USER_MEMBERSHIP_LOCK_ORDER_STATICALLY_CONSISTENT / SUBJECT_REGISTRY_FILTER_TESTS_CONFIRMED / SUBJECT_REGISTRY_LOCK_LIFETIME_NOT_TESTED_AUTOCOMMIT / MEMBERSHIP_ASSIGNMENT_CONCURRENCY_COVERAGE_GAP / NO_CONFIRMED_LOCK_ORDER_REVERSAL / LOCAL_NOT_RUN / HOSTED_NOT_PASSED / PEP_OFF`。
+
+
+## 56. 2026-12-25 RoleAssignment 写适配器、SubjectRevision 与 Outbox 原子性复核
+
+基线 Backend `main@bd2697e24860e1682b166746e64b338ec3879c23`。
+
+### 指派路径
+
+- `NewRbacRoleAssignmentApplicationService.assign` 使用主 `transactionManager` 开启事务。
+- 顺序为 `commands.lockRoleForAssignment` → `subjects.lockActiveSubject` → `commands.assignRole`。
+- `lockRoleForAssignment` 调用 `verifyRole`，SQL 对匹配的 ACTIVE RoleDefinition 使用 `FOR SHARE`；主体目录锁随后按 USER → ACTIVE Membership 执行。
+- `assignRole` 再次校验 RoleDefinition，随后通过 `bumpSubject` 对 `onevue_authz_subject_revision` 执行 INSERT ... ON CONFLICT DO UPDATE revision+1，再写/更新 Assignment，最后写 `ROLE_ASSIGNMENT_CHANGED` Outbox。
+- expectedAssignmentRevision=0 时 INSERT ... ON CONFLICT DO NOTHING；非 0 时 UPDATE 必须匹配 revision，否则失败。事务回滚可将 revision、Assignment、Outbox 一起回滚。
+- 应用服务与 Repository 方法均标注同一 `transactionManager`；从应用服务经注入端口调用，预期参与外层响应式事务。该判断来自源码注解和调用链静态审查，尚未由本地事务观测验证。
+
+### 撤销路径
+
+- `NewRbacRoleAssignmentApplicationService.revoke` 顺序为 `lockRoleForRevocation` → `subjects.lockActiveSubject` → `commands.revokeRole`。
+- `lockRoleForRevocation` 对当前租户可维护的 GLOBAL/TENANT RoleDefinition 执行 `FOR SHARE`，不要求角色 ACTIVE，允许清理 RETIRED 角色的历史异常指派。
+- `revokeRole` 内再次锁定 RoleDefinition，然后核对 ACTIVE Assignment 的 expected revision，递增 SubjectRevision，按相同 expected revision 将 Assignment 改为 REVOKED 并递增 assignment revision，最后写 Outbox。
+- 外层主体 USER/Membership 锁先于 SubjectRevision；Assignment 写入在 SubjectRevision 之后，符合声明的锁序。
+- SubjectRevision、Assignment、Outbox 均在外层事务中完成；任一步失败应整体回滚。相关 PostgreSQL IT 已覆盖 assignment/revoke revision 与 Outbox 的事务结果，但尚未覆盖完整 ApplicationService + 真实 SubjectRegistry + Membership 变更的端到端并发交错。
+
+### 批量成员撤销路径
+
+- `AdminServiceImpl.deleteUser` 先锁当前租户 ACTIVE Assignment 所属 RoleDefinition，再锁 USER、删除 Membership、递增 SubjectRevision，然后调用 `revokeAllActiveAssignments`，最后写认证版本 Outbox；若最后一个租户成员被删除，再删除 USER。
+- `revokeAllActiveAssignments` 使用单条 CTE 更新所有 ACTIVE Assignment，并将撤销清单合并到本事务刚写入的 `SUBJECT_REVISION_CHANGED` Outbox。
+- CTE 检查：无 Assignment 被撤销时预期 Outbox 更新数为 0；有撤销时必须恰好更新 1 条，否则抛错。这样避免只撤销 Assignment、却没有对应 revision 事件的部分提交。
+- PostgreSQL `NewRbacAuthorizationCommandRepositoryPostgresIT` 已覆盖多指派稳定排序、单 revision Outbox 增补、Outbox 更新触发器故障时 Assignment/SubjectRevision/Outbox 全部回滚。
+- 但该 IT 直接测试 Repository 写端口，测试构造了主体 revision 和 assignment 数据；它没有验证真实 USER/Membership 锁与批量撤销服务链路的并发。
+
+### 当前边界与风险结论
+
+- 应用服务指派/撤销路径明确先验证真实主体，再进入 Repository 写入；未发现应用服务调用顺序的反转。
+- Repository 的 `assignRole` / `revokeRole` / `revokeAllActiveAssignments` 是低层命令端口，方法本身不执行完整 SubjectRegistry USER/Membership 资格锁。其正确使用依赖调用方在同一事务中先完成主体锁。不得将 Repository 方法直接暴露为 API 或由新调用方绕过 ApplicationService。
+- 现有 IT 直接调用 Repository 属于底层原子写测试，不能证明 HTTP/API 路径的主体资格锁正确；需要额外的 ApplicationService PostgreSQL IT。
+- `bumpSubject` 的 UPSERT 原子递增本身可串行化同一 subject revision 更新；但主体目录锁生命周期、跨 Membership 变更并发仍沿用第55节的 `CONCURRENCY_TEST_GAP`。
+- 没有证据表明 Outbox Worker 当前已启用；本节不建议启用 Worker。
+
+### 后续必须补齐
+
+1. 为 `NewRbacRoleAssignmentApplicationService` 增加真实 PostgreSQL IT，使用实际 SubjectRegistry 和事务管理器验证 assign/revoke。
+2. 断言 USER/Membership 无效、Membership 被并发撤销、主体锁等待时，Assignment、SubjectRevision、Outbox 均无部分提交。
+3. 对 `revokeAllActiveAssignments` 增加经 AdminService 用户删除完整路径的 PostgreSQL IT，覆盖多角色、最后一个 Membership、触发器失败回滚。
+4. 对 Repository 低层端口增加调用边界约束（包可见性/架构测试/唯一调用入口），防止新业务代码绕过 ApplicationService。若暂时无法收窄接口，至少加架构测试枚举调用者。
+5. 执行精确 SHA 的本地 PostgreSQL IT 与 Hosted 对应 Job；不能用源码静态检查代替。
+
+### 本轮执行边界
+
+- 本轮读取 `R2dbcNewRbacAuthorizationCommandRepository`、`NewRbacRoleAssignmentApplicationService`、`NewRbacAuthorizationCommandRepositoryPostgresIT`、`NewRbacRoleAssignmentRevocationFencePostgresIT` 和用户删除服务调用链。
+- 本轮只进行远程静态源码审查；没有修改 Backend/Frontend 业务源码，没有本地 checkout，没有执行 Java 编译、单测、PostgreSQL IT 或 E2E。
+- Backend main SHA 仍以本轮审查基线 `bd2697e24860e1682b166746e64b338ec3879c23` 为准；未触发新的 workflow，也未重跑 queued Jobs。
+- 不合并、不部署、不执行 Backfill、不启用 Outbox Worker；PEP OFF。
+
+状态：`ASSIGNMENT_APP_SERVICE_LOCK_ORDER_CONFIRMED_STATIC / REVISION_ASSIGNMENT_OUTBOX_ATOMICITY_STATICALLY_SUPPORTED / BULK_REVOKE_OUTBOX_CTE_GUARD_CONFIRMED / LOW_LEVEL_REPOSITORY_REQUIRES_CALLER_SUBJECT_LOCK / APPLICATION_SERVICE_MEMBERSHIP_CONCURRENCY_IT_MISSING / LOCAL_NOT_RUN / HOSTED_NOT_PASSED / PEP_OFF`。
