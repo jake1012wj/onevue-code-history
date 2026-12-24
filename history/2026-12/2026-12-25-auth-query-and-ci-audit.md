@@ -2699,3 +2699,14 @@ Jobs API 仍返回正确 Job 状态，但没有步骤明细；Backend guard 的 
 - 测试后续修正提交：`d90479b35250980f65884bc93890cedc7ddea3e2`（测试 fixture 使用真实换行）。
 - 最终远程回读确认原子写入 helper、所有 Step 结果写入点、初始 Inventory/metadata 写入、finally 恢复异常隔离及 3 项新增回归测试均存在。
 - Backend 分支相对基线最终 compare：ahead 57 / behind 0。远程文件回读完成；本地测试仍未运行，不能据此判定测试通过。
+
+
+### §84 Inventory 恢复异常优先级回归覆盖
+
+- Backend 验收分支：`acceptance/local-guard-failure-20261225`。
+- 将主入口 `finally` 的恢复错误处理抽取为 `reconcile_inventory_safely()`，显式区分“没有正在传播的原始异常”和“已有原始异常”两种情形。
+- 恢复操作现在捕获 `BaseException`：没有原始异常时立即重新抛出，避免恢复中断被吞掉；已有原始异常时，恢复异常只写入 `inventory-reconciliation-error.txt` 并记录 stderr，不覆盖原始异常。诊断文件写入失败同样单独记录，不覆盖原始异常。
+- 新增两项回归测试：模拟原始 KeyboardInterrupt 与损坏的 step-results JSON 同时出现，验证既有 Inventory 不被覆盖且恢复诊断落盘；无原始异常时恢复失败必须向上抛出。
+- Runner refactor commit：`551f32e425a9d65af151a3ee589360ab5864a181`；诊断换行修正：`520dfce7162eed17e975a4eb9c3ec5f7897c150b`。
+- Tests commit：`5da0e552570b44de3f2ef14170eaef3285a7c006`；stderr import：`e90315013016f4aab7211b9cbb5769c4f7bce7e3`；fixture 换行修正：`b03fda21c6f2b563ccd9c743c1635a097288466e`。
+- 本轮远程回读确认 helper 和两项测试存在；本地 unittest/compile/Docker/Maven/PostgreSQL 未执行，状态仍为 `REMOTE_READBACK_VERIFIED / LOCAL_NOT_RUN`。未创建 PR、未合并、未部署；PEP 保持 OFF。
