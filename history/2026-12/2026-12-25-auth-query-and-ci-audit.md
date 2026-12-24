@@ -289,3 +289,18 @@ main：`97569d0b1df09beabf14c34bcb2aae03e1ec8a85`
 - 迁移职责需要拆成两条：A) Schema Flyway DDL 由唯一 migration job 执行；B) Provider 数据 Backfill 由独立受控的 migration executor 执行，当前保持 disabled，待审批和单独验收后才可显式启动。产品服务不应持有 Flyway 凭据。
 
 本节修正第 13 节“可能都执行迁移”的精确含义：源码证明的是 Bean 装配路径和满足凭据条件后的自动迁移行为，不证明运行环境已提供凭据，也不证明迁移已实际运行。
+## 15. Auth 邮箱仓储契约迁移前复核（Backend main `97569d0`）
+
+再次读取 `UserRepository`、`UserServiceImpl`、`AdminServiceImpl.findUserByEmailForManagement`、`UserDirectoryQueryRepository.locateUniqueTargetUserIdByEmail` 和现有单测，形成可执行的最小改动边界：
+
+- `UserRepository.findByEmailAndTenantId` 当前仍是 `Mono<OnevueUser>`，SQL 有 `LIMIT 1`，JOIN ACTIVE tenant membership 且排除软删除，但没有 user status 条件。
+- 同一仓储接口中的 `findByPhoneAndTenantId` 与 `findByUsernameAndTenantId` 已采用 `Flux<OnevueUser>`、ACTIVE Membership、`u.status = 1`、未软删除、按 ID 排序；因此邮箱查询可沿用“仓储返回全部候选，Service 做唯一性判定”的已存在项目惯例，但邮箱管理入口不能直接照搬 phone/username 的 status=1 语义。
+- `UserServiceImpl.getByEmail(email, tenantId)` 目前只做空结果映射，没有唯一性判定；`getByPhone` 已通过 `collectList()` 区分 0/1/多条，可抽取相同语义但需用邮箱专属错误码/异常语义，避免把多条当作任意首条。
+- 生产调用链仍是 `UserController.getByEmail` → `AdminServiceImpl.findUserByEmailForManagement` → `UserService.getByEmail` → `UserRepository.findByEmailAndTenantId`。AdminService 以 `REPEATABLE_READ` 执行并继续检查 ACTIVE membership、目标用户授权、目录可见性。修改必须保留整条授权事务和顺序，不能改成只调用 `locateUniqueTargetUserIdByEmail` 就返回用户。
+- `UserDirectoryQueryRepository.locateUniqueTargetUserIdByEmail` 已经 `FOR SHARE OF u, m`、`take(2)` 并对 0/多条 fail-closed，但它是后续 New RBAC 邮箱 READ 原语，当前没有接入旧管理入口；不能因为该类已有测试就声称当前邮箱管理查询已修复。
+- 该 New RBAC 定位原语还过滤 ACTIVE Membership 和未软删除，但不检查 `u.status`；当前旧管理目录允许停用但未软删除用户，因此保留邮箱管理查询不检查 `u.status` 是正确的兼容语义，而不是遗漏。
+- `UserServiceImplTenantTest` 目前只覆盖空结果和 tenant 参数传递，没有覆盖唯一候选、重复候选或停用用户。现有 New RBAC Mockito 测试覆盖定位器 0/1/2+ 候选与精确邮箱语义，但不是当前调用链的回归测试。
+
+建议实施时采用：`findByEmailAndTenantId` 返回 `Flux<OnevueUser>`，SQL 删除 `LIMIT 1`、保留 `m.status = 1` 与 `u.is_deleted = 0`、保留精确 `u.email = :email`（大小写语义不变）；Service 使用 `take(2).collectList()` 区分 0/1/2+，只有 1 条返回，2+ 使用稳定的 ambiguity error；AdminService 的 REPEATABLE_READ、membership、target authorization、directory fence 原样保留。PostgreSQL IT 覆盖同租户重复邮箱 fail-closed、跨租户隔离、停用用户仍可定位、软删除/非 ACTIVE membership 不可定位，并验证唯一 membership 约束拒绝重复 `(user_id, tenant_id)`。
+
+状态：只读复核完成；未修改 Backend 源码；未确认 `UserService.getByEmail(email, tenantId)` 全仓所有调用方（GitHub Code Search 对本次查询返回空结果，不能视为完整检索）；本地验收 `LOCAL_NOT_RUN`。
