@@ -2002,3 +2002,60 @@ Command Port：`onevue-system/src/main/java/com/onevue/system/authorization/rbac
 - 本轮没有 rerun queued workflow、没有触发新 run、没有修改 Backend/Frontend 代码，也没有执行任何本地测试。
 
 状态：`NEW_RBAC_METHOD_ALLOWLIST_DEFINED / EXISTING_PYTHON_GUARD_HAS_RAW_TEXT_FALSE_POSITIVE_RISK / GUARD_TEST_MATRIX_DEFINED / WORKFLOW_STEP_AND_ARTIFACT_PATTERN_CONFIRMED / HOSTED_GUARD_FAILURE_LOG_UNAVAILABLE / LOCAL_NOT_RUN / PEP_OFF`。
+
+
+## 63. 2026-12-25 New RBAC 守卫方法归属模型修正与旧守卫词法误判验证
+
+基线 Backend `main@bd2697e24860e1682b166746e64b338ec3879c23`。本节继续核对第62节的 allowlist 细节，并对现有 Python guard 实现逐函数审查，修正方法级归属设计。
+
+### 第62节 allowlist 的必要修正：AdminService 调用位于专用 helper
+
+- `AdminServiceImpl` 并非直接在 `deleteUser` 方法体中调用两个 Command Port 方法。
+- `lockSubjectRoleDefinitions` 的实际 Port 调用位于私有 helper `requireNewRbacRoleDefinitionLocks(long tenantId, Long userId)`。
+- `revokeAllActiveAssignments` 的实际 Port 调用位于私有 helper `requireNewRbacAssignmentRevocation(long tenantId, Long userId)`。
+- 业务删除链路再调用上述 helper：先锁 RoleDefinition；在主体 revision 更新后撤销全部 ACTIVE Assignment。
+- 因此方法级 allowlist 必须写成：
+  - `lockSubjectRoleDefinitions` → `AdminServiceImpl.requireNewRbacRoleDefinitionLocks`
+  - `revokeAllActiveAssignments` → `AdminServiceImpl.requireNewRbacAssignmentRevocation`
+  而不是将调用点错误地归属到 `deleteUser`。此外需单独验证两个 helper 的调用者只来自预期生命周期编排路径，避免 helper 被任意业务流程复用。
+- 普通 assign/revoke 的 Port 调用确实分别位于 `NewRbacRoleAssignmentApplicationService.assign` 与 `revoke`；Grant 写入位于 Grant Management 的 `save` 与 `revoke`；角色定义写入分别位于 Creation 的 `create` 与 Update 的 `update`。上述调用均在 Reactor lambda / Supplier 内，因此方法体定位必须正确跨越 lambda 的嵌套大括号。
+
+### 现有 role-permission guard 的具体词法缺陷（源码已核对）
+
+文件：`scripts/architecture/verify-role-permission-write-callers.py`。
+
+1. `MUTATION_PATTERN` 和 `SQL_MUTATION_PATTERN` 在原始源码文本上扫描，没有先忽略 Java comments、字符串、字符字面量、text blocks。注释或普通字符串内的 `.insertRolePermission(`、`DELETE FROM onevue_role_permission` 都可能触发伪调用。
+2. `method_body` 直接对原始文本统计 `{` / `}`。字符串、字符字面量、注释、text block 内的大括号会改变深度；若源码含 JSON、SQL/模板文本或示例代码，可能提前结束或延长方法范围。
+3. `METHOD_PATTERN` 只识别简化的 public/protected/private 方法声明；无法完整表达 Java 类型语法、注解/泛型/多行声明、构造器、接口默认方法、记录类方法等。守卫可能无法识别真实 owner，并将其报告为 outside recognized method。
+4. 目前 `annotations` 通过前一方法结束位置到当前声明起点的整段文本查找 `@Transactional`。类级注解、字段初始化器或其他声明间文本可能污染判断；必须限定到当前方法声明前连续注解区域，并区分方法级与类级事务。
+5. 当前 unittest 虽覆盖跨行调用和 SQL quoted identifier，但没有覆盖 Java 注释/普通字符串/text block 伪调用、字符字面量大括号、嵌套匿名类/内部类方法归属、静态导入与方法引用。其测试名称不能被误解为完整词法准确性证明。
+
+### 新守卫的建议解析分层（不引入 ArchUnit）
+
+- 第一层：Java lexical masking，逐字符状态机识别普通代码、行注释、块注释、字符串、字符字面量、text block；正确处理反斜杠转义和 text block 定界；保留原长度、换行及偏移，使诊断行号准确。
+- 第二层：在 masked source 上识别类/接口/record/enum 声明、方法声明与方法体大括号；嵌套类/匿名类要建立嵌套范围，lambda 不创建 Java method owner，但其调用归属外层方法。
+- 第三层：识别 Port 类型引用和调用点；处理字段/构造器注入、跨行链式调用、完整限定名、静态导入、方法引用。对于无法可靠归属的候选写调用输出路径/行号并 fail closed。
+- 第四层：按 method-level allowlist 验证唯一调用者和精确调用次数；检查 Port 实现类只负责实现，不将方法定义误算为 Port 调用；直接注入 `R2dbcNewRbacAuthorizationCommandRepository` 应单独禁止。
+- 第五层：检查 AdminService 两个 helper 的上游调用者约束，以及普通 assign/revoke 方法内 RoleDefinition → SubjectRegistry → write 的顺序。Grant/RoleDefinition BatchFence 调用的 Fence 约束不应被错误地用普通 assign/revoke 的方法内锁顺序套用。
+
+### 必须新增的回归测试补充
+
+在第62节测试矩阵上再增加：
+- 注释中的伪方法调用和伪 SQL DML 不触发；
+- 普通字符串、字符字面量、Java text block 内的伪调用不触发；
+- 注释/字符串/text block 中的大括号不影响真实方法体边界；
+- 类级 `@Transactional` 不应冒充方法级注解（若策略要求方法级事务）；无关方法上的注解不应被借用；
+- Reactor lambda 内的调用正确归属外层方法；
+- 匿名类/内部类中同名方法调用不得错误归属外层 allowlisted 方法；
+- `this.commands::assignRole`、静态导入和完整限定名按明确策略识别；不支持的形式必须显式失败而非漏过；
+- AdminService helper 的唯一调用者与生命周期路径约束；
+- 生产 Port 旁路引用 R2DBC 实现类失败，Repository 实现的 `implements` 不误报。
+
+### 本轮执行边界
+
+- 仅远程读取并审查 Backend 生产源码、现有 Python guard、unittest 和 workflow；没有改动 Backend/Frontend 源码。
+- 未运行 Python unittest、Java 编译、PostgreSQL IT、Frontend typecheck/build 或 E2E；不声称测试通过。
+- 当前 Backend main、Admin main 与第62节记录的 SHA 未变化；没有触发新 workflow 或 rerun queued run。
+- 不合并、不部署、不执行 Backfill、不启用 Outbox Worker；PEP OFF。
+
+状态：`ADMIN_HELPER_METHOD_ALLOWLIST_CORRECTED / EXISTING_GUARD_LEXICAL_FALSE_POSITIVE_AND_METHOD_BOUNDARY_RISK_CONFIRMED / NEW_GUARD_PARSER_LAYERS_SPECIFIED / LOCAL_NOT_RUN / PEP_OFF`。
