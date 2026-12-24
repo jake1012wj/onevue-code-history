@@ -1157,3 +1157,29 @@ Backend 仓库当前树中共有 328 个 SQL migration 文件。本轮只读取�
 4. 现有 `AccessLogControllerAuthzTest` 验证无权限拒绝、有权限委托；未验证详情响应的敏感值脱敏，也未验证具有审计权限时不能读出邮箱路径段。修复仍应同时覆盖存储端脱敏和受权读取端测试。
 
 状态修正：`ACCESS_LOG_READ_REQUIRES_SYSTEM_AUDIT_LIST / TENANT_SCOPED_READ_CONFIRMED / RAW_SENSITIVE_VALUES_STILL_STORED_AND_VISIBLE_TO_AUDIT_READERS / UNAUTHORIZED_READ_NOT_ESTABLISHED`。本轮未修改 Backend 源码、未运行测试，PEP OFF。
+
+
+## 44. 2026-12-25 敏感 URI 脱敏与网关签名路径职责分离
+
+基线仍为 Backend `main@bd2697e24860e1682b166746e64b338ec3879c23`。
+
+### 本轮源码复核补充
+
+1. `AccessLogWebFilter` 仅在 `SecurityUtils.getUser()` 得到已认证用户且其 tenantId 可解析时记录事件；邮箱管理查询受此采集路径覆盖。`skip()` 只跳过 `/actuator`、`/system/audit/access` 和 `/favicon`，没有排除 `/system/user/email/{email}`。
+2. 同一个原始 URI 同时进入 `AccessLogEvent.logTitle` 和 `AccessLogEvent.requestUri`：`title()` 仅替换纯数字路径段，并截断 title 长度；`requestUri` 没有同样的脱敏或截断。因而仅修复 `requestUri` 而遗漏 `logTitle` 仍会在日志列表/CSV 暴露邮箱路径。
+3. `requestData` 直接取 `getRawQuery()`，无 query 时可能为 null，Recorder 最终将 null 归一为空字符串；有 query 时原样绑定 `request_data`。
+4. `AccessLogRecorder` 以异步队列批量写库，INSERT 同时持久化 `log_title`、`request_uri`、`request_data`。这确认了采集、队列、持久化三段连续数据流。
+5. Gateway `TraceFilter` 使用原始 path 填充 `RequestContext.path` 并参与 `SignUtil.sign`，同时多处把同一个 path 写入 debug/warn/error 日志。修复时不能把用于签名的原始路径改成 route template，否则会造成上下游签名材料不一致；必须将“协议签名路径”和“仅用于日志的脱敏路径”分离，签名仍使用原始 path，日志只输出模板或安全分类。
+6. `GlobalExceptionHandler` 在状态异常、业务异常和兜底异常日志中均记录 `exchange.getRequest().getPath().value()`。即使 AccessLogWebFilter 完成脱敏，异常路径日志仍可能保留邮箱。
+7. 当前 main tree 未发现 `AccessLogWebFilter` 专属测试；GitHub code search 对若干搜索式无命中，不能据此证明整个仓库无其他日志调用。准确状态是：已读取的 Filter/Recorder/Gateway TraceFilter/GlobalExceptionHandler 中存在上述明确调用；全仓库日志 sink 穷举仍待本地 ripgrep/AST 检查。
+
+### 修复实现边界
+
+- 在 WebFlux request exchange 中引入独立的安全日志 URI/route-template 解析器；它只生成日志值，不改写 request、route、签名或下游 header。
+- `logTitle` 与 `requestUri` 必须共用同一个已脱敏 URI，防止双字段漏网；title 截断只作为长度限制，不能作为隐私控制。
+- `requestData` 默认不保存 raw query；如果确需保留筛选参数，只能使用 route-aware allowlist 和字段级 redaction，未知参数一律省略。
+- TraceFilter 保留 `RequestContext.path` 原始值用于签名，但所有 logger 参数改用单独的 `safeLogPath`；不要把 token、authorization、完整 query 或邮箱 path 打进日志。
+- GlobalExceptionHandler 仅记录 route template、安全 path class、traceId、status 和业务错误码；不要把原始 path/query 作为日志参数。
+- 测试至少断言：邮箱/手机号路径参数不出现在 title、URI、query log、Gateway 日志、异常日志；URL 编码输入同样不能恢复出原始值；签名仍使用原始请求路径。
+
+本轮未修改 Backend 源码、未运行测试或本地全仓库日志扫描；只读确认上述调用链。状态：`AUTHENTICATED_EMAIL_REQUEST_IS_LOGGED / RAW_URI_DUPLICATED_IN_TITLE_AND_REQUEST_URI / RAW_QUERY_PERSISTED / GATEWAY_SIGNATURE_REQUIRES_RAW_PATH / SAFE_LOG_PATH_MUST_BE_SEPARATE / GLOBAL_EXCEPTION_PATH_LOGGING_CONFIRMED / FULL_LOG_SINK_AUDIT_PENDING / LOCAL_NOT_RUN / PEP_OFF`。
