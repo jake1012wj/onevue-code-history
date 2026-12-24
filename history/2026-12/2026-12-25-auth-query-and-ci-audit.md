@@ -2484,3 +2484,26 @@ Jobs API 仍返回正确 Job 状态，但没有步骤明细；Backend guard 的 
 - 已远程回读确认路径匹配逻辑、新增回归用例、修复后的严格门禁 fixture，以及生产映射路径。
 - 未运行 Python unittest 或本地 CI；状态仍为 `SOURCE_UPDATED / REMOTE_READBACK_VERIFIED / LOCAL_NOT_RUN`。
 - 未触发在线 Workflow，未创建 PR、未合并、未部署。PEP 保持 OFF。
+
+
+## 76. 2026-12-25 严格拒绝空白的本地可执行命令
+
+继续审计 Workflow Job 映射校验时发现：`executable=true` 只要求 `local_commands` 数组非空，因此 `[""]` 或 `["   "]` 仍可能被错误认定为具备本地执行命令。
+
+修复：
+
+- 对标记为可执行的 Job，除检查命令数组非空外，还逐项要求命令去除首尾空白后仍有内容。
+- 空命令和纯空白命令均抛出明确的映射校验错误，fail closed。
+- 扩展 `test_invalid_mapping_schema_is_rejected`，分别覆盖空字符串与纯空白字符串。
+- 远程回读确认生产 `workflow-job-map.json` 中所有现有可执行命令均为非空字符串。
+
+### 变更证据
+
+- 发现器提交：`c86237b39e3f6550587968ff2dafd37a668a40bc`，blob `4e3ae3570544517154216efec7032d962b404e13`。
+- 测试提交：`5acd25aaf5d2daaebecc14719792d6b1de3ce14e`，blob `2578356d5b44d0ea75dc7f1eab240976e3e628bb`。
+
+### 验证边界
+
+- 已远程回读发现器、两种非法 fixture 和生产映射。
+- 未运行 Python unittest、本地 CI 或在线 Workflow；状态为 `SOURCE_UPDATED / REMOTE_READBACK_VERIFIED / LOCAL_NOT_RUN`。
+- 未创建 PR、未合并、未部署；PEP 保持 OFF。
