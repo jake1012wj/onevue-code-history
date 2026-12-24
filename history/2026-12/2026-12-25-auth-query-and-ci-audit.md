@@ -161,3 +161,34 @@ main：`97569d0b1df09beabf14c34bcb2aae03e1ec8a85`
 - 本轮没有重跑任何 queued/failed job，也没有触发新 Workflow。
 
 本轮结论：邮箱管理查询的停用用户语义已确认；重复 ACTIVE membership 行由数据库唯一约束排除；真实缺陷是同租户不同用户重复邮箱会被 `LIMIT 1` 隐藏。修复仍 `NOT_IMPLEMENTED`，本地验收 `LOCAL_NOT_RUN`。PR 保持 Draft，不合并；PEP OFF，不执行 Backfill，不启用 Outbox Worker，不部署。
+## 10. 2026-12-25 AI Dev / AI Studio / AI Chat 模块边界盘点
+
+本节基于 Backend main `97569d0b1df09beabf14c34bcb2aae03e1ec8a85` 的根 POM、五个 AI 模块 POM、模块 README 与 Git Tree 进行只读审查。当前 GitHub 账户可见仓库清单中没有独立的 AI Dev、AI Studio、AI Chat 仓库；三者当前位于 `onevue-webflux` 多模块仓库。
+
+### 模块发现与隔离现状
+
+- 根 `pom.xml` 将 `onevue-ai-core`、`onevue-ai-config`、`onevue-ai-chat`、`onevue-ai-studio`、`onevue-ai-dev`、`onevue-ai-test-support` 分别列为独立 Maven modules。
+- `onevue-ai-dev` 的直接业务模块依赖是 `onevue-ai-core` 与 `onevue-ai-config`，没有直接依赖 `onevue-ai-chat` 或 `onevue-ai-studio`；其 `onevue-auth` 仅在 test scope。README 将其描述为独立 Spring Boot 服务，并明确不扫描/导入 Studio/ComfyUI 组件。这符合“AI Dev 不调用 AI Studio/旧 AI 产品模块”的方向。
+- `onevue-ai-studio` 依赖共享 AI Core/Config、平台 common/framework、OneVue File；没有直接依赖 AI Dev 或 AI Chat。其 README 声明独立启动类、独立服务名和独立 Bean 扫描范围。
+- `onevue-ai-chat` 依赖共享 AI Core/Config 与平台 common/framework；未发现对 AI Dev/Studio 产品模块的直接 Maven 依赖。
+- `onevue-ai-test-support` 是独立测试支持模块，依赖平台 test-support 和 R2DBC/PostgreSQL 驱动；应只作为测试范围复用，不成为产品运行时依赖。
+
+### 发现的共享 Core 边界问题
+
+- 当前 `onevue-ai-core` 并非纯共享契约模块：POM 直接依赖 `onevue-common-database`、`onevue-framework`，并引入 Spring WebFlux/Security/Cache/R2DBC、Micrometer、LoadBalancer、Netty DNS、Milvus SDK、exp4j 等运行时/平台/持久化/向量数据库依赖。
+- `onevue-ai-core` 的 212 个主 Java 文件不仅包含 `framework/contract` records，还包含 JWT/Token Authentication、Spring Security 配置、WebClient 配置、LLM provider adapters、tenant runtime 等。它把纯领域契约、推理运行时、网络适配、认证与平台基础设施放在同一模块，不能视为完全中立、轻量、无平台耦合的 Core。
+- `onevue-ai-config` 依赖 `onevue-ai-core`、`onevue-common-database`、`onevue-framework`，并承载 Provider 管理、数据库/Flyway、Provider migration、Local Environment 网络安全策略。它目前不是单纯的配置 DTO/契约包，而是平台级 Provider/Secret/网络策略配置能力所在模块。
+- `onevue-ai-dev/README.md` 已明确指出 Provider/MCP/Plugin/Vector Controller、Service、Secret Resolver 与部分动态 Runtime 仍在 AI Dev；共享表与路由别名不代表抽取完成。其 `PlatformAiRuntime` 仍由 AI Dev 自己完成 Provider transport，后续应通过共享 Core SPI 抽取，而不是让 Chat/Studio 依赖 AI Dev。
+
+### 收敛后的依赖目标
+
+1. 保留 AI Dev、AI Studio、AI Chat 三个独立产品模块/服务；产品模块之间零依赖，不允许相互扫描组件或共享产品数据库 Repository。
+2. 将共享层按职责拆分为轻量 `ai-contract`（Java records、API-independent commands/results/events/provider model contracts；不依赖 Spring/DB/ORM）与 `ai-runtime-spi`（Provider transport、secret resolution、streaming、budget、model catalog 等稳定接口）。
+3. Provider 配置/凭据/模型目录的管理能力放在中立平台配置模块；产品运行时仅通过共享契约和受控接口读取，不允许 AI Dev 成为其他产品的 Provider 配置中枢。
+4. 将当前 AI Core 中认证转换、Spring Security、WebClient/Netty、数据库、Milvus 等具体适配器按归属拆到平台认证/基础设施或对应 Runtime Adapter；只有确有多产品共享价值的实现才保留在运行时模块。
+5. AI Studio 独有的 ComfyUI、diffusion、VAE、LoRA、ControlNet、媒体资产和创作工作流保持 Studio 所有；不可混入 LLM Provider catalog。
+6. 先做依赖图与组件扫描/自动配置审计，再逐步拆分；每步保持 API/行为不变，增加 Maven Enforcer/ArchUnit 依赖边界测试和独立服务上下文启动测试。当前未做代码迁移、未运行 Maven，状态为 `READ_ONLY_AUDIT` / `LOCAL_NOT_RUN`。
+
+### 本轮结论
+
+三产品的直接 Maven 产品依赖边界目前基本分离，AI Dev 没有直接依赖 AI Studio/Chat；但 `onevue-ai-core` 与 `onevue-ai-config` 仍承载过多平台/运行时/持久化职责，是下一阶段真正需要拆分的共享边界。不能仅凭模块拆分或 README 声明就认定 AI 体系已经完全解耦。
