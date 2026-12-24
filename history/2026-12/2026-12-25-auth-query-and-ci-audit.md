@@ -650,3 +650,39 @@ main：`97569d0b1df09beabf14c34bcb2aae03e1ec8a85`
 ### 执行边界
 
 本节由 GitHub `main` 源码静态对照与 PostgreSQL 官方/社区资料交叉确认；没有本地 Backend checkout，未运行 PostgreSQL SQL/IT，未修改 Backend 源码。状态：`STATIC_TRANSACTION_MODE_CONFLICT_CONFIRMED / POSTGRES_RUNTIME_IT_NOT_RUN / LOCAL_NOT_RUN`。PEP 保持 OFF；不执行 Backfill；不启用 Outbox Worker；不部署。
+
+
+
+## 28. 2026-12-25 用户目录只读事务契约与邮箱行锁测试缺口
+
+继续审查 Backend `main` 的用户目录事务测试，发现第 27 节的事务冲突与现有测试契约直接关联；同时现有 PostgreSQL 代理 IT 并未验证 read-only 属性，也未执行邮箱查询 SQL。
+
+### 已确认的测试约束
+
+1. `UserDirectoryReadTransactionBoundaryTest` 明确将 `findUserByEmailForManagement(String)` 纳入“用户目录所有读取入口必须使用只读可重复读事务”断言，验证：
+   - transaction manager qualifier = `transactionManager`
+   - isolation = `REPEATABLE_READ`
+   - `readOnly = true`
+2. `UserDirectoryReadTransactionalProxyTest` 通过 Spring 响应式事务代理，验证包含邮箱管理查询在内的七个入口全部向事务管理器传递 `REPEATABLE_READ + readOnly=true`。
+3. `UserDirectoryReadTransactionalProxyPostgresIT` 使用真实 PostgreSQL 和真实 `R2dbcTransactionManager`，但它通过 mock 的 `AdminServiceImpl` 目标方法替换业务逻辑，仅执行两次查询读取 `transaction_isolation` 和 transaction ID；没有断言 `transaction_read_only`，没有执行 `locateUniqueTargetUserIdByEmail`，也没有实际执行 `FOR SHARE`。
+4. `UserDirectoryQueryRepositoryPepPostgresIT` 使用真实 PostgreSQL 验证 count/page 和部分 PEP 测试隔离路径，但当前内容没有邮箱唯一定位 SQL，也没有只读 + `FOR SHARE` 的测试。
+
+### 结论
+
+- 把邮箱入口改为 read-write 事务会与既有显式事务契约冲突，必须先进行架构决策并同步更新契约和测试，不能作为局部修复。
+- 保持 read-only 又直接调用 `FOR SHARE`，则 PostgreSQL 会拒绝执行该行锁 SQL。PostgreSQL 历史回归输出及社区提交讨论中有明确错误示例：`cannot execute SELECT FOR SHARE in a read-only transaction`。
+- 现有真实 PostgreSQL IT 没有覆盖该 SQL/事务属性组合，因此目前属于“源码事务属性和 SQL 锁语义冲突已确认、项目集成测试未复现”。
+- PostgreSQL 文档指出，`FOR SHARE` 会阻塞同一行的 UPDATE/DELETE 等冲突操作；必须明确需要锁住哪些行、锁的生命周期及并发撤销语义，不能为了测试通过任意删锁或放宽事务边界。
+
+### 下一步工程要求
+
+1. 保留当前 read-only + REPEATABLE_READ 用户目录契约，先评估不使用行锁的安全唯一定位方案，或明确提出需变更事务契约的架构决策及影响面。
+2. 在真实 PostgreSQL IT 中读取 `SHOW transaction_read_only` / `current_setting('transaction_read_only')`，并执行目标 `FOR SHARE` SQL，验证当前 PostgreSQL 版本的实际行为。
+3. 将唯一邮箱定位器纳入真实 PostgreSQL IT，覆盖 0/1/多条、同租户重复、跨租户同邮箱、软删除和 Membership 状态。
+4. 若选择 read-write + 行锁，更新 `UserDirectoryReadTransactionBoundaryTest`、`UserDirectoryReadTransactionalProxyTest`、PostgreSQL 代理 IT 和调用方事务语义文档；并证明该变更不会让纯查询入口错误地获得写事务权限。
+5. 若选择 read-only + SERIALIZABLE/谓词锁或其他乐观策略，必须对 phantom/并发新增重复邮箱及 Membership 撤销建立可重复的并发 IT，不能仅凭 REPEATABLE_READ 快照推断唯一性。
+6. 对 `FOR SHARE` 的锁定范围、事务时间、锁顺序和序列化失败重试建立明确定义，真实并发 IT 通过后才能接入生产入口。
+
+### 执行边界
+
+本节基于 GitHub `main` 只读读取以下源码/测试：`UserDirectoryReadTransactionBoundaryTest`、`UserDirectoryReadTransactionalProxyTest`、`UserDirectoryReadTransactionalProxyPostgresIT`、`UserDirectoryQueryRepositoryPepPostgresIT`。未修改 Backend 源码，未运行 Maven/PostgreSQL IT。状态：`READ_ONLY_TRANSACTION_CONTRACT_CONFIRMED / EMAIL_LOCK_SQL_IT_MISSING / LOCAL_NOT_RUN`。PEP 保持 OFF；不执行 Backfill；不启用 Outbox Worker；不部署。
