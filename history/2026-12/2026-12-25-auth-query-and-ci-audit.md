@@ -2754,3 +2754,5 @@ Jobs API 仍返回正确 Job 状态，但没有步骤明细；Backend guard 的 
 - 新增测试覆盖 Workflow→Job 同名覆盖、大小写混合键，以及 Workflow/Step 不支持的嵌套环境配置 fail closed。
 - Runner commit：`db535eb58b505b9c1b179d97ff9e521f7dca6eb4`；Tests commit：`a54c6e810de03043d5dc1ce9916f1ed853650fb1`。
 - 远程回读确认解析实现和测试已写入分支；本地 unittest/compile/Docker/Maven/PostgreSQL 未执行，状态为 `REMOTE_READBACK_VERIFIED / LOCAL_NOT_RUN`。未创建 PR、未合并、未部署；PEP 保持 OFF。
+
+- §88 后续校正：环境映射键值分隔符的空白正则已修正为正确识别空格与制表符；Runner 最新提交：`9da831be66f3a25f4018d4bbcda76057057dd0d8`。
