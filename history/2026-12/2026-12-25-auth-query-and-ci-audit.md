@@ -2059,3 +2059,75 @@ Command Port：`onevue-system/src/main/java/com/onevue/system/authorization/rbac
 - 不合并、不部署、不执行 Backfill、不启用 Outbox Worker；PEP OFF。
 
 状态：`ADMIN_HELPER_METHOD_ALLOWLIST_CORRECTED / EXISTING_GUARD_LEXICAL_FALSE_POSITIVE_AND_METHOD_BOUNDARY_RISK_CONFIRMED / NEW_GUARD_PARSER_LAYERS_SPECIFIED / LOCAL_NOT_RUN / PEP_OFF`。
+
+
+## 64. 2026-12-25 真实 AdminService 生命周期与 New RBAC Assignment 并发 IT 复用方案
+
+基线 Backend `main@bd2697e24860e1682b166746e64b338ec3879c23`。本节精读现有 PostgreSQL IT 的测试配置、真实服务调用、事务与 Outbox 断言，确定新增并发覆盖应复用的夹具和不可复用的模拟探针边界。
+
+### 已确认可复用的真实生命周期测试设施
+
+1. `AdminServiceTenantLifecyclePostgresIT.TestConfig`：
+   - 使用真实 `ONEVUE_IT_DB_URL`、app/admin 独立 DB 用户连接；
+   - `transactionManager` 是 app ConnectionFactory 对应的 `R2dbcTransactionManager`；
+   - 注册真实 `R2dbcMembershipLifecycleAdapter`、`R2dbcMembershipCreationAdapter`、`R2dbcNewRbacSubjectRevisionWriter`、`R2dbcNewRbacAuthorizationCommandRepository` 和 `AuthVersionOutboxProducer`；
+   - `AdminServiceImpl` 由真实 DatabaseClient、真实 UserRepository、UserTenantRepository、Membership Port、New RBAC Command Port 构造；若干与目标路径无关的 Office/Employee/Legacy 依赖为 Mockito mock。
+2. 该类已有 `reactivatingMembershipResetsMemberRoleAndRevokesLegacyAndNewRbacAssignments`，真实调用 `AdminService.addUserToCurrentTenant`，断言恢复后 Membership ACTIVE、角色重置为 MEMBER、legacy 角色清空、New RBAC Assignment 变为 REVOKED、auth_version/revision/Outbox 原子变化。
+3. `membershipOutboxFailureRollsBackMembershipAndNewRbacRevision` 已通过 PostgreSQL trigger 注入 auth-version Outbox 失败，验证 Membership、auth_version、New RBAC revision 和 Outbox 一起回滚。
+4. `reactivatedMemberCanReceiveANewExplicitRbacAssignmentAfterRestoreCommits` 在恢复事务提交后，再用真实 `NewRbacRoleAssignmentApplicationService.assign` + 同一 app DatabaseClient/transactionManager 指派角色；验证 revision 递增、Assignment ACTIVE、`ROLE_ASSIGNMENT_CHANGED` Outbox 正确。它是串行顺序测试，不是并发竞争。
+5. `AdminServiceCrossTenantDeleteRacePostgresIT` 通过 `RealRepositoryConfig` 将 UserRepository、UserTenantRepository 和 AuthVersionOutboxProducer 替换为真实实现，真实调用 `AdminService.deleteUser`；用两个独立 TransactionalOperator、`pg_backend_pid()` 和 Sinks barrier 证明不同连接参与并发。该测试配置复用 `AdminServiceRoleIsolationIT.TestConfig`，而非 TenantLifecycle TestConfig。
+6. `NewRbacDirectRoleRevocationSubjectDeletionPostgresIT` 使用独立连接池、双事务、CountDownLatch 和 `pg_blocking_pids`，但删除事务由测试私有 SQL helper 模拟，不调用真实 `AdminServiceImpl.deleteUser`；仅可复用双连接阻塞观测模式，不能把它算作真实生命周期覆盖。
+
+### 最小新增测试位置与依赖建议
+
+优先新增独立类：
+`onevue-system/src/test/java/com/onevue/system/admin/service/impl/AdminServiceNewRbacLifecycleAssignmentConcurrencyPostgresIT.java`
+
+- 与 `AdminServiceTenantLifecyclePostgresIT` 同 package，可复用其 package-visible `TestConfig`；但需确认 Spring 测试上下文按类加载时无 Bean 冲突。
+- 注入真实 `AdminService`、`appDatabaseClient`、`transactionManager`；测试内用同一 app DatabaseClient 创建真实 `NewRbacRoleAssignmentApplicationService`（真实 CommandRepository + SubjectRegistry）。
+- 每个竞争方必须在独立 TransactionalOperator/独立 PostgreSQL backend connection 中运行；先记录 PID，再通过 Sinks/CountDownLatch 建立确定性屏障。不可用固定 sleep 代替同步屏障。
+- Assignment ApplicationService 直接实例化时其 `@Transactional` 注解不会自动代理；测试必须明确用与生产相同的主 `transactionManager` 包裹 `assign/revoke`。AdminService 则需确认 TestConfig 返回对象是否经 Spring AOP 代理；若测试显式包裹事务，需避免意外双层事务造成与生产语义不一致，并在断言中检查连接 PID/事务边界。
+- 为触发真实删除的最后成员路径，夹具必须保证目标用户仅有待删除租户的 ACTIVE Membership；如保留第二个 Membership，`deleteUser` 只删除一个租户 Membership，不会删除 USER 主体。
+- 创建角色定义、ACTIVE Membership、SubjectRevision 和 ACTIVE Assignment，记录初始 auth_version、revision、两类 Outbox 计数；所有夹具先登记清理清单再执行 INSERT。
+
+### 必须覆盖的并发矩阵（不以已有测试重复计数）
+
+| 竞争场景 | 当前已有证据 | 新增验收目标 |
+|---|---|---|
+| 普通 assign vs 真实 `AdminService.deleteUser` | 无；既有 assignment fence 测试不是 deleteUser | 双向锁先后、最终无 ACTIVE 孤儿授权、revision/Outbox 原子一致 |
+| 普通 revoke vs 真实 `AdminService.deleteUser` | 仅测试 SQL 模拟删除与 revoke 的竞争 | 真实 deleteUser 路径、两个执行顺序、无部分提交 |
+| 普通 assign vs 真实 `AdminService.addUserToCurrentTenant` 恢复 | 仅恢复提交后再 assign 的串行测试 | 恢复先行与 assign 先行两种事务顺序 |
+| 普通 revoke vs 真实 Membership 恢复 | 无 | 撤销/恢复两种事务顺序；不得复活已撤销 Assignment |
+| 恢复失败原子性 | 已有 auth-version Outbox 故障回滚测试 | 并发阻塞后失败时另一事务结果正确，检查两类 Outbox 和所有状态 |
+
+### 双向顺序的可判定结果
+
+- Delete 事务先取得 USER/Membership 锁：assign/revoke 必须等待；delete 提交后，后续主体资格检查必须拒绝；不得新增 Assignment、SubjectRevision 或 Subject Outbox。删除自身的 SubjectRevision 与 auth-version Outbox 依生产规则保留。
+- Assign 事务先取得 USER/Membership 锁并持有到提交：delete 必须等待；assign 提交后 delete 继续，最终真实删除流程撤销该 ACTIVE Assignment、更新 SubjectRevision，并写入同事务 Outbox；不能留下 ACTIVE Assignment。
+- Revoke 事务先提交：delete 随后不得重复撤销、重复递增 revision 或重复写撤销事件；若生产路径定义为按当前 ACTIVE 集合撤销，应断言唯一合法事件数量。
+- Restore 事务先提交：随后 assign 可作为显式新授权成功；历史 Assignment 仍应为 REVOKED，不能因恢复自动变回 ACTIVE。
+- Assign/Revoke 先取得 USER/Membership 锁：恢复必须等待并按串行顺序继续；恢复路径应撤销历史 ACTIVE Assignment，最终状态以恢复策略为准，不能把先前指派当作恢复后自动授权。
+- 注入任一 New RBAC Outbox 或 auth-version Outbox 失败时，失败事务内的 Membership/Assignment/SubjectRevision/Outbox 必须整体回滚；竞争事务只能观察到已提交状态，不得观察到半套数据。
+
+### 重要实现风险
+
+- 当前 `AdminServiceTenantLifecyclePostgresIT.TestConfig` 对 `RoleMenuDataPolicyBindingSnapshotService`、Menu Repository 和部分非目标服务使用 mock；测试必须断言目标 User/Membership/Command Repository/Outbox 都是真实 bean，不能仅依赖类名或配置声明。
+- 既有 `AdminServiceCrossTenantDeleteRacePostgresIT` 的 `RealRepositoryConfig` 真实化了 UserRepository、UserTenantRepository 和 Outbox Producer，但需要继续核对其基础 TestConfig 对 New RBAC CommandRepository、MembershipLifecyclePort、SubjectRevisionWriter 的注册，避免目标路径实际落入 mock。
+- 现有直接 revoke/delete IT 断言删除后 Assignment 仍 ACTIVE，因为其 SQL 模拟删除 helper没有执行生产的 `revokeAllActiveAssignments`；该结果不能作为生产 deleteUser 最终状态的预期。
+- 现有 restore IT 已经在恢复后执行真实 assign；新增测试重点必须是事务交错与锁等待，而非重复写一条顺序测试。
+- 不主动调用 Backfill；测试数据库准备只使用显式夹具，不启动 Outbox Worker；PEP 保持 OFF。
+
+### 当前 CI 证据刷新
+
+- Backend main 仍为 `bd2697e24860e1682b166746e64b338ec3879c23`；最近五个 `backend-ci` Run 均为 `queued`，其中最新 Run `51654169810` 的 Guard Job `159667290922` 已 failure，其他四个 Job queued。
+- 最新 Guard Job 日志读取再次失败，连接返回 Azure `BlobNotFound`；不能据此确定 guard 的具体失败命令或 Runner 状态。
+- Admin main 仍为 `c399a3c9ede73cff055a2807017ed39748dfbcf0`；最新 Run `51495946684` 仍为 completed/failure。
+- Backend/Admin open PR 均为 0；没有 rerun 或新建 workflow run。
+
+### 本轮执行边界
+
+- 仅远程读取并审查现有 PostgreSQL IT、测试 Spring 配置和 GitHub Actions 状态；没有修改 Backend/Frontend 业务源码或测试源码。
+- 未执行本地测试、PostgreSQL IT、Java 编译、Frontend typecheck/build 或 E2E；所有新增测试场景均为待实现设计，不得标为通过。
+- 不合并、不部署、不执行 Backfill、不启用 Outbox Worker；PEP OFF。
+
+状态：`REAL_LIFECYCLE_FIXTURE_REUSE_CONFIRMED / NEW_ASSIGNMENT_LIFECYCLE_RACE_IT_DESIGN_READY / LOCAL_NOT_RUN / HOSTED_CI_BACKLOG_UNDIAGNOSED / PEP_OFF`。
