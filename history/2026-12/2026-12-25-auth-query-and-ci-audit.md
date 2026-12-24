@@ -2743,3 +2743,14 @@ Jobs API 仍返回正确 Job 状态，但没有步骤明细；Backend guard 的 
 - 新增测试验证受保护变量整体拒绝且环境不被部分修改，以及普通变量仍可供后续 Step 使用。
 - Runner commit：`7c1d70942497850c07bc529029a7f1706c627c84`；Tests commit：`e956765a48755e85ff210b92b825a6b15b4500c3`。
 - 远程回读确认保护逻辑、条件分支和测试存在；本地 unittest/compile/Docker/Maven/PostgreSQL 未执行，状态为 `REMOTE_READBACK_VERIFIED / LOCAL_NOT_RUN`。未创建 PR、未合并、未部署；PEP 保持 OFF。
+
+
+### §88 Workflow / Job / Step 环境变量继承与严格解析
+
+- Backend 验收分支：`acceptance/local-guard-failure-20261225`。
+- 修复本地 Workflow Runner 环境变量解析只匹配大写名称的问题；现在支持合法的大小写混合环境变量名。
+- `parse_job_environment` 按 GitHub Actions 优先级先读取 Workflow 级 `env`，再读取 integration Job 级 `env`，Job 同名变量覆盖 Workflow 值；Step 级 `env` 仍在执行前覆盖继承值。
+- 新增严格缩进/标量映射解析：不支持的嵌套映射、复杂值、未闭合引号或异常缩进明确失败，不再静默漏掉环境变量。
+- 新增测试覆盖 Workflow→Job 同名覆盖、大小写混合键，以及 Workflow/Step 不支持的嵌套环境配置 fail closed。
+- Runner commit：`db535eb58b505b9c1b179d97ff9e521f7dca6eb4`；Tests commit：`a54c6e810de03043d5dc1ce9916f1ed853650fb1`。
+- 远程回读确认解析实现和测试已写入分支；本地 unittest/compile/Docker/Maven/PostgreSQL 未执行，状态为 `REMOTE_READBACK_VERIFIED / LOCAL_NOT_RUN`。未创建 PR、未合并、未部署；PEP 保持 OFF。
