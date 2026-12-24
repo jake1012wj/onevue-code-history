@@ -2227,3 +2227,42 @@ Backend `.github/workflows/backend-ci.yml` 当前明确配置：
 - 不合并、不部署；PEP OFF，不执行 Backfill，不启用 Outbox Worker。
 
 状态：`FRONTEND_FAILURE_CHECK_RUN_METADATA_REFINED / ONE_ANNOTATION_BODY_UNAVAILABLE / JOB_LOGS_BLOB_NOT_FOUND / E2E_SKIPPED_NOT_PASSED / LOCAL_NOT_RUN / PEP_OFF`。
+
+
+## 67. 2026-12-25 Backend #15651 Guard Workflow 诊断覆盖缺口复核
+
+基线 Backend `main@bd2697e24860e1682b166746e64b338ec3879c23`，Run `51654169810` / #15651。读取该 SHA 实际执行的 `.github/workflows/backend-ci.yml`，对照失败 Job 的诊断附件与 Summary 生成逻辑。
+
+### 本次确认的 Workflow 配置事实
+
+`architecture-guards` Job 的步骤顺序中，前置诊断步骤包括：
+
+1. `scripts/acceptance/discover_workflow_jobs.py --json | tee workflow-job-discovery.json`
+2. `python3 -m unittest scripts.acceptance.tests.test_discover_workflow_jobs -v 2>&1 | tee workflow-job-discovery-tests.log`
+3. `test_verify_postgres_workflow_module_references.py` unittest（未 tee 到独立日志）
+4. 后续 authorization inventory、System role field permission、Auth-version Outbox、AI boundary、module dependency、menu permission、role menu snapshot、role permission caller guards/tests。
+5. 最后执行 `bash -n scripts/ci-local.sh`，没有 tee 到日志文件。
+
+当前 `Preserve architecture guard diagnostics` artifact path 和 `Publish architecture guard diagnostics summary` 循环都没有包含：
+- `workflow-job-discovery.json`
+- `workflow-job-discovery-tests.log`
+- PostgreSQL Workflow Maven module audit 的独立日志（当前步骤也没有 tee 输出）
+- `scripts/ci-local.sh` shell syntax 的独立日志
+
+因此，即使 artifact 上传和 Summary 步骤正常执行，这几项前置步骤的输出也不会被该 Job 当前配置显式保存到指定 artifact 或逐项 Summary。尤其当失败发生在这些前置步骤时，现有诊断归档覆盖不足。
+
+### 证据边界
+
+- 当前 Run #15651 的 Guard Job 已确认 failure，Check Run annotations_count=1；Job steps API 返回空数组，logs 下载返回 Azure `BlobNotFound`，Run artifacts 为空。
+- Workflow YAML 证明存在上述诊断归档缺口，但不能证明本次失败发生在哪一个步骤；不得把配置缺口误报为此次失败的根因。
+- Guard 的真实失败原因仍是 `UNDIAGNOSED_LOG_UNAVAILABLE`。
+- 本轮未修改 Workflow，也未 rerun；没有本地 shell/runner 可执行该 YAML 的完整验证。
+
+### 建议的最小修复（待可执行环境验证后实施）
+
+- 所有可能失败的 Python/Node/Shell 检查均通过 `set -o pipefail` 与 `tee` 写入独立日志。
+- discovery JSON、discovery tests、PostgreSQL module audit、shell syntax 检查均纳入 artifact 与 Step Summary。
+- 使用统一清单驱动 artifact 与 Summary，避免两份手工文件列表再次遗漏；每个缺失日志标记 `NOT_RUN`，保留命令退出码。
+- 保留现有 `if: !cancelled()` 独立步骤语义；诊断上传与 Summary 仍使用 `if: always()`，不得用诊断步骤覆盖原始 Job 结果。
+
+本轮状态：`BACKEND_GUARD_DIAGNOSTIC_COVERAGE_GAP_CONFIRMED / FAILURE_ROOT_CAUSE_UNKNOWN / WORKFLOW_NOT_MODIFIED / LOCAL_NOT_RUN`。
