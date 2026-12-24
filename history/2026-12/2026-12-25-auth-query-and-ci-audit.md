@@ -2432,3 +2432,28 @@ Jobs API 仍返回正确 Job 状态，但没有步骤明细；Backend guard 的 
 - 未运行 bash -n、Docker retry tests 或完整本地 CI；状态为 SOURCE_UPDATED / REMOTE_READBACK_VERIFIED / LOCAL_NOT_RUN，不是验收通过。
 - 未触发 GitHub Actions，未创建 PR、未合并、未部署。PEP 保持 OFF。
 - Workflow step parity 仍未闭环：Unit 与 Alert 的环境/诊断/证据步骤尚未逐项映射；顶层 runner 仍未消费结构化映射。下一步应在可运行的本地工作区实现并测试机器可审计的 step coverage，而不是继续扩张未经本地验证的静态命令表。
+
+
+## 74. 2026-12-25 Workflow Job 映射配置结构与可执行命令约束
+
+继续检查验收分支中的 `scripts/acceptance/discover_workflow_jobs.py`，发现映射审计虽然检查 Job 是否存在及 executable 标记，却未验证映射 JSON 的内部结构。错误类型可能导致未处理异常；更重要的是，`executable=true` 却没有实际本地命令时，发现器仍可能将该 Job 当作可执行。
+
+在 Backend 验收分支 `acceptance/local-guard-failure-20261225` 收紧校验：
+
+- 新增 `validate_mapping()`，要求顶层为对象、`jobs` 为对象、Job 映射为对象。
+- 校验 `schema_version=1`、非空 `workflow`、非空 `local_status`，以及 `executable`、`local_commands`、`reason` 的类型。
+- 强制 `executable=true` 的 Job 至少包含一条本地命令，避免空命令映射被标记为可执行。
+- 扩展发现器回归测试，覆盖错误顶层结构、错误字段类型、不支持的 schema 版本、空 workflow 和 executable=true 但命令为空等情况；同步修正既有测试 fixture，使其符合正式映射 schema。
+
+### 变更证据
+
+- `scripts/acceptance/discover_workflow_jobs.py`：提交 `21dc1f8140e0a0217c50070e389234572610cf20`、`2daab2803923ee0b04b3113ccf4804bce43dc4ab`；最终 blob `9aa50e4623fd86743c565736afed43ff507fd11a`。
+- `scripts/acceptance/tests/test_discover_workflow_jobs.py`：提交 `9b71e12edf7d2a9a6a06f39e61e03d0a2d87b66a`、`0a7287ac5d266412776d33af84ccf37dd0f753ce`、`a4614a725cdffb951ec7e1a31a90ae50f3ea7d5f`、`9d74546f3f9851614eb609d22b62eded844a7145`；最终 blob `230907e632fff279f10e6df373530675ddf37817`。
+- Backend 验收分支相对基线 `bd2697e24860e1682b166746e64b338ec3879c23`：远程 compare 为 ahead 24、behind 0。
+
+### 验证边界
+
+- 已通过 GitHub 远程回读确认 validator、测试用例、修正后的 fixture 与正式映射 schema。
+- 未运行 Python unittest、静态类型检查或完整本地 CI；状态为 `SOURCE_UPDATED / REMOTE_READBACK_VERIFIED / LOCAL_NOT_RUN`，不能视为测试通过。
+- 未触发 GitHub Actions，未创建 PR、未合并、未部署。PEP 保持 OFF。
+- 此项只加强 Job 映射文件的 schema 与命令声明自洽性，不解决 Workflow Step 覆盖审计、顶层 runner 消费结构化映射的问题。
