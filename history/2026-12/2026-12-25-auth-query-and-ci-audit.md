@@ -1419,3 +1419,46 @@ Backend 仓库当前树中共有 328 个 SQL migration 文件。本轮只读取�
 - dataScope 默认值不一致已确认，但 null 数据可达性未确认；基线 V1 schema 为 NOT NULL DEFAULT ALL。
 
 状态：`ROLEPAGE_MENU_PERMISSION_OFFICE_HANDLERS_USE_UNIFIED_SNAPSHOT_CONFIRMED / BACKEND_LEGACY_ENDPOINTS_STILL_EXPOSED / LEGACY_HELPERS_EXIST_CALLSITE_COVERAGE_INCOMPLETE / ROLE_DATA_SCOPE_ENDPOINT_STILL_USED_BY_ROLEPAGE / DATA_SCOPE_DEFAULT_CONTRACT_MISMATCH_CONFIRMED / NULL_DATA_SCOPE_DATABASE_REACHABILITY_NOT_CONFIRMED / NO_CONFIRMED_PRIVILEGE_ESCALATION / PEP_OFF / LOCAL_NOT_RUN`。
+
+
+## 52. 2026-12-25 角色级 dataScope 独立写入事务、缓存失效与前端授权边界复核
+
+基线 Backend `main@bd2697e24860e1682b166746e64b338ec3879c23`、Admin Frontend `main@c399a3c9ede73cff055a2807017ed39748dfbcf0`。
+
+### 已确认的运行边界
+
+1. Frontend `RolePage.tsx` 将角色级数据范围按钮置于 `Can code="system:role:data-scope:edit"` 内；Backend `AdminController.updateRoleDataScope` 同样要求角色管理角色且具备 `system:role:data-scope:edit`。前后端权限码一致。
+2. `AdminServiceImpl.updateRoleDataScope` 要求 id、request、expectedRevision 非空且非负，并拒绝 null dataScope；租户 ID 与平台管理员身份从可信 `TenantContext` 获取，不采信请求体传入租户。
+3. `RoleServiceImpl.updateDataScope` 在事务中调用 `requireManagedRoleForUpdate`，随后验证授权 revision；只在 dataScope/bizScope 规范化结果实际变化时修改角色、递增 authorizationRevision 并写成员 Outbox。无变化则不保存、不发事件。
+4. 角色自身策略变更的 Outbox helper 根据角色 scopeType 处理成员范围：TENANT 角色按当前 tenant 查询成员；GLOBAL 角色跨租户查询角色成员并以 null tenant 写事件。没有发现该处把 GLOBAL 角色的失效限制在单个当前租户。
+5. `RoleServiceImplTest` 已覆盖：范围变更保留 fieldPermissions、revision 递增及 Outbox；过期 revision 拒绝；no-op 不发事件；跨租户角色更新拒绝。该测试源码存在不等于当前 SHA 的测试已实际运行通过。
+6. 前端数据范围弹窗提交后重新加载角色列表，并调用 `invalidateRoleAuthorizationResources(roleId)`；服务端同时以 auth_version + Outbox 机制处理成员认证缓存失效，二者职责不同。
+
+### 统一授权与独立策略属性边界
+
+- `RoleAuthorizationSnapshotSaveRequest` 明确不包含角色级 `dataScope/bizScope/fieldPermissions`；统一资源树快照仅负责菜单、按钮权限、机构授权及可选 MENU 数据策略绑定。
+- `RoleDataScopeSaveRequest` 是独立合同，单独提交 expectedRevision、dataScope、bizScope；Controller 的接口描述明确它不会修改菜单/按钮授权或字段白名单。
+- 因此当前代码把“角色资源授权快照”与“角色级数据范围策略属性”划分为不同写入边界。这个划分可以成立，但它必须继续共用同一 authorizationRevision 与成员失效机制；当前已审查的服务实现符合该要求。不要为了表面上所有内容一次提交而把角色级数据范围错误地塞入菜单资源树 DTO。
+- 前端 RolePage 已不再导入旧的 `assignRoleMenus`、`assignRolePermissions`、`assignRoleDepts` helper；本次尝试对 296 个 TS/TSX/JS/JSX 文件作全仓批量检索时触发工具调用上限，故旧 helper 在其他页面/模块是否仍被引用尚未完成全仓证明。不得据此删除后端旧 API。
+
+### dataScope 默认值结论再收敛
+
+- 前端编辑弹窗缺省回填 ALL；后端服务 `validScope(null)` 默认 SELF；但 HTTP 应用服务当前拒绝 null，数据库基线 `V1__baseline_schema.sql` 又定义 `data_scope NOT NULL DEFAULT 'ALL'`。所以实际 API 请求路径不会接受 null，当前默认值不一致主要是防御性/历史模型契约问题，不能当作当前可触发越权漏洞。
+- 角色创建路径显式设为 SELF，与数据库默认 ALL 不同，但由于创建服务显式赋值，数据库默认值不会覆盖该业务赋值。需要确保其他数据写入/导入路径同样显式遵循业务默认值。
+- 角色列表 DTO 是否可能从非数据库来源、历史手工数据或映射缺陷返回 null 尚未完成全链路验证；不扩大结论。
+
+### 下一步
+
+1. 通过可用的本地工作区或更合适的仓库级代码搜索，完成旧 helper 全仓引用扫描，再决定旧 API 退役。
+2. 盘点角色创建、导入、迁移、更新、恢复等所有写入路径，确保业务默认 SELF 不会被 SQL 默认 ALL 意外替代；若历史角色确实采用 ALL，则迁移语义需明确保留，不可机械改成 SELF。
+3. 增加 HTTP 层测试，验证缺失 dataScope 请求被拒绝、缺失 DTO 数据在 UI 不会自动扩大为 ALL；但在确认 DTO null 可达之前，测试应针对契约边界而非假设生产数据已出现。
+4. 维持 PEP OFF；不执行 Backfill、不启用 Outbox Worker、不部署。
+
+### 本轮执行边界
+
+- 已读取当前 Backend 的 RoleServiceImpl、AdminServiceImpl、AdminController、RoleServiceImplTest 与角色表基线迁移，以及当前 Admin Frontend RolePage、admin API helper。
+- 尝试对 Admin Frontend 296 个源文件作批量引用扫描时，工具调用数超限，未完成；不将扫描结果记为零引用。
+- 未修改 Backend 或 Frontend 业务源码，未执行本地/Hosted 测试。Hosted Run `51654169810` 仍 queued，Guard Job `159667290922` failure，另外四个 Job queued。
+- 本轮没有验证运行数据库的实际 catalog，也没有验证部署数据的 null 比例。
+
+状态：`ROLE_DATA_SCOPE_FRONTEND_AND_BACKEND_PERMISSION_MATCH_CONFIRMED / TENANT_CONTEXT_TRUST_BOUNDARY_CONFIRMED / AUTHORIZATION_REVISION_AND_OUTBOX_INVALIDATION_CONFIRMED_IN_SOURCE / GLOBAL_ROLE_MEMBER_INVALIDATION_SCOPE_REVIEWED / SERVICE_UNIT_TEST_CASES_PRESENT_NOT_EXECUTED / DATA_SCOPE_SEPARATE_POLICY_PROPERTY_BOUNDARY_DOCUMENTED / OLD_HELPER_REPO_WIDE_CALLSITE_SCAN_INCOMPLETE / NO_CONFIRMED_PRIVILEGE_ESCALATION / PEP_OFF / LOCAL_NOT_RUN / HOSTED_CI_PENDING`。
