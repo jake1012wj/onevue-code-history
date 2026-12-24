@@ -240,3 +240,40 @@ main：`97569d0b1df09beabf14c34bcb2aae03e1ec8a85`
 - AI Studio Factory 的 `create(builder, allowLoopbackOllama, ignoredLegacyPinnedLanFlag)` 第三个参数虽然名称为 ignored，但实际参与 resolver 选择（选择 LM Studio resolver），属于 API 命名与语义不一致；应先迁移调用点再删旧 overload，不能据名称推断它完全无效。
 
 因此第 11 节的准确结论是：DNS/IP 核心安全校验集中在 Core，Dev/Studio 仍有重复的产品策略包装与 Factory wiring；下一步应抽取共享策略组合并用同一安全回归矩阵验证，而不是重写或分叉核心校验算法。未发现本轮证据足以确认可利用的 DNS 安全绕过，不应将重复代码直接描述为漏洞。
+## 13. 2026-12-25 AI 产品启动扫描与 Config Flyway 生命周期审查
+
+审查基准：Backend main `97569d0b1df09beabf14c34bcb2aae03e1ec8a85`。本节读取 AI Dev、AI Studio、AI Chat 的启动类、AI Config 数据库配置、三个模块 POM，以及现有 Boundary/Flyway Context 测试。
+
+### A. 三个产品实际装配路径
+
+- AI Dev：`AiDevApplication` 只扫描 `com.onevue.ai.dev`，但显式 `@Import` `AiConfigDatabaseConfiguration`、`AiConfigFlywayConfiguration`、`DatabaseProviderConfigurationManagement`、网络策略与本地环境配置；同时显式导入 `LegacyProviderFallbackConfiguration`。它还通过 `AiDevSecurityConfiguration` 装配平台 `JwtAuthConverter` / `TokenAuthConverter`。
+- AI Studio：`AiStudioApplication` 扫描 `com.onevue.ai.studio`、`com.onevue.ai.framework`、`com.onevue.ai.config`、`com.onevue.ai.authentication`、`com.onevue.ai.tenant`、`com.onevue.framework`。扫描 `com.onevue.ai.config` 会包含 AI Config 的数据库与 Flyway Configuration；扫描 Core framework 会包含 Provider legacy fallback configuration 与 Core 适配器。它未显式 import Dev/Chat 产品包。
+- AI Chat：`AiChatApplication` 扫描 Chat controller/service/websocket、`com.onevue.ai.config`、`com.onevue.ai.authentication`、`com.onevue.ai.framework`、`com.onevue.ai.tenant`、数据库与平台 framework。它同样扫描 AI Config 数据库/Flyway Configuration 和 Core fallback wiring；未扫描 Dev/Studio 产品包。
+- 三个 POM 都依赖 `onevue-ai-config`；Studio/Chat 的 `scanBasePackages` 把整个 `com.onevue.ai.config` 当成共享基础设施包，而不是只装配明确需要的 Provider Port、网络策略与 Repository Adapter。
+
+### B. 已确认的 Flyway 多服务启动迁移问题
+
+- `AiConfigFlywayConfiguration` 定义 `@Bean(name="aiConfigFlyway", initMethod="migrate")`，使用独立 JDBC 凭据，对同一 `ai_config` schema、同一 `flyway_schema_history_ai_config` 表执行 migration。
+- `AiConfigConnectionsReadyCondition` 只检查六项 datasource 与 flyway 凭据是否齐全，不区分当前应用是否是迁移所有者。
+- AI Dev 显式 import Flyway Configuration；AI Studio/AI Chat 扫描整个 `com.onevue.ai.config`，因此也会发现该 Configuration。三个服务在完整配置条件成立时都可能创建 `aiConfigFlyway` Bean 并在启动时调用 migrate。
+- Flyway 自身 schema lock 可串行化迁移，不等于职责设计合理：产品服务因此都需要 migration 凭据/DDL 权限，服务扩容或滚动重启也会反复触发迁移检查。当前没有唯一 migration owner 的条件或独立迁移任务边界。
+- 这是源码装配路径可确认的生命周期/最小权限问题；尚未启动三个应用上下文观察真实 Bean 图，故不声称已发生生产环境并发 DDL。
+
+### C. 现有边界测试不足
+
+- `AiChatApplicationBoundaryTest` 与 `AiStudioApplicationBoundaryTest` 仅断言 `@SpringBootApplication.scanBasePackages` 数组和若干字符串，不验证实际 Spring Context 最终 Bean 图，也不验证 Config/Flyway Bean 是否被意外装入。
+- AI Dev 当前未发现对应的 Application Boundary Test。
+- `AiConfigFlywayConfigurationTest` 验证缺少六项凭据时不创建 Flyway，并验证非法 JDBC URL；没有验证只有 migration owner 才能创建 Flyway，也没有覆盖三个产品上下文的 Flyway Bean 数量。
+- `DatabaseProviderConfigurationManagementContextTest` 只验证单个 Configuration 类在完整凭据/缺失凭据下的条件行为，不验证多个产品上下文的装配。
+
+### D. 修复方向与验收要求
+
+1. 为 AI Config 数据迁移定义唯一 owner（独立 migration job 或明确的 config 管理服务）；产品服务运行账号只保留必要的运行时 DML/只读权限，不持有 Flyway migration credentials。
+2. 从 AI Dev/Studio/Chat 产品启动扫描中移除整个 `com.onevue.ai.config` 包扫描；以明确配置类/Port Adapter 组合装配所需组件。禁止依靠宽泛包扫描隐式加载 Flyway、迁移执行器或不属于该产品的管理 Controller。
+3. 对共享 Provider 配置明确写入所有者与运行时读取边界：管理端口只由授权的配置管理服务暴露；产品运行时只取得最小化 Provider runtime descriptor/secret resolution 能力，不因依赖 `onevue-ai-config` 自动拥有全部配置管理能力。
+4. 增加三个独立 `ApplicationContextRunner`/启动上下文测试，断言产品 Bean allowlist/denylist、Flyway Bean 所有权、无 Dev/Studio/Chat 交叉组件、缺少独立 Config DB 时 fail-closed（不回退默认共享连接）。
+5. 对 migration job 做重复执行、锁竞争、权限最小化和 schema version 验收；产品应用重启/扩容不得触发 Config schema migration。
+
+### 状态
+
+本节为只读源码与测试审查；没有修改 Backend 源码/POM，没有启动应用上下文或执行 Maven。Flyway 唯一 owner 尚未实现；产品真实 Bean 图验收 `NOT_RUN`；本地验收 `LOCAL_NOT_RUN`。不将源码推断描述为运行时已复现。
