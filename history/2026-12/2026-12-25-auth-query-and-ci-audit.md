@@ -2721,3 +2721,14 @@ Jobs API 仍返回正确 Job 状态，但没有步骤明细；Backend guard 的 
 - 新增 3 项测试：单行/多行与 CRLF/重复键；未闭合 delimiter；畸形记录拒绝。
 - Runner commits：`fe4fc8ca3ef8c0247bfd49aedbe1f61f313a4fcb`、`2e860cfbbeee0978f2d0e59291e038413ec300d8`；Tests commits：`1ea01e42bf115140f1cb5a6700603a9a4ef0a678`、`cedf865fa2ceace8fa6e747cd061f6370fdaf5fe`。
 - 远程回读验证解析器与测试 fixture；本地 unittest/compile/Docker/Maven/PostgreSQL 未执行，状态为 `REMOTE_READBACK_VERIFIED / LOCAL_NOT_RUN`。未创建 PR、未合并、未部署；PEP 保持 OFF。
+
+
+### §86 Step 环境隔离、环境文件错误持久化与表达式 fail-closed
+
+- Backend 验收分支：`acceptance/local-guard-failure-20261225`。
+- 修复 Step 之间共用同一个 `GITHUB_ENV` 文件的问题：现在每个 shell Step 使用独立的 `github-env/NN.env` 文件；该 Step 完成后解析并将有效变量应用到后续 Step，避免旧记录污染当前 Step，也符合每个 Step 独立环境文件的生命周期。
+- `GITHUB_ENV` 解析失败不再从执行循环直接抛出、丢失当前 Step 结果；记录 `LOCAL_RUNNER_ERROR`、命令退出码、日志和错误原因，逐步持久化后继续执行独立 Step。无效环境记录不会写入共享环境。
+- Step `env:` 表达式只允许显式支持的 `runner.temp`、`github.run_id`、`github.run_attempt`；未知表达式在启动 shell 前 fail closed，写入 `LOCAL_RUNNER_ERROR` 并持久化，不将表达式原文传给 shell。
+- 新增/调整测试：多 Step 使用不同环境文件；GITHUB_ENV 畸形记录写入后仍持久化 Runner 错误且后续独立 Step 执行；支持表达式正确展开；不支持表达式拒绝且结果持久化。
+- Runner commits：`fdc229b73e4cf6c5910fa8f728f004d86a427219`、`87849cde9c9dfb564abdfb7b9153f67af481c6fb`、`0eb0bdc572e206f5de19dd0e8eb44575c124d2c7`；Tests commits：`9256b1c39cffbcc2ff2e8c9c3e2e5c0372256973`、`a31b7846d4b166e591ad105516ceb6f6f85998ca`、`b6cec4d7075215b74421f7ef9ecea2e40efbe806`、`1e18747a5757c1a7248f64a0c9d82677e419b80d`。
+- 远程回读验证代码与测试内容；本地 unittest/compile/Docker/Maven/PostgreSQL 未执行，状态为 `REMOTE_READBACK_VERIFIED / LOCAL_NOT_RUN`。未创建 PR、未合并、未部署；PEP 保持 OFF。
