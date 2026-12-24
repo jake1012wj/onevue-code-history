@@ -1215,3 +1215,36 @@ Backend 仓库当前树中共有 328 个 SQL migration 文件。本轮只读取�
 - 历史记录修复应先定义 retention、合法目的和审计审批；未获明确策略前不做历史数据删除/批量改写。
 
 状态：`ACCESS_URI_VARCHAR_1000_INDEXED / ACCESS_LOG_TITLE_VARCHAR_300 / REQUEST_DATA_TEXT_UNBOUNDED / PAGE_AND_DETAIL_RETURN_STORED_URI / GLOBAL_EXCEPTION_TEST_EXISTS_NO_LOG_ASSERTIONS / TRACE_FILTER_TEST_EXISTS_NO_PATH_LOG_ASSERTIONS / ACCESS_LOG_FILTER_TEST_NOT_FOUND / POSTGRES_CATALOG_NOT_RUN / LOCAL_NOT_RUN / PEP_OFF`。
+
+
+## 46. 2026-12-25 Backend main CI 排队阻塞与 Guard 失败证据链复核
+
+复核对象：Backend `main@bd2697e24860e1682b166746e64b338ec3879c23`，Workflow Run `51654169810`（run number 15651，event `push`，created `2026-12-24T19:36:43Z`）。
+
+### 当前执行状态
+
+1. main ref 仍指向 `bd2697e24860e1682b166746e64b338ec3879c23`，本轮未发现更新提交；当前没有 open PR。
+2. Run `51654169810` 仍为 `queued`，`conclusion=null`。Run jobs API 显示：Architecture Guard `159667290922` 已 `completed/failure`；Java 25 compile `159667290493`、Unit `159667290766`、PostgreSQL integration `159667290917`、Alert smoke `159667290951` 均 `queued`。
+3. 三个编译/单测/集成 Job 与 Alert smoke 的 labels 均为 `[self-hosted, macOS, ARM64, onevue-mac]`，`runner_id=0`、`runner_name=""`、`steps=[]`。这证明它们尚未被 Runner 接手；不能据此断言 Runner 已离线/已删除。Runner 管理端点不在当前 GitHub 连接允许读取范围内，无法核实 Runner online/busy 状态。
+4. 同一 main push 的三个前序 Workflow Runs（`51643392105`、`51636082378` 等）也显示 queued；当前 run 从 `2026-12-24T19:36:43Z` 起长期未进入执行。此现象强烈指向 self-hosted 匹配 Runner 可用性/调度问题，但具体根因待 Runner 管理面证据。
+5. GitHub Actions workflow `backend-ci`（ID `395070842`）状态为 `active`，故不是 Workflow 被禁用。
+6. Guard Check Run `159667290922` 的 check metadata 显示 1 条 annotation，但 `output.summary/text` 为空。读取该 Check Run annotations 子资源被当前连接策略拒绝；下载 Job 日志返回 Azure `BlobNotFound`；Run artifacts API 返回 `total_count=0`。因此仍无法获得失败步骤、错误文本或退出码，不能猜测 Guard 根因。
+
+### Workflow 源码诊断链缺陷再确认
+
+当前 `.github/workflows/backend-ci.yml` 的 `architecture-guards` Job：
+- 第一个步骤将 discovery JSON 保存为 `workflow-job-discovery.json`，并把发现器 unittest 写入 `workflow-discovery-tests.log`；
+- 第二个 PostgreSQL Maven module audit unittest 步骤没有 tee 独立日志；
+- `Preserve architecture guard diagnostics` artifact 路径未包含 `workflow-job-discovery.json`、`workflow-discovery-tests.log` 或 PostgreSQL module audit 测试日志；
+- summary 循环也未列出这三个文件。
+
+这与 Guard 失败证据不可用相吻合，但不能证明这三个步骤中的某个导致失败。此前章节已指出相同缺口，本节仅记录其在当前 main/run 上仍然存在，并补充 run/runner/annotation/artifact 的现状。
+
+### 下一步可执行处理
+
+1. 需要在仓库 Runner 管理界面/管理 API 检查 `onevue-mac` 标签 Runner 的 online、busy、last-seen、组权限与并发容量；此信息当前连接无法读取。修复 Runner 调度后，等待现有 queued jobs 被接手，不应以不断新建 Workflow run 代替。
+2. 需要从 GitHub Actions UI 下载 Guard Job 日志或查看 annotation，定位真实失败步骤后才修复；不根据 7 秒完成时间猜测失败原因。
+3. 在 Workflow 诊断步骤修复中，必须让 discovery JSON、discovery unittest、PostgreSQL module audit unittest 独立落日志、纳入 artifact 与 summary，并保证首个步骤失败时后续诊断仍可执行。
+4. 当前无本地 checkout，不能运行本地脚本或测试；本轮不改 Backend workflow/source，不重跑失败 Job，不创建新 Run，不更改 Runner 配置。
+
+状态：`MAIN_SHA_UNCHANGED / NO_OPEN_PR / GUARD_FAILURE_ANNOTATION_PRESENT_BUT_UNREADABLE / JOB_LOG_BLOB_NOT_FOUND / RUN_ARTIFACTS_ZERO / FOUR_SELF_HOSTED_JOBS_QUEUED_WITH_RUNNER_ID_ZERO / RUNNER_ONLINE_STATE_UNVERIFIED / WORKFLOW_ACTIVE / DIAGNOSTIC_LOG_OMISSIONS_CONFIRMED / LOCAL_NOT_RUN / PEP_OFF`。
