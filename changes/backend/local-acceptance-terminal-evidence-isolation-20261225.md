@@ -43,3 +43,11 @@
 - Runner commit: `e7cdb3c880a55e4f49a711a6398ec752006fa19f`.
 - Regression-test commit: `7ad7702d1e69627a947832e9a2c21bada4ded334`.
 - Added tests for post-run status-read failure after COMPLETED and INITIALIZING plus zero return code.
+
+
+## Follow-up: terminal state must be complete and non-contradictory
+- Extended the post-run guard beyond read failures. A normal return is now accepted only when the persisted state is `COMPLETED` and the process result is zero.
+- `FAILED`/`INTERRUPTED` states are normalized to a non-zero terminal code before returning. Missing state, `INITIALIZING`, `RUNNING`, `RECONCILING`, unknown states, and `COMPLETED` paired with a non-zero result are converted to `FAILED` with `TerminalStatusNotFinalized`.
+- Added regressions for a stale RUNNING state with zero result and a contradictory COMPLETED state with non-zero result.
+- Runner follow-up commit: `9c50c0dbe9c838be9460b6d02fc60fd4e270b101`.
+- Test follow-up commit: `714e8060462c844a2b4787a8d3783e1949ed3e4d`.
